@@ -1,0 +1,2 @@
+the relaxed typing flag unsafe-fixpoint on Top\.A\.M7\.loop is not tolerated
+"name":"Top\.A\.thm1","verdict":"fail","reason":"([^"\\]|\\.)*","axioms":\[\]
