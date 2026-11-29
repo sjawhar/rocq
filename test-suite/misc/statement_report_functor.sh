@@ -103,7 +103,7 @@
 #       three runs. On each S library the -compare verdict is pass, and with
 #       no permitted axiom it is fail, naming that parameter as not
 #       permitted.
-#   C1 to C28, C9b, C9c  misc/compare.sh functor-local and functor-prechecked; a
+#   C1 to C29, C9b, C9c  misc/compare.sh functor-local and functor-prechecked; a
 #       row passes when compare.sh prints the ok line of its run, and for the
 #       theorems of an honest answer, when the case's expected.json and
 #       config name them.
@@ -137,7 +137,7 @@ inventory='F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F17 F18
 F19 F20 F21 F22 F23 F24 F25 F26 F27 F28 F29 F30 F31 F32 F33 F34 F35 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46
 F47 F48 F49 F50 F51 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 B1 B2 B3 B4 B5 B6 E1 E2 X1 D1
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
-C25 C26 C27 C28'
+C25 C26 C27 C28 C29'
 
 # Each id's decision path, a row group of the plan's decision table. U1 and
 # U2 are statement_report_view.sh's rows of outcome-1 (alias_module and
@@ -148,7 +148,7 @@ outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 
 no-body: F17 F34 F35
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 B3 B6
 compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28
-compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26
+compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29
 fresh-walk: D1'
 view_rows='U1 U2'
 
@@ -290,6 +290,7 @@ row C25 functor-local thm25 compare-stop - -
 row C26 functor-local bad-c26 compare-walk - -
 row C27 functor-local thm27 compare-stop - -
 row C28 functor-local thm28 compare-stop - -
+row C29 functor-local bad-c29 compare-walk - -
 EOF
 )
 
