@@ -501,11 +501,11 @@ let check_module env retro mp mb =
     No declaration that the environment holds has such a kernel name key for
     user name, nor a name in the body of a functor or in a module type below
     such a module path key, so typing fails on a term that names one
-    ([Typeops.check_constant], [Typeops.check_mind]). [Subtyping.check_modtypes]
-    still reads these keys: it substitutes a stored module type through the
-    resolver of the enclosing module, down into its nested module types and
-    functor bodies, so that an accepted entry can make two of their fields
-    convertible. Closing that is a separate change. *)
+    ([Typeops.check_constant], [Typeops.check_mind]). [Subtyping.check_signatures]
+    binds the path of each nested module type, and [check_modtypes] that of each
+    functor, to its own resolver, so [check_subtypes] compares a nested module
+    type in both directions under a binding of its own path and reads no key of
+    the enclosing resolver below it. *)
 
 exception BadResolver of ModPath.t * Pp.t
 

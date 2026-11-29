@@ -1,8 +1,9 @@
 (* Forge the .vo files of misc/rocqchk_delta_alias.sh,
-   misc/rocqchk_forged_aliases.sh, misc/rocqchk_copied_body.sh and
-   misc/rocqchk_resolver_entries.sh. The code is deliberately independent
-   of Rocq's OCaml libraries: this is an untrusted file producer, not
-   another path through the kernel API.
+   misc/rocqchk_forged_aliases.sh, misc/rocqchk_copied_body.sh,
+   misc/rocqchk_resolver_entries.sh and
+   misc/rocqchk_nested_signature_resolver.sh. The code is deliberately
+   independent of Rocq's OCaml libraries: this is an untrusted file producer,
+   not another path through the kernel API.
 
    ocaml forge.ml FILE.vo DONOR.vo constant|inductive
      Replace a declaration in B by an incompatible declaration from another
@@ -31,6 +32,11 @@
    ocaml forge.ml mp-target LIB.vo OUT.vo OWNER KEY TARGET
      Give the module path entry KEY of the delta resolver OWNER of LIB.vo
      the target TARGET.
+   ocaml forge.ml leaf LIB.vo OUT.vo DECL LABEL N NAME
+     Replace the Nth occurrence, from the left, of a constant or inductive
+     leaf labelled LABEL in the type of the constant DECL of LIB.vo by the
+     name NAME. DECL is a dotted path of modules and module types ending in
+     a constant field.
    ocaml forge.ml root LIB.vo OUT.vo OWNER ROOT
      Give the delta resolver OWNER of LIB.vo the root ROOT.
    A module path is "." for the library, "M.N" for its module M.N, or "^F"
@@ -39,7 +45,8 @@
    colon after "^F") and a label, or a label alone for the library's
    fields. OWNER is the module path of a module, module type or functor
    for its own resolver, "^F" for that of the type of F's parameter, and
-   "impl:M" for that of the implementation of the module M : T.
+   "impl:M" for that of the implementation of the module M : T, and
+   "impl:M/N" for that of the field N nested directly in that implementation.
 
    The values read and written are laid out as in checker/values.ml:
    - library segment: (compiled_library, _, _); compiled_library fields 0,
@@ -231,8 +238,9 @@ let definition cb = field (field cb 2) 0
 
 (* [term] with [f] applied to the name of each constant or inductive that it
    names as its head, as an argument of an application or in a product, the
-   only places where the files of misc/rocqchk_forged_aliases.sh name the
-   declarations read or renamed here. *)
+   only places where the files of misc/rocqchk_forged_aliases.sh and
+   misc/rocqchk_nested_signature_resolver.sh name the declarations read or
+   renamed here. *)
 let rec map_names f term =
   if Obj.is_int term then term
   else
@@ -264,6 +272,21 @@ let rename kn name cb =
 
 let same kn = block 0 [| kn |]
 let dual user canonical = block 1 [| user; canonical |]
+
+(* [cb] with the name of the Nth occurrence, from the left, of a leaf labelled
+   [label] in its type replaced by [Same name]. *)
+let rename_leaf label n name cb =
+  let seen = ref 0 in
+  let f nm =
+    if String.equal (string (field (field nm 0) 1)) label then begin
+      incr seen;
+      if !seen = n then same name else nm
+    end
+    else nm
+  in
+  let cb' = upd 3 (map_names f) cb in
+  if !seen < n then failwith (Printf.sprintf "fewer than %d leaves labelled %s" n label);
+  cb'
 
 (* [reso] with the canonical name [canonical] for [user]. The resolvers
    changed here have no canonical names yet, so the result has one bucket
@@ -395,11 +418,20 @@ let on_resolver owner f root =
     on_module (labels (String.sub owner 1 (n - 1)))
       (fun mb -> ignore (functor_signature mb); upd 1 (upd 1 (upd 3 f)) mb) root
   else if n > 5 && String.equal (String.sub owner 0 5) "impl:" then
+    let rest = String.sub owner 5 (n - 5) in
+    let modp, sub =
+      match String.index_opt rest '/' with
+      | Some i ->
+        String.sub rest 0 i, Some (String.sub rest (i + 1) (String.length rest - i - 1))
+      | None -> rest, None
+    in
     let on_struct impl =
       if Obj.is_int impl || Obj.tag impl <> 1 then failwith "not a Struct implementation";
-      upd 0 f impl
+      match sub with
+      | None -> upd 0 f impl
+      | Some t -> upd 1 (on t (upd 3 f)) impl
     in
-    on_module (labels (String.sub owner 5 (n - 5))) (upd 0 (upd 0 on_struct)) root
+    on_module (labels modp) (upd 0 (upd 0 on_struct)) root
   else on_module (labels owner) (upd 3 f) root
 
 (* [deps] with [digest] as the digest of the library [dp]. *)
@@ -419,22 +451,31 @@ let copy_body m from into root =
   let body = field (get from (struc (get m root))) 2 in
   on m (on_struc (on into (upd 2 (fun _ -> body)))) root
 
+(* The structure [structure] with [f] applied to the constant_body at the
+   dotted path [labels], through modules and module types. *)
+let rec at_decl labels f structure =
+  match labels with
+  | [ c ] -> on c f structure
+  | l :: labels -> on l (on_struc (at_decl labels f)) structure
+  | [] -> failwith "empty declaration path"
+
 let marshalled f data = Marshal.to_string (f (Marshal.from_string data 0)) []
 
 let () =
   let forge f = [ "library", marshalled (upd 0 (upd 1 (on_struc f))) ] in
-  (* The library segment with the delta resolver [owner] of its root module
-     replaced by [f path name] of it, [path] and [name] reading the module
-     paths and the kernel names of the library. *)
+  (* [on_library g]: the library segment with [g lib] applied to its root
+     module, [lib] the library's own module path. *)
+  let on_library g =
+    [ "library", marshalled (fun library ->
+        let lib = block 0 [| field (field library 0) 0 |] in
+        upd 0 (upd 1 (g lib)) library) ]
+  in
+  (* The library with the delta resolver [owner] of its root module replaced
+     by [f path name] of it, [path] and [name] reading the library's module
+     paths and kernel names. *)
   let entry owner f =
-    let edit library =
-      let lib = block 0 [| field (field library 0) 0 |] in
-      let edit_root root =
-        on_resolver owner (f (module_path_at root lib) (kernel_name_at root lib)) root
-      in
-      upd 0 (upd 1 edit_root) library
-    in
-    [ "library", marshalled edit ]
+    on_library (fun lib root ->
+      on_resolver owner (f (module_path_at root lib) (kernel_name_at root lib)) root)
   in
   match List.tl (Array.to_list Sys.argv) with
   | [ "parameter"; src; dst ] -> rewrite src dst (forge parameter)
@@ -457,6 +498,10 @@ let () =
     rewrite src dst (entry owner (fun path _ -> add_mp (path key) (path target)))
   | [ "mp-target"; src; dst; owner; key; target ] ->
     rewrite src dst (entry owner (fun path _ -> set_mp (path key) (path target)))
+  | [ "leaf"; src; dst; decl; label; n; name ] ->
+    let n = int_of_string n in
+    rewrite src dst (on_library (fun lib root ->
+      on_struc (at_decl (labels decl) (rename_leaf label n (kernel_name_at root lib name))) root))
   | [ "root"; src; dst; owner; root ] ->
     rewrite src dst (entry owner (fun path _ -> upd 0 (fun _ -> path root)))
   | [ file; donor; ("constant" | "inductive" as mode) ] ->

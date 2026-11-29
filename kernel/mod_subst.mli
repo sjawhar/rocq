@@ -176,6 +176,12 @@ val debug_pr_delta :
 val subst_mp :
   substitution -> ModPath.t -> ModPath.t
 
+(** As [subst_mp], but returns [None] when neither [mp] nor any prefix of it is
+    substituted, else [Some] of its image and the resolver carried for the
+    names below it. *)
+val subst_mp_opt :
+  substitution -> ModPath.t -> (ModPath.t * mod_subst delta_resolver) option
+
 val subst_mind :
   substitution -> MutInd.t -> MutInd.t
 

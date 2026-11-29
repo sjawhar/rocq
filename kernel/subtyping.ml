@@ -434,6 +434,24 @@ let check_rewrite_rules (cst, ustate) trace env l rrb subst2 =
   List.fold_left check_conv_rr cst rrb.rewrules_rules
 
 
+(* A nested module type keeps its own delta resolver, which the kernel does not
+   merge into the enclosing module's: an interactive one through
+   [Safe_typing.end_modtype] (it keeps [oldsenv.modresolver]), one defined by
+   [Module Type T := ...] through [add_field]. So an entry of the enclosing
+   resolver keyed below the nested module type's path is spurious and, read
+   through [subst2], could make one of its fields convertible with an
+   implementation field it does not equal. [bind_path_exactly] binds that path
+   to the module type's own resolver, transported as the [delta1] of
+   [check_modtypes]'s invariant below, so the deeper binding shadows the
+   enclosing one. A nested functor's path is bound this way by [check_modtypes]
+   as it enters it. *)
+let bind_path_exactly subst1 mp2 mtb1 subst2 =
+  match subst_mp_opt subst2 mp2 with
+  | None -> subst2
+  | Some (mp1, _) ->
+    let reso = forget_inline_delta_resolver (subst_codom_delta_resolver subst1 (mod_delta mtb1)) in
+    add_mp mp2 mp1 reso subst2
+
 let rec check_modules state trace env mp1 msb1 mp2 msb2 subst1 subst2 =
   let mty1 = module_type_of_module msb1 in
   let mty2 = module_type_of_module msb2 in
@@ -465,6 +483,7 @@ and check_signatures (cst, ustate) trace env mp1 sig1 mp2 sig2 subst1 subst2 res
             in
             let mp1' = MPdot (mp1, l) in
             let mp2' = MPdot (mp2, l) in
+            let subst2 = bind_path_exactly subst1 mp2' mtb1 subst2 in
             (* Check for equivalence via subtyping in both directions *)
             let cst =
               let env = add_module mp1' (module_body_of_type mtb1) env in
