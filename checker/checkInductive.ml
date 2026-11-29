@@ -212,6 +212,36 @@ let check_packet mind ind
 
   ()
 
+(* [check_packet] and [check_inductive] compare the stored terms of [mb] with
+   the rebuilt block by [Constr.equal], which reads canonical parts only, but
+   [add_mind] stores [mb] and typing reads its terms by user parts. So each
+   Const, Ind, Construct and Case name of these terms is checked against
+   [env] as [Typeops] checks the names it types, and each projection's
+   inductive too, which [Typeops] does not check ([type_of_projection] never
+   calls [check_mind]). Run after [add_mind]: these terms name [mb] itself. *)
+let check_stored_names env mb =
+  let open Constr in
+  let rec check_term c =
+    let () = match kind c with
+      | Const (cst, _) -> Typeops.check_constant env cst
+      | Ind ((mind, _), _) | Construct (((mind, _), _), _) -> Typeops.check_mind env mind
+      | Case (ci, _, _, _, _, _, _) -> Typeops.check_mind env (fst ci.ci_ind)
+      | Proj (p, _, _) -> Typeops.check_mind env (Projection.mind p)
+      | _ -> ()
+    in
+    Constr.iter check_term c
+  in
+  Context.Rel.iter check_term mb.mind_params_ctxt;
+  Array.iter (fun ind ->
+      Context.Rel.iter check_term ind.mind_arity_ctxt;
+      check_term ind.mind_user_arity;
+      Array.iter check_term ind.mind_user_lc;
+      Array.iter (fun (ctx, c) -> Context.Rel.iter check_term ctx; check_term c) ind.mind_nf_lc;
+      match ind.mind_record with
+      | NotRecord | FakeRecord -> ()
+      | PrimRecord { tys; _ } -> Array.iter check_term tys)
+    mb.mind_packets
+
 let check_inductive env mind mb retro =
   let entry = to_entry mind mb in
   let { mind_packets; mind_finite; mind_hyps; mind_univ_hyps;
@@ -252,7 +282,9 @@ let check_inductive env mind mb retro =
   ignore mind_typing_flags;
   (* TODO non oracle flags *)
 
-  add_mind mind mb env
+  let env = add_mind mind mb env in
+  check_stored_names env mb;
+  env
 
 let check_inductive env mind mb retro : Environ.env =
   NewProfile.profile "check_inductive"

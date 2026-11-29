@@ -49,6 +49,13 @@ val type_of_variable : env -> variable -> types
 (** {6 type of a constant } *)
 val type_of_constant_in : env -> pconstant -> types
 
+(** {6 Names of global references } *)
+val check_constant : env -> Constant.t -> unit
+(** Raises [IllFormedConstant] unless [env] gives the user part of the constant its canonical part. *)
+
+val check_mind : env -> MutInd.t -> unit
+(** Raises [IllFormedInductive] unless [env] gives the user part of the inductive its canonical part. *)
+
 (** {6 type of an applied projection } *)
 val type_of_projection : env -> Projection.t -> constr -> types -> Sorts.relevance * types
 
