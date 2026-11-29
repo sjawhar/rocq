@@ -29,6 +29,7 @@ open Util
 open Names
 open Declarations
 open Mod_declarations
+open Field_index
 
 (** {6 Implementations hidden by module signatures}
 
@@ -42,35 +43,6 @@ type view = Public | Implementation
 
 type vref = view * GlobRef.t
 
-type field_index = {
-  constants : constant_body Id.Map.t;
-  minds : mutual_inductive_body Id.Map.t;
-  modules : module_body Id.Map.t;
-}
-
-let empty_field_index = {
-  constants = Id.Map.empty;
-  minds = Id.Map.empty;
-  modules = Id.Map.empty;
-}
-
-let index_fields fields =
-  let add_mind label mib index =
-    let minds = Id.Map.add label mib index.minds in
-    let minds = Array.fold_left (fun minds mip ->
-        Id.Map.add mip.mind_typename mib minds) minds mib.mind_packets in
-    { index with minds }
-  in
-  List.fold_left (fun index (label, field) -> match field with
-      | SFBconst cb -> { index with constants = Id.Map.add label cb index.constants }
-      | SFBmind mib -> add_mind label mib index
-      | SFBmodule mb -> { index with modules = Id.Map.add label mb index.modules }
-      | SFBmodtype _ | SFBrules _ -> index)
-    empty_field_index fields
-
-let find_module fields label = Id.Map.find_opt label fields.modules
-let find_constant fields label = Id.Map.find_opt label fields.constants
-let find_mind fields label = Id.Map.find_opt label fields.minds
 type state = {
   env : Environ.env;
   access : Opaqueproof.opaque -> Opaqueproof.opaque_proofterm;
@@ -373,10 +345,6 @@ let lookup_mind st view mind =
 
 end
 
-(* The state of the reading that does not enter functor applications: the
-   [earlier] state, or [st] where it is that state. *)
-let earlier st = Option.default st st.earlier
-
 (* The fields of a module signature. An unapplied functor has none. *)
 let fields_of_signature = function
   | NoFunctor struc -> struc
@@ -550,10 +518,11 @@ and at_or_under_application st mp = ends_at_application st mp || under_applicati
    with another module, such as an alias, an identity application or an
    application that reaches a module, is replaced by that module, and the
    path so given is read the same way: the module at [source] is the one
-   at that path, as the walk reads that prefix. No module is taken from an
-   application's body on the way. [None] where no prefix is such a module,
-   where the environment holds no module on the way, and where a path given
-   so has been read already. *)
+   at that path, as the walk reads that prefix. On the way, no module of an
+   application's body is taken as the walk reads it, only as the environment
+   holds it. [None] where no prefix is such a module, where the environment
+   holds no module on the way, and where a path given so has been read
+   already. *)
 and declared_under_application st source =
   let environment mp = match Environ.lookup_module mp st.env with
     | mb -> Some mb
@@ -1038,7 +1007,7 @@ type closure_state = state
 let axioms_and_flags st ?permitted kn =
   let root = GlobRef.ConstRef kn in
   let stop = Option.map (fun permitted ->
-      let e = earlier st in
+      let e = Option.default st st.earlier in
       let earlier_axioms, _ = closure e root in
       fun view c ->
         let obj = GlobRef.ConstRef c in

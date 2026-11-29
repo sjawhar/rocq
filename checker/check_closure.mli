@@ -64,19 +64,20 @@ END STATEMENT REPORT
     application but the module lies below a module whose fields the walk
     below reads from a functor's body, or cannot read (an application, or a
     module in an application's body), the module is the one the environment
-    declares, and no module is taken from an application's body to find
-    it: the module just below the outermost such module is the
-    environment's, and each module below that is the one its enclosing
-    module's own fields declare, a sealed structure's implementation
-    included, or the environment's where the enclosing module is
-    implemented by an expression or does not declare it. A definition that
-    module gives a field then stands for the application's body, and a
-    field it leaves without a body is read as the application's, through
-    the walk below; where the environment holds no module there, the module
-    is read from its implementation. On the way there, an alias, or an
-    application that reaches another module, such as an identity
-    functor's, is replaced by the module the walk below says it reaches,
-    and the module is the one at the path that gives, read the same way.
+    declares; to find it, no module of an application's body is taken as
+    the walk below reads it, only as the environment holds it: the module just
+    below the outermost such module is the environment's, and each module
+    below that is the one its enclosing module's own fields declare, a
+    sealed structure's implementation included, or the environment's where
+    the enclosing module is implemented by an expression or does not
+    declare it. A definition that module gives a field then stands for the
+    application's body, and a field it leaves without a body is read as the
+    application's, through the walk below; where the environment holds no
+    module there, the module is read from its implementation. On the way
+    there, an alias, or an application that reaches another module, such
+    as an identity functor's, is replaced by the module the walk below says
+    it reaches, and the module is the one at the path that gives, read the
+    same way.
     This uses the walk of the [-o] summary ([Mod_impl.resolve]), started
     anew for each module path: where it stops, at an application read
     inside [Mod_impl.max_depth] nested applications, past

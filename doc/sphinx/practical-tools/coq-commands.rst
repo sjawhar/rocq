@@ -858,9 +858,10 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   under no application but the module it reaches lies below an
   application whose functor's body the walk reads, or cannot read, or below
   a module of such a body, the module is the one the environment declares,
-  found without taking a module from an application's body, from the
-  environment's module just below the outermost such module down: a
-  definition the environment gives it then stands for the application's
+  found without taking a module of an application's body as the walk reads
+  it, only as the environment holds it, from the environment's module just
+  below the outermost such module down: a definition the environment gives
+  it then stands for the application's
   body, and an axiom or a relaxed condition of that body that ``Print
   Assumptions`` lists is not listed; a field it leaves without a body is
   read in the application's body. On the way, an alias or an application

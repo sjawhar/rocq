@@ -45,8 +45,9 @@
   application but the module lies below an application whose functor's
   body the walk reads, or cannot read, or below a module of such a body,
   the module is the one the environment declares, found without taking a
-  module from an application's body: the module just below the outermost
-  such module from the environment, and each module below that from its
+  module of an application's body as the walk reads it, only as the
+  environment holds it: the module just below the outermost such module
+  from the environment, and each module below that from its
   enclosing module's own fields, or from the environment where that
   module is an expression or does not declare it; where the environment
   holds no module there, it is read from its implementation. There a
