@@ -9,6 +9,7 @@
      expression-arguments    Gexpr := (functor) (functor) F X
      path-chain              Chain.M := Chain, Chain.G := (functor) X.M.G X.M
      argument-chain          G := G A
+     argument-growth         Gexpr := (functor) Gexpr X.Sub
    The file is rewritten in place. The helpers, and the value layouts they
    rely on, module expressions included, are those of
    misc/rocqchk_forge_lib.ml. This file adds checker/values.ml's layout of
@@ -75,6 +76,14 @@ let forge shape disk =
       let head, arg = apply "G's expression" (no_functor "G's expression" (expression "G" (module_of root "G"))) in
       ignore (ident "G's head" head);
       set_expression root "G" (me_no_functor (me_apply (me_ident (dot file "G")) arg))
+    | "argument-growth" ->
+      let e = expression "Gexpr" (module_of root "Gexpr") in
+      expect ~size:1 "Gexpr's expression (MEMoreFunctor)" 1 e;
+      let head, x = apply "Gexpr's body" (no_functor "Gexpr's body" (field e 0)) in
+      ignore (ident "Gexpr's head" head);
+      expect ~size:1 "Gexpr's argument X (MPbound)" 1 x;
+      set_expression root "Gexpr"
+        (me_more_functor (me_no_functor (me_apply (me_ident (dot file "Gexpr")) (dot x "Sub"))))
     | _ -> fail "unknown shape %s" shape
   in
   say "forge: %s" shape;

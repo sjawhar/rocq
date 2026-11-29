@@ -38,7 +38,9 @@ Module NotF : T := Defines.
 Module RW := F A.
 
 (* expression-arguments: Gexpr's expression binds two parameters, and its
-   type has one. *)
+   type has one. argument-growth: Gexpr (X : S) := Gexpr X.Sub. RE then
+   resolves Gexpr with A, A.Sub, A.Sub.Sub, and so on, an argument one
+   label longer at each step. *)
 Module Gexpr (X : S) := F X.
 Module RE := Gexpr A.
 

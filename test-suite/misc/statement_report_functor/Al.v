@@ -1,4 +1,4 @@
-(* Rows U4 (u4) to U9 (u9) and F37 (f37) to F51 (f51) of
+(* Rows U4 (u4) to U9 (u9) and F37 (f37) to F52 (f52) of
    misc/statement_report_functor.sh, in the library T.Al: a module that a
    module alias or an identity functor makes another name for. U4 to U9
    read it at a submodule (U4, U5, U7, U9) or at a target that no
@@ -17,7 +17,8 @@
    from an alias in the body of an application, at a module of another
    application in that body; F51 at a module of an application whose own
    type defines the module's field. F50 reads a field that the environment
-   defines in a module of an application. The report reads each
+   defines in a module of an application, and F52 one it defines in the
+   application itself. The report reads each
    where the module it names declares it: U4 names A.Sub's axiom,
    T.Al.A.Sub.ax, and its unguarded fixpoint as the alias holds it,
    T.Al.C.Sub.loop, where Print Assumptions names both under C; U5, U9 and
@@ -33,9 +34,9 @@
    names it under C44 and under O45.C; F46 names it under the alias,
    T.Al.O46.C.g, where Print Assumptions names it under RG,
    T.Al.O46.RG.A.g; F47 and F48 name the unguarded fixpoint under the
-   alias, T.Al.C47.g and T.Al.R48.C.g, as Print Assumptions does; F49 and
-   F50 are closed, as Print Assumptions says; F51 is closed, where Print
-   Assumptions names the axiom of the application's body. *)
+   alias, T.Al.C47.g and T.Al.R48.C.g, as Print Assumptions does; F49, F50
+   and F52 are closed, as Print Assumptions says; F51 is closed, where
+   Print Assumptions names the axiom of the application's body. *)
 Set Printing Fully Qualified.
 Module Type S. Parameter x : nat. End S.
 Module Type T. Declare Module Sub : S. End T.
@@ -268,3 +269,19 @@ Module RG51 := G243 A5.Sub.
 Module C51 : S := RG51.A.
 Definition f51 := C51.x.
 Print Assumptions f51.
+
+(* F52: the field x of the application RG52, which the environment defines
+   as 0 (RG52's type, SD44), read from the implementation of the sealed
+   module O52; RG52's body defines it from a fixpoint whose guard check is
+   bypassed. The field's module is the application itself, under no other
+   application. The closure takes the environment's definition, as Print
+   Assumptions does. *)
+Module G52 (Y : S) : SD44.
+  #[bypass_check(guard)]
+  Fixpoint g (n : nat) : nat := match n with 0 => 0 | Datatypes.S m => g (Datatypes.S m) end.
+  Definition x := g 0.
+End G52.
+Module RG52 := G52 A5.Sub.
+Module O52 : OS. Definition y := RG52.x. End O52.
+Definition f52 := O52.y.
+Print Assumptions f52.

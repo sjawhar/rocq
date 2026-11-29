@@ -16,7 +16,7 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, F37 to F51, U3 to U9, E1  rocqchk -silent -statement-report on
+#   F1 to F35, F37 to F52, U3 to U9, E1  rocqchk -silent -statement-report on
 #       the statement alone, at -j 1 and at -j 2, each run under timeout 60.
 #       A row passes when, at both widths, the run exits 0 and prints
 #       exactly one STATEMENT REPORT line and one END STATEMENT REPORT line,
@@ -37,7 +37,8 @@
 #       the body of an unsealed functor, F48 and F49 inside the body of an
 #       application, and F51 at a module of an application whose own type
 #       defines its field; F50 (Al.v) reads a constant that the environment
-#       defines in a module of an application. For U6 (an alias of a
+#       defines in a module of an application, and F52 one it defines in
+#       the application itself. For U6 (an alias of a
 #       submodule of a declared module) and U8 (an identity functor applied
 #       to that submodule), Print Assumptions names the sealed parameter
 #       of the alias or of the application, T.Al.C6.x and T.Al.E.x, while
@@ -73,13 +74,16 @@
 #       runs, the library T.Lib checked in the first and pre-checked in the
 #       second; F32 loads T.Lib with -norec, which has no -compare form. E1
 #       also needs the warning that names the opaque body it cannot read.
-#   S1 to S11  one forged copy of misc/rocqchk-walk-stop/Stops.v (S1 to
-#       S8), misc/rocqchk-functor-loop/Loop.v (S9) or this test's Cyc.v
+#   S1 to S12  one forged copy of misc/rocqchk-walk-stop/Stops.v (S1 to
+#       S8, S12), misc/rocqchk-functor-loop/Loop.v (S9) or this test's Cyc.v
 #       (S10, S11), written by that test's forge.ml, whose rocqchk -o must
 #       still refuse with that shape's own stop. The statement runs beside
 #       F1's, under -d statement-report-walk: the report checks above (not
 #       Print Assumptions or -compare), the walk line's stop text, and F1's
-#       lines equal to those of F1 alone.
+#       lines equal to those of F1 alone. S12's functor applies itself to a
+#       module of its argument, so that the reading of its application, in
+#       rocqchk -compare's earlier closure as in the walk, ends only at a
+#       bound on the reads that take arguments.
 #   B1 to B6  the walk's bounds in libraries coqc writes: a chain of 62, 63
 #       and 64 nested applications, and one module path whose walk costs
 #       99999, 100000 and 100001 steps. B3 needs the depth stop on the walk
@@ -87,6 +91,16 @@
 #   E2  Emp.v, forge.ml of this test's directory removes the field q from
 #       FTh's body; checked with -admit, the report names FThZ.q, and the
 #       walk line says it read a functor body.
+#   E3  rocqchk -compare, at -j 1 and at -j 2, on
+#       misc/statement_report_unreadable/Opaque.v as the library T.Unr,
+#       with an axiom other that the proof does not reach, and a theorem
+#       proved by model, whose config permits other alone, with the test
+#       variable that makes the opaque body of secret unreadable: the
+#       verdict is fail, naming secret as not permitted, and the warning
+#       that names that body is printed once. secret is reached in the
+#       public view alone, first by the earlier closure that a permitted
+#       axiom makes -compare walk, and that closure's state shares the
+#       warned set with the other one (checker/check_closure.ml).
 #   X1  2^40 distinct application constants in one closure: the run under
 #       timeout 10 must be cut by the limit (exit 124, or 137 if killed for
 #       memory), with a STATEMENT REPORT line, no END STATEMENT REPORT line,
@@ -103,10 +117,17 @@
 #       three runs. On each S library the -compare verdict is pass, and with
 #       no permitted axiom it is fail, naming that parameter as not
 #       permitted.
-#   C1 to C29, C9b, C9c  misc/compare.sh functor-local and functor-prechecked; a
-#       row passes when compare.sh prints the ok line of its run, and for the
-#       theorems of an honest answer, when the case's expected.json and
-#       config name them.
+#   C1 to C30, C30b, C33, C34, C9b, C9c  misc/compare.sh functor-local and
+#       functor-prechecked; a row passes when compare.sh prints the ok line
+#       of its run, and for the theorems of an honest answer, when the
+#       case's expected.json and config name them.
+#   C31, C32, C35  rocqchk -compare at -j 1 on B5's and B4's libraries and
+#       on C35's (below), each its own challenge and pre-checked, its
+#       statement the theorem, with the parameter it reaches permitted,
+#       R.q (Rq.q for C35), which the environment declares without a body:
+#       the verdict is pass, as before rocqchk read functor applications.
+#       C35's Rq is a sealed alias of an application R whose walk stops at
+#       the step bound, an input where the earlier reading of Rq gives up.
 #
 # The output: first one line with the number of ids of the inventory below
 # (a list of its own, so that a deleted table line is a missing id), then
@@ -135,20 +156,21 @@ export BIN
 
 inventory='F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F17 F18
 F19 F20 F21 F22 F23 F24 F25 F26 F27 F28 F29 F30 F31 F32 F33 F34 F35 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46
-F47 F48 F49 F50 F51 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 B1 B2 B3 B4 B5 B6 E1 E2 X1 D1
+F47 F48 F49 F50 F51 F52 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 B1 B2 B3 B4 B5 B6
+E1 E2 E3 X1 D1
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
-C25 C26 C27 C28 C29'
+C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35'
 
 # Each id's decision path, a row group of the plan's decision table. U1 and
 # U2 are statement_report_view.sh's rows of outcome-1 (alias_module and
 # fun_alias): the map names them, and this script does not run or count them.
 paths='not-algebraic: U3
 outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 U4 U5 U6 U7 U8 U9
-outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 B1 B2 B4 B5 E1 E2 X1
+outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 B1 B2 B4 B5 E1 E2 X1
 no-body: F17 F34 F35
-stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 B3 B6
-compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28
-compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29
+stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 B3 B6
+compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35
+compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b E3
 fresh-walk: D1'
 view_rows='U1 U2'
 
@@ -232,6 +254,7 @@ row F48 Al T.Al.f48 outcome-1 - unsafe-fixpoint:T.Al.R48.C.g
 row F49 Al T.Al.f49 outcome-1 - -
 row F50 Al T.Al.f50 outcome-2 - -
 row F51 Al T.Al.f51 outcome-1 - -
+row F52 Al T.Al.f52 outcome-2 - -
 row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
 row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
 row U5 Al T.Al.u5 outcome-1 - -
@@ -250,6 +273,7 @@ row S8 S8 T.Stops.s8 stop T.Stops.RG.q -
 row S9 S9 T.Loop.s9 stop T.Loop.R.Grow.q -
 row S10 S10 T.Cyc.s10 stop T.Cyc.R.p -
 row S11 S11 T.Cyc.s11 stop T.Cyc.Ping.p -
+row S12 S12 T.Stops.s6 stop T.Stops.RE.ax -
 row B1 B1 T.B1.b outcome-2 T.B1.R.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.hidden -
 row B2 B2 T.B2.b outcome-2 T.B2.R.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.hidden -
 row B3 B3 T.B3.b stop T.B3.R.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.q -
@@ -258,6 +282,7 @@ row B5 B5 T.B5.b outcome-2 T.B5.R.hidden -
 row B6 B6 T.B6.b stop T.B6.R.q -
 row E1 Rep T.Rep.f3 outcome-2 T.Rep.FThOZ.q -
 row E2 E2 T.Emp.e2 outcome-2 T.Emp.FThZ.q -
+row E3 E3 T.Thm.thm compare-walk T.Unr.secret -
 row X1 X1 T.X1.x outcome-2 - -
 row D1 D1 - fresh-walk - -
 row C1 functor-local thm1 compare-walk - -
@@ -291,6 +316,13 @@ row C26 functor-local bad-c26 compare-walk - -
 row C27 functor-local thm27 compare-stop - -
 row C28 functor-local thm28 compare-stop - -
 row C29 functor-local bad-c29 compare-walk - -
+row C30 functor-local thm30 compare-stop - -
+row C30b functor-local bad-c30b compare-walk - -
+row C31 B5 T.B5.b compare-stop T.B5.R.q -
+row C32 B4 T.B4.b compare-stop T.B4.R.q -
+row C33 functor-local thm33 compare-stop - -
+row C34 functor-prechecked thm34 compare-stop - -
+row C35 C35 T.C35.b compare-stop T.C35.Rq.q -
 EOF
 )
 
@@ -608,8 +640,8 @@ else
 fi
 
 # The forged libraries of the S rows: <copy> <library> <forge shape>
-# <statement> <the parameter the walk stops at>. S1 to S8 are copies of
-# Stops.v, in which the empty functor G0 gets one sealed field with a body,
+# <statement> <the parameter the walk stops at>. S1 to S8 and S12 are copies
+# of Stops.v, in which the empty functor G0 gets one sealed field with a body,
 # so that RG has a field to state, and the statements below; S9 is a copy of
 # Loop.v, in which the empty functor G gets the same; S10 and S11 are
 # copies of this test's Cyc.v, forged by its forge.ml. The -o refusal of
@@ -629,7 +661,8 @@ S7 Stops path-chain T.Stops.s7 T.Stops.RC.ax
 S8 Stops argument-chain T.Stops.s8 T.Stops.RG.q
 S9 Loop functor-loop T.Loop.s9 T.Loop.R.Grow.q
 S10 Cyc self-identity T.Cyc.s10 T.Cyc.R.p
-S11 Cyc identity-cycle T.Cyc.s11 T.Cyc.Ping.p'
+S11 Cyc identity-cycle T.Cyc.s11 T.Cyc.Ping.p
+S12 Stops argument-growth T.Stops.s6 T.Stops.RE.ax'
 
 declare -A flib fshape fstmt fparam stop_fixed stop_re o_stop_re
 L=T.Stops
@@ -642,6 +675,7 @@ stop_fixed[S6]="the application $L.RE := $L.Gexpr $L.A, whose arguments do not f
 steps_bound=', which would take it past 100000 steps, the most it takes for one summary'
 stop_re[S7]="the application T\.Stops\.RC := T\.Stops\.Chain(\.M)+\.G T\.Stops\.Chain(\.M)+$steps_bound"
 stop_re[S8]="the application T\.Stops\.RG := T\.Stops\.G( T\.Stops\.A){8} \.\.\. \([0-9]+ more\)$steps_bound"
+stop_re[S12]="the application T\.Stops\.RE := T\.Stops\.Gexpr T\.Stops\.A(\.Sub)+$steps_bound"
 stop_fixed[S9]="the application T.Loop.R.Grow := T.Loop.F T.Loop.A T.Loop.R.Loc, whose arguments do not fit the functor's parameters"
 cycle_why='which an application reaches while it reads it: the implementations form a cycle'
 stop_fixed[S10]="the module T.Cyc.R, $cycle_why"
@@ -663,7 +697,8 @@ elif ! awk -v sq="$sealed_field" '
 else
   cat >> "$w/Stops/Stops.v" <<'EOF'
 
-(* The statements of rows S1 to S8 of misc/statement_report_functor.sh. *)
+(* The statements of rows S1 to S8 of misc/statement_report_functor.sh; S12
+   states s6 too. *)
 Definition s1 := Self.p.
 Definition s2 := Ping.p.
 Definition s3 := Up.C.p.
@@ -780,6 +815,29 @@ fparam[B3]=T.B3.R$n64.q
 fparam[B6]=T.B6.R.q
 b3_stop="the application T.B3.R$n64 := T.B3.F0 T.B3.A, which is read inside 64 nested applications, the most it reads"
 b6_stop_re="stop: the application T\.B6\.R := T\.B6\.(M\.)?G[0-9]+ T\.B6\.A$steps_bound\|[0-9]+"
+
+# C35's library: B5's chain, n = 9100, with each G<i> declared in the
+# module M1.M2.M3.M4.M5.M6.M7.M8.M9, so that each costs 1 + 10 steps, and
+# the sealed alias Rq : E := R. The walk of R stops at the step bound, and
+# the earlier reading of Rq, which reads R's application, gives up past
+# that bound too (checker/check_closure.ml).
+c35() {
+  local i
+  echo 'Inductive unit : Set := tt.'
+  echo 'Module Type E. Parameter q : unit. End E.'
+  echo 'Module A : E. Definition q := tt. End A.'
+  for i in $(seq 1 9); do echo "Module M$i."; done
+  echo 'Module G0 (X : E) : E. Axiom hidden : unit. Definition q := hidden. End G0.'
+  seq 1 9100 | awk '{ print "Module G" $1 " (X : E) : E := G" ($1 - 1) " X." }'
+  for i in $(seq 9 -1 1); do echo "End M$i."; done
+  echo 'Module R := M1.M2.M3.M4.M5.M6.M7.M8.M9.G9100 A.'
+  echo 'Module Rq : E := R.'
+  echo 'Definition b := Rq.q.'
+}
+mkdir "$w/C35"
+c35 > "$w/C35/C35.v"
+$coqc -noinit -Q "$w/C35" T "$w/C35/C35.v" > "$w/C35/coqc.out" 2>&1 \
+  || { broken[C35]="coqc refused the generated C35.v"; show "$w/C35/coqc.out"; }
 
 # E2's library, with FTh's body forged.
 mkdir "$w/E2"
@@ -1023,7 +1081,10 @@ s_row() {
       printf '%s\n' "$stops" | grep -qxF -- "${stop_fixed[$c]}" || r=${r:-"no walk line stops at: ${stop_fixed[$c]}"}
     fi
     if [ -z "$r" ]; then v=pass; else v=fail; fi
-    echo "names $id -j$j: $v; exit $rc; report $got_ax | $got_fl; walk stops $(printf '%s\n' "$stops" | paste -sd ';' -)"
+    # A stop text longer than 3000 characters, such as S12's, whose
+    # argument is a path of tens of thousands of labels, is cut here.
+    echo "names $id -j$j: $v; exit $rc; report $got_ax | $got_fl; walk stops $(printf '%s\n' "$stops" |
+      awk 'length($0) > 3000 { $0 = substr($0, 1, 3000) "... (" length($0) " characters)" } 1' | paste -sd ';' -)"
     [ -z "$r" ] || { why="${why:+$why; }-j $j: $r"; show "$out"; }
   done
   end_row "$id" "$why"
@@ -1070,6 +1131,83 @@ e2_row() {
     [ -z "$r" ] || { why="${why:+$why; }-j $j: $r"; show "$out"; }
   done
   end_row "$id" "$why"
+}
+
+# e3_row: -compare on an opaque body it cannot read, which the closure
+# before it read functor applications reaches first.
+e3_row() {
+  local id=E3 d=$w/E3 eax j r why= n line v reason ax s t files= prelude psha
+  eax=$(norm "${t_ax[$id]}")
+  if ! [ -s misc/statement_report_unreadable/Opaque.v ]; then
+    fail_row E3 "misc/statement_report_unreadable/Opaque.v is missing or empty"; return
+  fi
+  mkdir -p "$d/c" "$d/a"
+  { cat misc/statement_report_unreadable/Opaque.v; echo 'Axiom other : nat.'; } > "$d/c/Unr.v"
+  printf 'Require T.Unr.\nLemma thm : nat.\nAdmitted.\n' > "$d/c/Thm.v"
+  printf 'Require T.Unr.\nLemma thm : nat.\nProof. exact T.Unr.model. Qed.\n' > "$d/a/Thm.v"
+  if ! { $coqc -Q "$d/c" T "$d/c/Unr.v" && cp "$d/c/Unr.vo" "$d/a/" && $coqc -Q "$d/c" T "$d/c/Thm.v" \
+         && $coqc -Q "$d/a" T "$d/a/Thm.v"; } > "$d/coqc.out" 2>&1; then
+    show "$d/coqc.out"; fail_row E3 "coqc refused E3's files"; return
+  fi
+  command -v python3 > /dev/null || { fail_row E3 "no python3 to read the -compare verdict file"; return; }
+  prelude=$(prelude_vo) || { fail_row E3 "no Prelude.vo under rocq -where"; return; }
+  psha=$(sha_of "$prelude") || { fail_row E3 "rocqchk -sha256 gave no digest"; return; }
+  for t in Unr Thm; do
+    s=$(sha_of "$d/c/$t.vo") || { fail_row E3 "rocqchk -sha256 gave no digest"; return; }
+    files="${files:+$files, }{\"path\": \"$t.vo\", \"sha256\": \"$s\"}"
+  done
+  config "{\"name\": \"${t_stmt[$id]}\"}" '"T.Unr.other"' \
+    "{\"library\": \"Corelib.Init.Prelude\", \"sha256\": \"$psha\"}" "$files" > "$w/cfg/E3.json"
+  for j in 1 2; do
+    chk_env=COQ_TEST_SUITE_STATEMENT_REPORT_UNREADABLE=T.Unr.secret
+    chk "$w/out/E3.j$j" 60 -j "$j" -Q "$d/a" T -compare "$w/cfg/E3.json" -challenge "$d/c" \
+      -compare-out "$w/out/E3.j$j.json" T.Unr T.Thm
+    chk_env=
+    n=$(grep -c 'Statement report: the opaque body of T.Unr.secret could not be read' "$w/out/E3.j$j")
+    r=; v=-; reason=-; ax=-
+    [ "$rc" = 0 ] || r="rocqchk -compare exited with $rc"
+    if line=$(verdict_line "$w/out/E3.j$j.json" "${t_stmt[$id]}"); then
+      IFS=$'\t' read -r v reason ax _ <<< "$line"
+    else
+      r=${r:-"the -compare verdict file at -j $j has no single record of ${t_stmt[$id]}"}
+    fi
+    if [ "$v|$reason|$ax" != "fail|the axiom T.Unr.secret is not permitted|$eax" ]; then
+      r=${r:-"-compare says $v ($reason) for $ax"}
+    fi
+    [ "$n" = 1 ] || r=${r:-"$n warnings name the opaque body of T.Unr.secret, not 1"}
+    if [ -z "$r" ]; then s=pass; else s=fail; fi
+    echo "names E3 -j$j: $s; exit $rc; warnings $n; compare $v ($reason) $ax"
+    [ -z "$r" ] || { why="${why:+$why; }-j $j: $r"; show "$w/out/E3.j$j"; }
+  done
+  if [ -z "$why" ]; then pass_row E3; else fail_row E3 "$why"; fi
+}
+
+# cb_row <id>: rocqchk -compare at -j 1 on the row's library, its own
+# challenge and pre-checked, its statement the theorem, with the table's
+# axiom permitted: the verdict must be pass, recording that axiom. B5's and
+# B4's libraries take about 30 s to read to their end, so the run gets 300 s,
+# not the 60 s of the other rows, and a slower machine does not cut it.
+cb_row() {
+  local id=$1 c=${t_lib[$1]} stmt=${t_stmt[$1]} eax r= sha line v=- reason=- ax=-
+  eax=$(norm "${t_ax[$id]}")
+  if [ -n "${broken[$c]:-}" ]; then fail_row "$id" "${broken[$c]}"; return; fi
+  if ! [ -s "$w/$c/$c.vo" ]; then fail_row "$id" "no library $c"; return; fi
+  command -v python3 > /dev/null || { fail_row "$id" "no python3 to read the -compare verdict file"; return; }
+  sha=$(sha_of "$w/$c/$c.vo") || { fail_row "$id" "rocqchk -sha256 gave no digest"; return; }
+  config "{\"name\": \"$stmt\"}" "\"$eax\"" "{\"library\": \"T.$c\", \"sha256\": \"$sha\"}" \
+    "{\"path\": \"$c.vo\", \"sha256\": \"$sha\"}" > "$w/cfg/$id.json"
+  chk "$w/out/$id" 300 -j 1 -compare "$w/cfg/$id.json" -challenge "$w/$c" \
+    -compare-out "$w/out/$id.json" -Q "$w/$c" T -admit "T.$c"
+  [ "$rc" = 0 ] || r="rocqchk -compare exited with $rc"
+  if line=$(verdict_line "$w/out/$id.json" "$stmt"); then
+    IFS=$'\t' read -r v reason ax _ <<< "$line"
+    [ "$v|$ax" = "pass|$eax" ] || r=${r:-"-compare says $v ($reason) for $ax, with $eax permitted"}
+  else
+    r=${r:-"the -compare verdict file has no single record of $stmt"}
+  fi
+  echo "names $id -j1: ${r:+fail; }$c: $stmt $v ($reason) $ax"
+  [ -z "$r" ] || show "$w/out/$id"
+  if [ -z "$r" ]; then pass_row "$id"; else fail_row "$id" "$r"; fi
 }
 
 # x1_row: the exponential closure, under a time limit. Its lines are counted
@@ -1178,7 +1316,7 @@ d1_row() {
 
   # The -o summary of each B and S library, with and without the report and
   # the comparator.
-  for l in B1 B2 B3 B4 B5 B6 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11; do
+  for l in B1 B2 B3 B4 B5 B6 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12; do
     if [ -n "${broken[$l]:-}" ]; then why="${why:+$why; }$l: ${broken[$l]}"; continue; fi
     lb=${flib[$l]}; stmt=${fstmt[$l]}; param=${fparam[$l]:-}
     if ! sha=$(sha_of "$w/$l/$lb.vo"); then why="${why:+$why; }$l: rocqchk -sha256 gave no digest"; continue; fi
@@ -1276,8 +1414,10 @@ for id in "${order[@]}"; do
     S*) s_row "$id" ;;
     B*) b_row "$id" ;;
     E2) e2_row ;;
+    E3) e3_row ;;
     X1) x1_row ;;
     D1) d1_row ;;
+    C31|C32|C35) cb_row "$id" ;;
     C*) c_row "$id" ;;
     *) echo "    the table names $id, which no part of this test runs" ;;
   esac
