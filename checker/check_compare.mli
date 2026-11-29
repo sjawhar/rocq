@@ -86,12 +86,14 @@ val read_config : string -> config
     an application, no module, or a missing or bodyless field). An
     environment module there that an alias or an identity application
     implements does not stop the closure, which follows it to the target's
-    constant and decides there. A module that an alias or an
-    identity application reaches under an application is read from the
-    environment where the alias or the identity application lies outside
-    that application's body, as it was before; inside it, it is read in
-    that body. These are the places where the closure could not read the
-    constant's implementation before it read applications.
+    constant and decides there. A module that an alias or an identity
+    application reaches under an application is read as the alias's
+    context sees it: where the alias or the identity application lies
+    outside that application's body, from the interface that the
+    outermost such application's type gives it (for an application at top
+    level, the environment's module, as before); inside it, in that body.
+    These are the places where the closure could not read the constant's
+    implementation before it read applications.
 
     A theorem the config names is read by the kernel name of the challenge's
     constant of that printed name (two challenge constants printing it is an

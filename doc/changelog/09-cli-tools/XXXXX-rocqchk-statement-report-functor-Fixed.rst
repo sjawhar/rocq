@@ -24,10 +24,14 @@
   follows it to the target's constant and decides there.
   These are the places where ``rocqchk -compare`` could not read the
   constant's implementation before. A module that an alias or an identity
-  application reaches under an application is read from the environment,
-  as before, where the alias or the identity application lies outside
-  that application's body; inside it, the module is read in that body.
-  With ``-d statement-report-walk``, each module path read this way
-  prints what the walk found and the steps it took
+  application reaches under an application is read as the alias's context
+  sees it: where the alias or the identity application lies outside that
+  application's body, from the interface that the outermost such
+  application's type gives it (for an application at top level, the
+  environment's module, as before); inside it, in that body. With
+  ``-d statement-report-walk``, each module path read this way prints
+  what the walk found and the steps it took, and a path that leads to a
+  module implemented by an expression has that module read too, with a
+  line of its own
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).

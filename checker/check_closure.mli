@@ -70,20 +70,23 @@ END STATEMENT REPORT
     named [R.a], as [Print Assumptions] names it; an alias, or an identity
     functor applied to a module, is read through that module, its
     submodules included. A module so reached whose path lies under an
-    application is read from the environment, which holds its interface,
-    where the alias or the identity application lies outside that
-    application's body; inside it, the module is read in that body. This
-    uses the
-    walk of the [-o] summary ([Mod_impl.resolve]), started anew for each
-    module path: where it stops, at an application read inside
-    [Mod_impl.max_depth] nested applications, past [Mod_impl.max_steps]
-    steps, or at a shape that only a crafted library holds, the statement
-    names the sealed parameter, as it does for an application of a functor
-    declared with no body, and the other statements are not affected. With
-    [-d statement-report-walk], each module path resolved this way prints
-    one debug line,
-    [[statement-report-walk] walk <path>: <answer>, <n> steps]. Literal and
-    array terms also reach their registered primitive type. The flags are the relaxed
+    application is read as the alias's context sees it: where the alias or
+    the identity application lies outside that application's body, from
+    the interface that the outermost such application's type gives it
+    (for an application at top level, the environment's module); inside
+    it, in that body. This uses the walk of the [-o] summary
+    ([Mod_impl.resolve]), started anew for each module path: where it
+    stops, at an application read inside [Mod_impl.max_depth] nested
+    applications, past [Mod_impl.max_steps] steps, or at a shape that only
+    a crafted library holds, the statement names the sealed parameter, as
+    it does for an application of a functor declared with no body, and the
+    other statements are not affected. With [-d statement-report-walk],
+    each module path resolved this way prints one debug line,
+    [[statement-report-walk] walk <path>: <answer>, <n> steps], and a
+    path whose answer is a module implemented by an expression has that
+    module resolved too, with a line of its own; the report is the same
+    with or without the flag. Literal and array terms also reach their
+    registered primitive type. The flags are the relaxed
     typing conditions of what they reach:
     [type-in-type], [unsafe-fixpoint], [unchecked-eliminations],
     [assumed-positive], [uip] and [indices-not-mattering]. Statements keep

@@ -865,9 +865,12 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   bounds, but a library can still give one closure exponentially many
   distinct applications (each functor of a chain applying the one before it
   twice), and the report then runs until its caller's time or memory limit
-  stops it. With
-  ``-d statement-report-walk``, each module path read this way prints one
-  debug line, ``[statement-report-walk] walk <path>: <answer>, <n> steps``.
+  stops it. With ``-d statement-report-walk``, each module path read this
+  way prints one debug line,
+  ``[statement-report-walk] walk <path>: <answer>, <n> steps``, and a path
+  whose answer is a module implemented by an expression has that module
+  read too, with a line of its own, so that the lines name the application
+  an alias leads to; the report is the same with or without the flag.
   The report is printed between the lines ``STATEMENT REPORT`` and
   ``END STATEMENT REPORT``, one line per statement, axiom and condition:
 

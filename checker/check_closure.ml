@@ -148,18 +148,40 @@ let fields_of_signature = function
   | NoFunctor struc -> struc
   | MoreFunctor _ -> raise Not_found
 
+(* The module at [mp], a path under [p], as the types of the modules on the
+   way from [mb], the module at [p], down to [mp] declare it: each
+   submodule is looked up by its label in the type of the one above it. A
+   label missing on the way, which only a crafted library holds, raises
+   [Not_found]. *)
+let rec declared_in_type mb p mp =
+  if ModPath.equal p mp then mb
+  else match mp with
+    | MPdot (enclosing, lab) ->
+      (match CList.assoc_f_opt Id.equal lab
+               (fields_of_signature (mod_type (declared_in_type mb p enclosing))) with
+       | Some (SFBmodule mb) -> mb
+       | Some (SFBconst _ | SFBmind _ | SFBrules _ | SFBmodtype _) | None -> raise Not_found)
+    | MPfile _ | MPbound _ -> raise Not_found
+
 (* With [-d statement-report-walk], one line for each module path the
    closure resolves through [Mod_impl.resolve], when it resolves it:
    "walk <path>: <answer>, <n> steps", the answer being "module <path>",
    "functor body", "no body", or "stop: " and where and why the walk
    stopped, and <n> the steps the walk took. The whole line is one string,
-   so that the printer cannot break it. *)
+   so that the printer cannot break it. With the flag, a path whose answer
+   is a module implemented by an expression has that module resolved
+   too, with a line of its own, so that the lines name the application an
+   alias leads to even where the closure needs only the alias; without
+   the flag, the closure resolves only the paths it needs, and the answers
+   are the same either way. *)
 let walk_debug_flag, _ = CDebug.create_full ~name:"statement-report-walk" ()
 
 (* [Mod_impl.resolve]'s answer for the module at [mp]. Where its walk
    stops, the answer is [No_body]: nothing is read, and the closure keeps
-   the public declaration. Each path is resolved once for a state. *)
-let resolution st mp =
+   the public declaration. Each path is resolved once for a state, and the
+   answer is kept before the debug channel resolves its module, so that a
+   cycle of such answers ends. *)
+let rec resolution st mp =
   match ModPath.Map.find_opt mp st.resolutions with
   | Some r -> r
   | None ->
@@ -179,12 +201,16 @@ let resolution st mp =
         (Pp.str (Printf.sprintf "[statement-report-walk] walk %s: %s, %d steps"
                    (ModPath.to_string mp) (answer ()) steps));
     st.resolutions <- ModPath.Map.add mp r st.resolutions;
+    (match r with
+     | Mod_impl.Module s when CDebug.get_flag walk_debug_flag && algebraic st s ->
+       ignore (resolution st s : Mod_impl.resolution)
+     | Mod_impl.Module _ | Mod_impl.Functor_body _ | Mod_impl.No_body -> ());
     r
 
 (* As in vernac/assumptions.ml (#22533): a module whose parent's
    implementation cannot be read is taken from the environment, which holds
    its signature. *)
-let rec lookup_module_in_impl st mp = match mp with
+and lookup_module_in_impl st mp = match mp with
   | MPfile _ | MPbound _ -> Environ.lookup_module mp st.env
   | MPdot (mp', lab) ->
     match fields_of_mp st mp' with
@@ -207,11 +233,15 @@ let rec lookup_module_in_impl st mp = match mp with
      applied to, a target that no implementation leads to, such as a module
      under a declared module, and, for such a submodule alias, the submodule
      where the walk finds it declared.
-     [source] is read from the environment, which holds its interface,
-     where a strict prefix of its path ends at an application whose body
-     does not hold [mp], that is, where the alias lies outside the body of
-     the application [source] lies under ([outside_application]); elsewhere,
-     inside that body included, as [lookup_module_in_impl] reads it;
+     [source] is read as the alias's context sees it. Where a strict prefix
+     of its path ends at an application whose body does not hold [mp],
+     the alias lies outside that application; the shortest such prefix
+     [p] ([application_outside]) is read as its enclosing implementation
+     declares it ([lookup_module_in_impl], the environment's module at top
+     level), and [source] as the types of the modules from [p] down to it
+     declare it ([declared_in_type]): an application's interface. Elsewhere,
+     inside the body of the application [source] lies under included,
+     [source] is read as [lookup_module_in_impl] reads it;
    - one that applies a functor with a body gives that body, with each
      parameter bound to its argument and the functor's path renamed to
      [mp], as vernac/assumptions.ml reads it; the resolvers of the body's
@@ -229,9 +259,9 @@ and fields_of_mp st mp =
       | Algebraic _ ->
         (match resolution st mp with
          | Mod_impl.Module source ->
-           let source_mb =
-             if outside_application st source mp then Environ.lookup_module source st.env
-             else lookup_module_in_impl st source
+           let source_mb = match application_outside st source mp with
+             | Some p -> declared_in_type (lookup_module_in_impl st p) p source
+             | None -> lookup_module_in_impl st source
            in
            let alias = Modops.strengthen_and_subst_module_body source source_mb mp false in
            fields_of_signature (mod_type alias)
@@ -277,14 +307,17 @@ and under_application st = function
   | MPdot (enclosing, _) -> ends_at_application st enclosing || under_application st enclosing
   | MPfile _ | MPbound _ -> false
 
-(* Whether a strict prefix of [source] ends at an application and is not a
-   prefix of [alias] either: [source] lies under an application whose body
-   does not hold [alias]. *)
-and outside_application st source alias = match source with
-  | MPdot (enclosing, _) ->
-    (not (ModPath.subpath enclosing alias) && ends_at_application st enclosing)
-    || outside_application st enclosing alias
-  | MPfile _ | MPbound _ -> false
+(* The shortest strict prefix of [source] that ends at an application
+   ([ends_at_application]) and is not a prefix of [alias] either: the
+   outermost application [source] lies under whose body does not hold
+   [alias]. [None] where there is none. *)
+and application_outside st source alias =
+  let rec prefixes acc = function
+    | MPdot (enclosing, _) -> prefixes (enclosing :: acc) enclosing
+    | MPfile _ | MPbound _ -> acc
+  in
+  List.find_opt (fun p -> not (ModPath.subpath p alias) && ends_at_application st p)
+    (prefixes [] source)
 
 let in_impl st get kn =
   let mp, lab = KerName.repr kn in
