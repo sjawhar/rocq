@@ -8,9 +8,8 @@
 (*         *     (see LICENSE file for the text of the license)         *)
 (************************************************************************)
 
-(** The type match of [rocqchk -statement-report] ([Check_closure.print]). *)
-
-open Declarations
+(** The universe comparison of the type match of [rocqchk
+    -statement-report] (checker/check_closure.ml's [type_verdict]). *)
 
 (* The universe comparison that checking [Definition f := model] against a
    monomorphic [Parameter f : <type>] of a sealing module type makes
@@ -66,54 +65,3 @@ let infer_universes : (UGraph.t, unit) Conversion.universe_compare =
     if UVars.QUnifConstraints.is_trivial qcsts then merge ucsts g else Result.Error None
   in
   { Conversion.compare_sorts; compare_instances; compare_cumul_instances }
-
-(* Whether the model constant can stand for the trusted constant in a module
-   sealed by a signature that declares the trusted type T: whether [Definition
-   f := model] ([Polymorphic] when T is) is accepted for the field [Parameter f
-   : T] (kernel/subtyping.ml's [check_constant]). The model's type must be
-   cumulative to T. Against a monomorphic T, a needed universe constraint is
-   added when it is consistent with the environment; against a polymorphic T,
-   the definition's universe context must be T's and adds no constraint.
-   Elaborating the definition takes a polymorphic model at fresh universes,
-   and can minimize them when the model's universe context has sort variables
-   or constraints; this check does not replay that, so it answers
-   [universes-differ] for such a model, which the sealing may still accept. *)
-let type_verdict env model trusted =
-  let cm = Environ.lookup_constant model env and ct = Environ.lookup_constant trusted env in
-  let infer env =
-    let state = Environ.universes env, infer_universes in
-    match Conversion.generic_conv Conversion.CUMUL ~l2r:false TransparentState.full env state
-            cm.const_type ct.const_type with
-    | Result.Ok _ -> "match"
-    | Result.Error None -> "mismatch"
-    | Result.Error (Some ()) -> "universes-differ"
-  in
-  (* The definition's context [am] must be T's context [at]; the types are
-     compared under [at]. A failure that ignoring universe levels removes needs a
-     constraint that [at] does not give. *)
-  let against_polymorphic am at =
-    if Subtyping.check_polymorphic_universes env at am then
-      let env = Environ.push_context ~strict:false (UVars.AbstractContext.repr at) env in
-      match Conversion.default_conv_leq env cm.const_type ct.const_type with
-      | Result.Ok () -> "match"
-      | Result.Error () ->
-        match Conversion.default_conv_leq (Environ.set_type_in_type true env)
-                cm.const_type ct.const_type with
-        | Result.Ok () -> "universes-differ"
-        | Result.Error () -> "mismatch"
-    else "universes-differ"
-  in
-  let minimizable am =
-    fst (UVars.AbstractContext.size am) > 0
-    || not (PConstraints.is_empty (UVars.UContext.constraints (UVars.AbstractContext.repr am)))
-  in
-  match cm.const_universes, ct.const_universes with
-  | Monomorphic, Monomorphic -> infer env
-  | Monomorphic, Polymorphic at -> against_polymorphic UVars.AbstractContext.empty at
-  | Polymorphic am, _ when minimizable am -> "universes-differ"
-  | Polymorphic am, Monomorphic ->
-    (* The model's bound universes are fresh in [env]: they are its instance. The
-       definition declares them as global universes, which [Global.push_context_set]
-       does with [~strict:true], so each is above [Set] and cannot be taken as it. *)
-    infer (Environ.push_context ~strict:true (UVars.AbstractContext.repr am) env)
-  | Polymorphic am, Polymorphic at -> against_polymorphic am at

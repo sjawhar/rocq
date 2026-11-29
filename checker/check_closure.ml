@@ -30,47 +30,6 @@ open Names
 open Declarations
 open Mod_declarations
 
-(** {6 Requests} *)
-
-type request = {
-  req_name : string;
-  req_model : string;
-  req_trusted : string option;
-}
-
-let usage_error file lineno =
-  CErrors.user_err
-    Pp.(str "-statement-report: line " ++ int lineno ++ str " of " ++ str file ++
-        str " is not `<name> <model-constant> [<trusted-constant>|-]`.")
-
-(* Tokens are separated by single spaces: two spaces in a row make an empty
-   token, which is refused, so no token can contain a space. *)
-let parse_line file lineno line =
-  let tokens = String.split_on_char ' ' line in
-  if List.exists (fun t -> String.equal t "") tokens then usage_error file lineno;
-  match tokens with
-  | [name; model] | [name; model; "-"] ->
-    { req_name = name; req_model = model; req_trusted = None }
-  | [name; model; trusted] ->
-    { req_name = name; req_model = model; req_trusted = Some trusted }
-  | _ -> usage_error file lineno
-
-let read_requests file =
-  let ch =
-    try open_in file
-    with Sys_error msg ->
-      CErrors.user_err Pp.(str "-statement-report: cannot read " ++ str file ++ str ": " ++ str msg)
-  in
-  let rec loop lineno acc =
-    match input_line ch with
-    | exception End_of_file -> List.rev acc
-    | line ->
-      if String.exists (fun c -> c = '\t' || c = '\r') line then usage_error file lineno;
-      if String.equal line "" || line.[0] = '#' then loop (lineno + 1) acc
-      else loop (lineno + 1) (parse_line file lineno line :: acc)
-  in
-  Fun.protect ~finally:(fun () -> close_in_noerr ch) (fun () -> loop 1 [])
-
 (** {6 Implementations hidden by module signatures}
 
     The report resolves a term in the declaration view that typed it. A public
@@ -205,7 +164,12 @@ let spend st =
    into [Earlier], whose frames and reads that take no arguments spend its
    budget. So the reading ends: each read lies in a frame, and the reads
    that take arguments since the innermost one that takes none cost at most
-   [Mod_impl.max_steps] steps ([reading_expression]). *)
+   [Mod_impl.max_steps] steps ([reading_expression]). The budget does not
+   bound the depth of the stack below what the stack holds: a nesting of
+   frames and reads that take no arguments, through distinct modules,
+   deeper than the stack holds ends with [Stack_overflow], and rocqchk with
+   no verdict, as the reading the closure had before it read functor
+   applications ends on the same library ([Earlier] keeps its text). *)
 let reading_fields st mp f =
   let r = st.reading in
   if ModPath.Set.mem mp r.fields_computed then raise Guarded;
@@ -226,14 +190,20 @@ let rec binders_fit me mty = match me, mty with
    [subs] is in scope: [f ()] while it is read, and [Guarded] where [me]
    binds more parameters than [mty] declares; where the innermost read of
    it under way took the very modules that [args] or a tail of them stand
-   for (compared by identity: a fast path for the cycles of expressions a
-   crafted library holds, such as [G := G A]); and where the reads that take
-   arguments since the innermost one that takes none cost more than
-   [Mod_impl.max_steps], each [Mod_impl.step_cost mp]. That count gives up
-   no sooner than the -o walk: those reads begin at the expression of a
-   module read with no arguments, whose walk ([Mod_impl.resolve]) resolves
-   the same functors at the same cost, and one step more for the module
-   they reach. *)
+   for (compared by identity: this is what ends a cycle of reads that take
+   no arguments, such as a cycle of aliases or [R := Id R], at its second
+   round, and it ends at once the cycles of expressions a crafted library
+   holds whose arguments are the same objects each time round, such as
+   [G := G A]); and where the reads that take arguments since the
+   innermost one that takes none cost more than [Mod_impl.max_steps], each
+   [Mod_impl.step_cost mp]. In an implementation that count gives up no
+   sooner than the -o walk: those reads begin at the expression of a module
+   read with no arguments, whose walk ([Mod_impl.resolve]) resolves the
+   same functors at the same cost, and one step more for the module they
+   reach. A module type can hold [Module P := E], which this reading takes
+   from the environment below a sealed application and the walk never
+   reads: there, past the bound in a type the task wrote, it can give up
+   where the walk does not stop. *)
 let reading_expression st mp me mty subs args f =
   if not (binders_fit me mty) then raise Guarded;
   let args = List.map (Mod_subst.subst_mp subs) args in
@@ -897,6 +867,62 @@ let flag_names flags =
   FlagSet.fold (fun (kind, obj) acc -> CString.Set.add (kind ^ " " ^ name_of obj) acc)
     flags CString.Set.empty
 
+(** {6 The type match} *)
+
+(* Whether the model constant can stand for the trusted constant in a module
+   sealed by a signature that declares the trusted type T: whether [Definition
+   f := model] ([Polymorphic] when T is) is accepted for the field [Parameter f
+   : T] (kernel/subtyping.ml's [check_constant]). The model's type must be
+   cumulative to T. Against a monomorphic T, a needed universe constraint is
+   added when it is consistent with the environment; against a polymorphic T,
+   the definition's universe context must be T's and adds no constraint.
+   Elaborating the definition takes a polymorphic model at fresh universes,
+   and can minimize them when the model's universe context has sort variables
+   or constraints; this check does not replay that, so it answers
+   [universes-differ] for such a model, which the sealing may still accept.
+   A release lane reads the verdicts a statement line can carry from the
+   string literals of this top-level definition and of [print], in this
+   file: keep both here, with their verdicts written as literals. *)
+let type_verdict env model trusted =
+  let cm = Environ.lookup_constant model env and ct = Environ.lookup_constant trusted env in
+  let infer env =
+    let state = Environ.universes env, Universe_inference.infer_universes in
+    match Conversion.generic_conv Conversion.CUMUL ~l2r:false TransparentState.full env state
+            cm.const_type ct.const_type with
+    | Result.Ok _ -> "match"
+    | Result.Error None -> "mismatch"
+    | Result.Error (Some ()) -> "universes-differ"
+  in
+  (* The definition's context [am] must be T's context [at]; the types are
+     compared under [at]. A failure that ignoring universe levels removes needs a
+     constraint that [at] does not give. *)
+  let against_polymorphic am at =
+    if Subtyping.check_polymorphic_universes env at am then
+      let env = Environ.push_context ~strict:false (UVars.AbstractContext.repr at) env in
+      match Conversion.default_conv_leq env cm.const_type ct.const_type with
+      | Result.Ok () -> "match"
+      | Result.Error () ->
+        match Conversion.default_conv_leq (Environ.set_type_in_type true env)
+                cm.const_type ct.const_type with
+        | Result.Ok () -> "universes-differ"
+        | Result.Error () -> "mismatch"
+    else "universes-differ"
+  in
+  let minimizable am =
+    fst (UVars.AbstractContext.size am) > 0
+    || not (PConstraints.is_empty (UVars.UContext.constraints (UVars.AbstractContext.repr am)))
+  in
+  match cm.const_universes, ct.const_universes with
+  | Monomorphic, Monomorphic -> infer env
+  | Monomorphic, Polymorphic at -> against_polymorphic UVars.AbstractContext.empty at
+  | Polymorphic am, _ when minimizable am -> "universes-differ"
+  | Polymorphic am, Monomorphic ->
+    (* The model's bound universes are fresh in [env]: they are its instance. The
+       definition declares them as global universes, which [Global.push_context_set]
+       does with [~strict:true], so each is above [Set] and cannot be taken as it. *)
+    infer (Environ.push_context ~strict:true (UVars.AbstractContext.repr am) env)
+  | Polymorphic am, Polymorphic at -> against_polymorphic am at
+
 (** {6 The report} *)
 
 (* One message per line, so that a long report never builds one [Pp.t]. *)
@@ -942,24 +968,24 @@ let print env access requests =
   line "STATEMENT REPORT";
   test_fault ();
 
-  List.iter (fun r ->
-      let trusted = Option.default "-" r.req_trusted in
-      match CString.Map.find_opt r.req_model index with
-      | None -> line "statement %s %s %s model-missing 0 0" r.req_name r.req_model trusted
+  List.iter (fun { Statement_requests.req_name; req_model; req_trusted } ->
+      let trusted = Option.default "-" req_trusted in
+      match CString.Map.find_opt req_model index with
+      | None -> line "statement %s %s %s model-missing 0 0" req_name req_model trusted
       | Some model ->
         let axioms, flags = closure st (GlobRef.ConstRef model) in
         let axioms = axiom_names axioms and flags = flag_names flags in
-        let verdict = match r.req_trusted with
+        let verdict = match req_trusted with
           | None -> "not-requested"
           | Some t ->
             match CString.Map.find_opt t index with
             | None -> "trusted-missing"
-            | Some t -> Statement_type.type_verdict env model t
+            | Some t -> type_verdict env model t
         in
-        line "statement %s %s %s %s %d %d" r.req_name r.req_model trusted verdict
+        line "statement %s %s %s %s %d %d" req_name req_model trusted verdict
           (CString.Set.cardinal axioms) (CString.Set.cardinal flags);
-        CString.Set.iter (line "axiom %s %s" r.req_name) axioms;
-        CString.Set.iter (line "flag %s %s" r.req_name) flags)
+        CString.Set.iter (line "axiom %s %s" req_name) axioms;
+        CString.Set.iter (line "flag %s %s" req_name) flags)
     requests;
   line "END STATEMENT REPORT"
 
@@ -981,12 +1007,20 @@ let axioms_and_flags st ?permitted kn =
       fun view c ->
         let obj = GlobRef.ConstRef c in
         if not (permitted obj) then None
-        else
-          let env_cb = Environ.lookup_constant_opt c st.env in
-          let bodyless = Option.filter (fun cb -> not (Declareops.constant_has_body cb)) env_cb in
-          if not (GlobRef.Set_env.mem obj earlier_axioms || Option.has_some bodyless) then None
-          else try Some (node e view obj)
-            with Guarded -> Option.map (declaration_node e view c Public) bodyless)
+        else match Environ.lookup_constant_opt c st.env with
+          | Some cb when Declareops.constant_has_body cb ->
+            if not (GlobRef.Set_env.mem obj earlier_axioms) then None
+            else (try Some (node e view obj) with Guarded -> None)
+          | Some cb ->
+            (try Some (node e view obj) with Guarded -> Some (declaration_node e view c Public cb))
+          | None ->
+            match node e view obj with
+            | n when n != unresolved -> Some n
+            | _ | exception Guarded ->
+              Some (match lookup_constant st view c with
+                  | Some (dview, cb) ->
+                    declaration_node st view c dview { cb with const_body = Undef None }
+                  | None -> unresolved))
       permitted
   in
   let axioms, flags = closure ?stop st root in

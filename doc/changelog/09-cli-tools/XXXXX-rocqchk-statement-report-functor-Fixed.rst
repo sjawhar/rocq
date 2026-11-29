@@ -13,12 +13,20 @@
   ``rocqchk -compare`` first walks the closure it walked before it read
   functor applications; at a permitted, task-declared constant that this
   earlier closure names as an axiom, or that the environment declares
-  without a body, the closure takes the earlier closure's node and does
-  not read the constant's implementation, so an answer that passed by
-  resting on such a constant still passes; where the earlier reading gives
-  up on such a sealed parameter, past the walk's step bound, it stays an
-  axiom, as the statement lists it. A theorem costs at most the two
-  closures and one node of the earlier one for each such constant and
+  without a body or does not declare, the closure takes the earlier
+  closure's node, reading the constant as that closure reads it and never
+  through a functor application; where the earlier reading gives up on a
+  constant the environment declares without a body or does not declare, or
+  finds no declaration of one it does not declare, the constant's
+  declaration stands for it without its body, an axiom. So
+  the closure never hides what it read at a permitted constant before it
+  read functor applications. Past the walk's step bound, a permitted
+  sealed parameter stays an axiom, as the statement lists it, and an answer
+  can place one there. An answer that passed before fails now only where
+  the walk's bound stands in front of a permitted name, or where the
+  closure reads, past no such constant, further than before and
+  ``Print Assumptions`` lists an axiom there. A theorem costs at most the
+  two closures and one node of the earlier one for each such constant and
   view that the current closure reaches outside it. A module that an
   alias or an identity application reaches is read in the body of the
   application that holds the alias, where one does, as

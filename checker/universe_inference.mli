@@ -8,11 +8,12 @@
 (*         *     (see LICENSE file for the text of the license)         *)
 (************************************************************************)
 
-(** The type match of [rocqchk -statement-report]. *)
+(** The universe comparison of the type match of [rocqchk
+    -statement-report] (checker/check_closure.ml's [type_verdict]). *)
 
-val type_verdict : Environ.env -> Names.Constant.t -> Names.Constant.t -> string
-(** [type_verdict env model trusted] is [match] when [Definition f := model]
-    is accepted for the field [Parameter f : T] of a sealing module type, T
-    being the trusted constant's type and universes, [universes-differ] when
-    the universes stand in the way, and [mismatch] otherwise
-    ([Check_closure.print] documents the verdicts). *)
+val infer_universes : (UGraph.t, unit) Conversion.universe_compare
+(** The comparison that checking [Definition f := model] against a
+    monomorphic [Parameter f : <type>] of a sealing module type makes: one
+    that does not hold yet adds the constraints it needs to the universe
+    graph, its state, if they are consistent with it; the error marks a
+    needed constraint that is inconsistent. *)

@@ -78,9 +78,10 @@ val read_config : string -> config
     task-declared constant. For each theorem that permits an axiom,
     -compare first walks the closure as it was before it read functor
     applications, and builds that closure's node for each permitted
-    bodyless constant the current closure reaches outside it; so a theorem
-    costs at most the two closures and one such node for each of those
-    constants in each view that reaches it.
+    constant the current closure reaches outside it that the environment
+    declares without a body or does not declare; so a theorem costs at
+    most the two closures and one such node for each of those constants in
+    each view that reaches it.
 
     A theorem the config names is read by the kernel name of the challenge's
     constant of that printed name (two challenge constants printing it is an
