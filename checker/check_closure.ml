@@ -119,7 +119,9 @@ type state = {
   (* the indexed fields of the implementation of each module looked up so far *)
   mutable resolutions : Mod_impl.resolution ModPath.Map.t;
   (* [Mod_impl.resolve]'s answer for each module path resolved so far, a
-     stop of its walk kept as [No_body] ([resolution]) *)
+     stop of its walk kept as [No_body] ([resolution]); only the state that
+     has an [earlier] state fills it, since the earlier state reads with
+     [Earlier] alone *)
   mutable public_nodes : node GlobRef.Map_env.t;
   mutable implementation_nodes : node GlobRef.Map_env.t;
   (* each object reached so far, keyed by its constant or by the first
@@ -130,9 +132,10 @@ type state = {
      those of the closure before it read functor applications; [None] for
      that state itself *)
   mutable reading : reading;
-  (* what [Earlier] is reading, for its guard against a cycle *)
-  seen_cache : seen_cache;
-  (* the cache of [seen], which a state shares with its [earlier] state *)
+  (* what [Earlier] is reading, for its guards; it changes only in the
+     earlier state, the one [Earlier] reads with *)
+  shared : shared;
+  (* what a state shares with its [earlier] state *)
 }
 
 and node = {
@@ -153,27 +156,34 @@ and reading = {
   (* the modules whose fields [Earlier.fields_of_mp] is computing *)
   expressions_read : ModPath.t list list ModPath.Map.t;
   (* the modules whose expression [Earlier.fields_of_mb] is reading, each
-     with the argument lists it is read with *)
+     with the argument lists, as the substitution in scope binds them, it
+     is read with *)
+  applied_depth : int;
+  (* how many of those reads, one inside the other, take arguments *)
 }
 
-and seen_cache = {
+and shared = {
   mutable gen : int;
   keys : Constr.t array;
   gens : int array;
+  (* the cache of [seen] *)
+  mutable warned_public : Cset_env.t;
+  mutable warned_implementation : Cset_env.t;
+  (* the constants whose node, in the public and in the implementation
+     view, has warned that their opaque body cannot be read
+     ([declaration_node]) *)
 }
 
 (* [f ()] while [st.reading] is [reading]. *)
 let while_reading st reading f =
   let saved = st.reading in
   st.reading <- reading;
-  match f () with
-  | r -> st.reading <- saved; r
-  | exception e -> st.reading <- saved; raise e
+  Fun.protect ~finally:(fun () -> st.reading <- saved) f
 
-(* [Earlier]'s guards, which end its reading on shapes that only a crafted
-   library holds. This one: [f ()] while the fields of the module at [mp]
+(* [Earlier]'s guards, which end its reading with [Not_found], as where it
+   cannot read. This one: [f ()] while the fields of the module at [mp]
    are being computed, and [Not_found] where they already are, a cycle of
-   modules. *)
+   modules, which only a crafted library holds. *)
 let reading_fields st mp f =
   let r = st.reading in
   if ModPath.Set.mem mp r.fields_computed then raise Not_found;
@@ -188,13 +198,24 @@ let rec binders_fit me mty = match me, mty with
   | MEMoreFunctor _, NoFunctor _ -> false
 
 (* The guard of the expression [me] of the module at [mp], whose type is
-   [mty], read with the arguments [args]: [f ()] while it is read, and
-   [Not_found] where [me] binds more parameters than [mty] declares, or
-   where it is already read with [args] or with a tail of [args], a cycle
-   of expressions, such as an expression that applies its own module. *)
-let reading_expression st mp me mty args f =
+   [mty], read with the arguments [args], written where the substitution
+   [subs] is in scope: [f ()] while it is read, and [Not_found] where [me]
+   binds more parameters than [mty] declares; where the expression is
+   already being read with the modules [args] stand for, or with a tail of
+   them, a cycle of expressions, such as an expression that applies its
+   own module (these two shapes only a crafted library holds); and where
+   this read takes arguments and lies inside [Mod_impl.max_depth] reads
+   that take arguments, one inside the other, the bound of [Mod_impl]'s
+   walk, which also ends an expression that applies its own module to a
+   module that grows each time. *)
+let reading_expression st mp me mty subs args f =
   if not (binders_fit me mty) then raise Not_found;
+  let args = List.map (Mod_subst.subst_mp subs) args in
   let r = st.reading in
+  let applied_depth =
+    if List.is_empty args then r.applied_depth else r.applied_depth + 1
+  in
+  if applied_depth > Mod_impl.max_depth then raise Not_found;
   let read = Option.default [] (ModPath.Map.find_opt mp r.expressions_read) in
   let n = List.length args in
   let is_tail earlier =
@@ -203,22 +224,26 @@ let reading_expression st mp me mty args f =
   in
   if List.exists is_tail read then raise Not_found;
   let expressions_read = ModPath.Map.add mp (args :: read) r.expressions_read in
-  while_reading st { r with expressions_read } f
+  while_reading st { r with expressions_read; applied_depth } f
 
 (** {6 The reading that does not enter functor applications}
 
     [Earlier] is the module reading the closure had before it read functor
     applications, kept word for word, with one addition, its guards
-    ([reading_fields], [reading_expression]), which end it with [Not_found]
-    on shapes that only a crafted library holds: a cycle of modules or of
-    expressions, and an expression that binds more parameters than its
-    module's type. It reads no functor application: there it raises
-    [Not_found], and a module under the application is taken from the
-    environment ([lookup_module_in_impl]). [fields_of_mp] below reads with
-    it the source of an alias that lies under an application while the
-    alias does not, and the closure of a state with no [earlier] state,
-    which only [rocqchk -compare] walks ([axioms_and_flags]), reads with
-    its [lookup_constant] and [lookup_mind]. *)
+    ([reading_fields], [reading_expression]), which end it with [Not_found],
+    as where it cannot read: at a cycle of modules or of expressions and at
+    an expression that binds more parameters than its module's type,
+    shapes that only a crafted library holds, and past [Mod_impl.max_depth]
+    nested reads that take arguments. It reads an application of a functor
+    that an expression defines, such as an identity functor, through to
+    the module that expression reaches; at an application of a functor that
+    a structure or a declaration implements, it raises [Not_found], and a
+    module under the application is taken from the environment
+    ([lookup_module_in_impl]). [fields_of_mp] below reads with it the
+    source of an alias that lies under an application while the alias does
+    not, and the closure of a state with no [earlier] state, which only
+    [rocqchk -compare] walks ([axioms_and_flags]), reads with its
+    [lookup_constant] and [lookup_mind]. *)
 module Earlier = struct
 
 let rec fields_of_functor f subs mp0 args = function
@@ -279,7 +304,7 @@ and fields_of_mp st mp =
 
 and fields_of_mb st subs mp mb args = match mod_expr mb with
   | Algebraic me ->
-    reading_expression st mp me (mod_type mb) args @@ fun () ->
+    reading_expression st mp me (mod_type mb) subs args @@ fun () ->
     fields_of_functor (fields_of_expr st) subs mp args
       (Modops.annotate_module_expression me (mod_type mb))
   | Struct (_, struc) ->
@@ -421,17 +446,16 @@ and lookup_module_in_impl st mp = match mp with
      applied to, a target that no implementation leads to, such as a module
      under a declared module, and, for such a submodule alias, the submodule
      where the walk finds it declared.
-     Where [mp] lies in the body of an application ([under_application]),
-     [source] is read as [lookup_module_in_impl] reads it, in that body,
-     as vernac/assumptions.ml reads it. Where [mp] lies under no
-     application and [source] lies under one, [source] is read with the
-     reading that does not enter functor applications
-     ([Earlier.lookup_module_in_impl]): it takes the module just below the
-     application from the environment, and each module below that from
-     that module's own fields, a structure's implementation included;
-     where the environment holds no module there, [source] is read as
-     [lookup_module_in_impl] reads it. Elsewhere, [source] is read as
-     [lookup_module_in_impl] reads it;
+     [source] is read as [lookup_module_in_impl] reads it (in the body of
+     the application [mp] lies in, if it lies in one, as
+     vernac/assumptions.ml reads it), except where [mp] lies under no
+     application and [source] lies under one ([under_application]): there
+     [source] is read with the reading that does not enter functor
+     applications ([Earlier.lookup_module_in_impl]), which takes the module
+     just below the application from the environment and each module below
+     that from that module's own fields, a structure's implementation
+     included, and, where the environment holds no module there
+     ([Not_found]), as [lookup_module_in_impl] reads it;
    - one that applies a functor with a body gives that body, with each
      parameter bound to its argument and the functor's path renamed to
      [mp], as vernac/assumptions.ml reads it; the resolvers of the body's
@@ -498,8 +522,11 @@ and ends_at_application st mp =
 (* Whether a strict prefix of [mp] ends at an application
    ([ends_at_application]). *)
 and under_application st = function
-  | MPdot (enclosing, _) -> ends_at_application st enclosing || under_application st enclosing
+  | MPdot (enclosing, _) -> at_or_under_application st enclosing
   | MPfile _ | MPbound _ -> false
+
+(* Whether [mp] or a strict prefix of it ends at an application. *)
+and at_or_under_application st mp = ends_at_application st mp || under_application st mp
 
 let in_impl st get kn =
   let mp, lab = KerName.repr kn in
@@ -511,8 +538,8 @@ let in_impl st get kn =
    has no body, its proof witness is the implementation. A term already
    reached from an implementation keeps that implementation view, except
    for a constant to which the environment gives a body, in a module at or
-   under a functor application ([ends_at_application], [under_application]):
-   its declaration is the environment's, as vernac/assumptions.ml takes it,
+   under a functor application ([at_or_under_application]): its
+   declaration is the environment's, as vernac/assumptions.ml takes it,
    since the application's body can rest on what that definition does not.
    The user name, not its canonical target, selects a transparent Include
    alias. A state with no [earlier] state reads as [Earlier] does. *)
@@ -529,17 +556,15 @@ let lookup_constant st view kn =
         | None -> Some (Public, cb)
     else Option.map (fun cb -> (Implementation, cb)) (impl ())
   | Some _, Implementation ->
-    match Environ.lookup_constant_opt kn st.env with
+    let env_cb = Environ.lookup_constant_opt kn st.env in
+    match env_cb with
     | Some cb when Declareops.constant_has_body cb
-                   && (let m = Constant.modpath kn in
-                       ends_at_application st m || under_application st m) ->
+                   && at_or_under_application st (Constant.modpath kn) ->
       Some (Public, cb)
     | Some _ | None ->
       match impl () with
       | Some cb -> Some (Implementation, cb)
-      | None ->
-        if Environ.mem_constant kn st.env then Some (Public, Environ.lookup_constant kn st.env)
-        else None
+      | None -> Option.map (fun cb -> (Public, cb)) env_cb
 
 (* As [lookup_constant], for an inductive block, with no exception. *)
 let lookup_mind st view mind =
@@ -564,10 +589,10 @@ let lookup_mind st view mind =
    again. *)
 let cache_size = 1 lsl 18
 
-let fresh_gen st = st.seen_cache.gen <- st.seen_cache.gen + 1; st.seen_cache.gen
+let fresh_gen st = st.shared.gen <- st.shared.gen + 1; st.shared.gen
 
 let seen st gen c =
-  let cache = st.seen_cache in
+  let cache = st.shared in
   let i = Constr.hash_bounded c land (cache_size - 1) in
   if Int.equal cache.gens.(i) gen && cache.keys.(i) == c then true
   else begin
@@ -656,9 +681,26 @@ let test_unreadable_opaque kn =
     CErrors.user_err Pp.(str "test unreadable opaque body")
   | None | Some _ -> ()
 
-(* The node of the declaration [cb] of the constant [kn], selected in
-   [declaration_view]. *)
-let declaration_node st kn declaration_view cb =
+(* Whether this is the first node, in [st] or in the state it shares
+   [shared] with, to find that the opaque body of [kn], reached in [view],
+   cannot be read; records that it is. *)
+let first_unreadable st view kn =
+  let s = st.shared in
+  let warned = match view with
+    | Public -> s.warned_public
+    | Implementation -> s.warned_implementation
+  in
+  not (Cset_env.mem kn warned)
+  && begin
+    (match view with
+     | Public -> s.warned_public <- Cset_env.add kn warned
+     | Implementation -> s.warned_implementation <- Cset_env.add kn warned);
+    true
+  end
+
+(* The node of the constant [kn], reached in [view], whose declaration [cb]
+   the lookup selected in [declaration_view]. *)
+let declaration_node st view kn declaration_view cb =
   (* An opaque body that cannot be read is reported as an axiom, as
      vernac/assumptions.ml's [get_constant_body] does: a constant whose body
      this process cannot see rests on something it cannot check. The read can
@@ -669,16 +711,18 @@ let declaration_node st kn declaration_view cb =
      The exit status is deliberately unchanged: a stored-nowhere body is an
      ordinary answer, and failing the whole check on it would turn every
      delayed proof into a failed grade. A reader who needs certainty reads the
-     warning, which names the constant. *)
+     warning, which names the constant. It is given once for each view and
+     constant, across a state and its [earlier] state. *)
   let body, axiom = match cb.const_body with
     | Def c -> [declaration_view, c], false
     | OpaqueDef o ->
       (match (test_unreadable_opaque kn; st.access o) with
        | c, _ -> [declaration_view, c], false
        | exception e when CErrors.noncritical e ->
-         Feedback.msg_warning
-           Pp.(str "Statement report: the opaque body of " ++ str (Constant.to_string kn)
-               ++ str " could not be read, so it is reported as an axiom: " ++ CErrors.print e);
+         if first_unreadable st view kn then
+           Feedback.msg_warning
+             Pp.(str "Statement report: the opaque body of " ++ str (Constant.to_string kn)
+                 ++ str " could not be read, so it is reported as an axiom: " ++ CErrors.print e);
          [], true)
     | Undef _ | Primitive _ | Symbol _ -> [], true
   in
@@ -689,7 +733,7 @@ let declaration_node st kn declaration_view cb =
 let constant_node st view kn =
   match lookup_constant st view kn with
   | None -> unresolved
-  | Some (declaration_view, cb) -> declaration_node st kn declaration_view cb
+  | Some (declaration_view, cb) -> declaration_node st view kn declaration_view cb
 
 let mind_node st view mind =
   match lookup_mind st view mind with
@@ -824,114 +868,6 @@ let flag_names flags =
   FlagSet.fold (fun (kind, obj) acc -> CString.Set.add (kind ^ " " ^ name_of obj) acc)
     flags CString.Set.empty
 
-(** {6 The type match} *)
-
-(* The universe comparison that checking [Definition f := model] against a
-   monomorphic [Parameter f : <type>] of a sealing module type makes
-   (vernac/declaremods.ml's [RawModOps.Interp.end_module_core], which runs
-   [Mod_typing.finalize_module] with [Reductionops.inferred_universes] and
-   adds the constraints it collects to the global graph before
-   [Global.end_module] checks the module again): a comparison that does not
-   hold yet adds the constraints it needs, if they are consistent with the
-   environment. The state is the universe graph with those constraints; the
-   error marks a needed constraint that is inconsistent. *)
-let infer_universes : (UGraph.t, unit) Conversion.universe_compare =
-  let merge csts g =
-    match UGraph.merge_constraints csts g with
-    | g -> Result.Ok g
-    | exception UGraph.UniverseInconsistency _ -> Result.Error (Some ())
-  in
-  let leq u v g =
-    match UGraph.enforce_leq_alg u v g with
-    | _, g -> Result.Ok g
-    | exception UGraph.UniverseInconsistency _ -> Result.Error (Some ())
-  in
-  let compare_sorts pb s1 s2 g =
-    let holds = match pb with
-      | Conversion.CUMUL -> UGraph.check_leq_sort Sorts.Quality.equal g s1 s2
-      | Conversion.CONV -> UGraph.check_eq_sort Sorts.Quality.equal g s1 s2
-    in
-    if holds then Result.Ok g
-    (* As pretyping/reductionops.ml's [Infer]: the qualities must already
-       compare, and only the universe constraint is inferred. The checked
-       comparison above has decided every case with an impredicative sort. *)
-    else match s1, s2 with
-      | (Sorts.SProp | Sorts.Prop), _ | _, (Sorts.SProp | Sorts.Prop) -> Result.Error None
-      | _ when not (Sorts.Quality.equal (Sorts.quality s1) (Sorts.quality s2)) -> Result.Error None
-      | _ ->
-        let u1 = Sorts.univ_of_sort s1 and u2 = Sorts.univ_of_sort s2 in
-        match pb with
-        | Conversion.CUMUL -> leq u1 u2 g
-        | Conversion.CONV ->
-          (* As engine/univSubst.ml's [enforce_eq]: only two levels can be made equal. *)
-          match Univ.Universe.level u1, Univ.Universe.level u2 with
-          | Some _, Some _ -> Result.bind (leq u1 u2 g) (leq u2 u1)
-          | _ -> Result.Error (Some ())
-  in
-  let compare_instances ~flex u1 u2 g =
-    if UGraph.check_eq_instances Sorts.Quality.equal g u1 u2 then Result.Ok g
-    else if flex then Result.Error None
-    else
-      let qcsts, ucsts = UVars.enforce_eq_instances u1 u2 UVars.empty_unif_constraints in
-      if UVars.QUnifConstraints.is_trivial qcsts then merge ucsts g else Result.Error None
-  in
-  let compare_cumul_instances pb variances u1 u2 g =
-    let qcsts, ucsts = Conversion.get_cumulativity_constraints pb variances u1 u2 in
-    if UVars.QUnifConstraints.is_trivial qcsts then merge ucsts g else Result.Error None
-  in
-  { Conversion.compare_sorts; compare_instances; compare_cumul_instances }
-
-(* Whether the model constant can stand for the trusted constant in a module
-   sealed by a signature that declares the trusted type T: whether [Definition
-   f := model] ([Polymorphic] when T is) is accepted for the field [Parameter f
-   : T] (kernel/subtyping.ml's [check_constant]). The model's type must be
-   cumulative to T. Against a monomorphic T, a needed universe constraint is
-   added when it is consistent with the environment; against a polymorphic T,
-   the definition's universe context must be T's and adds no constraint.
-   Elaborating the definition takes a polymorphic model at fresh universes,
-   and can minimize them when the model's universe context has sort variables
-   or constraints; this check does not replay that, so it answers
-   [universes-differ] for such a model, which the sealing may still accept. *)
-let type_verdict env model trusted =
-  let cm = Environ.lookup_constant model env and ct = Environ.lookup_constant trusted env in
-  let infer env =
-    let state = Environ.universes env, infer_universes in
-    match Conversion.generic_conv Conversion.CUMUL ~l2r:false TransparentState.full env state
-            cm.const_type ct.const_type with
-    | Result.Ok _ -> "match"
-    | Result.Error None -> "mismatch"
-    | Result.Error (Some ()) -> "universes-differ"
-  in
-  (* The definition's context [am] must be T's context [at]; the types are
-     compared under [at]. A failure that ignoring universe levels removes needs a
-     constraint that [at] does not give. *)
-  let against_polymorphic am at =
-    if Subtyping.check_polymorphic_universes env at am then
-      let env = Environ.push_context ~strict:false (UVars.AbstractContext.repr at) env in
-      match Conversion.default_conv_leq env cm.const_type ct.const_type with
-      | Result.Ok () -> "match"
-      | Result.Error () ->
-        match Conversion.default_conv_leq (Environ.set_type_in_type true env)
-                cm.const_type ct.const_type with
-        | Result.Ok () -> "universes-differ"
-        | Result.Error () -> "mismatch"
-    else "universes-differ"
-  in
-  let minimizable am =
-    fst (UVars.AbstractContext.size am) > 0
-    || not (PConstraints.is_empty (UVars.UContext.constraints (UVars.AbstractContext.repr am)))
-  in
-  match cm.const_universes, ct.const_universes with
-  | Monomorphic, Monomorphic -> infer env
-  | Monomorphic, Polymorphic at -> against_polymorphic UVars.AbstractContext.empty at
-  | Polymorphic am, _ when minimizable am -> "universes-differ"
-  | Polymorphic am, Monomorphic ->
-    (* The model's bound universes are fresh in [env]: they are its instance. The
-       definition declares them as global universes, which [Global.push_context_set]
-       does with [~strict:true], so each is above [Set] and cannot be taken as it. *)
-    infer (Environ.push_context ~strict:true (UVars.AbstractContext.repr am) env)
-  | Polymorphic am, Polymorphic at -> against_polymorphic am at
-
 (** {6 The report} *)
 
 (* One message per line, so that a long report never builds one [Pp.t]. *)
@@ -946,17 +882,22 @@ let test_fault () =
   | None | Some _ -> ()
 
 (* A state with every cache empty, and its [earlier] state, which shares
-   its environment, its opaque accessor and the cache of [seen]. *)
+   its environment, its opaque accessor and [shared]. *)
 let closure_state env access =
-  let seen_cache =
-    { gen = 0; keys = Array.make cache_size Constr.mkProp; gens = Array.make cache_size (-1) }
+  let shared = {
+    gen = 0; keys = Array.make cache_size Constr.mkProp; gens = Array.make cache_size (-1);
+    warned_public = Cset_env.empty; warned_implementation = Cset_env.empty;
+  }
   in
   let empty earlier = {
     env; access; fields = ModPath.Map.empty; resolutions = ModPath.Map.empty;
     public_nodes = GlobRef.Map_env.empty; implementation_nodes = GlobRef.Map_env.empty;
     earlier;
-    reading = { fields_computed = ModPath.Set.empty; expressions_read = ModPath.Map.empty };
-    seen_cache;
+    reading = {
+      fields_computed = ModPath.Set.empty; expressions_read = ModPath.Map.empty;
+      applied_depth = 0;
+    };
+    shared;
   }
   in
   empty (Some (empty None))
@@ -982,7 +923,7 @@ let print env access requests =
           | Some t ->
             match CString.Map.find_opt t index with
             | None -> "trusted-missing"
-            | Some t -> type_verdict env model t
+            | Some t -> Statement_type.type_verdict env model t
         in
         line "statement %s %s %s %s %d %d" r.req_name r.req_model trusted verdict
           (CString.Set.cardinal axioms) (CString.Set.cardinal flags);
@@ -999,11 +940,8 @@ let print env access requests =
 
 type closure_state = state
 
-(* With [permitted], the closure that does not enter functor applications
-   is walked first, in the [earlier] state, and each constant it names as
-   an axiom that [permitted] accepts is a stop of this closure: its node is
-   the one that closure gives it, in the view that reaches it here, and
-   its implementation is not read. *)
+(* The stop with [permitted] is the one [Check_closure.axioms_and_flags]
+   states (check_closure.mli). *)
 let axioms_and_flags st ?permitted kn =
   let root = GlobRef.ConstRef kn in
   let stop = Option.map (fun permitted ->
@@ -1011,8 +949,13 @@ let axioms_and_flags st ?permitted kn =
       let earlier_axioms, _ = closure e root in
       fun view c ->
         let obj = GlobRef.ConstRef c in
-        if GlobRef.Set_env.mem obj earlier_axioms && permitted obj then Some (node e view obj)
-        else None)
+        if not (permitted obj) then None
+        else if GlobRef.Set_env.mem obj earlier_axioms then Some (node e view obj)
+        else match Environ.lookup_constant_opt c st.env with
+          | Some cb when not (Declareops.constant_has_body cb) ->
+            let n = node e view obj in
+            if n.axiom then Some n else None
+          | Some _ | None -> None)
       permitted
   in
   let axioms, flags = closure ?stop st root in

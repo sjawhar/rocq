@@ -12,19 +12,22 @@
   statements are unchanged. For each theorem that permits an axiom,
   ``rocqchk -compare`` first walks the closure it walked before it read
   functor applications; a permitted, task-declared constant that this
-  earlier closure names as an axiom stays an axiom, with the declaration
-  it had there, and is read no further, so an answer that passed by
-  resting on such a constant still passes. Its cost per theorem is at
-  most the earlier closure plus the current one. A module that an alias
-  or an identity application reaches is read in the body of the
+  earlier closure names as an axiom, or such a sealed parameter that it
+  cannot read, stays an axiom and is read no further, so an answer that
+  passed by resting on such a constant still passes. Its cost per theorem
+  is at most the earlier closure plus the current one. A module that an
+  alias or an identity application reaches is read in the body of the
   application that holds the alias, where one does, as ``Print
   Assumptions`` reads it; where the alias lies under no application but
   the module lies under one, the module is read as before, the module
   just below the application from the environment and each module below
   that from its own fields, and from its implementation where the
-  environment holds no module there. A constant that the environment
-  defines in a module at or under an application keeps that definition,
-  as in ``Print Assumptions``.
+  environment holds no module there. There, as before, a definition the
+  environment gives the module stands for the application's body, where
+  ``Print Assumptions`` reads the body and can list an axiom or a relaxed
+  typing condition of it. A constant that the environment defines in a
+  module at or under an application keeps that definition, as in
+  ``Print Assumptions``.
   With ``-d statement-report-walk``, each module path read this way prints
   what the walk found and the steps it took, and a path that leads to a
   module implemented by an expression has that module read too, with a

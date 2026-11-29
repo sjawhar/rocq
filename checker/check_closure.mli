@@ -76,18 +76,19 @@ END STATEMENT REPORT
     in that body, as [Print Assumptions] reads it. Where it lies under no
     application but the module lies under one, the module is read with the
     reading that does not enter functor applications, the one the closure
-    had before it read them, which here also treats a cycle, and a shape
-    that only a crafted library holds, as a module it cannot read: the
-    module just below the application is the environment's, and each
-    module below that is read from that module's own fields, a structure's
-    implementation included; where the environment holds no module there,
-    the module is read from its implementation. This uses the walk of the
-    [-o] summary ([Mod_impl.resolve]), started anew for each module path:
-    where it stops, at an application read inside [Mod_impl.max_depth]
-    nested applications, past [Mod_impl.max_steps] steps, or at a shape
-    that only a crafted library holds, the statement names the sealed
-    parameter, as it does for an application of a functor declared with no
-    body, and the other statements are not affected. With
+    had before it read them, which here also treats a cycle and a shape
+    that only a crafted library holds, and a read nested past
+    [Mod_impl.max_depth] reads of applications, as a module it cannot
+    read: the module just below the application is the environment's, and
+    each module below that is read from that module's own fields, a
+    structure's implementation included; where the environment holds no
+    module there, the module is read from its implementation. This uses
+    the walk of the [-o] summary ([Mod_impl.resolve]), started anew for
+    each module path: where it stops, at an application read inside
+    [Mod_impl.max_depth] nested applications, past [Mod_impl.max_steps]
+    steps, or at a shape that only a crafted library holds, the statement
+    names the sealed parameter, as it does for an application of a functor
+    declared with no body, and the other statements are not affected. With
     [-d statement-report-walk], each module path resolved this way prints
     one debug line,
     [[statement-report-walk] walk <path>: <answer>, <n> steps], and a path
@@ -132,8 +133,13 @@ val axioms_and_flags :
     module's implementation, with a bodyless constant, a primitive and a
     symbol each counting as an axiom. With [permitted], the closure that
     does not enter functor applications, the one the closure had before it
-    read them, is walked first, and a constant that it names as an axiom
-    and that [permitted] accepts stays an axiom, with the node it had
-    there, and is read no further; everything else is read as the
-    statement report reads it. Only [permitted] walks that earlier closure:
-    without it, the closure is the statement report's. *)
+    read them, is walked first, in a state of its own. Then the closure
+    stops at each constant [c] it reaches, in the view [v] that reaches it,
+    where [permitted c] holds and either that earlier walk names [c] as an
+    axiom, or the environment declares [c] without a body and the earlier
+    state's node for [c] in [v] is an axiom. At such a stop, the earlier
+    state's node for [c] in [v], which the earlier walk may not have built,
+    stands for [c]'s, and [c]'s implementation is not read. Everything else
+    is read as the statement report reads it.
+    Only [permitted] walks the earlier closure: without it, the closure is
+    the statement report's. *)

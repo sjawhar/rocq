@@ -1941,12 +1941,9 @@ let run t env access senv0 ~answer_deps =
           | GlobRef.ConstRef _ -> task_declares t ~challenge_env ~answer_env:env obj
           | GlobRef.IndRef _ | GlobRef.ConstructRef _ | GlobRef.VarRef _ -> false
         in
-        (* A constant that this theorem permits and the task declares, and
-           that the closure before it read functor applications names as an
-           axiom, stays an axiom the verdict passes
+        (* The stop at a constant this theorem permits and the task declares
            ([Check_closure.axioms_and_flags]). A theorem that permits no
-           axiom asks for no such stop, and that earlier closure is not
-           walked for it. *)
+           axiom asks for no stop. *)
         let permitted_parameter obj =
           List.mem (Check_closure.name_of obj) permitted && task_axiom obj
         in
