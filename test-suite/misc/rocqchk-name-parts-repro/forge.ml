@@ -1,4 +1,4 @@
-(* Untrusted .vo forger for rocqchk_name_parts_repro.sh (cases U1..U4).
+(* Untrusted .vo forger for rocqchk_name_parts_repro.sh (cases U1..U5b).
    Uses only the OCaml standard library. Value layouts match checker/values.ml
    at upstream rocq-prover/rocq 616a69b9430a8949f850fd4f1caed28e41cae9f4:
 
@@ -12,8 +12,12 @@
    - constant_body: 10 fields; field 2 is const_body (Undef 0 | Def 1 [| constr |] |
      OpaqueDef 2 [| opaque |] | ...), field 3 is const_type;
    - opaque: tag 0 [| subst list; cooking_info list; dp; handle_int |];
-   - constr: Const is tag 10 [| (cst, instance) |];
-   - cst: Same (tag 0) [| kn |] | Dual (tag 1) [| user_kn; canonical_kn |];
+   - SFBmind (tag 1) [| mutual_inductive_body |]; its field 0 is the packet
+     array; one_inductive_body has 19 fields, field 6 is mind_user_lc
+     (constr array), field 10 is mind_nf_lc ((rel_context * constr) array);
+   - constr: Const is tag 10 [| (cst, instance) |], Ind is tag 11
+     [| ((mind, int), instance) |];
+   - cst (and mind): Same (tag 0) [| kn |] | Dual (tag 1) [| user_kn; canonical_kn |];
    - kn: [| mp; label; refhash |];
    - delta_resolver: [| root_mp; mmap; kmap; imap |], where kmap is
      Int.Map (by refhash) of KerName.Map of KerName.t. *)
@@ -247,17 +251,19 @@ let mp_is_dot name mp = is_block mp && tag mp = 2 && String.equal (to_str (field
 
 (* {1 Terms} *)
 
-let rec map_constr fc c =
+(* Rebuild [c], replacing each Const (tag 10) or Ind (tag 11) node [n] for
+   which [leaf n] is [Some n']. *)
+let rec map_leaves leaf c =
   if Obj.is_int c then c
   else
-    let m = map_constr fc in
+    let m = map_leaves leaf in
     match tag c with
     | 5 -> c |> upd 0 m |> upd 2 m (* Cast *)
     | 6 | 7 -> c |> upd 1 m |> upd 2 m (* Prod, Lambda *)
     | 8 -> c |> upd 1 m |> upd 2 m |> upd 3 m (* LetIn *)
     | 9 -> c |> upd 0 m |> upd 1 (map_array m) (* App *)
-    | 10 -> (* Const *)
-      (match fc (field c 0) with Some p -> block 10 [| p |] | None -> c)
+    | 10 | 11 -> (* Const, Ind *)
+      (match leaf c with Some c' -> c' | None -> c)
     | 13 -> (* Case *)
       c
       |> upd 2 (map_array m)
@@ -270,6 +276,13 @@ let rec map_constr fc c =
     | 16 -> upd 2 m c (* Proj *)
     | 20 -> c |> upd 1 (map_array m) |> upd 2 m |> upd 3 m (* Array *)
     | _ -> c
+
+(* Rebuild [c], replacing the (cst, instance) pair [p] of each Const node for
+   which [fc p] is [Some p']. *)
+let map_constr fc c =
+  map_leaves
+    (fun n -> if tag n <> 10 then None else Option.map (fun p -> block 10 [| p |]) (fc (field n 0)))
+    c
 
 let constr_constants c =
   let acc = ref [] in
@@ -550,11 +563,180 @@ let forge_u4 ~src ~donor ~dst =
             (kn_to_string kn_ghost) (kn_to_string kn_real);
           upd_root_module (upd 3 (fun reso -> add_equiv reso kn_ghost kn_real)) disk ) ]
 
+(* {1 Forgeries U5, U5b: stored terms of an inductive block} *)
+
+let cst_canonical c = field c (if tag c = 0 then 0 else 1)
+
+let cst_to_string c =
+  if tag c = 0 then kn_to_string (field c 0)
+  else
+    Printf.sprintf "Dual(user %s, canonical %s)" (kn_to_string (field c 0))
+      (kn_to_string (field c 1))
+
+(* User name of the mind of an Ind node, tag 11 [| ((mind, i), instance) |]. *)
+let ind_user n = cst_user (field (field (field n 0) 0) 0)
+
+let def_body struc name =
+  let body = field (constant_of struc name) 2 in
+  expect ~size:1 (name ^ "'s const_body (Def)") 1 body;
+  field body 0
+
+(* The first Ind node of [c] whose user name is labelled [label]. *)
+let find_ind c ~label =
+  let found = ref None in
+  ignore
+    (map_leaves
+       (fun n ->
+         if tag n = 11 && Option.is_none !found && String.equal (kn_label (ind_user n)) label
+         then found := Some n;
+         None)
+       c);
+  match !found with Some n -> n | None -> fail "no Ind leaf labelled %s" label
+
+(* Replace each Ind node of [c] whose user name is labelled [label] by [by];
+   the replaced nodes are pushed on [seen]. *)
+let replace_ind ~label ~by seen c =
+  map_leaves
+    (fun n ->
+      if tag n = 11 && String.equal (kn_label (ind_user n)) label then begin
+        seen := n :: !seen;
+        Some by
+      end
+      else None)
+    c
+
+(* Give each Const leaf of [c] whose user name is the library's own g (label g
+   in the file's root module path, so not A.g) the user part [user], keeping
+   its canonical part; count them in [n]. *)
+let reuser_root_g ~user n c =
+  map_constr
+    (fun p ->
+      let cst = field p 0 in
+      let u = cst_user cst in
+      if String.equal (kn_label u) "g" && tag (kn_mp u) = 0 then begin
+        incr n;
+        Some (block 0 [| dual user (cst_canonical cst); field p 1 |])
+      end
+      else None)
+    c
+
+(* rel_declaration: LocalAssum (tag 0) [| na; ty |] | LocalDef (tag 1) [| na; value; ty |]. *)
+let map_rel_decl f d =
+  match tag d with
+  | 0 -> upd 1 f d
+  | 1 -> d |> upd 1 f |> upd 2 f
+  | t -> fail "rel_declaration with tag %d" t
+
+let rel_decl_type d = field d (size d - 1)
+
+(* The only packet of inductive [name]: SFBmind (tag 1) [| mutual_inductive_body |],
+   whose field 0 is the packet array. *)
+let only_packet struc name =
+  let sfb = struc_find struc name in
+  expect ~size:1 ("field " ^ name ^ " (inductive)") 1 sfb;
+  let packets = field (field sfb 0) 0 in
+  if size packets <> 1 then fail "%s: expected 1 packet, found %d" name (size packets);
+  let packet = field packets 0 in
+  expect ~size:19 (name ^ "'s one_inductive_body") 0 packet;
+  packet
+
+let upd_only_packet struc name f =
+  ignore (only_packet struc name);
+  struc_update struc name (upd 0 (upd 0 (upd 0 f)))
+
+(* Field [idx] of [name]'s packet, an array of one entry per constructor; T has one. *)
+let only_constructor struc name idx what =
+  let a = field (only_packet struc name) idx in
+  if size a <> 1 then fail "%s: expected 1 constructor in %s, found %d" name what (size a);
+  field a 0
+
+let leaves_to_string cs = String.concat ", " (List.map cst_to_string cs)
+
+(* U5: T's stored mind_nf_lc.(0) gets its g leaf's user part set to A.g (canonical
+   part g kept), and boom's type and match return clause True become False, so
+   boom : False := match K I return False with K h => h end. *)
+let forge_u5 ~src ~dst =
+  let n_nf = ref 0 and ty_seen = ref [] and bd_seen = ref [] in
+  rewrite_vo ~src ~dst
+    [ ( "library",
+        upd_root_struc (fun struc ->
+            let kn_ag = find_kn struc ~label:"g" ~in_mp:(mp_is_dot "A") in
+            let false_ind = find_ind (def_body struc "ref_Ag") ~label:"False" in
+            let forge_leaf = reuser_root_g ~user:kn_ag n_nf in
+            let struc =
+              upd_only_packet struc "T"
+                (upd 10 (fun nf_lc ->
+                     if size nf_lc <> 1 then
+                       fail "T: expected 1 constructor in mind_nf_lc, found %d" (size nf_lc);
+                     upd 0
+                       (fun ctx_ty ->
+                         ctx_ty |> upd 0 (map_list (map_rel_decl forge_leaf)) |> upd 1 forge_leaf)
+                       nf_lc))
+            in
+            if !n_nf <> 1 then
+              fail "U5: expected 1 Const leaf g in T's mind_nf_lc.(0), found %d" !n_nf;
+            let struc =
+              struc_update struc "boom" (fun sfb ->
+                  expect ~size:1 "boom sfb" 0 sfb;
+                  upd 0
+                    (fun cb ->
+                      expect ~size:10 "boom's constant_body" 0 cb;
+                      cb
+                      |> upd 3 (replace_ind ~label:"True" ~by:false_ind ty_seen)
+                      |> upd 2 (fun body ->
+                             expect ~size:1 "boom's const_body (Def)" 1 body;
+                             upd 0 (replace_ind ~label:"True" ~by:false_ind bd_seen) body))
+                    sfb)
+            in
+            (match !ty_seen, !bd_seen with
+             | [ t ], [ _ ] ->
+               say "U5: T's mind_nf_lc.(0): Const leaf g (1 of 1) -> user part %s, canonical part kept"
+                 (kn_to_string kn_ag);
+               say "U5: boom's type and match return clause: %s -> %s"
+                 (kn_to_string (ind_user t)) (kn_to_string (ind_user false_ind))
+             | ts, bs ->
+               fail "U5: expected 1 Ind True in boom's type and 1 in its body, found %d and %d"
+                 (List.length ts) (List.length bs));
+            struc) ) ];
+  let struc = root_struc (segment_value dst "library") in
+  let ctx = field (only_constructor struc "T" 10 "mind_nf_lc") 0 in
+  let boom_ty = field (constant_of struc "boom") 3 in
+  expect "boom's const_type (Ind)" 11 boom_ty;
+  say "U5: %s stores T's mind_nf_lc.(0) Const leaves [%s] and boom : %s" dst
+    (leaves_to_string (List.concat_map (fun d -> constr_constants (rel_decl_type d)) (list_of ctx)))
+    (kn_to_string (ind_user boom_ty))
+
+(* U5b: only T's stored mind_user_lc.(0) gets its g leaf's user part set to A.g
+   (canonical part g kept). *)
+let forge_u5b ~src ~dst =
+  let n = ref 0 in
+  rewrite_vo ~src ~dst
+    [ ( "library",
+        upd_root_struc (fun struc ->
+            let kn_ag = find_kn struc ~label:"g" ~in_mp:(mp_is_dot "A") in
+            let struc =
+              upd_only_packet struc "T"
+                (upd 6 (fun user_lc ->
+                     if size user_lc <> 1 then
+                       fail "T: expected 1 constructor in mind_user_lc, found %d" (size user_lc);
+                     upd 0 (reuser_root_g ~user:kn_ag n) user_lc))
+            in
+            if !n <> 1 then
+              fail "U5b: expected 1 Const leaf g in T's mind_user_lc.(0), found %d" !n;
+            say "U5b: T's mind_user_lc.(0): Const leaf g (1 of 1) -> user part %s, canonical part kept"
+              (kn_to_string kn_ag);
+            struc) ) ];
+  let struc = root_struc (segment_value dst "library") in
+  say "U5b: %s stores T's mind_user_lc.(0) Const leaves [%s]" dst
+    (leaves_to_string (constr_constants (only_constructor struc "T" 6 "mind_user_lc")))
+
 let () =
   match Sys.argv with
   | [| _; "u1"; src; dst |] -> forge_u1 ~src ~dst
   | [| _; "u2"; src; dst |] -> forge_u2 ~src ~dst
   | [| _; "u3"; src; dst |] -> forge_u3 ~src ~dst
   | [| _; "u4"; src; donor; dst |] -> forge_u4 ~src ~donor ~dst
+  | [| _; "u5"; src; dst |] -> forge_u5 ~src ~dst
+  | [| _; "u5b"; src; dst |] -> forge_u5b ~src ~dst
   | _ ->
-    fail "usage: forge.ml (u1|u2|u3) SRC.vo DST.vo | forge.ml u4 SRC.vo DONOR.vo DST.vo"
+    fail "usage: forge.ml (u1|u2|u3|u5|u5b) SRC.vo DST.vo | forge.ml u4 SRC.vo DONOR.vo DST.vo"

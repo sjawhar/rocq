@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 
-# Reproduction for rocqchk name-part hash-consing (U1, U2) and unchecked
-# delta-resolver entries (U3, U4). Asserts the FIXED behaviour (every honest
+# Reproduction for rocqchk name-part hash-consing (U1, U2), unchecked
+# delta-resolver entries (U3, U4) and stored inductive-block terms compared
+# by canonical part only (U5, U5b). Asserts the FIXED behaviour (every honest
 # .vo accepted, every forged .vo refused) and prints one CASE summary line
 # per case.
 
@@ -107,6 +108,24 @@ if ! ocaml "$D/forge.ml" u4 "$W/u4/honest/U4.vo" "$W/u4/donor/U4.vo" "$W/u4/forg
   exit 2
 fi
 run_case U4 "$W/u4" U4 U4
+
+# --- U5: T's mind_nf_lc leaf g gets user part A.g + boom : False, checked with rocqchk -o ---
+mkdir -p "$W/u5/honest" "$W/u5/forged"
+compile_v "$W/u5/honest" U5 "$D/u5/U5.v" U5
+if ! ocaml "$D/forge.ml" u5 "$W/u5/honest/U5.vo" "$W/u5/forged/U5.vo"; then
+  echo "ERROR: forging U5 failed" >&2
+  exit 2
+fi
+run_case U5 "$W/u5" U5 U5 -o
+
+# --- U5b: T's mind_user_lc leaf g alone gets user part A.g ---
+mkdir -p "$W/u5b/honest" "$W/u5b/forged"
+compile_v "$W/u5b/honest" U5b "$D/u5b/U5b.v" U5b
+if ! ocaml "$D/forge.ml" u5b "$W/u5b/honest/U5b.vo" "$W/u5b/forged/U5b.vo"; then
+  echo "ERROR: forging U5b failed" >&2
+  exit 2
+fi
+run_case U5b "$W/u5b" U5b U5b -o
 
 echo "=== SUMMARY ==="
 for line in "${case_lines[@]}"; do
