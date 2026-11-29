@@ -1,2 +1,2 @@
-the axiom Top\.A\.MS\.a is not
+the axiom Top\.A\.MS\.a is not permitted
 "name":"Top\.A\.thm1","verdict":"fail","reason":"([^"\\]|\\.)*","axioms":\["Top\.A\.MS\.a"\]

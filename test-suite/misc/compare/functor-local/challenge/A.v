@@ -1,13 +1,23 @@
-(* Rows C1, C3, C5 to C8 of misc/statement_report_functor.sh (the spec's
-   -compare rows): sealed functor applications declared in a challenge
-   file. FThZ applies FTh, whose body declares the axiom a; FThNZ applies
-   FThN, whose body has no axiom; M7 applies FThG, whose body holds a
-   fixpoint with its guard check bypassed; MS is a plain sealed module, no
+(* Rows C1, C3, C5 to C14 and C9b of misc/statement_report_functor.sh (the
+   spec's -compare rows): sealed functor applications declared in a
+   challenge file. FThZ applies FTh, whose body declares the axiom a; FThNZ
+   applies FThN, whose body has no axiom; M7 applies FThG, whose body holds
+   a fixpoint with its guard check bypassed; MS is a plain sealed module, no
    application, whose implementation declares the axiom a; M22 is an alias
    of the application M21, and E applies the identity functor Id to it; S8
    and S8e are plain sealed modules whose implementations read M22.q and
-   E.q. The config permits Top.A.FThZ.q, Top.A.MS.q, Top.A.M21.q and
-   Top.A.FThZ2.q, which the challenge does not declare. *)
+   E.q. MU and MUb apply the unsealed FU, whose body declares a sealed
+   structure Inner with the axiom a, so the environment's MU.Inner holds
+   that implementation, and a sealed alias Al of its parameter, Zb for MUb,
+   whose implementation declares the axiom b; A1 applies FThM, sealed by SM,
+   which declares Inner with Declare Module, so the environment's A1.Inner
+   holds no implementation. C is a sealed alias of the application B, and
+   CI a sealed identity application of it; CX is a sealed alias of AX, a
+   structure whose submodule Sub declares the axiom ax. The config permits
+   Top.A.FThZ.q, Top.A.MS.q, Top.A.M21.q, Top.A.FThZ2.q, which the
+   challenge does not declare, Top.A.MU.Inner.q, Top.A.A1.Inner.q,
+   Top.A.MUb.Al.p, Top.A.C.q, Top.A.CI.q and Top.A.CX.Sub.x, and thm14
+   alone Top.A.CX.Sub.x and Top.A.AX.Sub.ax. *)
 
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.
@@ -28,6 +38,23 @@ Module Id (X : ST) := X.
 Module E := Id M21.
 Module S8 : ST. Definition q := M22.q. End S8.
 Module S8e : ST. Definition q := E.q. End S8e.
+Module FU (X : FT).
+  Module Inner : ST. Axiom a : nat. Definition q := a + X.p. End Inner.
+  Module Al : FT := X.
+End FU.
+Module MU := FU Z.
+Module Zb : FT. Axiom b : nat. Definition p := b. End Zb.
+Module MUb := FU Zb.
+Module Type SM. Declare Module Inner : ST. End SM.
+Module FThM (X : FT) : SM. Module Inner. Axiom i : nat. Definition q := i. End Inner. End FThM.
+Module A1 := FThM Z.
+Module B := FTh Z.
+Module C : ST := B.
+Module CI : ST := Id B.
+Module Type SX. Parameter x : nat. End SX.
+Module Type TX. Declare Module Sub : SX. End TX.
+Module AX. Module Sub. Axiom ax : nat. Definition x := ax. End Sub. End AX.
+Module CX : TX := AX.
 
 Theorem thm1 : exists n : nat, n = n.
 Proof.
@@ -38,5 +65,21 @@ Proof.
 Admitted.
 
 Theorem thm7 : exists n : nat, n = n.
+Proof.
+Admitted.
+
+Theorem thm10 : exists n : nat, n = n.
+Proof.
+Admitted.
+
+Theorem thm11 : exists n : nat, n = n.
+Proof.
+Admitted.
+
+Theorem thm12 : exists n : nat, n = n.
+Proof.
+Admitted.
+
+Theorem thm14 : exists n : nat, n = n.
 Proof.
 Admitted.

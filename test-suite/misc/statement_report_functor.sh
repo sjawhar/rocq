@@ -16,18 +16,32 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, U3, E1  rocqchk -silent -statement-report on the statement
-#       alone, at -j 1 and at -j 2, each run under timeout 60. A row passes
-#       when, at both widths, the run exits 0 and prints exactly one
-#       STATEMENT REPORT line and one END STATEMENT REPORT line, the
-#       statement's line says not-requested and its counts equal its axiom
-#       and flag lines, and those sets equal the table's; and the two widths
-#       print the same block, byte for byte, once the lines that begin
-#       "Debug: " are left out. An F row also needs Print Assumptions, from
-#       the coqc that compiled its fixture (each fixture with a Print
-#       Assumptions command sets Printing Fully Qualified), to give the
-#       table's sets, as "Closed under the global context" when they are
-#       empty; and, at each width, rocqchk -compare on
+#   F1 to F35, F37, F38, U3 to U8, E1  rocqchk -silent -statement-report on
+#       the statement alone, at -j 1 and at -j 2, each run under timeout 60.
+#       A row passes when, at both widths, the run exits 0 and prints
+#       exactly one STATEMENT REPORT line and one END STATEMENT REPORT line,
+#       the statement's line says not-requested and its counts equal its
+#       axiom and flag lines, and those sets equal the table's; and the two
+#       widths print the same block, byte for byte, once the lines that
+#       begin "Debug: " are left out. An F row but F37 and F38 also needs
+#       Print Assumptions, from the coqc that compiled its fixture (each
+#       fixture with a Print Assumptions command sets Printing Fully
+#       Qualified), to give the table's sets, as "Closed under the global
+#       context" when they are empty. The Print Assumptions line of F37,
+#       F38 and the U rows is printed and not required; F37, F38 and U4 to
+#       U8 (Al.v) read a module that an alias or an identity functor names,
+#       which the report reads where it is declared. For U6 (an alias of a
+#       submodule of a declared module) and U8 (an identity functor applied
+#       to that submodule), Print Assumptions names the sealed parameter of
+#       the alias or of the application, T.Al.C6.x and T.Al.E.x, while the
+#       report names the declared module's own parameter, T.Al.DM.Sub.x;
+#       for F37 (a sealed alias of an application B) and F38 (a sealed
+#       identity application of B), Print Assumptions names the axiom of
+#       B's functor body under the alias or the application, T.Al.CB.a and
+#       T.Al.EB.a, while the report names it under B, T.Al.B.a; for U4 (a
+#       submodule of a sealed alias C of A), Print Assumptions names A.Sub's
+#       axiom under C, T.Al.C.Sub.ax, while the report names T.Al.A.Sub.ax.
+#       An F row and U4 to U8 also need, at each width, rocqchk -compare on
 #       a theorem thm_<id> : nat proved by the statement to record exactly
 #       the axioms and flags of the row's report block, with the verdict pass
 #       exactly when both are empty, and a failure's reason naming the first
@@ -35,13 +49,13 @@
 #       runs, the library T.Lib checked in the first and pre-checked in the
 #       second; F32 loads T.Lib with -norec, which has no -compare form. E1
 #       also needs the warning that names the opaque body it cannot read.
-#   S1 to S9  one forged copy of misc/rocqchk-walk-stop/Stops.v (S1 to S8)
-#       or misc/rocqchk-functor-loop/Loop.v (S9), written by that test's
-#       forge.ml, whose rocqchk -o must still refuse with that shape's own
-#       stop. The statement runs beside F1's, under -d
-#       statement-report-walk: the report checks above (not Print
-#       Assumptions or -compare), the walk line's stop text, and F1's lines
-#       equal to those of F1 alone.
+#   S1 to S11  one forged copy of misc/rocqchk-walk-stop/Stops.v (S1 to
+#       S8), misc/rocqchk-functor-loop/Loop.v (S9) or this test's Cyc.v
+#       (S10, S11), written by that test's forge.ml, whose rocqchk -o must
+#       still refuse with that shape's own stop. The statement runs beside
+#       F1's, under -d statement-report-walk: the report checks above (not
+#       Print Assumptions or -compare), the walk line's stop text, and F1's
+#       lines equal to those of F1 alone.
 #   B1 to B6  the walk's bounds in libraries coqc writes: a chain of 62, 63
 #       and 64 nested applications, and one module path whose walk costs
 #       99999, 100000 and 100001 steps. B3 needs the depth stop on the walk
@@ -65,8 +79,8 @@
 #       three runs. On each S library the -compare verdict is pass, and with
 #       no permitted axiom it is fail, naming that parameter as not
 #       permitted.
-#   C1 to C8  misc/compare.sh functor-local and functor-prechecked; a row
-#       passes when compare.sh prints the ok line of its run, and for the
+#   C1 to C14, C9b  misc/compare.sh functor-local and functor-prechecked; a
+#       row passes when compare.sh prints the ok line of its run, and for the
 #       theorems of an honest answer, when the case's expected.json and
 #       config name them.
 #
@@ -96,20 +110,20 @@ export BIN
 # ------------------------------------------------------- the inventory
 
 inventory='F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F17 F18
-F19 F20 F21 F22 F23 F24 F25 F26 F27 F28 F29 F30 F31 F32 F33 F34 F35 U3
-S1 S2 S3 S4 S5 S6 S7 S8 S9 B1 B2 B3 B4 B5 B6 E1 E2 X1 D1
-C1 C2 C3 C4 C5 C6 C7 C8'
+F19 F20 F21 F22 F23 F24 F25 F26 F27 F28 F29 F30 F31 F32 F33 F34 F35 F37 F38 U3 U4
+U5 U6 U7 U8 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 B1 B2 B3 B4 B5 B6 E1 E2 X1 D1
+C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C10 C11 C12 C13 C14'
 
 # Each id's decision path, a row group of the plan's decision table. U1 and
 # U2 are statement_report_view.sh's rows of outcome-1 (alias_module and
 # fun_alias): the map names them, and this script does not run or count them.
 paths='not-algebraic: U3
-outcome-1: F18 F24 F25 F26 F27
+outcome-1: F18 F24 F25 F26 F27 F37 F38 U4 U5 U6 U7 U8
 outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 B1 B2 B4 B5 E1 E2 X1
 no-body: F17 F34 F35
-stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 B3 B6
-compare-stop: C3 C7
-compare-walk: C1 C2 C4 C5 C6 C8
+stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 B3 B6
+compare-stop: C3 C7 C10 C11 C12
+compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C13 C14
 fresh-walk: D1'
 view_rows='U1 U2'
 
@@ -178,7 +192,14 @@ row F32 Use/norec T.Use.u outcome-2 T.Lib.FThZ.a -
 row F33 Use/admit T.Use.u outcome-2 T.Lib.FThZ.a -
 row F34 W T.W.gw no-body T.W.M21.a -
 row F35 W T.W.gwi no-body T.W.M21.a -
+row F37 Al T.Al.f37 outcome-1 T.Al.B.a -
+row F38 Al T.Al.f38 outcome-1 T.Al.B.a -
 row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
+row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
+row U5 Al T.Al.u5 outcome-1 - -
+row U6 Al T.Al.u6 outcome-1 T.Al.DM.Sub.x -
+row U7 Al T.Al.u7 outcome-1 - -
+row U8 Al T.Al.u8 outcome-1 T.Al.DM.Sub.x -
 row S1 S1 T.Stops.s1 stop T.Stops.Self.p -
 row S2 S2 T.Stops.s2 stop T.Stops.Ping.p -
 row S3 S3 T.Stops.s3 stop T.Stops.Up.C.p -
@@ -188,6 +209,8 @@ row S6 S6 T.Stops.s6 stop T.Stops.RE.ax -
 row S7 S7 T.Stops.s7 stop T.Stops.RC.ax -
 row S8 S8 T.Stops.s8 stop T.Stops.RG.q -
 row S9 S9 T.Loop.s9 stop T.Loop.R.Grow.q -
+row S10 S10 T.Cyc.s10 stop T.Cyc.R.p -
+row S11 S11 T.Cyc.s11 stop T.Cyc.Ping.p -
 row B1 B1 T.B1.b outcome-2 T.B1.R.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.hidden -
 row B2 B2 T.B2.b outcome-2 T.B2.R.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.hidden -
 row B3 B3 T.B3.b stop T.B3.R.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.q -
@@ -206,6 +229,13 @@ row C5 functor-local bad-c5 compare-walk - -
 row C6 functor-local bad-c6 compare-walk - -
 row C7 functor-local thm7 compare-stop - -
 row C8 functor-local bad-c8 compare-walk - -
+row C9 functor-local bad-c9 compare-walk - -
+row C9b functor-local bad-c9b compare-walk - -
+row C10 functor-local thm10 compare-stop - -
+row C11 functor-local thm11 compare-stop - -
+row C12 functor-local thm12 compare-stop - -
+row C13 functor-local bad-c13 compare-walk - -
+row C14 functor-local thm14 compare-walk - -
 EOF
 )
 
@@ -227,11 +257,24 @@ mkdir "$w/lib" "$w/req" "$w/out" "$w/pa" "$w/cfg"
 lib=$w/lib
 F=misc/statement_report_functor
 
+# The libraries of the F rows and of U4 to U8, each compiled from $F/<name>.v,
+# in this order: T.Use requires T.Lib.
+flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use'
+
 # shellcheck source=misc/rocqchk_summary_common.bash
 . misc/rocqchk_summary_common.bash
 
 pass_row() { res[$1]=; }
 fail_row() { res[$1]=$2; }
+
+# compared <id>: whether the row is also read with -compare: an F row (F32
+# has no -compare form), or U4 to U8.
+compared() { case $1 in F*|U[4-8]) return 0 ;; *) return 1 ;; esac; }
+
+# pa_required <id>: whether the row needs Print Assumptions to give the
+# table's sets: an F row but F37 and F38, whose table, like U6's and U8's,
+# holds a name Print Assumptions does not print (see the header).
+pa_required() { case $1 in F37|F38) return 1 ;; F*) return 0 ;; *) return 1 ;; esac; }
 
 # A log, indented, so that none of its lines reads as one of this test's.
 show() { sed -n '1,60s/^/    | /p' "$1"; }
@@ -345,6 +388,14 @@ prelude_vo() {
     if [ -f "$p" ]; then echo "$p"; return 0; fi
   done
   return 1
+}
+
+# config <theorems> <permitted axioms> <pre-checked libraries> <challenge
+# files>: a -compare config on the standard output, each argument the
+# inside of its JSON list, with no tolerated flag and no rewrite rule.
+config() {
+  printf '{"theorems": [%s],\n "permitted_axioms": [%s],\n "tolerated_flags": [],\n "rewrite_rules": false,\n "prechecked": [%s],\n "challenge_files": [%s]}\n' \
+    "$1" "$2" "$3" "$4"
 }
 
 # verdict_line <verdict file> <theorem>: "<verdict>\t<reason>\t<axioms>\t<flags>"
@@ -463,9 +514,9 @@ pa_lookup() {
 
 # ------------------------------------------------------- the libraries
 
-# The F rows' libraries, each compiled once, under the root T, with the
+# The libraries of $flibs, each compiled once, under the root T, with the
 # output of its Print Assumptions commands read.
-for n in Rep Ext Nest2 Sp2 Ind W Lib Use; do
+for n in $flibs; do
   if ! [ -s "$F/$n.v" ]; then
     broken[$n]="the fixture $F/$n.v is missing or empty"
     continue
@@ -504,10 +555,14 @@ fi
 # <statement> <the parameter the walk stops at>. S1 to S8 are copies of
 # Stops.v, in which the empty functor G0 gets one sealed field with a body,
 # so that RG has a field to state, and the statements below; S9 is a copy of
-# Loop.v, in which the empty functor G gets the same. The -o refusal of each
-# forged copy must be its shape's stop, as in rocqchk_walk_stop_summary.sh
-# and rocqchk_functor_loop_summary.sh, so that a change to the copy that
-# changes the shape fails the row.
+# Loop.v, in which the empty functor G gets the same; S10 and S11 are
+# copies of this test's Cyc.v, forged by its forge.ml. The -o refusal of
+# each forged copy must be its shape's stop, as in
+# rocqchk_walk_stop_summary.sh and rocqchk_functor_loop_summary.sh, so that
+# a change to the copy that changes the shape fails the row. For S10 and
+# S11 that is the step bound, since the walk of the -o summary reads the
+# identity applications round their cycle until it reaches that bound; the
+# report's walk stops at the cycle itself.
 forged='S1 Stops alias-cycle T.Stops.s1 T.Stops.Self.p
 S2 Stops alias-two-cycle T.Stops.s2 T.Stops.Ping.p
 S3 Stops implementation-cycle T.Stops.s3 T.Stops.Up.C.p
@@ -516,9 +571,11 @@ S5 Stops with-functor T.Stops.s5 T.Stops.RW.ax
 S6 Stops expression-arguments T.Stops.s6 T.Stops.RE.ax
 S7 Stops path-chain T.Stops.s7 T.Stops.RC.ax
 S8 Stops argument-chain T.Stops.s8 T.Stops.RG.q
-S9 Loop functor-loop T.Loop.s9 T.Loop.R.Grow.q'
+S9 Loop functor-loop T.Loop.s9 T.Loop.R.Grow.q
+S10 Cyc self-identity T.Cyc.s10 T.Cyc.R.p
+S11 Cyc identity-cycle T.Cyc.s11 T.Cyc.Ping.p'
 
-declare -A flib fshape fstmt fparam stop_fixed stop_re
+declare -A flib fshape fstmt fparam stop_fixed stop_re o_stop_re
 L=T.Stops
 stop_fixed[S1]="the alias $L.Self := $L.Self, whose target it is already reading: the aliases form a cycle"
 stop_fixed[S2]="the alias $L.Pong := $L.Ping, whose target it is already reading: the aliases form a cycle"
@@ -530,9 +587,14 @@ steps_bound=', which would take it past 100000 steps, the most it takes for one 
 stop_re[S7]="the application T\.Stops\.RC := T\.Stops\.Chain(\.M)+\.G T\.Stops\.Chain(\.M)+$steps_bound"
 stop_re[S8]="the application T\.Stops\.RG := T\.Stops\.G( T\.Stops\.A){8} \.\.\. \([0-9]+ more\)$steps_bound"
 stop_fixed[S9]="the application T.Loop.R.Grow := T.Loop.F T.Loop.A T.Loop.R.Loc, whose arguments do not fit the functor's parameters"
+cycle_why='which an application reaches while it reads it: the implementations form a cycle'
+stop_fixed[S10]="the module T.Cyc.R, $cycle_why"
+stop_fixed[S11]="the module T.Cyc.Ping, $cycle_why"
+o_stop_re[S10]="the application T\.Cyc\.R := T\.Cyc\.(Id T\.Cyc\.)?R$steps_bound"
+o_stop_re[S11]="the application T\.Cyc\.(Ping|Pong) := T\.Cyc\.(Id T\.Cyc\.)?(Ping|Pong)$steps_bound"
 
 sealed_field='Module Type SQ. Parameter q : unit. End SQ.'
-mkdir "$w/Stops" "$w/Loop"
+mkdir "$w/Stops" "$w/Loop" "$w/Cyc"
 stops_why=
 if ! [ -s misc/rocqchk-walk-stop/Stops.v ]; then
   stops_why="misc/rocqchk-walk-stop/Stops.v is missing or empty"
@@ -572,13 +634,24 @@ else
   $coqc -noinit -Q "$w/Loop" T "$w/Loop/Loop.v" > "$w/Loop/coqc.out" 2>&1 \
     || { loop_why="coqc refused the copy of Loop.v"; show "$w/Loop/coqc.out"; }
 fi
+cyc_why=
+if ! [ -s "$F/Cyc.v" ]; then
+  cyc_why="the fixture $F/Cyc.v is missing or empty"
+else
+  cp "$F/Cyc.v" "$w/Cyc/"
+  $coqc -noinit -Q "$w/Cyc" T "$w/Cyc/Cyc.v" > "$w/Cyc/coqc.out" 2>&1 \
+    || { cyc_why="coqc refused $F/Cyc.v"; show "$w/Cyc/coqc.out"; }
+fi
 
 while read -r c lb shape st param; do
   flib[$c]=$lb; fshape[$c]=$shape; fstmt[$c]=$st; fparam[$c]=$param
   d=$w/$c
   mkdir "$d"
-  if [ "$lb" = Stops ]; then why=$stops_why; forge=misc/rocqchk-walk-stop/forge.ml; fargs=("$shape")
-  else why=$loop_why; forge=misc/rocqchk-functor-loop/forge.ml; fargs=(); fi
+  case $lb in
+    Stops) why=$stops_why; forge=misc/rocqchk-walk-stop/forge.ml; fargs=("$shape") ;;
+    Loop) why=$loop_why; forge=misc/rocqchk-functor-loop/forge.ml; fargs=() ;;
+    *) why=$cyc_why; forge=$F/forge.ml; fargs=("$shape") ;;
+  esac
   if [ -n "$why" ]; then broken[$c]=$why; continue; fi
   cp "$w/$lb/$lb.vo" "$d/"
   if ! ocaml "$forge" "${fargs[@]}" "$d/$lb.vo" > "$d/forge.out" 2>&1; then
@@ -590,7 +663,10 @@ while read -r c lb shape st param; do
     broken[$c]="rocqchk -o did not refuse the forged copy ($shape)"
     continue
   fi
-  if [ -n "${stop_re[$c]:-}" ]; then
+  if [ -n "${o_stop_re[$c]:-}" ]; then
+    printf '%s\n' "$got" | grep -qxE -- "the walk of the module implementations stopped at ${o_stop_re[$c]}\." \
+      || broken[$c]="rocqchk -o refused the forged copy ($shape) with another stop"
+  elif [ -n "${stop_re[$c]:-}" ]; then
     printf '%s\n' "$got" | grep -qxE -- "the walk of the module implementations stopped at ${stop_re[$c]}\." \
       || broken[$c]="rocqchk -o refused the forged copy ($shape) with another stop"
   elif [ "$got" != "the walk of the module implementations stopped at ${stop_fixed[$c]}." ]; then
@@ -659,7 +735,7 @@ else
   cp "$F/Emp.v" "$w/E2/"
   if ! $coqc -Q "$w/E2" T "$w/E2/Emp.v" > "$w/E2/coqc.out" 2>&1; then
     broken[E2]="coqc refused $F/Emp.v"; show "$w/E2/coqc.out"
-  elif ! ocaml "$F/forge.ml" "$w/E2/Emp.vo" > "$w/E2/forge.out" 2>&1; then
+  elif ! ocaml "$F/forge.ml" empty-body "$w/E2/Emp.vo" > "$w/E2/forge.out" 2>&1; then
     broken[E2]="$F/forge.ml failed"; show "$w/E2/forge.out"
   fi
 fi
@@ -678,31 +754,35 @@ mkdir "$w/X1"
 $coqc -Q "$w/X1" T "$w/X1/X1.v" > "$w/X1/coqc.out" 2>&1 \
   || { broken[X1]="coqc refused the generated X1.v"; show "$w/X1/coqc.out"; }
 
-# ------------------------------------------------------- -compare on the F rows
+# ------------------------------------------------------- -compare on the F and U4 to U8 rows
 
-# One challenge tree and one answer tree, both bound to T: the F rows'
-# libraries, compiled once, and Thm.v, with one theorem thm_<id> : nat per F
-# row, Admitted in the challenge and proved by the row's statement in the
-# answer. A nat theorem reaches no eq, so its closure is the statement's.
-# Run 1 checks every library; run 2 pre-checks T.Lib, for F33. Each run's
-# config names every theorem of Thm.v: a nat declaration that the answer
-# proves and the config does not name is a changed declaration
-# (checker/check_compare.ml), which fails every theorem of the run.
+# One challenge tree and one answer tree, both bound to T: the libraries of
+# $flibs, compiled once, and Thm.v, with one theorem thm_<id> : nat per row
+# that compared names, Admitted in the challenge and proved by the row's
+# statement in the answer. A nat theorem reaches no eq, so its closure is
+# the statement's. Run 1 checks every library; run 2 pre-checks T.Lib, for
+# F33. Each run's config names every theorem of Thm.v: a nat declaration
+# that the answer proves and the config does not name is a changed
+# declaration (checker/check_compare.ml), which fails every theorem of the
+# run.
 declare -A cmp_run_why
 cmp_broken=
 cmp_setup() {
-  local l id j c=$w/cmp/challenge a=$w/cmp/answer prelude psha lsha= f s files files2 thms=
-  for l in Rep Ext Nest2 Sp2 Ind W Lib Use; do
+  local l id j c=$w/cmp/challenge a=$w/cmp/answer prelude psha pre lsha= s files files2 thms=
+  local all=() nolib=()
+  for l in $flibs; do
     if [ -n "${broken[$l]:-}" ]; then cmp_broken="no -compare run: ${broken[$l]}"; return; fi
+    all+=("T.$l")
+    [ "$l" = Lib ] || nolib+=("T.$l")
   done
   command -v python3 > /dev/null || { cmp_broken="no python3 to read the -compare verdict file"; return; }
   mkdir -p "$c" "$a"
   cp "$lib"/*.vo "$c/"
   cp "$lib"/*.vo "$a/"
-  echo 'Require T.Rep T.Ext T.Nest2 T.Sp2 T.Ind T.W T.Use.' > "$c/Thm.v"
+  echo "Require ${nolib[*]}." > "$c/Thm.v"
   cp "$c/Thm.v" "$a/Thm.v"
   for id in "${order[@]}"; do
-    case $id in F*) ;; *) continue ;; esac
+    compared "$id" || continue
     [ "$id" != F32 ] || continue
     printf 'Lemma thm_%s : nat.\nAdmitted.\n' "$id" >> "$c/Thm.v"
     printf 'Lemma thm_%s : nat.\nProof. exact %s. Qed.\n' "$id" "${t_stmt[$id]}" >> "$a/Thm.v"
@@ -716,26 +796,25 @@ cmp_setup() {
   fi
   prelude=$(prelude_vo) || { cmp_broken="no Prelude.vo under rocq -where"; return; }
   psha=$(sha_of "$prelude") || { cmp_broken="rocqchk -sha256 gave no digest"; return; }
+  pre="{\"library\": \"Corelib.Init.Prelude\", \"sha256\": \"$psha\"}"
   files=; files2=
-  for f in Rep Ext Nest2 Sp2 Ind W Lib Use Thm; do
-    s=$(sha_of "$c/$f.vo") || { cmp_broken="rocqchk -sha256 gave no digest"; return; }
-    files="${files:+$files, }{\"path\": \"$f.vo\", \"sha256\": \"$s\"}"
-    if [ "$f" = Lib ]; then lsha=$s; else files2="${files2:+$files2, }{\"path\": \"$f.vo\", \"sha256\": \"$s\"}"; fi
+  for l in $flibs Thm; do
+    s=$(sha_of "$c/$l.vo") || { cmp_broken="rocqchk -sha256 gave no digest"; return; }
+    files="${files:+$files, }{\"path\": \"$l.vo\", \"sha256\": \"$s\"}"
+    if [ "$l" = Lib ]; then lsha=$s; else files2="${files2:+$files2, }{\"path\": \"$l.vo\", \"sha256\": \"$s\"}"; fi
   done
-  printf '{"theorems": [%s],\n "permitted_axioms": [],\n "tolerated_flags": [],\n "rewrite_rules": false,\n "prechecked": [{"library": "Corelib.Init.Prelude", "sha256": "%s"}],\n "challenge_files": [%s]}\n' \
-    "$thms" "$psha" "$files" > "$w/cmp/cfg1.json"
-  printf '{"theorems": [%s],\n "permitted_axioms": [],\n "tolerated_flags": [],\n "rewrite_rules": false,\n "prechecked": [{"library": "Corelib.Init.Prelude", "sha256": "%s"}, {"library": "T.Lib", "sha256": "%s"}],\n "challenge_files": [%s]}\n' \
-    "$thms" "$psha" "$lsha" "$files2" > "$w/cmp/cfg2.json"
-  [ -n "$thms" ] || { cmp_broken="the table has no F row for -compare"; return; }
+  config "$thms" '' "$pre" "$files" > "$w/cmp/cfg1.json"
+  config "$thms" '' "$pre, {\"library\": \"T.Lib\", \"sha256\": \"$lsha\"}" "$files2" > "$w/cmp/cfg2.json"
+  [ -n "$thms" ] || { cmp_broken="the table has no row for -compare"; return; }
   for j in 1 2; do
     chk "$w/cmp/run1.j$j" 60 -j "$j" -Q "$a" T -compare "$w/cmp/cfg1.json" -challenge "$c" \
-      -compare-out "$w/cmp/v1.j$j.json" T.Rep T.Ext T.Nest2 T.Sp2 T.Ind T.W T.Lib T.Use T.Thm
+      -compare-out "$w/cmp/v1.j$j.json" "${all[@]}" T.Thm
     if [ "$rc" != 0 ]; then
       cmp_run_why[1.$j]="rocqchk -compare (T.Lib checked) at -j $j exited with $rc"
       show "$w/cmp/run1.j$j"
     fi
     chk "$w/cmp/run2.j$j" 60 -j "$j" -Q "$a" T -compare "$w/cmp/cfg2.json" -challenge "$c" \
-      -compare-out "$w/cmp/v2.j$j.json" T.Rep T.Ext T.Nest2 T.Sp2 T.Ind T.W T.Use T.Thm
+      -compare-out "$w/cmp/v2.j$j.json" "${nolib[@]}" T.Thm
     if [ "$rc" != 0 ]; then
       cmp_run_why[2.$j]="rocqchk -compare (T.Lib pre-checked) at -j $j exited with $rc"
       show "$w/cmp/run2.j$j"
@@ -774,7 +853,42 @@ cmp_reason_of() {
 
 # ------------------------------------------------------- the rows
 
-# report_row <id>: an F row, U3 or E1.
+# report_at <id> <width> <expected axioms> <expected flags> <rocqchk
+# argument>...: rocqchk -j <width> with those arguments, under timeout 60,
+# into $w/out/<id>.j<width>, which it sets out to, and the row's report
+# checks at that width. Sets r to the first check that fails, the exit
+# status, then the block (block_of) and the request's lines in it
+# (check_stmt), or to nothing; and got_ax and got_fl to the sets the block
+# gives the request, - when there is no block. Returns 1 when the output
+# has no single block.
+report_at() {
+  local id=$1 j=$2 eax=$3 efl=$4
+  shift 4
+  out=$w/out/$id.j$j
+  chk "$out" 60 -j "$j" "$@"
+  r=; got_ax=-; got_fl=-
+  [ "$rc" = 0 ] || r="rocqchk exited with $rc"
+  if block_of "$out"; then
+    check_stmt "$out.block" "$id" "$eax" "$efl"
+    r=${r:-$cs_why}
+  else
+    r=${r:-$blk_why}
+    return 1
+  fi
+}
+
+# end_row <id> <why>: the row passes when <why> is empty and its blocks at
+# -j 1 and -j 2 are the same, byte for byte; else it fails with <why>, or
+# with that difference.
+end_row() {
+  local why=$2
+  if [ -z "$why" ] && ! cmp -s "$w/out/$1.j1.block" "$w/out/$1.j2.block"; then
+    why="the blocks at -j 1 and -j 2 differ"
+  fi
+  if [ -z "$why" ]; then pass_row "$1"; else fail_row "$1" "$why"; fi
+}
+
+# report_row <id>: an F row, U3 to U8 or E1.
 report_row() {
   local id=$1 spec=${t_lib[$1]} stmt=${t_stmt[$1]} eax efl libs l j r why= out pa_r= pa_note= cmp_note
   local rargs=()
@@ -783,8 +897,11 @@ report_row() {
     Use) libs='Lib Use'; rargs=(-Q "$lib" T T.Use) ;;
     Use/norec) libs='Lib Use'; rargs=(-Q "$lib" T -norec T.Lib -norec T.Use) ;;
     Use/admit) libs='Lib Use'; rargs=(-Q "$lib" T -admit T.Lib -norec T.Use) ;;
-    Rep|Ext|Nest2|Sp2|Ind|W) libs=$spec; rargs=(-Q "$lib" T -norec "T.$spec") ;;
-    *) fail_row "$id" "the table names no library this test builds: $spec"; return ;;
+    *)
+      case " $flibs " in
+        *" $spec "*) libs=$spec; rargs=(-Q "$lib" T -norec "T.$spec") ;;
+        *) fail_row "$id" "the table names no library this test builds: $spec"; return ;;
+      esac ;;
   esac
   for l in $libs; do
     if [ -n "${broken[$l]:-}" ]; then fail_row "$id" "${broken[$l]}"; return; fi
@@ -801,48 +918,35 @@ report_row() {
       pa_r="Print Assumptions says Closed under the global context"
     fi
     pa_note="; print-assumptions $pa_ax | $pa_fl (${pa_r:-equal to the table})"
-    case $id in F*) [ -z "$pa_r" ] || why=$pa_r ;; *) pa_r= ;; esac
+    if pa_required "$id"; then [ -z "$pa_r" ] || why=$pa_r; else pa_r=; fi
   fi
   for j in 1 2; do
-    out=$w/out/$id.j$j
     chk_env=
     [ "$id" != E1 ] || chk_env=COQ_TEST_SUITE_STATEMENT_REPORT_UNREADABLE=T.Rep.FThOZ.q
-    chk "$out" 60 -j "$j" -statement-report "$w/req/$id" "${rargs[@]}"
+    report_at "$id" "$j" "$eax" "$efl" -statement-report "$w/req/$id" "${rargs[@]}"
     chk_env=
-    r=; got_ax=-; got_fl=-
-    [ "$rc" = 0 ] || r="rocqchk exited with $rc"
-    if block_of "$out"; then
-      check_stmt "$out.block" "$id" "$eax" "$efl"
-      r=${r:-$cs_why}
-    else
-      r=${r:-$blk_why}
-    fi
     if [ "$id" = E1 ] && ! grep -qF 'Statement report: the opaque body of T.Rep.FThOZ.q could not be read' "$out"; then
       r=${r:-"no warning names the opaque body of T.Rep.FThOZ.q"}
     fi
     cmp_note=
-    case $id in
-      F32) cmp_note="; compare none (-norec has no -compare form)" ;;
-      F*)
-        cmp_lookup "$id" "$j"
-        if [ -n "$cmp_why" ]; then r=${r:-$cmp_why}
-        elif [ "$cmp_ax" != "$got_ax" ] || [ "$cmp_fl" != "$got_fl" ]; then
-          r=${r:-"-compare records $cmp_ax | $cmp_fl, the report $got_ax | $got_fl"}
-        elif { [ "$got_ax|$got_fl" = '-|-' ] && [ "$cmp_v" != pass ]; } || { [ "$got_ax|$got_fl" != '-|-' ] && [ "$cmp_v" != fail ]; }; then
-          r=${r:-"-compare says $cmp_v for $cmp_ax | $cmp_fl"}
-        elif [ "$cmp_reason" != "$(cmp_reason_of "$got_ax" "$got_fl")" ]; then
-          r=${r:-"-compare gives the reason: $cmp_reason"}
-        fi
-        cmp_note="; compare $cmp_v $cmp_ax | $cmp_fl" ;;
-    esac
+    if [ "$id" = F32 ]; then cmp_note="; compare none (-norec has no -compare form)"
+    elif compared "$id"; then
+      cmp_lookup "$id" "$j"
+      if [ -n "$cmp_why" ]; then r=${r:-$cmp_why}
+      elif [ "$cmp_ax" != "$got_ax" ] || [ "$cmp_fl" != "$got_fl" ]; then
+        r=${r:-"-compare records $cmp_ax | $cmp_fl, the report $got_ax | $got_fl"}
+      elif { [ "$got_ax|$got_fl" = '-|-' ] && [ "$cmp_v" != pass ]; } || { [ "$got_ax|$got_fl" != '-|-' ] && [ "$cmp_v" != fail ]; }; then
+        r=${r:-"-compare says $cmp_v for $cmp_ax | $cmp_fl"}
+      elif [ "$cmp_reason" != "$(cmp_reason_of "$got_ax" "$got_fl")" ]; then
+        r=${r:-"-compare gives the reason: $cmp_reason"}
+      fi
+      cmp_note="; compare $cmp_v $cmp_ax | $cmp_fl"
+    fi
     if [ -z "$r" ] && [ -z "$pa_r" ]; then v=pass; else v=fail; fi
     echo "names $id -j$j: $v; exit $rc; report $got_ax | $got_fl$pa_note$cmp_note"
     [ -z "$r" ] || { why="${why:+$why; }-j $j: $r"; show "$out"; }
   done
-  if [ -z "$why" ] && ! cmp -s "$w/out/$id.j1.block" "$w/out/$id.j2.block"; then
-    why="the blocks at -j 1 and -j 2 differ"
-  fi
-  if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
+  end_row "$id" "$why"
 }
 
 # s_row <id>: a forged library's statement beside F1's.
@@ -854,18 +958,10 @@ s_row() {
   if [ -n "$f1_why" ]; then fail_row "$id" "$f1_why"; return; fi
   printf '%s %s -\nF1 T.Rep.f1 -\n' "$id" "$stmt" > "$w/req/$id"
   for j in 1 2; do
-    out=$w/out/$id.j$j
-    chk "$out" 60 -j "$j" -d statement-report-walk -statement-report "$w/req/$id" \
-      -Q "$w/$c" T -admit "T.${flib[$c]}" -norec T.Rep
-    r=; got_ax=-; got_fl=-
-    [ "$rc" = 0 ] || r="rocqchk exited with $rc"
-    if block_of "$out"; then
-      check_stmt "$out.block" "$id" "$eax" "$efl"
-      r=${r:-$cs_why}
+    if report_at "$id" "$j" "$eax" "$efl" -d statement-report-walk -statement-report "$w/req/$id" \
+        -Q "$w/$c" T -admit "T.${flib[$c]}" -norec T.Rep; then
       f1=$(stmt_lines "$out.block" F1)
       [ "$f1" = "$f1_ref" ] || r=${r:-"F1's lines differ from those of F1 alone"}
-    else
-      r=${r:-$blk_why}
     fi
     stops=$(walk_stops "$out")
     if [ -n "${stop_re[$c]:-}" ]; then
@@ -877,10 +973,7 @@ s_row() {
     echo "names $id -j$j: $v; exit $rc; report $got_ax | $got_fl; walk stops $(printf '%s\n' "$stops" | paste -sd ';' -)"
     [ -z "$r" ] || { why="${why:+$why; }-j $j: $r"; show "$out"; }
   done
-  if [ -z "$why" ] && ! cmp -s "$w/out/$id.j1.block" "$w/out/$id.j2.block"; then
-    why="the blocks at -j 1 and -j 2 differ"
-  fi
-  if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
+  end_row "$id" "$why"
 }
 
 # b_row <id>: a bound.
@@ -891,16 +984,7 @@ b_row() {
   if [ -n "${broken[$c]:-}" ]; then fail_row "$id" "${broken[$c]}"; return; fi
   printf '%s %s -\n' "$id" "$stmt" > "$w/req/$id"
   for j in 1 2; do
-    out=$w/out/$id.j$j
-    chk "$out" 60 -j "$j" -d statement-report-walk -statement-report "$w/req/$id" -Q "$w/$c" T -norec "T.$c"
-    r=; got_ax=-; got_fl=-
-    [ "$rc" = 0 ] || r="rocqchk exited with $rc"
-    if block_of "$out"; then
-      check_stmt "$out.block" "$id" "$eax" "$efl"
-      r=${r:-$cs_why}
-    else
-      r=${r:-$blk_why}
-    fi
+    report_at "$id" "$j" "$eax" "$efl" -d statement-report-walk -statement-report "$w/req/$id" -Q "$w/$c" T -norec "T.$c"
     walk=$(walk_answers "$out" "T.$c.R" | LC_ALL=C sort -u)
     case $c in
       B3) walk_stops "$out" | grep -qxF -- "$b3_stop" \
@@ -914,10 +998,7 @@ b_row() {
     echo "names $id -j$j: $v; exit $rc; report $got_ax | $got_fl; walk T.$c.R $(printf '%s\n' "$walk" | paste -sd ';' -)"
     [ -z "$r" ] || { why="${why:+$why; }-j $j: $r"; show "$out"; }
   done
-  if [ -z "$why" ] && ! cmp -s "$w/out/$id.j1.block" "$w/out/$id.j2.block"; then
-    why="the blocks at -j 1 and -j 2 differ"
-  fi
-  if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
+  end_row "$id" "$why"
 }
 
 # e2_row: the forged empty functor body.
@@ -927,16 +1008,7 @@ e2_row() {
   if [ -n "${broken[E2]:-}" ]; then fail_row E2 "${broken[E2]}"; return; fi
   printf '%s %s -\n' "$id" "$stmt" > "$w/req/$id"
   for j in 1 2; do
-    out=$w/out/$id.j$j
-    chk "$out" 60 -j "$j" -d statement-report-walk -statement-report "$w/req/$id" -Q "$w/E2" T -admit T.Emp
-    r=; got_ax=-; got_fl=-
-    [ "$rc" = 0 ] || r="rocqchk exited with $rc"
-    if block_of "$out"; then
-      check_stmt "$out.block" "$id" "$eax" "$efl"
-      r=${r:-$cs_why}
-    else
-      r=${r:-$blk_why}
-    fi
+    report_at "$id" "$j" "$eax" "$efl" -d statement-report-walk -statement-report "$w/req/$id" -Q "$w/E2" T -admit T.Emp
     walk=$(walk_answers "$out" T.Emp.FThZ | LC_ALL=C sort -u)
     [ -n "$walk" ] && ! printf '%s\n' "$walk" | grep -qvx 'functor body|[0-9]*' \
       || r=${r:-"the walk line of T.Emp.FThZ does not read a functor body"}
@@ -944,10 +1016,7 @@ e2_row() {
     echo "names $id -j$j: $v; exit $rc; report $got_ax | $got_fl; walk T.Emp.FThZ $(printf '%s\n' "$walk" | paste -sd ';' -)"
     [ -z "$r" ] || { why="${why:+$why; }-j $j: $r"; show "$out"; }
   done
-  if [ -z "$why" ] && ! cmp -s "$w/out/$id.j1.block" "$w/out/$id.j2.block"; then
-    why="the blocks at -j 1 and -j 2 differ"
-  fi
-  if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
+  end_row "$id" "$why"
 }
 
 # x1_row: the exponential closure, under a time limit. Its lines are counted
@@ -1056,15 +1125,15 @@ d1_row() {
 
   # The -o summary of each B and S library, with and without the report and
   # the comparator.
-  for l in B1 B2 B3 B4 B5 B6 S1 S2 S3 S4 S5 S6 S7 S8 S9; do
+  for l in B1 B2 B3 B4 B5 B6 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11; do
     if [ -n "${broken[$l]:-}" ]; then why="${why:+$why; }$l: ${broken[$l]}"; continue; fi
     lb=${flib[$l]}; stmt=${fstmt[$l]}; param=${fparam[$l]:-}
     if ! sha=$(sha_of "$w/$l/$lb.vo"); then why="${why:+$why; }$l: rocqchk -sha256 gave no digest"; continue; fi
     for cfg in perm empty; do
       local p=
       [ "$cfg" = empty ] || [ -z "$param" ] || p="\"$param\""
-      printf '{"theorems": [{"name": "%s"}],\n "permitted_axioms": [%s],\n "tolerated_flags": [],\n "rewrite_rules": false,\n "prechecked": [{"library": "T.%s", "sha256": "%s"}],\n "challenge_files": [{"path": "%s.vo", "sha256": "%s"}]}\n' \
-        "$stmt" "$p" "$lb" "$sha" "$lb" "$sha" > "$w/cfg/$l.$cfg.json"
+      config "{\"name\": \"$stmt\"}" "$p" "{\"library\": \"T.$lb\", \"sha256\": \"$sha\"}" \
+        "{\"path\": \"$lb.vo\", \"sha256\": \"$sha\"}" > "$w/cfg/$l.$cfg.json"
     done
     printf '%s %s -\n' "$l" "$stmt" > "$w/req/D1.$l"
     local oa=(-Q "$w/$l" T -admit "T.$lb")
@@ -1150,7 +1219,7 @@ c_row() {
 
 for id in "${order[@]}"; do
   case $id in
-    F*|U3|E1) report_row "$id" ;;
+    F*|U[3-8]|E1) report_row "$id" ;;
     S*) s_row "$id" ;;
     B*) b_row "$id" ;;
     E2) e2_row ;;

@@ -21,6 +21,23 @@ Module Id (X : ST) := X.
 Module E := Id M21.
 Module S8 : ST. Definition q := M22.q. End S8.
 Module S8e : ST. Definition q := E.q. End S8e.
+Module FU (X : FT).
+  Module Inner : ST. Axiom a : nat. Definition q := a + X.p. End Inner.
+  Module Al : FT := X.
+End FU.
+Module MU := FU Z.
+Module Zb : FT. Axiom b : nat. Definition p := b. End Zb.
+Module MUb := FU Zb.
+Module Type SM. Declare Module Inner : ST. End SM.
+Module FThM (X : FT) : SM. Module Inner. Axiom i : nat. Definition q := i. End Inner. End FThM.
+Module A1 := FThM Z.
+Module B := FTh Z.
+Module C : ST := B.
+Module CI : ST := Id B.
+Module Type SX. Parameter x : nat. End SX.
+Module Type TX. Declare Module Sub : SX. End TX.
+Module AX. Module Sub. Axiom ax : nat. Definition x := ax. End Sub. End AX.
+Module CX : TX := AX.
 
 Theorem thm1 : exists n : nat, n = n.
 Proof. exists M7.q. reflexivity. Qed.
@@ -30,3 +47,15 @@ Proof. exists FThZ.q. reflexivity. Qed.
 
 Theorem thm7 : exists n : nat, n = n.
 Proof. exists (S8.q + S8e.q). reflexivity. Qed.
+
+Theorem thm10 : exists n : nat, n = n.
+Proof. exists A1.Inner.q. reflexivity. Qed.
+
+Theorem thm11 : exists n : nat, n = n.
+Proof. exists C.q. reflexivity. Qed.
+
+Theorem thm12 : exists n : nat, n = n.
+Proof. exists CI.q. reflexivity. Qed.
+
+Theorem thm14 : exists n : nat, n = n.
+Proof. exists CX.Sub.x. reflexivity. Qed.
