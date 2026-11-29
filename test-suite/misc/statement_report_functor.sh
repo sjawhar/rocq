@@ -16,20 +16,23 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, F37 to F52, U3 to U9, E1  rocqchk -silent -statement-report on
+#   F1 to F35, F37 to F58, U3 to U9, E1  rocqchk -silent -statement-report on
 #       the statement alone, at -j 1 and at -j 2, each run under timeout 60.
 #       A row passes when, at both widths, the run exits 0 and prints
 #       exactly one STATEMENT REPORT line and one END STATEMENT REPORT line,
 #       the statement's line says not-requested and its counts equal its
 #       axiom and flag lines, and those sets equal the table's; and the two
 #       widths print the same block, byte for byte, once the lines that
-#       begin "Debug: " are left out. An F row but F37, F38, F44 to F46 and
-#       F51 also needs Print Assumptions, from the coqc that compiled its
+#       begin "Debug: " are left out. An F row but F37, F38, F44 to F46, F51
+#       and F53 also needs Print Assumptions, from the coqc that compiled its
 #       fixture (each fixture with a Print Assumptions command sets
 #       Printing Fully Qualified), to give the table's sets, as "Closed
 #       under the global context" when they are empty. The Print
-#       Assumptions line of F37, F38, F44 to F46, F51 and the U rows is
-#       printed and not required; F37 to F49, F51 and U4 to U9 (Al.v) read
+#       Assumptions line of F37, F38, F44 to F46, F51, F53 and the U rows
+#       must give the answer pinned for the row (pa_pin below): Print
+#       Assumptions' own answer, which differs from the report's for F37,
+#       F38, F44 to F46, F51, F53, U4, U6, U7 and U8, so that a change in
+#       either reading shows. F37 to F49, F51 and U4 to U9 (Al.v) read
 #       a module that an alias or an identity functor names, which the
 #       report reads where it is declared; F39 and F40 do so inside a
 #       sealed functor's body, F41 to F46 at a module of an application
@@ -38,7 +41,12 @@
 #       application, and F51 at a module of an application whose own type
 #       defines its field; F50 (Al.v) reads a constant that the environment
 #       defines in a module of an application, and F52 one it defines in
-#       the application itself. For U6 (an alias of a
+#       the application itself. F53 to F58 (Shapes.v) are the module shapes
+#       of dispatch://BET-1671/artifact/pa-shapes-txt, applications of
+#       functors passed as arguments, partially applied or entered again
+#       with their arguments in another order; for F53 Print Assumptions
+#       is closed (dispatch://BET-1707), while the report names
+#       T.Shapes.S3.Za.a. For U6 (an alias of a
 #       submodule of a declared module) and U8 (an identity functor applied
 #       to that submodule), Print Assumptions names the sealed parameter
 #       of the alias or of the application, T.Al.C6.x and T.Al.E.x, while
@@ -162,7 +170,7 @@ export BIN
 
 inventory='F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F17 F18
 F19 F20 F21 F22 F23 F24 F25 F26 F27 F28 F29 F30 F31 F32 F33 F34 F35 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46
-F47 F48 F49 F50 F51 F52 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 B1 B2 B3 B4 B5 B6
+F47 F48 F49 F50 F51 F52 F53 F54 F55 F56 F57 F58 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 B1 B2 B3 B4 B5 B6
 E1 E2 E3 X1 D1
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
 C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42 C43 C44 C45 C46 C47'
@@ -172,7 +180,7 @@ C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42 C43
 # fun_alias): the map names them, and this script does not run or count them.
 paths='not-algebraic: U3
 outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 U4 U5 U6 U7 U8 U9
-outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 B1 B2 B4 B5 E1 E2 X1
+outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 B1 B2 B4 B5 E1 E2 X1
 no-body: F17 F34 F35
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 B3 B6
 compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45
@@ -261,6 +269,12 @@ row F49 Al T.Al.f49 outcome-1 - -
 row F50 Al T.Al.f50 outcome-2 - -
 row F51 Al T.Al.f51 outcome-1 - -
 row F52 Al T.Al.f52 outcome-2 - -
+row F53 Shapes T.Shapes.f53 outcome-2 T.Shapes.S3.Za.a -
+row F54 Shapes T.Shapes.f54 outcome-2 T.Shapes.S2.Zfix.afix -
+row F55 Shapes T.Shapes.f55 outcome-2 - -
+row F56 Shapes T.Shapes.f56 outcome-2 T.Shapes.S2i.Zfix.afix -
+row F57 Shapes T.Shapes.f57 outcome-2 T.Shapes.S4.Zb.b,T.Shapes.S4.Zc.c -
+row F58 Shapes T.Shapes.f58 outcome-2 T.Shapes.S5.Z.z -
 row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
 row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
 row U5 Al T.Al.u5 outcome-1 - -
@@ -364,7 +378,7 @@ F=misc/statement_report_functor
 
 # The libraries of the F rows and of U4 to U9, each compiled from $F/<name>.v,
 # in this order: T.Use requires T.Lib.
-flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use'
+flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes'
 
 # shellcheck source=misc/rocqchk_summary_common.bash
 . misc/rocqchk_summary_common.bash
@@ -377,10 +391,19 @@ fail_row() { res[$1]=$2; }
 compared() { case $1 in F32) return 1 ;; F*|U[4-9]) return 0 ;; *) return 1 ;; esac; }
 
 # pa_required <id>: whether the row needs Print Assumptions to give the
-# table's sets: an F row but F37, F38, F44 to F46 and F51, whose table,
+# table's sets: an F row but F37, F38, F44 to F46, F51 and F53, whose table,
 # like U6's and U8's, holds a name Print Assumptions does not print, or
 # lacks one it prints (see the header).
-pa_required() { case $1 in F37|F38|F44|F45|F46|F51) return 1 ;; F*) return 0 ;; *) return 1 ;; esac; }
+pa_required() { case $1 in F37|F38|F44|F45|F46|F51|F53) return 1 ;; F*) return 0 ;; *) return 1 ;; esac; }
+
+# The answer Print Assumptions must give for each row that pa_required leaves
+# out, "<axioms>|<flags>" as a table line writes them: its own answer, the
+# one coqc gave when this test was written.
+declare -A pa_pin=([F37]='T.Al.CB.a|-' [F38]='T.Al.EB.a|-'
+  [F44]='-|unsafe-fixpoint:T.Al.C44.g' [F45]='-|unsafe-fixpoint:T.Al.O45.C.g'
+  [F46]='-|unsafe-fixpoint:T.Al.O46.RG.A.g' [F51]='T.Al.C51.ax|-' [F53]='-|-'
+  [U3]='T.Rep.M15.a|-' [U4]='T.Al.C.Sub.ax|unsafe-fixpoint:T.Al.C.Sub.loop' [U5]='-|-'
+  [U6]='T.Al.C6.x|-' [U7]='-|-' [U8]='T.Al.E.x|-' [U9]='-|-')
 
 # A log, indented, so that none of its lines reads as one of this test's.
 show() { sed -n '1,60s/^/    | /p' "$1"; }
@@ -615,6 +638,19 @@ pa_lookup() {
     pa_kind=$(sed -n 's/^kind //p' "$file")
     pa_ax=$(sed -n 's/^axiom //p' "$file" | join_sorted)
     pa_fl=$(sed -n 's/^flag //p' "$file" | join_sorted)
+  fi
+}
+
+# pa_check <axioms> <flags> <what>: why the Print Assumptions block that
+# pa_lookup read does not give those sets, <what>'s, or nothing.
+pa_check() {
+  if [ -n "$pa_why" ]; then echo "$pa_why"
+  elif [ "$pa_ax" != "$1" ] || [ "$pa_fl" != "$2" ]; then
+    echo "Print Assumptions names $pa_ax | $pa_fl, $3 $1 | $2"
+  elif [ "$1|$2" = '-|-' ] && [ "$pa_kind" != closed ]; then
+    echo "Print Assumptions does not say Closed under the global context"
+  elif [ "$1|$2" != '-|-' ] && [ "$pa_kind" != axioms ]; then
+    echo "Print Assumptions says Closed under the global context"
   fi
 }
 
@@ -1087,16 +1123,14 @@ report_row() {
   printf '%s %s -\n' "$id" "$stmt" > "$w/req/$id"
   if [ "$id" != E1 ]; then
     pa_lookup "$stmt"
-    if [ -n "$pa_why" ]; then pa_r=$pa_why
-    elif [ "$pa_ax" != "$eax" ] || [ "$pa_fl" != "$efl" ]; then
-      pa_r="Print Assumptions names $pa_ax | $pa_fl, the table $eax | $efl"
-    elif [ "$eax|$efl" = '-|-' ] && [ "$pa_kind" != closed ]; then
-      pa_r="Print Assumptions does not say Closed under the global context"
-    elif [ "$eax|$efl" != '-|-' ] && [ "$pa_kind" != axioms ]; then
-      pa_r="Print Assumptions says Closed under the global context"
-    fi
+    pa_r=$(pa_check "$eax" "$efl" "the table")
     pa_note="; print-assumptions $pa_ax | $pa_fl (${pa_r:-equal to the table})"
-    if pa_required "$id"; then [ -z "$pa_r" ] || why=$pa_r; else pa_r=; fi
+    if ! pa_required "$id"; then
+      if [ -z "${pa_pin[$id]:-}" ]; then pa_r="no answer of Print Assumptions is pinned for $id"
+      else pa_r=$(pa_check "$(norm "${pa_pin[$id]%|*}")" "$(norm "${pa_pin[$id]#*|}")" "the pinned answer")
+      fi
+    fi
+    [ -z "$pa_r" ] || why=$pa_r
   fi
   for j in 1 2; do
     chk_env=
