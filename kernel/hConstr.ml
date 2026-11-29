@@ -327,11 +327,17 @@ let of_kind_nohashcons = function
   in
   { self; kind; hash; isRel = 0; refcount = 1 }
 
+(* Leaves are shared only when their names are equal on both the user and the
+   canonical part, because typing checks the canonical part against the
+   environment. [hash_kind] hashes the user part only. *)
 let eq_leaf c c' = match kind c, c'.kind with
   | Var i, Var i' -> Id.equal i i'
-  | Const (c,u), Const (c',u') -> Constant.UserOrd.equal c c' && UVars.Instance.equal u u'
-  | Ind (i,u), Ind (i',u') -> Ind.UserOrd.equal i i' && UVars.Instance.equal u u'
-  | Construct (c,u), Construct (c',u') -> Construct.UserOrd.equal c c' && UVars.Instance.equal u u'
+  | Const (c,u), Const (c',u') ->
+    Constant.UserOrd.equal c c' && Constant.CanOrd.equal c c' && UVars.Instance.equal u u'
+  | Ind (i,u), Ind (i',u') ->
+    Ind.UserOrd.equal i i' && Ind.CanOrd.equal i i' && UVars.Instance.equal u u'
+  | Construct (c,u), Construct (c',u') ->
+    Construct.UserOrd.equal c c' && Construct.CanOrd.equal c c' && UVars.Instance.equal u u'
   | _ -> false
 
 let nonrel_leaf tbl c = match kind c with
