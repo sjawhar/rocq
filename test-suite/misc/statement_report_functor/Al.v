@@ -1,13 +1,15 @@
-(* Rows U4 (u4) to U9 (u9) and F37 (f37) to F40 (f40) of
+(* Rows U4 (u4) to U9 (u9) and F37 (f37) to F42 (f42) of
    misc/statement_report_functor.sh, in the library T.Al: a module that a
    module alias or an identity functor makes another name for. U4 to U9
    read it at a submodule (U4, U5, U7, U9) or at a target that no
    implementation leads to (U6, U8); F37 and F38 at an application; F39
    and F40 inside the body of a sealed functor that an application reads,
-   at a module of that body. The report reads each where the module it
-   names declares it: U4 names A.Sub's axiom, T.Al.A.Sub.ax, and its
-   unguarded fixpoint as the alias holds it, T.Al.C.Sub.loop, where Print
-   Assumptions names both under C; U5, U9, F39 and F40 are closed, as Print
+   at a module of that body; F41 and F42 at a module of an application RG
+   in a sealed scope, a functor's body (F41) or a sealed module (F42),
+   whose type hides RG. The report reads each where the module it names
+   declares it: U4 names A.Sub's axiom, T.Al.A.Sub.ax, and its unguarded
+   fixpoint as the alias holds it, T.Al.C.Sub.loop, where Print Assumptions
+   names both under C; U5, U9 and F39 to F42 are closed, as Print
    Assumptions says; U7 names the unguarded fixpoint of A2.Sub's
    implementation, T.Al.A2.Sub.f, which the opaque proof of A2.Sub's type
    does not hold; U6 and U8 name the parameter of the declared module DM,
@@ -107,3 +109,17 @@ End F40.
 Module A40 := F40 A5.Sub.
 Definition f40 := A40.q2.
 Print Assumptions f40.
+
+(* F41: an alias of a module of an application RG in a sealed functor's
+   body, whose type hides RG *)
+Module Type SG41. Declare Module A : S. End SG41.
+Module G41 (Y : S) : SG41. Module A. Definition x := 0. End A. End G41.
+Module F41 (X : S) : ST. Module RG := G41 X. Module C := RG.A. Definition q := C.x. End F41.
+Module R41 := F41 A5.Sub.
+Definition f41 := R41.q.
+Print Assumptions f41.
+
+(* F42: the same alias in a sealed module, whose type hides RG *)
+Module O42 : OS. Module RG := G41 A5.Sub. Module C := RG.A. Definition y := C.x. End O42.
+Definition f42 := O42.y.
+Print Assumptions f42.
