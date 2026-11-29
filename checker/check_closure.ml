@@ -197,16 +197,21 @@ let rec lookup_module_in_impl st mp = match mp with
 (* The fields of the implementation of the module at [mp]. A module
    implemented by an expression is read by [Mod_impl.resolve], whose walk
    has the bounds and the stops of the -o summary's:
-   - an expression that reaches a module that is not a functor gives that
-     module's signature, as [lookup_module_in_impl] reads it, strengthened
-     into [mp]: a field it leaves without a body becomes an edge to that
-     module's field. That module is the target of an alias, or of a chain
-     of them, the argument an identity functor is applied to, or, for a
-     module the environment holds as an alias where the walk finds a
-     structure, as for a submodule of an alias's target, the module where
-     that structure is declared; a target that no implementation leads to,
-     such as a module under a declared module, is read from the
-     environment;
+   - an expression that reaches a module that is not a functor, [source],
+     gives [source]'s signature strengthened into [mp]
+     ([Modops.strengthen_and_subst_module_body]): a field it leaves without
+     a body becomes an edge to [source]'s field, and each submodule becomes
+     an alias of [source]'s submodule, which this function then reads in
+     turn. [source] is what [Mod_impl.resolve] answers: the target of an
+     alias or of a chain of them, the argument an identity functor is
+     applied to, a target that no implementation leads to, such as a module
+     under a declared module, and, for such a submodule alias, the submodule
+     where the walk finds it declared.
+     [source] is read as the base read it: from the environment, which
+     holds its interface, where a strict prefix of its path ends at an
+     application ([under_application]), since the base could not read that
+     application's implementation and fell back to the environment there;
+     elsewhere as [lookup_module_in_impl] reads it;
    - one that applies a functor with a body gives that body, with each
      parameter bound to its argument and the functor's path renamed to
      [mp], as vernac/assumptions.ml reads it;
@@ -222,9 +227,11 @@ and fields_of_mp st mp =
       | Algebraic _ ->
         (match resolution st mp with
          | Mod_impl.Module source ->
-           let alias =
-             Modops.strengthen_and_subst_module_body source (lookup_module_in_impl st source) mp false
+           let source_mb =
+             if under_application st source then Environ.lookup_module source st.env
+             else lookup_module_in_impl st source
            in
+           let alias = Modops.strengthen_and_subst_module_body source source_mb mp false in
            fields_of_signature (mod_type alias)
          | Mod_impl.Functor_body { structure; subst } ->
            Modops.subst_structure subst mp structure
@@ -235,6 +242,38 @@ and fields_of_mp st mp =
     let fields = index_fields fields in
     st.fields <- ModPath.Map.add mp fields st.fields;
     fields
+
+(* Whether the module at [mp], as [lookup_module_in_impl] gives it, is
+   implemented by an expression. *)
+and algebraic st mp =
+  match mod_expr (lookup_module_in_impl st mp) with
+  | Algebraic _ -> true
+  | Struct _ | FullStruct | Abstract -> false
+  | exception Not_found -> false
+
+(* Whether the module at [mp], followed through its aliases and identity
+   applications, ends at a functor application, with or without a body, or
+   where the walk stops: a module implemented by an expression that
+   [Mod_impl.resolve] answers with a functor body, no body or a stop, or
+   with another module that does so in turn. A module that no expression
+   implements, such as a structure or a declared module, ends at none. A
+   cycle of such answers, which only a crafted library holds, counts as an
+   application. *)
+and ends_at_application st mp =
+  let rec follow seen mp =
+    algebraic st mp
+    && (ModPath.Set.mem mp seen
+        || match resolution st mp with
+        | Mod_impl.Module s -> follow (ModPath.Set.add mp seen) s
+        | Mod_impl.Functor_body _ | Mod_impl.No_body -> true)
+  in
+  follow ModPath.Set.empty mp
+
+(* Whether a strict prefix of [mp] ends at an application
+   ([ends_at_application]). *)
+and under_application st = function
+  | MPdot (enclosing, _) -> ends_at_application st enclosing || under_application st enclosing
+  | MPfile _ | MPbound _ -> false
 
 let in_impl st get kn =
   let mp, lab = KerName.repr kn in
@@ -495,37 +534,15 @@ module FlagSet = Stdlib.Set.Make (struct
       if Int.equal c 0 then GlobRef.UserOrd.compare o1 o2 else c
   end)
 
-(* Whether the module at [mp], followed through its aliases and identity
-   applications, ends at a functor application, with or without a body, or
-   where the walk stops: [Some true]; [Some false] where it ends at a
-   module that no expression implements, such as a structure or a declared
-   module; [None] for a module that is itself not implemented by an
-   expression, or that neither the implementations nor the environment
-   hold. A module that [Mod_impl.resolve] answers with another module is
-   followed to that module when an expression implements it; a cycle of
-   such answers, which only a crafted library holds, counts as an
-   application. *)
-let ends_at_application st mp =
-  let algebraic mp =
-    match mod_expr (lookup_module_in_impl st mp) with
-    | Algebraic _ -> true
-    | Struct _ | FullStruct | Abstract -> false
-    | exception Not_found -> false
-  in
-  let rec follow seen mp =
-    ModPath.Set.mem mp seen
-    || match resolution st mp with
-    | Mod_impl.Module s -> algebraic s && follow (ModPath.Set.add mp seen) s
-    | Mod_impl.Functor_body _ | Mod_impl.No_body -> true
-  in
-  if algebraic mp then Some (follow ModPath.Set.empty mp) else None
-
-(* Whether the environment's own module at [mp] gives the constant [lab] a
-   body in its implementation: a structure, or the type of a module
-   declared with [Module M. ... End M], whose field [lab] is a constant
-   with a body. A declared module, one implemented by an expression, and a
-   module the environment does not hold give it none. *)
-let environment_defines st mp lab =
+(* Whether the environment's own module at [mp], the one the base read
+   there, gives the constant [lab] a body or leads to one: a structure, or
+   the type of a module declared with [Module M. ... End M], whose field
+   [lab] is a constant with a body; or an alias, which the base followed to
+   its target, where the closure decides the stop at the target's constant
+   in turn. A declared module, a module implemented by another expression,
+   a missing or bodyless field, and a module the environment does not hold
+   give it none. *)
+let environment_reads st mp lab =
   let defines struc =
     match CList.assoc_f_opt Id.equal lab struc with
     | Some (SFBconst cb) -> Declareops.constant_has_body cb
@@ -534,35 +551,29 @@ let environment_defines st mp lab =
   match Environ.lookup_module mp st.env with
   | mb ->
     (match mod_expr mb, mod_type mb with
+     | Algebraic (MENoFunctor (MEident _)), _ -> true
      | Struct (_, struc), _ | FullStruct, NoFunctor struc -> defines struc
      | (Abstract | Algebraic _ | FullStruct), _ -> false)
   | exception Not_found -> false
 
 (* Where [rocqchk -compare] stops at the constant [c], which has no body in
-   the environment. The stop holds exactly where the module that declares
-   the constant, followed through its aliases and identity applications,
-   ends at a functor application (with or without a body, or at a bound or
-   a stop of the walk), or where the constant lies under such an
-   application and the environment's own module at its path gives it no
-   body in its implementation, as for a module that the type of a sealed
-   functor declares: there the closure reads [c]'s implementation, if at
-   all, only in the body of an application. Elsewhere it reads that
-   implementation without one: through an alias's target, through the
-   implementations of modules that no application encloses, or in the
-   structure that the environment holds at [c]'s module, as for a sealed
-   structure in the body of a functor that is not sealed. *)
+   the environment: exactly where the base's walk could not read [c]'s
+   implementation. With [m] the module that declares [c], the stop holds
+   where (A) [m], followed through its aliases and identity applications,
+   ends at a functor application, with or without a body, or at a bound or
+   a stop of the walk ([ends_at_application]); or where (B) a strict prefix
+   of [m], followed the same way, ends at such an application
+   ([under_application]) and the environment's own module at [m] gives
+   [c]'s label no body ([environment_reads]): a declared module, as the
+   type of a sealed functor declares one, or a missing or bodyless field.
+   (B) does not hold where the environment's module at [m] is a structure
+   with a body for [c] (a sealed structure in the body of a functor that is
+   not sealed) or an alias (the closure then reaches the target's constant
+   and decides there). Both are evaluated for every [m]. *)
 let application_parameter st c =
-  let rec under = function
-    | MPdot (enclosing, _) ->
-      (match ends_at_application st enclosing with
-       | Some true -> true
-       | Some false | None -> under enclosing)
-    | MPfile _ | MPbound _ -> false
-  in
   let m = Constant.modpath c in
-  match ends_at_application st m with
-  | Some ends -> ends
-  | None -> under m && not (environment_defines st m (Constant.label c))
+  ends_at_application st m
+  || (under_application st m && not (environment_reads st m (Constant.label c)))
 
 (* [rocqchk -compare]'s stop at a sealed parameter of an application: a
    constant that has no body in the environment, that [permitted] accepts,

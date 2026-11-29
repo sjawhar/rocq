@@ -77,12 +77,17 @@ val read_config : string -> config
     parameter of an application that the theorem permits and the task
     declares: that constant stays an axiom of the closure, its
     implementation is not read, and an answer that rests on it passes. The
-    stop holds exactly where the module that declares the constant,
-    followed through its aliases and identity applications, ends at a
-    functor application (with or without a body, or at a bound or a stop
-    of the walk), or where the constant lies under such an application and
-    the environment's own module at its path gives it no body in its
-    implementation.
+    stop holds exactly where the closure could not read the constant's
+    implementation before it read applications: where the module that
+    declares the constant, followed through its aliases and identity
+    applications, ends at a functor application (with or without a body,
+    or at a bound or a stop of the walk); or where a strict prefix of that
+    module's path, followed the same way, ends at one and the environment's
+    own module at the path gives the constant no body (a declared module,
+    or a missing or bodyless field). An alias there does not stop the
+    closure, which follows it to the target's constant and decides there;
+    and a module that an alias or an identity application reaches under an
+    application is read from the environment, as it was before.
 
     A theorem the config names is read by the kernel name of the challenge's
     constant of that printed name (two challenge constants printing it is an

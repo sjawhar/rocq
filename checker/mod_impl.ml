@@ -67,17 +67,24 @@ open Declarations
 open Mod_declarations
 
 (* Where a structure is read. It was declared at the path [raw]; [subst] maps
-   the module paths it mentions to the ones they denote where it is read, for
-   a functor's body read through an application the functor's path to the
-   application's and each parameter to its argument; and [depth] counts the
-   applications it is read inside of. *)
+   the module paths it mentions to the ones they denote where it is read: for
+   a functor's body read through an application, the functor's path to the
+   application's and each parameter to its argument, and for a module that
+   is not a functor read as the implementation of an application that
+   reaches it, such as the argument of an identity functor, that module's
+   path to the application's. [declared] is [subst] without the latter
+   renamings: it maps [raw] to the path at which the structure is declared,
+   as denoted where it is read. [depth] counts the applications it is read
+   inside of. *)
 type context = {
   raw : ModPath.t;
   subst : Mod_subst.substitution;
+  declared : Mod_subst.substitution;
   depth : int;
 }
 
-let root_context mp = { raw = mp; subst = Mod_subst.empty_subst; depth = 0 }
+let root_context mp =
+  { raw = mp; subst = Mod_subst.empty_subst; declared = Mod_subst.empty_subst; depth = 0 }
 
 (* What one module's implementation declares, read by label: the modules
    under it, which the walk goes through, and whether each constant has a
@@ -312,9 +319,12 @@ let unread : type a. a reading -> structure_body list -> a =
 (* The context in which the body of the functor of type [sign] declared
    where [ctx] says is read as [app]'s, bound to [args], one level deeper
    than [site]: its substitution maps the functor's path to [app]'s and each
-   of its parameters to its argument. At the depth bound above, or where
-   [args] do not fit [sign], the walk stops. The stop names the functor by
-   the path it has where it is read. *)
+   of its parameters to its argument. A [sign] that is not a functor is a
+   module that an application reaches with no argument left, read as
+   [app]'s implementation: its path is mapped to [app]'s as well, and the
+   paths at which its structures are declared are those of [ctx]. At the
+   depth bound above, or where [args] do not fit [sign], the walk stops.
+   The stop names the functor by the path it has where it is read. *)
 let instantiate w app site ctx sign args =
   let stop why = refuse w (pr_application app (Mod_subst.subst_mp ctx.subst ctx.raw) args) why in
   if site.depth >= max_depth then
@@ -325,7 +335,11 @@ let instantiate w app site ctx sign args =
     | None -> stop (Pp.str "whose arguments do not fit the functor's parameters")
     | Some subst ->
       let subst = Mod_subst.add_mp ctx.raw app (Mod_subst.empty_delta_resolver app) subst in
-      { raw = ctx.raw; subst; depth = site.depth + 1 }
+      let declared = match sign with
+        | NoFunctor _ -> ctx.declared
+        | MoreFunctor _ -> subst
+      in
+      { raw = ctx.raw; subst; declared; depth = site.depth + 1 }
 
 (* The target of the alias [mp], whose expression names [target] where
    [ctx] says. A target the walk is already reading closes a cycle, a
@@ -430,7 +444,7 @@ and applied : type a. a reading -> walk -> ModPath.t -> context -> context ->
     | Some (mb, ctx) ->
       let sign = mod_type mb in
       match reading, sign, args, mod_expr mb with
-      | Resolution, NoFunctor _, [], _ -> (read_reached w f ctx mb : unit); Module f
+      | Resolution, NoFunctor _, [], _ -> Module f
       | _, _, _, Struct (_, struc) -> body reading (instantiate w app site ctx sign args) struc
       | _, _, _, FullStruct ->
         body reading (instantiate w app site ctx sign args) (functor_result sign)
@@ -496,13 +510,17 @@ and fields_in_implementation w mp =
    link, to the first module that is not an alias, whose implementation is
    not read, or to the first target that no implementation leads to, such
    as a module under a declared module, which the caller reads from the
-   environment; an application, by [applied]. A module that is not
-   implemented by an expression has nothing to resolve where the walk finds
-   it at [mp] itself. Where the walk finds it at another path, the module
-   is the one declared at that path, as denoted where it is read: the
-   walk read [mp]'s enclosing module through an alias or an application,
-   and found, say, the submodule of that alias's target. *)
-and reached w mp ctx mb =
+   environment; an application, by [applied], and where it reaches a module
+   that is not a functor, that module's own expression is read too
+   ([read_reached]). A module that is not implemented by an expression has
+   nothing to resolve where the walk finds it declared at [mp] itself.
+   Where the walk finds it declared at another path, the module is the one
+   declared at that path, as denoted where it is read, before the renaming
+   of a module that is not a functor to an application that reaches it
+   ([context]): the walk read [mp]'s enclosing module through an alias or
+   an application, and found, say, the submodule of that alias's target, or
+   of the module an identity functor is applied to. *)
+let rec reached w mp ctx mb =
   match mod_type mb, mod_expr mb with
   | MoreFunctor _, _ -> No_body
   | NoFunctor _, Algebraic (MENoFunctor (MEident target)) ->
@@ -516,20 +534,24 @@ and reached w mp ctx mb =
        | MoreFunctor _, _ -> No_body
        | NoFunctor _, (Algebraic _ | Struct _ | FullStruct | Abstract) -> Module target)
   | NoFunctor _, Algebraic (MENoFunctor (MEapply _ as me)) ->
-    applied Resolution w mp ctx ctx [] me []
+    let r = applied Resolution w mp ctx ctx [] me [] in
+    (match r with
+     | Module f -> Option.iter (fun (mb, ctx) -> read_reached w f ctx mb) (module_at w f)
+     | Functor_body _ | No_body -> ());
+    r
   | NoFunctor _, Algebraic (MENoFunctor (MEwith _) | MEMoreFunctor _) ->
     not_a_functor w mp
   | NoFunctor _, (Struct _ | FullStruct | Abstract) ->
-    let declared = Mod_subst.subst_mp ctx.subst ctx.raw in
-    if ModPath.equal declared mp then No_body else Module declared
+    let at = Mod_subst.subst_mp ctx.declared ctx.raw in
+    if ModPath.equal at mp then No_body else Module at
 
-(* Before [resolve] answers [Module f] for the module [mb] at [f], the
-   first module that is not a functor that an application reaches with no
-   argument left for it, [f]'s own expression, an alias or an application,
-   is read in the same walk, which answers nothing more but stops where it
-   stops: a module that the walk is already reading, such as [R] in
-   [R := Id R] or in [R := Id S] with [S := Id R], closes a cycle, a
-   stop. *)
+(* After [applied] answers [Module f], [f] being the first module that is
+   not a functor that an application reaches with no argument left for it,
+   and [mb] the module the walk finds at [f], [f]'s own expression, an alias
+   or an application, is read in the same walk, which answers nothing more
+   but stops where it stops: a module that the walk is already reading,
+   such as [R] in [R := Id R] or in [R := Id S] with [S := Id R], closes a
+   cycle, a stop. *)
 and read_reached w f ctx mb =
   if ModPath.Set.mem f w.reading then
     refuse w Pp.(str "the module " ++ ModPath.print f)

@@ -16,9 +16,14 @@
   ``rocqchk -compare`` could not read the constant's implementation
   before: the module that declares the constant, followed through its
   aliases and identity applications, ends at a functor application (with
-  or without a body, or at a bound or a stop of the walk), or the
-  constant lies under such an application and the environment's own
-  module at its path gives it no body in its implementation. With
+  or without a body, or at a bound or a stop of the walk); or a strict
+  prefix of that module's path, followed the same way, ends at one and
+  the environment's own module at the path gives the constant no body (a
+  declared module, or a missing or bodyless field). An alias there does
+  not stop the walk, which follows it to the target's constant and
+  decides there, and a module that an alias or an identity application
+  reaches under an application is read from the environment, as before.
+  With
   ``-d statement-report-walk``, each module path read this way prints
   what the walk found and the steps it took
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,

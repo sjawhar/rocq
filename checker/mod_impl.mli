@@ -63,8 +63,10 @@ type resolution =
       an application, so that a cycle through it is a stop); or, for a
       module that is not implemented by an expression and that the walk
       finds declared at another path than the one [resolve] was given, such
-      as a submodule of an alias's target, that path. Its path is the one
-      the expression or the declaration denotes where it is read. *)
+      as a submodule of an alias's target or of the module an identity
+      functor is applied to, that path. Its path is the one the expression
+      or the declaration denotes where it is read, not renamed to an
+      application that reaches it. *)
   | Functor_body of {
       structure : Mod_declarations.structure_body;
       subst : Mod_subst.substitution;
