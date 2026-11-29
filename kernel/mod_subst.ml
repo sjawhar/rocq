@@ -556,12 +556,25 @@ let subst_mps_aux subst = function
   end
 | Inr t -> Inr (subst_mps subst t)
 
+(* The caches of [subst_mps_list] are keyed by both parts of a name: a name
+   with the user part of an earlier name and another canonical part gets its
+   own image, computed from both of its parts, not the earlier name's
+   image; the type checker then checks that image against the environment.
+   Equal keys have equal user parts, so the user part's hash serves. *)
+module BothParts (U : EqType) (C : EqType with type t = U.t) = HMap.Make (struct
+  type t = U.t
+  let compare x y = let c = U.compare x y in if Int.equal c 0 then C.compare x y else c
+  let hash = U.hash
+end)
+module Cmap_both = BothParts (Constant.UserOrd) (Constant.CanOrd)
+module Mindmap_both = BothParts (MutInd.UserOrd) (MutInd.CanOrd)
+
 let subst_mps_list substs c =
   if List.is_empty substs || List.for_all is_empty_subst substs then c
   else
-    let cache_const = ref Cmap.empty in
-    let cache_ind = ref Mindmap.empty in
-    let subst_const (con, u as pcon) = match Cmap.find_opt con !cache_const with
+    let cache_const = ref Cmap_both.empty in
+    let cache_ind = ref Mindmap_both.empty in
+    let subst_const (con, u as pcon) = match Cmap_both.find_opt con !cache_const with
     | Some ans ->
       if ans == con then raise No_subst else mkConstU (ans, u)
     | None ->
@@ -569,15 +582,15 @@ let subst_mps_list substs c =
       (* Do not cache arbitrary inline terms *)
       match ans with
       | Inl (con', _ as ans) ->
-        let () = cache_const := Cmap.add con con' !cache_const in
+        let () = cache_const := Cmap_both.add con con' !cache_const in
         if con' == con then raise No_subst else mkConstU ans
       | Inr ans -> ans
     in
-    let subst_mind ind = match Mindmap.find_opt ind !cache_ind with
+    let subst_mind ind = match Mindmap_both.find_opt ind !cache_ind with
     | Some ans -> ans
     | None ->
       let ans = List.fold_right subst_mind substs ind in
-      let () = cache_ind := Mindmap.add ind ans !cache_ind in
+      let () = cache_ind := Mindmap_both.add ind ans !cache_ind in
       ans
     in
     map_kn subst_mind subst_const c

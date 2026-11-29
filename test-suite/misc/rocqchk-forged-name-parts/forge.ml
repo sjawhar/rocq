@@ -161,6 +161,8 @@ let map_array f a =
   done;
   !res
 
+let append a x = block 0 (Array.append (Array.init (Obj.size a) (field a)) [| x |])
+
 let rec list_of o = if Obj.is_int o then [] else field o 0 :: list_of (field o 1)
 
 let rec map_list f l =
@@ -263,6 +265,11 @@ let constant_body struc l =
   expect l 0 1 sfb;
   field sfb 0
 
+let module_structure struc l =
+  let sfb = find_field struc l in
+  expect l 3 1 sfb;
+  structure l (field (field sfb 0) 1)
+
 let opaque struc l =
   let body = field (constant_body struc l) 2 in
   expect (l ^ "'s body (a proof)") 2 1 body;
@@ -284,6 +291,16 @@ let upd_signature what f mb =
 (* The image of a library by [f] on its structure. *)
 let upd_library_structure f lib = upd 0 (upd 1 (upd_signature "the library" f)) lib
 
+(* The image of a structure by [f] on the structure of its module [l]. *)
+let upd_module l f =
+  upd_field l (fun sfb -> expect l 3 1 sfb; upd 0 (upd_signature l f) sfb)
+
+(* The image of a structure by [f] on the opaque of its proof [l]. *)
+let upd_opaque l f =
+  upd_field l (fun sfb ->
+      expect l 0 1 sfb;
+      upd 0 (upd 2 (fun body -> expect (l ^ "'s body (a proof)") 2 1 body; upd 0 f body)) sfb)
+
 (* The image of an entry of the opaques segment by [f] on its proof term. *)
 let upd_proof f entry =
   expect "the proof's entry" 0 1 entry;
@@ -291,19 +308,23 @@ let upd_proof f entry =
 
 (* {1 The cases} *)
 
-(* Leaves.v, as the new value of the opaques segment. Cases const and ind:
-   in the proof of target, the second Const leaf d or Ind leaf unit gets the
-   canonical name of c or unit2. Case construct: in the proof of target_tt,
-   the second Construct leaf tt, found by the label unit of its inductive,
-   gets the canonical name of unit2. *)
+(* Leaves.v, as the new values of the segments they change. Cases const and
+   ind: in the proof of target, the second Const leaf d or Ind leaf unit gets
+   the canonical name of c or unit2. Case construct: in the proof of
+   target_tt, the second Construct leaf tt, found by the label unit of its
+   inductive, gets the canonical name of unit2. Cases subst-const and
+   subst-ind: as const and ind, in the proof of M.target, which the library
+   reads under the substitution of the functor application. That proof gets
+   a new entry of the opaques segment: the entry it names is F.target's too,
+   which the library reads with no substitution and which stays honest. *)
 let forge_leaves case contents =
   let lib = segment_value contents "library" in
   let struc = library_structure lib in
   let others = definition struc "others" in
   let kind, l, can =
     match case with
-    | "const" -> const_tag, "d", find_user ~kind:const_tag "c" others
-    | "ind" -> ind_tag, "unit", find_user ~kind:ind_tag "unit2" others
+    | "const" | "subst-const" -> const_tag, "d", find_user ~kind:const_tag "c" others
+    | "ind" | "subst-ind" -> ind_tag, "unit", find_user ~kind:ind_tag "unit2" others
     | "construct" -> construct_tag, "unit", find_user ~kind:ind_tag "unit2" others
     | _ -> fail "no case %s" case
   in
@@ -314,8 +335,17 @@ let forge_leaves case contents =
     if i < 0 || i >= Obj.size opaques then fail "proof index %d out of the opaques segment" i;
     i
   in
-  let i = index_of (opaque struc (if case = "construct" then "target_tt" else "target")) in
-  [ "opaques", upd i forge opaques ]
+  match case with
+  | "subst-const" | "subst-ind" ->
+    let o = opaque (module_structure struc "M") "target" in
+    if not (List.exists (fun s -> not (Obj.is_int s)) (list_of (field o 0))) then
+      fail "M.target is not read under a substitution";
+    let i = index_of o and fresh = Obj.size opaques in
+    [ "library", upd_library_structure (upd_module "M" (upd_opaque "target" (set 3 (Obj.repr fresh)))) lib;
+      "opaques", append opaques (forge (field opaques i)) ]
+  | _ ->
+    let i = index_of (opaque struc (if case = "construct" then "target_tt" else "target")) in
+    [ "opaques", upd i forge opaques ]
 
 (* ProofOfFalse.v: the axiom T becomes R, whose second leaf f in its type
    gets the canonical name of g. *)
@@ -335,5 +365,5 @@ let () =
     let edits = if case = "false" then forge_false contents else forge_leaves case contents in
     write_vo dst header (replace contents edits)
   | _ ->
-    prerr_endline "usage: ocaml forge.ml (const|ind|construct|false) SRC.vo DST.vo";
+    prerr_endline "usage: ocaml forge.ml (const|ind|construct|subst-const|subst-ind|false) SRC.vo DST.vo";
     exit 2

@@ -54,7 +54,7 @@ refused() { # refused <case> <library> <type error>
 
 compile Leaves
 compile ProofOfFalse
-for case in const ind construct; do
+for case in const ind construct subst-const subst-ind; do
   forge "$case" Leaves
 done
 forge false ProofOfFalse
@@ -64,6 +64,8 @@ accepted ProofOfFalse
 refused const Leaves IllFormedConstant
 refused ind Leaves IllFormedInductive
 refused construct Leaves IllFormedInductive
+refused subst-const Leaves IllFormedConstant
+refused subst-ind Leaves IllFormedInductive
 refused false ProofOfFalse IllFormedConstant
 
 exit $status
