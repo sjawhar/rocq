@@ -139,12 +139,13 @@ val axioms_and_flags :
     no stop. So the stop never hides what the closure read at a permitted
     constant before it read functor applications. The verdict follows from
     this rule; the rows of misc/statement_report_functor.sh named here are
-    examples. At a permitted constant that the earlier closure reached, the
-    closure takes the earlier reading's node for it, except where the walk's
-    bound stands in front of it: the closure then names the sealed
-    parameter at the bound, as the report does, so a pass can turn into a
-    fail (row C42), and a fail into a pass at a parameter that an answer
-    can place there, as it could re-implement one before rocqchk read
+    examples. At a permitted constant that the earlier closure reached and
+    at which it stops, the closure takes the earlier reading's node for it,
+    except where the walk's bound stands in front of it: the closure then
+    names the sealed parameter at the bound, as the report does, so a pass
+    can turn into a fail (row C42), and a fail into a pass at a parameter
+    that an answer can place there, as it could re-implement one before
+    rocqchk read
     functor applications (rows C40 and C41). From that node's references
     on, as everywhere else, the verdict follows what this closure names.
     Where it reads differently from the earlier reading (an application, an
@@ -153,7 +154,7 @@ val axioms_and_flags :
     verdict can go either way: from pass to fail where this closure names
     an axiom or a flag that the earlier reading did not reach, in a term or
     in the declared type of a permitted constant (rows C30b and C46); from
-    fail to pass where the earlier reading named an axiom that the
+    fail to pass where the earlier reading named an axiom or a flag that the
     comparator refuses and this closure names none (rows C1, C4, C36 and
     C47). Everything else is read as the statement report reads it. Only
     [permitted] walks the earlier closure: without it, the closure is the
