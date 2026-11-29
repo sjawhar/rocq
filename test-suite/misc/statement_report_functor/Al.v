@@ -1,4 +1,4 @@
-(* Rows U4 (u4) to U9 (u9) and F37 (f37) to F50 (f50) of
+(* Rows U4 (u4) to U9 (u9) and F37 (f37) to F51 (f51) of
    misc/statement_report_functor.sh, in the library T.Al: a module that a
    module alias or an identity functor makes another name for. U4 to U9
    read it at a submodule (U4, U5, U7, U9) or at a target that no
@@ -15,7 +15,8 @@
    RG (F45) or hides it (F46); F47 at a module of a sealed module in the
    body of an unsealed functor that an application reads; F48 and F49
    from an alias in the body of an application, at a module of another
-   application in that body. F50 reads a field that the environment
+   application in that body; F51 at a module of an application whose own
+   type defines the module's field. F50 reads a field that the environment
    defines in a module of an application. The report reads each
    where the module it names declares it: U4 names A.Sub's axiom,
    T.Al.A.Sub.ax, and its unguarded fixpoint as the alias holds it,
@@ -33,7 +34,8 @@
    T.Al.O46.C.g, where Print Assumptions names it under RG,
    T.Al.O46.RG.A.g; F47 and F48 name the unguarded fixpoint under the
    alias, T.Al.C47.g and T.Al.R48.C.g, as Print Assumptions does; F49 and
-   F50 are closed, as Print Assumptions says. *)
+   F50 are closed, as Print Assumptions says; F51 is closed, where Print
+   Assumptions names the axiom of the application's body. *)
 Set Printing Fully Qualified.
 Module Type S. Parameter x : nat. End S.
 Module Type T. Declare Module Sub : S. End T.
@@ -255,3 +257,14 @@ Module RG50 := G44 A5.Sub.
 Module O50 : OS. Definition y := RG50.A.x. End O50.
 Definition f50 := O50.y.
 Print Assumptions f50.
+
+(* F51: a sealed alias, under no application, of the module A of the
+   application RG51, whose own type, SIG2m43, defines A.x as 0 while its
+   body defines it from the axiom ax. The environment holds RG51.A with
+   that definition, so the report reads it and is closed, as it was before
+   rocqchk read functor applications; Print Assumptions reads the body and
+   names ax. *)
+Module RG51 := G243 A5.Sub.
+Module C51 : S := RG51.A.
+Definition f51 := C51.x.
+Print Assumptions f51.

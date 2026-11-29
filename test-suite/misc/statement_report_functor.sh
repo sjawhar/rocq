@@ -16,26 +16,27 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, F37 to F50, U3 to U9, E1  rocqchk -silent -statement-report on
+#   F1 to F35, F37 to F51, U3 to U9, E1  rocqchk -silent -statement-report on
 #       the statement alone, at -j 1 and at -j 2, each run under timeout 60.
 #       A row passes when, at both widths, the run exits 0 and prints
 #       exactly one STATEMENT REPORT line and one END STATEMENT REPORT line,
 #       the statement's line says not-requested and its counts equal its
 #       axiom and flag lines, and those sets equal the table's; and the two
 #       widths print the same block, byte for byte, once the lines that
-#       begin "Debug: " are left out. An F row but F37, F38 and F44 to F46
-#       also needs Print Assumptions, from the coqc that compiled its
+#       begin "Debug: " are left out. An F row but F37, F38, F44 to F46 and
+#       F51 also needs Print Assumptions, from the coqc that compiled its
 #       fixture (each fixture with a Print Assumptions command sets
 #       Printing Fully Qualified), to give the table's sets, as "Closed
 #       under the global context" when they are empty. The Print
-#       Assumptions line of F37, F38, F44 to F46 and the U rows is printed
-#       and not required; F37 to F49 and U4 to U9 (Al.v) read a module
-#       that an alias or an identity functor names, which the report reads
-#       where it is declared; F39 and F40 do so inside a sealed functor's
-#       body, F41 to F46 at a module of an application that a sealed scope
-#       hides, F47 at a submodule of a sealed module in the body of an
-#       unsealed functor, and F48 and F49 inside the body of an
-#       application; F50 (Al.v) reads a constant that the environment
+#       Assumptions line of F37, F38, F44 to F46, F51 and the U rows is
+#       printed and not required; F37 to F49, F51 and U4 to U9 (Al.v) read
+#       a module that an alias or an identity functor names, which the
+#       report reads where it is declared; F39 and F40 do so inside a
+#       sealed functor's body, F41 to F46 at a module of an application
+#       that a sealed scope hides, F47 at a submodule of a sealed module in
+#       the body of an unsealed functor, F48 and F49 inside the body of an
+#       application, and F51 at a module of an application whose own type
+#       defines its field; F50 (Al.v) reads a constant that the environment
 #       defines in a module of an application. For U6 (an alias of a
 #       submodule of a declared module) and U8 (an identity functor applied
 #       to that submodule), Print Assumptions names the sealed parameter
@@ -58,11 +59,12 @@
 #       A), Print Assumptions names A.Sub's axiom under C, T.Al.C.Sub.ax,
 #       while the report names T.Al.A.Sub.ax, which rocqchk printed before
 #       it read functor applications too. For U6 and U8 it printed the
-#       report's names as well. An alias inside a sealed module whose type
-#       shows a module of an application with a manifest definition (no
-#       row holds one) reads that definition, as rocqchk did before it
-#       read functor applications, and misses a relaxed typing flag of the
-#       application's body that Print Assumptions names.
+#       report's names as well. An alias under no application whose source
+#       the environment holds with a manifest definition reads that
+#       definition, as rocqchk did before it read functor applications,
+#       and misses an axiom or a relaxed typing flag of the application's
+#       body that Print Assumptions names: for F51 the report is closed,
+#       where Print Assumptions names the axiom of RG51's body.
 #       An F row and U4 to U9 also need, at each width, rocqchk -compare on
 #       a theorem thm_<id> : nat proved by the statement to record exactly
 #       the axioms and flags of the row's report block, with the verdict pass
@@ -101,7 +103,7 @@
 #       three runs. On each S library the -compare verdict is pass, and with
 #       no permitted axiom it is fail, naming that parameter as not
 #       permitted.
-#   C1 to C24, C9b, C9c  misc/compare.sh functor-local and functor-prechecked; a
+#   C1 to C28, C9b, C9c  misc/compare.sh functor-local and functor-prechecked; a
 #       row passes when compare.sh prints the ok line of its run, and for the
 #       theorems of an honest answer, when the case's expected.json and
 #       config name them.
@@ -133,19 +135,20 @@ export BIN
 
 inventory='F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F17 F18
 F19 F20 F21 F22 F23 F24 F25 F26 F27 F28 F29 F30 F31 F32 F33 F34 F35 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46
-F47 F48 F49 F50 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 B1 B2 B3 B4 B5 B6 E1 E2 X1 D1
-C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24'
+F47 F48 F49 F50 F51 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 B1 B2 B3 B4 B5 B6 E1 E2 X1 D1
+C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
+C25 C26 C27 C28'
 
 # Each id's decision path, a row group of the plan's decision table. U1 and
 # U2 are statement_report_view.sh's rows of outcome-1 (alias_module and
 # fun_alias): the map names them, and this script does not run or count them.
 paths='not-algebraic: U3
-outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 U4 U5 U6 U7 U8 U9
+outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 U4 U5 U6 U7 U8 U9
 outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 B1 B2 B4 B5 E1 E2 X1
 no-body: F17 F34 F35
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 B3 B6
-compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22
-compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24
+compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28
+compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26
 fresh-walk: D1'
 view_rows='U1 U2'
 
@@ -228,6 +231,7 @@ row F47 Al T.Al.f47 outcome-1 - unsafe-fixpoint:T.Al.C47.g
 row F48 Al T.Al.f48 outcome-1 - unsafe-fixpoint:T.Al.R48.C.g
 row F49 Al T.Al.f49 outcome-1 - -
 row F50 Al T.Al.f50 outcome-2 - -
+row F51 Al T.Al.f51 outcome-1 - -
 row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
 row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
 row U5 Al T.Al.u5 outcome-1 - -
@@ -282,6 +286,10 @@ row C21 functor-prechecked thm21 compare-stop - -
 row C22 functor-local thm22 compare-stop - -
 row C23 functor-local thm23 compare-walk - -
 row C24 functor-prechecked bad-c24 compare-walk - -
+row C25 functor-local thm25 compare-stop - -
+row C26 functor-local bad-c26 compare-walk - -
+row C27 functor-local thm27 compare-stop - -
+row C28 functor-local thm28 compare-stop - -
 EOF
 )
 
@@ -318,10 +326,10 @@ fail_row() { res[$1]=$2; }
 compared() { case $1 in F32) return 1 ;; F*|U[4-9]) return 0 ;; *) return 1 ;; esac; }
 
 # pa_required <id>: whether the row needs Print Assumptions to give the
-# table's sets: an F row but F37, F38 and F44 to F46, whose table, like
-# U6's and U8's, holds a name Print Assumptions does not print (see the
-# header).
-pa_required() { case $1 in F37|F38|F44|F45|F46) return 1 ;; F*) return 0 ;; *) return 1 ;; esac; }
+# table's sets: an F row but F37, F38, F44 to F46 and F51, whose table,
+# like U6's and U8's, holds a name Print Assumptions does not print, or
+# lacks one it prints (see the header).
+pa_required() { case $1 in F37|F38|F44|F45|F46|F51) return 1 ;; F*) return 0 ;; *) return 1 ;; esac; }
 
 # A log, indented, so that none of its lines reads as one of this test's.
 show() { sed -n '1,60s/^/    | /p' "$1"; }

@@ -78,6 +78,27 @@ Module Type TL. Declare Module M : SMa. End TL.
 Module FU23 (X : FT). Module L : TL. Module M. Definition x := 0. End M. End L. End FU23.
 Module P23 := FU23 Z.
 Module C23 : S20 := P23.L.M.
+Module Type S25. Parameter x : nat. End S25.
+Module Type SY. Parameter y : nat. End SY.
+Module G25 (Y : FT) : SY. Axiom gax : nat. Definition y := gax. End G25.
+Module C25 : SY := G25 Z.
+Module B25 : S25. Definition x := C25.y. End B25.
+Module Id25 (Y : S25) := Y.
+Module Wrap25 (X : S25) := Id25 X.
+Module A25 := Wrap25 B25.
+Module R25 : S25 := Wrap25 A25.
+Module Type SMb. Definition x : nat := (fun _ : nat => 0) O20.C.x. End SMb.
+Module Type TLb. Declare Module M : SMb. End TLb.
+Module FU27 (X : FT). Module L : TLb. Module M. Definition x := 0. End M. End L. End FU27.
+Module P27 := FU27 Z.
+Module Type OS27. Parameter y : nat. End OS27.
+Module O27 : OS27. Definition y := P27.L.M.x. End O27.
+Module Cp28 : SY := G25 Z.
+Module Type SD28. Definition x : nat := 0. End SD28.
+Module Type SGD28. Declare Module A : SD28. End SGD28.
+Module G28 (Y : FT) : SGD28. Module A. Definition x := (fun _ : nat => 0) Cp28.y. End A. End G28.
+Module F28 (X : FT). Module RG := G28 X. Module C : S20 := RG.A. Definition y := C.x. End F28.
+Module R28 := F28 Z.
 
 Theorem thm1 : exists n : nat, n = n.
 Proof. exists MUb.AlI.p. reflexivity. Qed.
@@ -123,3 +144,15 @@ Proof. exists CI22.x. reflexivity. Qed.
 
 Theorem thm23 : exists n : nat, n = n.
 Proof. exists C23.x. reflexivity. Qed.
+
+Theorem thm25 : exists n : nat, n = n.
+Proof. exists R25.x. reflexivity. Qed.
+
+Theorem thm26 : exists n : nat, n = n.
+Proof. exists R25.x. reflexivity. Qed.
+
+Theorem thm27 : exists n : nat, n = n.
+Proof. exists O27.y. reflexivity. Qed.
+
+Theorem thm28 : exists n : nat, n = n.
+Proof. exists R28.y. reflexivity. Qed.

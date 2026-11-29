@@ -1,4 +1,4 @@
-(* Rows C1, C3, C5 to C23, C9b and C9c of misc/statement_report_functor.sh (the
+(* Rows C1, C3, C5 to C28, C9b and C9c of misc/statement_report_functor.sh (the
    spec's -compare rows): sealed functor applications declared in a
    challenge file. FThZ applies FTh, whose body declares the axiom a; FThNZ
    applies FThN, whose body has no axiom; M7 applies FThG, whose body holds
@@ -30,13 +30,24 @@
    P23 applies the unsealed FU23, whose body declares the sealed L, of type
    TL, which declares M with SMa, where x is defined from the axiom ax0;
    M's implementation defines x as 0, so the environment's P23.L holds that
-   implementation; C23 is a sealed alias of P23.L.M. The config permits
+   implementation; C23 is a sealed alias of P23.L.M. C25 applies G25,
+   whose body declares the axiom gax; the sealed B25 defines x as C25.y;
+   R25 is Wrap25 A25, where A25 := Wrap25 B25 and Wrap25 applies the
+   identity functor Id25 to its parameter. P27 applies the unsealed FU27,
+   whose body declares the sealed L, of type TLb, which declares M with
+   SMb, where x is defined from O20.C.x; M's implementation defines x as
+   0; O27, sealed, defines y as P27.L.M.x. Cp28 applies G25; the unsealed
+   F28 applies G28, whose type, SGD28, defines A.x as 0 and whose body
+   defines it from Cp28.y, and holds the sealed alias C of that
+   application's A and y := C.x; R28 applies F28. The config permits
    Top.A.FThZ.q, Top.A.MS.q, Top.A.M21.q, Top.A.FThZ2.q, which the
    challenge does not declare, Top.A.MU.Inner.q, Top.A.A1.Inner.q,
    Top.A.MUb.Al.p, Top.A.MUb.AlI.p, Top.A.C.q, Top.A.CI.q, Top.A.CX.Sub.x,
    Top.A.C15.Sub.x, Top.A.O18.RG.A.x, Top.A.O19.RG.A.x and
    Top.A.O20.C.x; thm14 alone permits Top.A.CX.Sub.x and Top.A.AX.Sub.ax,
-   thm22 alone Top.A.CI22.x, and thm23 none. *)
+   thm22 alone Top.A.CI22.x, thm23 none, thm25 alone Top.A.C25.y, thm26
+   alone Top.A.R25.x and Top.A.C25.y, thm27 alone Top.A.O20.C.x, and thm28
+   alone Top.A.Cp28.y. *)
 
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.
@@ -112,6 +123,27 @@ Module Type TL. Declare Module M : SMa. End TL.
 Module FU23 (X : FT). Module L : TL. Module M. Definition x := 0. End M. End L. End FU23.
 Module P23 := FU23 Z.
 Module C23 : S20 := P23.L.M.
+Module Type S25. Parameter x : nat. End S25.
+Module Type SY. Parameter y : nat. End SY.
+Module G25 (Y : FT) : SY. Axiom gax : nat. Definition y := gax. End G25.
+Module C25 : SY := G25 Z.
+Module B25 : S25. Definition x := C25.y. End B25.
+Module Id25 (Y : S25) := Y.
+Module Wrap25 (X : S25) := Id25 X.
+Module A25 := Wrap25 B25.
+Module R25 : S25 := Wrap25 A25.
+Module Type SMb. Definition x : nat := (fun _ : nat => 0) O20.C.x. End SMb.
+Module Type TLb. Declare Module M : SMb. End TLb.
+Module FU27 (X : FT). Module L : TLb. Module M. Definition x := 0. End M. End L. End FU27.
+Module P27 := FU27 Z.
+Module Type OS27. Parameter y : nat. End OS27.
+Module O27 : OS27. Definition y := P27.L.M.x. End O27.
+Module Cp28 : SY := G25 Z.
+Module Type SD28. Definition x : nat := 0. End SD28.
+Module Type SGD28. Declare Module A : SD28. End SGD28.
+Module G28 (Y : FT) : SGD28. Module A. Definition x := (fun _ : nat => 0) Cp28.y. End A. End G28.
+Module F28 (X : FT). Module RG := G28 X. Module C : S20 := RG.A. Definition y := C.x. End F28.
+Module R28 := F28 Z.
 
 Theorem thm1 : exists n : nat, n = n.
 Proof.
@@ -170,5 +202,21 @@ Proof.
 Admitted.
 
 Theorem thm23 : exists n : nat, n = n.
+Proof.
+Admitted.
+
+Theorem thm25 : exists n : nat, n = n.
+Proof.
+Admitted.
+
+Theorem thm26 : exists n : nat, n = n.
+Proof.
+Admitted.
+
+Theorem thm27 : exists n : nat, n = n.
+Proof.
+Admitted.
+
+Theorem thm28 : exists n : nat, n = n.
 Proof.
 Admitted.
