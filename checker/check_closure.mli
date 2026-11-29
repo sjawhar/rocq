@@ -64,8 +64,21 @@ END STATEMENT REPORT
     the final environment; a bodyless public declaration uses its module
     implementation, and its dependencies continue in that implementation
     view. This keeps an implementation proof's typing conditions from being
-    replaced by an independent signature proof. Literal and array terms
-    also reach their registered primitive type. The flags are the relaxed
+    replaced by an independent signature proof. The implementation of a
+    functor application, [Module R := F A] or [Module R : T := F A], is
+    F's body with F's parameter bound to A, so an axiom of that body is
+    named [R.a], as [Print Assumptions] names it; an alias, or an identity
+    functor applied to a module, is read through that module. This uses the
+    walk of the [-o] summary ([Mod_impl.resolve]), started anew for each
+    module path: where it stops, at an application read inside
+    [Mod_impl.max_depth] nested applications, past [Mod_impl.max_steps]
+    steps, or at a shape that only a crafted library holds, the statement
+    names the sealed parameter, as it does for an application of a functor
+    declared with no body, and the other statements are unchanged. With
+    [-d statement-report-walk], each module path resolved this way prints
+    one debug line,
+    [[statement-report-walk] walk <path>: <answer>, <n> steps]. Literal and
+    array terms also reach their registered primitive type. The flags are the relaxed
     typing conditions of what they reach:
     [type-in-type], [unsafe-fixpoint], [unchecked-eliminations],
     [assumed-positive], [uip] and [indices-not-mattering]. Statements keep
@@ -87,7 +100,7 @@ val closure_state :
     run. *)
 
 val axioms_and_flags :
-  closure_state -> Names.Constant.t ->
+  closure_state -> permitted:(Names.GlobRef.t -> bool) -> Names.Constant.t ->
   (string * Names.GlobRef.t) list * (string * string * Names.GlobRef.t) list
 (** The axioms the constant's proof reaches, each with the name it prints,
     sorted by that name, and the relaxed typing flags [(kind, printed
@@ -98,4 +111,13 @@ val axioms_and_flags :
     [R.P]). A flag of an inductive block names its first inductive. The
     closure is the one the statement report walks: through a sealed
     module's implementation, with a bodyless constant, a primitive and a
-    symbol each counting as an axiom. *)
+    symbol each counting as an axiom. It takes one stop more, at a sealed
+    parameter of a functor application that [permitted] accepts: a constant
+    reached in either view, through an alias as any constant is, that has
+    no body in the environment, and some module of whose path, its own
+    included, is implemented by an expression that [Mod_impl.resolve] does
+    not answer with a module (it applies a functor, reads no body, or
+    stops), is an axiom, and the closure does not read its implementation:
+    it walks the environment's declaration of it, as the closure does where
+    it cannot read an implementation. [permitted] is asked only of
+    constants that have no body in the environment. *)

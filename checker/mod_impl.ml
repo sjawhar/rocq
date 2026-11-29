@@ -52,7 +52,15 @@
     Where the walk stops before it has read an implementation that exists,
     at one of the stops below, both functions raise a user error, and
     rocqchk -o prints no summary: a summary that could leave out an axiom
-    of the implementation not read is never printed. *)
+    of the implementation not read is never printed.
+
+    The statement report and rocqchk -compare (checker/check_closure.ml)
+    read module implementations with the same walk, through [resolve]: what
+    the expression that implements a module reaches, a module that is not a
+    functor or the body of the functor an application applies, with the
+    substitution of that application. [resolve] reads each path with a walk
+    of its own, and a stop there is its answer, [Stop], not an error: the
+    closure then names the sealed parameter, and the report goes on. *)
 
 open Names
 open Declarations
@@ -153,52 +161,42 @@ let rec functor_result = function
   | NoFunctor struc -> struc
   | MoreFunctor (_, _, sign) -> functor_result sign
 
-(* Each module path is read once for each environment that asks about it: the
-   summary asks about every constant it would print and about every module on
-   the way to one, and an alias chain asks for the same structure again at
-   each of its links. The environment is compared by identity, as the memo of
-   Print Assumptions is (sync_memo in vernac/assumptions.ml), since what a
-   path resolves to depends on it. A path no implementation leads to is kept
-   as the empty record, which answers for every label as a structure without
-   that label does. [steps] counts the steps the walk has taken for the
-   environment ([max_steps] below says what a step is). *)
-type memo = {
+(* One walk of the module implementations of an environment. Each module
+   path is read once in a walk: the summary asks about every constant it
+   would print and about every module on the way to one, and an alias chain
+   asks for the same structure again at each of its links. A path no
+   implementation leads to is kept as the empty record, which answers for
+   every label as a structure without that label does. [steps] counts the
+   steps the walk has taken ([max_steps] below says what a step is).
+
+   [reading] holds the paths whose fields are being read and are not kept
+   yet. A library rocqchk checks cannot make a module its own
+   implementation, since [check_mexpr] needs an alias's target in the
+   environment before the alias; an admitted library is not checked, and
+   [Module A := A], or [A := B] with [B := A], would otherwise send the walk
+   round the cycle for ever. Such a cycle is one of the stops below.
+
+   The walk has two users. The -o summary ([defines_constant],
+   [application_axioms] and [debug_counts]) keeps one walk for the
+   environment it asks about, compared by identity, as the memo of Print
+   Assumptions is (sync_memo in vernac/assumptions.ml), since what a path
+   resolves to depends on it. [resolve] reads each path it is asked about
+   with a walk of its own. *)
+type walk = {
   env : Environ.env;
-  read : fields ModPath.Map.t;
-  steps : int;
+  mutable read : fields ModPath.Map.t;
+  mutable steps : int;
+  mutable reading : ModPath.Set.t;
 }
 
-let memo = ref None
+let fresh_walk env =
+  { env; read = ModPath.Map.empty; steps = 0; reading = ModPath.Set.empty }
 
-let current env =
-  match !memo with
-  | Some m when m.env == env -> m
-  | Some _ | None -> { env; read = ModPath.Map.empty; steps = 0 }
+let start_reading w mp = w.reading <- ModPath.Set.add mp w.reading
 
-let read_memo env = (current env).read
-
-let steps_taken env = (current env).steps
-
-let take_steps env n =
-  let m = current env in
-  memo := Some { m with steps = m.steps + n }
-
-(* The paths whose fields are being read and are not kept yet. A library
-   rocqchk checks cannot make a module its own implementation, since
-   [check_mexpr] needs an alias's target in the environment before the alias;
-   an admitted library is not checked, and [Module A := A], or [A := B] with
-   [B := A], would otherwise send the walk round the cycle for ever. Such a
-   cycle is one of the stops below. *)
-let reading = ref ModPath.Set.empty
-
-let start_reading mp = reading := ModPath.Set.add mp !reading
-
-let keep_fields env paths fields =
-  let read = List.fold_left (fun read mp -> ModPath.Map.add mp fields read)
-      (read_memo env) paths
-  in
-  memo := Some { (current env) with read };
-  reading := List.fold_left (fun s mp -> ModPath.Set.remove mp s) !reading paths;
+let keep_fields w paths fields =
+  w.read <- List.fold_left (fun read mp -> ModPath.Map.add mp fields read) w.read paths;
+  w.reading <- List.fold_left (fun s mp -> ModPath.Set.remove mp s) w.reading paths;
   fields
 
 (* The walk of a library coqc compiled has an end: a functor body names only
@@ -220,10 +218,10 @@ let keep_fields env paths fields =
    a functor's body can apply that functor again, to the same arguments or to
    a module of the application, a path that grows at each level, and the
    functors followed to a body can lead to one whose path grows at each
-   step. Two bounds end it, and each refuses the summary ([refuse]):
+   step. Two bounds end it, and each is a stop ([refuse]):
    - [max_depth]: an application read inside 64 applications, since an
      application read in the body of another is read one level deeper;
-   - [max_steps]: the steps of the walk for the environment, 100000. Each
+   - [max_steps]: the steps of one walk, 100000. Each
      functor [applied] resolves, at the head of an application and at each
      alias, partial application or functor an expression defines that it
      follows from there, costs one step, and one more for each name in its
@@ -234,16 +232,16 @@ let keep_fields env paths fields =
    Each level of nesting on one path is an application a library writes or a
    partial application it declares, so an honest library reaches [max_depth]
    only with 64 of them nested on one path, and [max_steps] only when the
-   applications the summary reads, those of the functor bodies they apply
+   applications one walk reads, those of the functor bodies they apply
    included, cost more than 100000 steps. At a bound the walk has not read
    the body that declares the application's axioms, and the application's
    type need not name them. *)
 let max_depth = 64
 let max_steps = 100_000
 
-(* Every stop of the walk, where it has not read an implementation the
-   Axioms section needs, ends the summary with this error: [at] names where
-   the walk stopped and [why] says why. Besides the two bounds above, each
+(* Every stop of the walk, where it has not read an implementation it needs,
+   raises [Stop]: [at] names where the walk stopped, [why] says why, and
+   [steps] is the steps it had taken. Besides the two bounds above, each
    stop is a shape that coqc does not write, which only a crafted .vo holds:
    an alias whose target the walk is already reading; a module whose
    implementation it needs while it reads it; an application whose
@@ -253,11 +251,20 @@ let max_steps = 100_000
    implemented by a functor or a 'with' constraint. The tests
    misc/rocqchk_walk_stop_summary.sh and misc/rocqchk_functor_loop_summary.sh
    forge one library for each. *)
-let refuse at why =
-  CErrors.user_err
-    Pp.(str "The Axioms summary could not be completed: the walk of the \
-             module implementations stopped at " ++ at ++ str ", " ++ why
-        ++ str ".")
+exception Stop of { at : Pp.t; why : Pp.t; steps : int }
+
+let refuse w at why = raise (Stop { at; why; steps = w.steps })
+
+(* The -o summary is never printed where its walk stopped: a summary that
+   could leave out an axiom of the implementation not read ends with this
+   error. *)
+let refuse_summary f =
+  try f ()
+  with Stop { at; why; _ } ->
+    CErrors.user_err
+      Pp.(str "The Axioms summary could not be completed: the walk of the \
+               module implementations stopped at " ++ at ++ str ", " ++ why
+          ++ str ".")
 
 (* An application, with its functor's whole path and the first 8 arguments:
    a crafted G := G A gives each step one argument more. *)
@@ -273,6 +280,67 @@ let rec labels = function
   | MPfile _ | MPbound _ -> 0
   | MPdot (mp, _) -> 1 + labels mp
 
+type resolution =
+  | Module of ModPath.t
+  | Functor_body of { structure : structure_body; subst : Mod_subst.substitution }
+  | No_body
+
+(* What a walk reads an application for: the -o summary for the fields of
+   the module the application implements, [resolve] for what the
+   application reaches. *)
+type _ reading =
+  | Fields : fields reading
+  | Resolution : resolution reading
+
+(* The body [struc] of the functor an application reaches, read in [ctx]
+   ([instantiate]). *)
+let body : type a. a reading -> context -> structure_body -> a =
+  fun reading ctx struc -> match reading with
+    | Fields -> fields_of_structure ctx struc
+    | Resolution -> Functor_body { structure = struc; subst = ctx.subst }
+
+(* An application of a functor that has no body; [types] are the result
+   types of the functors followed to it, the innermost first. *)
+let unread : type a. a reading -> structure_body list -> a =
+  fun reading types -> match reading with
+    | Fields -> { no_fields with types }
+    | Resolution -> No_body
+
+(* The context in which the body of the functor of type [sign] declared
+   where [ctx] says is read as [app]'s, bound to [args], one level deeper
+   than [site]: its substitution maps the functor's path to [app]'s and each
+   of its parameters to its argument. At the depth bound above, or where
+   [args] do not fit [sign], the walk stops. The stop names the functor by
+   the path it has where it is read. *)
+let instantiate w app site ctx sign args =
+  let stop why = refuse w (pr_application app (Mod_subst.subst_mp ctx.subst ctx.raw) args) why in
+  if site.depth >= max_depth then
+    stop Pp.(str "which is read inside " ++ int max_depth
+             ++ str " nested applications, the most it reads")
+  else
+    match bind ctx.subst sign args with
+    | None -> stop (Pp.str "whose arguments do not fit the functor's parameters")
+    | Some subst ->
+      let subst = Mod_subst.add_mp ctx.raw app (Mod_subst.empty_delta_resolver app) subst in
+      { raw = ctx.raw; subst; depth = site.depth + 1 }
+
+(* The target of the alias [mp], whose expression names [target] where
+   [ctx] says. A target the walk is already reading closes a cycle, a
+   stop. *)
+let alias_target w mp ctx target =
+  let target = Mod_subst.subst_mp ctx.subst target in
+  if ModPath.Set.mem target w.reading then
+    refuse w Pp.(str "the alias " ++ ModPath.print mp ++ str " := " ++ ModPath.print target)
+      (Pp.str "whose target it is already reading: the aliases form a cycle")
+  else target
+
+(* Neither a functor nor a 'with' constraint is in an implementation of a
+   module that is not a functor. *)
+let not_a_functor w mp =
+  refuse w Pp.(str "the module " ++ ModPath.print mp)
+    (Pp.str "which is not a functor but is implemented by a functor or by a \
+             'with' constraint")
+
 (* An alias is followed as a loop, over the paths read so far, and not as a
    call: a chain of them is as long as a library cares to make it, and each
    of its links is given the fields the chain ends at. A link whose target
@@ -284,109 +352,93 @@ let rec labels = function
    of [read] is in [reading]; a target that already is closes a cycle, a
    stop. [read] is never empty, and its first path is the module [mb] is.
    [ctx] is where the structure that declares [mb] is read. *)
-let rec read_module env read ctx mb =
+let rec read_module w read ctx mb =
   match mod_type mb, mod_expr mb with
   | MoreFunctor _, _ ->
     (* A functor: its fields are a functor body's, which no name of this
        walk reaches but through an application. *)
-    keep_fields env read no_fields
+    keep_fields w read no_fields
   | NoFunctor _, Algebraic (MENoFunctor (MEident target)) ->
     (* [Module M := N] and [Module M : T := N]: N is the implementation. *)
-    let target = Mod_subst.subst_mp ctx.subst target in
-    if ModPath.Set.mem target !reading then
-      refuse Pp.(str "the alias " ++ ModPath.print (List.hd read) ++ str " := "
-                 ++ ModPath.print target)
-        (Pp.str "whose target it is already reading: the aliases form a cycle")
-    else
-    (match ModPath.Map.find_opt target (read_memo env) with
-     | Some fields -> keep_fields env read fields
+    let target = alias_target w (List.hd read) ctx target in
+    (match ModPath.Map.find_opt target w.read with
+     | Some fields -> keep_fields w read fields
      | None ->
-       match module_at env target with
-       | None -> keep_fields env read no_fields
+       match module_at w target with
+       | None -> keep_fields w read no_fields
        | Some (mb, ctx) ->
-         start_reading target; read_module env (target :: read) ctx mb)
+         start_reading w target; read_module w (target :: read) ctx mb)
   | NoFunctor _, Algebraic (MENoFunctor (MEapply _ as me)) ->
     (* [Module R := F A] and [Module R : T := F A]: F's body, instantiated. *)
-    keep_fields env read (applied env (List.hd read) ctx ctx [] me [])
+    keep_fields w read (applied Fields w (List.hd read) ctx ctx [] me [])
   | NoFunctor _, Algebraic (MENoFunctor (MEwith _) | MEMoreFunctor _) ->
-    (* Neither is in an implementation of a module that is not a functor. *)
-    refuse Pp.(str "the module " ++ ModPath.print (List.hd read))
-      (Pp.str "which is not a functor but is implemented by a functor or by a \
-               'with' constraint")
+    not_a_functor w (List.hd read)
   | NoFunctor _, Struct (_, struc) ->
-    keep_fields env read (fields_of_structure ctx struc)
+    keep_fields w read (fields_of_structure ctx struc)
   | NoFunctor struc, FullStruct ->
     (* [Module M. ... End M]: the type is the implementation. *)
-    keep_fields env read (fields_of_structure ctx struc)
+    keep_fields w read (fields_of_structure ctx struc)
   | NoFunctor _, Abstract ->
     (* [Declare Module M : T]: no implementation at all. *)
-    keep_fields env read no_fields
+    keep_fields w read no_fields
 
-(* The fields of the module [app]: the body of the functor the expression
-   [me] applies, to [me]'s arguments and then to [args], with the functor's
-   path mapped to [app]'s and each of its parameters to its argument. [ctx]
-   gives the paths [me] names, and [site] is where [app] is read. An alias
-   of a functor, a functor that is a partial application, and a functor an
-   expression defines over parameters of its own, [Module G (X : S) := E],
-   are followed to the functor they name, as [fields_of_expr] and
-   [fields_of_expression] in vernac/assumptions.ml follow them. Each functor
-   resolved costs the steps [max_steps] says. A functor declared with
-   [Declare Module] has no body to read, and neither has one no
-   implementation leads to, such as a functor a declared module's type
-   declares. [outer] holds the result type of each functor followed so far,
-   the innermost first; for a functor with no body, the empty record carries
-   them, for the listing. *)
-and applied env app site ctx outer me args =
-  let unread types = { no_fields with types } in
+(* What the application [me] of the module [app] reaches: the body of the
+   functor [me] applies, to [me]'s arguments and then to [args], with the
+   functor's path mapped to [app]'s and each of its parameters to its
+   argument ([body]). [ctx] gives the paths [me] names, and [site] is where
+   [app] is read. An alias of a functor, a functor that is a partial
+   application, and a functor an expression defines over parameters of its
+   own, [Module G (X : S) := E], are followed to the functor they name, as
+   [fields_of_expr] and [fields_of_expression] in vernac/assumptions.ml
+   follow them. Each functor resolved costs the steps [max_steps] says. A
+   functor declared with [Declare Module] has no body to read, and neither
+   has one no implementation leads to, such as a functor a declared
+   module's type declares ([unread]). [outer] holds the result type of each
+   functor followed so far, the innermost first; for a functor with no
+   body, the -o summary's empty record carries them, for the listing.
+   [resolve] stops at the first module that is not a functor that the
+   expression names with no argument left for it, such as the argument of
+   an identity functor, and answers that module; the -o summary reads on
+   through its implementation. *)
+and applied : type a. a reading -> walk -> ModPath.t -> context -> context ->
+  structure_body list -> (Constr.t * UVars.AbstractContext.t option) module_alg_expr ->
+  ModPath.t list -> a =
+  fun reading w app site ctx outer me args ->
   match unapply [] me with
   | None ->
-    refuse (Pp.seq [Pp.str "the application "; ModPath.print app])
+    refuse w (Pp.seq [Pp.str "the application "; ModPath.print app])
       (Pp.str "whose functor is a 'with' constraint")
   | Some (f, args') ->
     let resolve = Mod_subst.subst_mp ctx.subst in
     let f = resolve f and args = List.map resolve args' @ args in
     let cost = 1 + labels f in
-    if steps_taken env + cost > max_steps then
-      refuse (pr_application app f args)
+    if w.steps + cost > max_steps then
+      refuse w (pr_application app f args)
         Pp.(str "which would take it past " ++ int max_steps
             ++ str " steps, the most it takes for one summary")
     else
-    let () = take_steps env cost in
-    match module_at env f with
-    | None -> unread outer
+    let () = w.steps <- w.steps + cost in
+    match module_at w f with
+    | None -> unread reading outer
     | Some (mb, ctx) ->
       let sign = mod_type mb in
-      match mod_expr mb with
-      | Struct (_, struc) -> instantiate env app site ctx sign args struc
-      | FullStruct -> instantiate env app site ctx sign args (functor_result sign)
-      | Abstract -> unread (functor_result sign :: outer)
-      | Algebraic fe ->
-        (* [bind_expression] gives [MENoFunctor me] back as [me], with
-           [ctx]'s substitution and [args] unchanged. *)
-        match bind_expression ctx.subst sign fe args with
-        | None ->
-          refuse (pr_application app f args)
-            (Pp.str "whose arguments do not fit the parameters that the \
-                     expression defining its functor binds")
-        | Some (subst, me, args) ->
-          applied env app site { ctx with subst } (functor_result sign :: outer) me args
-
-(* The body [struc] of the functor of type [sign] declared where [ctx] says,
-   bound to [args], read as [app]'s, one level deeper than [site]. At the
-   depth bound above, or where [args] do not fit [sign], the summary is
-   refused. The error names the functor by the path it has where it is
-   read. *)
-and instantiate env app site ctx sign args struc =
-  let stop why = refuse (pr_application app (Mod_subst.subst_mp ctx.subst ctx.raw) args) why in
-  if site.depth >= max_depth then
-    stop Pp.(str "which is read inside " ++ int max_depth
-             ++ str " nested applications, the most it reads")
-  else
-    match bind ctx.subst sign args with
-    | None -> stop (Pp.str "whose arguments do not fit the functor's parameters")
-    | Some subst ->
-      let subst = Mod_subst.add_mp ctx.raw app (Mod_subst.empty_delta_resolver app) subst in
-      fields_of_structure { raw = ctx.raw; subst; depth = site.depth + 1 } struc
+      match reading, sign, args with
+      | Resolution, NoFunctor _, [] -> Module f
+      | _ ->
+        match mod_expr mb with
+        | Struct (_, struc) -> body reading (instantiate w app site ctx sign args) struc
+        | FullStruct -> body reading (instantiate w app site ctx sign args) (functor_result sign)
+        | Abstract -> unread reading (functor_result sign :: outer)
+        | Algebraic fe ->
+          (* [bind_expression] gives [MENoFunctor me] back as [me], with
+             [ctx]'s substitution and [args] unchanged. *)
+          match bind_expression ctx.subst sign fe args with
+          | None ->
+            refuse w (pr_application app f args)
+              (Pp.str "whose arguments do not fit the parameters that the \
+                       expression defining its functor binds")
+          | Some (subst, me, args) ->
+            applied reading w app site { ctx with subst } (functor_result sign :: outer) me args
 
 (* A path's own root is the only module read from the environment. Under it,
    each module is the one its enclosing implementation declares, and a label
@@ -394,16 +446,16 @@ and instantiate env app site ctx sign args struc =
    environment holds under such a name came from a type, which says nothing
    about what an implementation binds. The module comes with the context of
    the structure that declares it. *)
-and module_at env mp =
+and module_at w mp =
   match mp with
   | MPfile _ | MPbound _ ->
-    Option.map (fun mb -> mb, root_context mp) (lookup_module env mp)
-  | MPdot (enclosing, lab) -> member (fields_in_implementation env enclosing) lab
+    Option.map (fun mb -> mb, root_context mp) (lookup_module w.env mp)
+  | MPdot (enclosing, lab) -> member (fields_in_implementation w enclosing) lab
 
 (* The path is walked from its root down, so that its own depth costs no
    stack. *)
-and fields_in_implementation env mp =
-  match ModPath.Map.find_opt mp (read_memo env) with
+and fields_in_implementation w mp =
+  match ModPath.Map.find_opt mp w.read with
   | Some fields -> fields
   | None ->
     let rec split mp labs = match mp with
@@ -415,30 +467,76 @@ and fields_in_implementation env mp =
        which closes a cycle, a stop, those of the module [find] gives, read
        and kept. *)
     let read_at mp find =
-      match ModPath.Map.find_opt mp (read_memo env) with
+      match ModPath.Map.find_opt mp w.read with
       | Some fields -> fields
-      | None when ModPath.Set.mem mp !reading ->
-        refuse Pp.(str "the module " ++ ModPath.print mp)
+      | None when ModPath.Set.mem mp w.reading ->
+        refuse w Pp.(str "the module " ++ ModPath.print mp)
           (Pp.str "whose implementation it needs while it reads it: the \
                    implementations form a cycle")
       | None ->
         match find () with
-        | None -> keep_fields env [mp] no_fields
-        | Some (mb, ctx) -> start_reading mp; read_module env [mp] ctx mb
+        | None -> keep_fields w [mp] no_fields
+        | Some (mb, ctx) -> start_reading w mp; read_module w [mp] ctx mb
     in
     let descend (mp, fields) lab =
       let mp = MPdot (mp, lab) in
       mp, read_at mp (fun () -> member fields lab)
     in
-    let root_fields = read_at root (fun () -> module_at env root) in
+    let root_fields = read_at root (fun () -> module_at w root) in
     snd (List.fold_left descend (root, root_fields) labs)
 
+(* [resolve]'s reading of the module [mb] at [mp], declared where [ctx]
+   says: what its own expression reaches. An alias is followed, link by
+   link, to the first module that is not an alias, whose implementation is
+   not read; an application, by [applied]. A module that is not
+   implemented by an expression has nothing to resolve. *)
+let rec reached w mp ctx mb =
+  match mod_type mb, mod_expr mb with
+  | MoreFunctor _, _ -> No_body
+  | NoFunctor _, Algebraic (MENoFunctor (MEident target)) ->
+    let target = alias_target w mp ctx target in
+    (match module_at w target with
+     | None -> No_body
+     | Some (mb, ctx) ->
+       match mod_type mb, mod_expr mb with
+       | NoFunctor _, Algebraic (MENoFunctor (MEident _)) ->
+         start_reading w target; reached w target ctx mb
+       | MoreFunctor _, _ -> No_body
+       | NoFunctor _, (Algebraic _ | Struct _ | FullStruct | Abstract) -> Module target)
+  | NoFunctor _, Algebraic (MENoFunctor (MEapply _ as me)) ->
+    applied Resolution w mp ctx ctx [] me []
+  | NoFunctor _, Algebraic (MENoFunctor (MEwith _) | MEMoreFunctor _) ->
+    not_a_functor w mp
+  | NoFunctor _, (Struct _ | FullStruct | Abstract) -> No_body
+
+let resolve env mp =
+  let w = fresh_walk env in
+  let answer =
+    match module_at w mp with
+    | None -> No_body
+    | Some (mb, ctx) -> start_reading w mp; reached w mp ctx mb
+  in
+  answer, w.steps
+
+(* The -o summary's walk, kept for the last environment it asked about. *)
+let summary = ref None
+
+let summary_walk env =
+  match !summary with
+  | Some w when w.env == env -> w
+  | Some _ | None ->
+    let w = fresh_walk env in
+    summary := Some w;
+    w
+
 let defines_constant env kn =
-  reading := ModPath.Set.empty;
-  let mp, lab = KerName.repr (Constant.user kn) in
-  match Id.Map.find_opt lab (fields_in_implementation env mp).constants with
-  | Some has_body -> has_body
-  | None -> false
+  let w = summary_walk env in
+  w.reading <- ModPath.Set.empty;
+  refuse_summary (fun () ->
+      let mp, lab = KerName.repr (Constant.user kn) in
+      match Id.Map.find_opt lab (fields_in_implementation w mp).constants with
+      | Some has_body -> has_body
+      | None -> false)
 
 (* Every constant without a body in the implementation of [mp], and in the
    modules under it, named under [mp], in the order the structures declare
@@ -463,10 +561,12 @@ let defines_constant env kn =
    followed to it. No body hides an axiom behind those types there, and
    they list every parameter they declare: more names than Print
    Assumptions prints, which fails closed. Where the walk stops before it
-   reads a body that exists, the summary is refused instead ([refuse]),
-   since those types need not name the axioms that body declares. *)
+   reads a body that exists, the summary is refused instead
+   ([refuse_summary]), since those types need not name the axioms that body
+   declares. *)
 let application_axioms env mp mb =
-  reading := ModPath.Set.empty;
+  let w = summary_walk env in
+  w.reading <- ModPath.Set.empty;
   let bodyless mp acc lab cb =
     if Declareops.constant_has_body cb then acc else Constant.make2 mp lab :: acc
   in
@@ -480,10 +580,10 @@ let application_axioms env mp mb =
     | MoreFunctor _, _ | NoFunctor _, Algebraic (MENoFunctor (MEident _)) -> acc
     | NoFunctor struc, Abstract -> declared acc mp struc
     | NoFunctor struc, Algebraic _ ->
-      let fields = fields_in_implementation env mp in
+      let fields = fields_in_implementation w mp in
       if fields.implemented then structure acc mp fields
       else List.fold_left (fun acc struc -> declared acc mp struc) acc (struc :: fields.types)
-    | NoFunctor _, (Struct _ | FullStruct) -> structure acc mp (fields_in_implementation env mp)
+    | NoFunctor _, (Struct _ | FullStruct) -> structure acc mp (fields_in_implementation w mp)
   and declared acc mp struc =
     List.fold_left (fun acc (lab, sfb) -> match sfb with
         | SFBconst cb -> bodyless mp acc lab cb
@@ -494,7 +594,7 @@ let application_axioms env mp mb =
         | SFBmind _ | SFBrules _ | SFBmodtype _ -> acc)
       acc struc
   in
-  List.rev (module_ [] mp mb)
+  refuse_summary (fun () -> List.rev (module_ [] mp mb))
 
 (* With [-d checker-summary], how many steps ([max_steps]) the summary's walk
    took for the environment. *)
@@ -502,5 +602,4 @@ let debug = CDebug.create ~name:"checker-summary" ()
 
 let debug_counts env =
   debug (fun () ->
-      let m = current env in
-      Pp.(str "steps: " ++ int m.steps ++ str " of at most " ++ int max_steps))
+      Pp.(str "steps: " ++ int (summary_walk env).steps ++ str " of at most " ++ int max_steps))

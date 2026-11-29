@@ -72,6 +72,13 @@ val read_config : string -> config
     the reason that it is not the task's declaration of that name, followed
     by where the reached object lives and why it is not the task's.
 
+    The closure reads the implementation of a functor application in the
+    functor's body ([Check_closure.axioms_and_flags]), except at a sealed
+    parameter of an application that the theorem permits and the task
+    declares: that constant stays an axiom of the closure, and its
+    implementation is not read, so an answer that rests on it passes as it
+    did when the closure could not read such an implementation.
+
     A theorem the config names is read by the kernel name of the challenge's
     constant of that printed name (two challenge constants printing it is an
     error), and a theorem whose name two answer constants print fails.

@@ -19,7 +19,11 @@
     module's implementation gives it. The implementation is read from the
     environment, which keeps the implementation of every module it holds, so
     an object that only the implementation declares is found too, whether its
-    library was checked, loaded with -norec, or admitted. *)
+    library was checked, loaded with -norec, or admitted. A module implemented
+    by a functor application is read in the functor's body, with each
+    parameter bound to its argument, by the walk of rocqchk -o's summary
+    ([Mod_impl.resolve]), with that walk's two bounds and its stops; where it
+    stops, the closure names the sealed parameter ([fields_of_mp]). *)
 
 open Util
 open Names
@@ -113,6 +117,9 @@ type state = {
   access : Opaqueproof.opaque -> Opaqueproof.opaque_proofterm;
   mutable fields : field_index ModPath.Map.t;
   (* the indexed fields of the implementation of each module looked up so far *)
+  mutable resolutions : Mod_impl.resolution option ModPath.Map.t;
+  (* [Mod_impl.resolve]'s answer for each module path resolved so far, [None]
+     where its walk stopped ([resolution]) *)
   mutable public_nodes : node GlobRef.Map_env.t;
   mutable implementation_nodes : node GlobRef.Map_env.t;
   (* each object reached so far, keyed by its constant or by the first
@@ -136,16 +143,42 @@ and node = {
      (kind, object); an inductive block's object is its first inductive *)
 }
 
+(* The fields of a module signature. An unapplied functor has none. *)
+let fields_of_signature = function
+  | NoFunctor struc -> struc
+  | MoreFunctor _ -> raise Not_found
 
-let rec fields_of_functor f subs mp0 args = function
-  | NoFunctor a -> f subs mp0 args a
-  | MoreFunctor (mbid, _, e) ->
-    match args with
-    | [] -> raise Not_found (* an unapplied functor has no fields *)
-    | mpa :: args ->
-      let subs =
-        Mod_subst.join (Mod_subst.map_mbid mbid mpa (Mod_subst.empty_delta_resolver mpa)) subs in
-      fields_of_functor f subs mp0 args e
+(* With [-d statement-report-walk], one line for each module path the
+   closure resolves through [Mod_impl.resolve], when it resolves it:
+   "walk <path>: <answer>, <n> steps", the answer being "module <path>",
+   "functor body", "no body", or "stop: " and where and why the walk
+   stopped, and <n> the steps the walk took. The whole line is one string,
+   so that the printer cannot break it. *)
+let walk_debug, _ = CDebug.create_full ~name:"statement-report-walk" ()
+
+(* [Mod_impl.resolve]'s answer for the module at [mp], [None] where its walk
+   stopped. Each path is resolved once for a state. *)
+let resolution st mp =
+  match ModPath.Map.find_opt mp st.resolutions with
+  | Some r -> r
+  | None ->
+    let r, steps, answer =
+      match Mod_impl.resolve st.env mp with
+      | r, steps ->
+        Some r, steps, (fun () -> match r with
+            | Mod_impl.Module source -> "module " ^ ModPath.to_string source
+            | Mod_impl.Functor_body _ -> "functor body"
+            | Mod_impl.No_body -> "no body")
+      | exception Mod_impl.Stop { at; why; steps } ->
+        None, steps,
+        (fun () -> "stop: " ^ Pp.string_of_ppcmds at ^ ", " ^ Pp.string_of_ppcmds why)
+    in
+    if CDebug.get_flag walk_debug then
+      Feedback.msg_debug
+        (Pp.str (Printf.sprintf "[statement-report-walk] walk %s: %s, %d steps"
+                   (ModPath.to_string mp) (answer ()) steps));
+    st.resolutions <- ModPath.Map.add mp r st.resolutions;
+    r
 
 (* As in vernac/assumptions.ml (#22533): a module whose parent's
    implementation cannot be read is taken from the environment, which holds
@@ -160,58 +193,41 @@ let rec lookup_module_in_impl st mp = match mp with
        | None -> Environ.lookup_module mp st.env)
     | exception Not_found -> Environ.lookup_module mp st.env
 
+(* The fields of the implementation of the module at [mp]. A module
+   implemented by an expression is read by [Mod_impl.resolve], whose walk
+   has the bounds and the stops of the -o summary's:
+   - an expression that reaches a module that is not a functor, an alias or
+     an identity functor applied, gives that module's signature strengthened
+     into [mp]: a field it leaves without a body becomes an edge to that
+     module's field;
+   - one that applies a functor with a body gives that body, with each
+     parameter bound to its argument and the functor's path renamed to
+     [mp], as vernac/assumptions.ml reads it;
+   - one that reads no body, or a walk that stops, gives no fields
+     ([Not_found]): the caller then keeps the public declaration. *)
 and fields_of_mp st mp =
   match ModPath.Map.find_opt mp st.fields with
   | Some fields -> fields
   | None ->
     let mb = lookup_module_in_impl st mp in
-    let raw_fields, inner_mp, subs = fields_of_mb st Mod_subst.empty_subst mp mb [] in
     let fields =
-      match mod_expr mb, ModPath.equal inner_mp mp with
-      | (Algebraic _, false) ->
-        let mp_from = inner_mp in
-        let source = lookup_module_in_impl st mp_from in
-        let alias = Modops.strengthen_and_subst_module_body mp_from source mp false in
-        let fields, inner_mp, subs =
-          fields_of_signature Mod_subst.empty_subst mp [] (mod_type alias) in
-        let subs =
-          if ModPath.equal inner_mp mp then subs
-          else Mod_subst.add_mp inner_mp mp (Mod_subst.empty_delta_resolver mp) subs
-        in
-        Modops.subst_structure subs mp fields
-      | _ ->
-        let subs =
-          if ModPath.equal inner_mp mp then subs
-          else if Mod_subst.has_root_delta_resolver mp (mod_delta mb) then
-            Mod_subst.add_mp inner_mp mp (mod_delta mb) subs
-          else Mod_subst.add_mp inner_mp mp (Mod_subst.empty_delta_resolver mp) subs
-        in
-        Modops.subst_structure subs mp raw_fields
+      match mod_expr mb with
+      | Algebraic _ ->
+        (match resolution st mp with
+         | Some (Mod_impl.Module source) ->
+           let alias =
+             Modops.strengthen_and_subst_module_body source (lookup_module_in_impl st source) mp false
+           in
+           fields_of_signature (mod_type alias)
+         | Some (Mod_impl.Functor_body { structure; subst }) ->
+           Modops.subst_structure subst mp structure
+         | Some Mod_impl.No_body | None -> raise Not_found)
+      | Struct (_, struc) -> fields_of_signature (Modops.annotate_struct_body struc (mod_type mb))
+      | Abstract | FullStruct -> fields_of_signature (mod_type mb)
     in
     let fields = index_fields fields in
     st.fields <- ModPath.Map.add mp fields st.fields;
     fields
-
-and fields_of_mb st subs mp mb args = match mod_expr mb with
-  | Algebraic me ->
-    fields_of_functor (fields_of_expr st) subs mp args
-      (Modops.annotate_module_expression me (mod_type mb))
-  | Struct (_, struc) ->
-    fields_of_signature subs mp args (Modops.annotate_struct_body struc (mod_type mb))
-  | Abstract | FullStruct -> fields_of_signature subs mp args (mod_type mb)
-
-and fields_of_signature subs mp args sign =
-  fields_of_functor (fun subs mp0 args struc ->
-      if not (List.is_empty args) then raise Not_found;
-      (struc, mp0, subs))
-    subs mp args sign
-
-and fields_of_expr st subs mp0 args = function
-  | MEident mp ->
-    let mp = Mod_subst.subst_mp subs mp in
-    fields_of_mb st subs mp (lookup_module_in_impl st mp) args
-  | MEapply (me, mp) -> fields_of_expr st subs mp0 (mp :: args) me
-  | MEwith _ -> raise Not_found (* no 'with' in an implementation *)
 
 let in_impl st get kn =
   let mp, lab = KerName.repr kn in
@@ -353,36 +369,40 @@ let test_unreadable_opaque kn =
     CErrors.user_err Pp.(str "test unreadable opaque body")
   | None | Some _ -> ()
 
+(* The node of the declaration [cb] of the constant [kn], selected in
+   [declaration_view]. *)
+let declaration_node st kn declaration_view cb =
+  (* An opaque body that cannot be read is reported as an axiom, as
+     vernac/assumptions.ml's [get_constant_body] does: a constant whose body
+     this process cannot see rests on something it cannot check. The read can
+     fail for two unrelated reasons, though — the proof was not stored, which
+     is what upstream means, or the table could not be READ (damaged bytes, or
+     a lazy reader refusing a table whose bytes changed since intern) — and
+     the verdict alone does not tell them apart. So the failure is named here.
+     The exit status is deliberately unchanged: a stored-nowhere body is an
+     ordinary answer, and failing the whole check on it would turn every
+     delayed proof into a failed grade. A reader who needs certainty reads the
+     warning, which names the constant. *)
+  let body, axiom = match cb.const_body with
+    | Def c -> [declaration_view, c], false
+    | OpaqueDef o ->
+      (match (test_unreadable_opaque kn; st.access o) with
+       | c, _ -> [declaration_view, c], false
+       | exception e when CErrors.noncritical e ->
+         Feedback.msg_warning
+           Pp.(str "Statement report: the opaque body of " ++ str (Constant.to_string kn)
+               ++ str " could not be read, so it is reported as an axiom: " ++ CErrors.print e);
+         [], true)
+    | Undef _ | Primitive _ | Symbol _ -> [], true
+  in
+  let refs = walk st (fresh_gen st) empty_refs ((declaration_view, cb.const_type) :: body) in
+  { refs = refs_to_list refs; axiom;
+    flags = typing_flags (GlobRef.ConstRef kn) cb.const_typing_flags [] }
+
 let constant_node st view kn =
   match lookup_constant st view kn with
   | None -> unresolved
-  | Some (declaration_view, cb) ->
-    (* An opaque body that cannot be read is reported as an axiom, as
-       vernac/assumptions.ml's [get_constant_body] does: a constant whose body
-       this process cannot see rests on something it cannot check. The read can
-       fail for two unrelated reasons, though — the proof was not stored, which
-       is what upstream means, or the table could not be READ (damaged bytes, or
-       a lazy reader refusing a table whose bytes changed since intern) — and
-       the verdict alone does not tell them apart. So the failure is named here.
-       The exit status is deliberately unchanged: a stored-nowhere body is an
-       ordinary answer, and failing the whole check on it would turn every
-       delayed proof into a failed grade. A reader who needs certainty reads the
-       warning, which names the constant. *)
-    let body, axiom = match cb.const_body with
-      | Def c -> [declaration_view, c], false
-      | OpaqueDef o ->
-        (match (test_unreadable_opaque kn; st.access o) with
-         | c, _ -> [declaration_view, c], false
-         | exception e when CErrors.noncritical e ->
-           Feedback.msg_warning
-             Pp.(str "Statement report: the opaque body of " ++ str (Constant.to_string kn)
-                 ++ str " could not be read, so it is reported as an axiom: " ++ CErrors.print e);
-           [], true)
-      | Undef _ | Primitive _ | Symbol _ -> [], true
-    in
-    let refs = walk st (fresh_gen st) empty_refs ((declaration_view, cb.const_type) :: body) in
-    { refs = refs_to_list refs; axiom;
-      flags = typing_flags (GlobRef.ConstRef kn) cb.const_typing_flags [] }
+  | Some (declaration_view, cb) -> declaration_node st kn declaration_view cb
 
 let mind_node st view mind =
   match lookup_mind st view mind with
@@ -468,13 +488,54 @@ module FlagSet = Stdlib.Set.Make (struct
       if Int.equal c 0 then GlobRef.UserOrd.compare o1 o2 else c
   end)
 
+(* Whether a module of the path [mp], [mp] itself included, is implemented
+   by an expression that [Mod_impl.resolve] does not answer with a module:
+   one that applies a functor, or one whose walk stops or reads no body. A
+   constant under such a module is on an application's path. A module of
+   the path that neither the implementations nor the environment hold is
+   not one. *)
+let rec on_application_path st mp =
+  (match lookup_module_in_impl st mp with
+   | mb ->
+     (match mod_expr mb with
+      | Algebraic _ ->
+        (match resolution st mp with
+         | Some (Mod_impl.Module _) -> false
+         | Some (Mod_impl.Functor_body _ | Mod_impl.No_body) | None -> true)
+      | Struct _ | FullStruct | Abstract -> false)
+   | exception Not_found -> false)
+  || match mp with
+  | MPdot (enclosing, _) -> on_application_path st enclosing
+  | MPfile _ | MPbound _ -> false
+
+(* [rocqchk -compare]'s stop at a sealed parameter of an application: a
+   constant that has no body in the environment, that is on an
+   application's path, and that [permitted] accepts, is an axiom, and its
+   implementation is not read. Its node is that of the environment's
+   declaration in the public view, as for a constant whose implementation
+   the closure cannot read ([lookup_constant]). [None] for every other
+   constant. The node caches do not hold this node, so that they do not
+   depend on [permitted]. *)
+let permitted_parameter st permitted c =
+  if Environ.mem_constant c st.env then
+    let cb = Environ.lookup_constant c st.env in
+    if not (Declareops.constant_has_body cb)
+    && permitted (GlobRef.ConstRef c)
+    && on_application_path st (Constant.modpath c)
+    then Some (declaration_node st c Public cb)
+    else None
+  else None
+
 (** The axioms and flags of every object reachable from [root]. The axioms
     are the objects themselves, not their printed names: two objects can
     print the same name (a constant [Q.g] of a module [Q] of the library
     [R.P] prints as the constant [g] of the library [R.P.Q]), and the
     comparator must tell them apart. A name the report must not print stops
-    the walk ([check_printed_name]). *)
-let closure st root =
+    the walk ([check_printed_name]). The walk does not go on into the
+    implementation of a constant [permitted_parameter] stops at, in either
+    view; the statement report gives no [permitted], which permits
+    nothing. *)
+let closure ?(permitted = fun _ -> false) st root =
   let rec loop public_seen implementation_seen axioms flags = function
     | [] -> axioms, flags
     | (view, obj) :: todo ->
@@ -484,7 +545,13 @@ let closure st root =
       in
       if seen then loop public_seen implementation_seen axioms flags todo
       else
-        let n = node st view obj in
+        let n = match obj with
+          | GlobRef.ConstRef c ->
+            (match permitted_parameter st permitted c with
+             | Some n -> n
+             | None -> node st view obj)
+          | GlobRef.IndRef _ | GlobRef.ConstructRef _ | GlobRef.VarRef _ -> node st view obj
+        in
         if n.axiom || not (List.is_empty n.flags) then check_printed_name obj;
         let axioms = if n.axiom then GlobRef.Set_env.add obj axioms else axioms in
         let flags = List.fold_left (fun flags f -> FlagSet.add f flags) flags n.flags in
@@ -628,16 +695,19 @@ let test_fault () =
   | Some "1" -> CErrors.user_err Pp.(str "test statement-report failure")
   | None | Some _ -> ()
 
+(* A state with every cache empty. *)
+let new_state env access = {
+  env; access; fields = ModPath.Map.empty; resolutions = ModPath.Map.empty;
+  public_nodes = GlobRef.Map_env.empty; implementation_nodes = GlobRef.Map_env.empty; gen = 0;
+  keys = Array.make cache_size Constr.mkProp; gens = Array.make cache_size (-1);
+}
+
 let print env access requests =
   let index =
     Environ.fold_constants (fun c _ acc -> CString.Map.add (Constant.to_string c) c acc)
       env CString.Map.empty
   in
-  let st = {
-    env; access; fields = ModPath.Map.empty;
-    public_nodes = GlobRef.Map_env.empty; implementation_nodes = GlobRef.Map_env.empty; gen = 0;
-    keys = Array.make cache_size Constr.mkProp; gens = Array.make cache_size (-1);
-  } in
+  let st = new_state env access in
   line "STATEMENT REPORT";
   test_fault ();
 
@@ -670,14 +740,10 @@ let print env access requests =
 
 type closure_state = state
 
-let closure_state env access = {
-  env; access; fields = ModPath.Map.empty;
-  public_nodes = GlobRef.Map_env.empty; implementation_nodes = GlobRef.Map_env.empty; gen = 0;
-  keys = Array.make cache_size Constr.mkProp; gens = Array.make cache_size (-1);
-}
+let closure_state = new_state
 
-let axioms_and_flags st kn =
-  let axioms, flags = closure st (GlobRef.ConstRef kn) in
+let axioms_and_flags st ~permitted kn =
+  let axioms, flags = closure ~permitted st (GlobRef.ConstRef kn) in
   let axioms = List.map (fun obj -> name_of obj, obj) (GlobRef.Set_env.elements axioms) in
   let flags =
     List.map (fun (kind, obj) -> kind, name_of obj, obj) (FlagSet.elements flags)

@@ -1935,12 +1935,29 @@ let run t env access senv0 ~answer_deps =
           | Some l -> l
           | None -> t.cfg.cfg_axioms
         in
+        (* Whether the task declares the axiom [obj], by the rule for
+           permitted axioms ([task_declares]). *)
+        let task_axiom obj = match obj with
+          | GlobRef.ConstRef _ -> task_declares t ~challenge_env ~answer_env:env obj
+          | GlobRef.IndRef _ | GlobRef.ConstructRef _ | GlobRef.VarRef _ -> false
+        in
+        (* The closure stops at a sealed parameter of a functor application
+           that this theorem permits and the task declares
+           ([Check_closure.axioms_and_flags]): an axiom the verdict passes,
+           by its printed name, which for a constant is the name
+           [Constant.to_string] gives, the one [axioms_and_flags] gives it. *)
+        let permitted_parameter obj = match obj with
+          | GlobRef.ConstRef c -> List.mem (Constant.to_string c) permitted && task_axiom obj
+          | GlobRef.IndRef _ | GlobRef.ConstructRef _ | GlobRef.VarRef _ -> false
+        in
         let verdict, reason, axioms, flags =
           let printing = Option.default [] (CString.Map.find_opt th.th_name an_index) in
           match KerName.Map.find_opt (Constant.user (ch_theorem th)) an_kernel with
           | None -> "fail", "missing", [], []
           | Some kn ->
-            let axioms, flags = Check_closure.axioms_and_flags st kn in
+            let axioms, flags =
+              Check_closure.axioms_and_flags st ~permitted:permitted_parameter kn
+            in
             let flags = List.map (fun (k, o, obj) -> k, o, Some obj) flags in
             let flags =
               match skipped_answer_constraints with
@@ -1952,12 +1969,7 @@ let run t env access senv0 ~answer_deps =
             (* A permitted name the proof reaches through an object the
                task did not declare: a forgery of that name. *)
             let forged_axioms =
-              List.filter (fun (a, obj) ->
-                  List.mem a permitted
-                  && not (match obj with
-                      | GlobRef.ConstRef _ -> task_declares t ~challenge_env ~answer_env:env obj
-                      | GlobRef.IndRef _ | GlobRef.ConstructRef _ | GlobRef.VarRef _ -> false))
-                axioms
+              List.filter (fun (a, obj) -> List.mem a permitted && not (task_axiom obj)) axioms
             in
             let axioms = CString.Set.elements (CString.Set.of_list (List.map fst axioms)) in
             (* A config entry tolerates a flag when it names the same kind

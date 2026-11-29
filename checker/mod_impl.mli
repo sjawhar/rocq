@@ -11,6 +11,24 @@
 (** What a module's implementation declares, where the environment holds an
     interface instead. See mod_impl.ml. *)
 
+val max_depth : int
+(** An application the walk of the module implementations would read
+    inside this many nested applications is a stop (mod_impl.ml says
+    where): the walk reads applications nested one level less deep at
+    most. *)
+
+val max_steps : int
+(** The most steps one walk takes (mod_impl.ml says what a step is): a step
+    that would go past it is not taken, and is a stop. *)
+
+exception Stop of { at : Pp.t; why : Pp.t; steps : int }
+(** Raised by [resolve] where its walk stops before it has read an
+    implementation it needs: at one of the two bounds above, or at a shape
+    that only a crafted library holds (mod_impl.ml lists them). [at] names
+    where the walk stopped, [why] says why, and [steps] is how many steps
+    the walk had taken. The -o summary's functions below turn it into a user
+    error whose text holds [at] and [why]. *)
+
 val defines_constant : Environ.env -> Names.Constant.t -> bool
 (** Does the implementation give this constant a body? [false] where it
     declares it as a parameter or an axiom, and where no implementation
@@ -31,6 +49,41 @@ val application_axioms :
     followed to it, which can be more names than Print Assumptions prints.
     Raises a user error where the walk stops before it has read a body it
     needs (mod_impl.ml says where). *)
+
+(** What the expression that implements a module reaches ([resolve]). *)
+type resolution =
+  | Module of Names.ModPath.t
+  (** A module that is not a functor: the target of an alias, followed
+      through a chain of aliases to the first module that is not an alias,
+      or the first module that is not a functor that an application reaches
+      with no argument left for it, such as the argument of an identity
+      functor. Its path is the one the expression denotes where it is read.
+      That module's own implementation is not read. *)
+  | Functor_body of {
+      structure : Mod_declarations.structure_body;
+      subst : Mod_subst.substitution;
+    }
+  (** The body of the functor an application reaches, followed through
+      functor aliases, partial applications and functors an expression
+      defines: [structure] is the body as the functor declares it, and
+      [subst] holds the substitution of the structure that declares the
+      functor, each parameter of the functor bound to its argument, and the
+      path the functor is declared at mapped to the path [resolve] was
+      given. *)
+  | No_body
+  (** Nothing is read: no implementation leads to the module; it is a
+      functor; it is not implemented by an expression; its alias chain ends
+      at a functor or at a module no implementation leads to; or its
+      application reaches a module declared without a body
+      ([Declare Module]) or one no implementation leads to. *)
+
+val resolve : Environ.env -> Names.ModPath.t -> resolution * int
+(** What the expression that implements the module at this path reaches,
+    and how many steps the walk took. Each call reads with a walk of its
+    own, which starts with nothing read and no step taken, so its answer
+    depends on the environment and the path alone, and it takes no step of
+    the -o summary's walk. The modules that enclose the path are read as the
+    -o summary reads them. Raises [Stop] where the walk stops. *)
 
 val debug_counts : Environ.env -> unit
 (** With [-d checker-summary], print how many steps the walk took for this
