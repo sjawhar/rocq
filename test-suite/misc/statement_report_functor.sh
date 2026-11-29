@@ -16,7 +16,7 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, F37, F38, U3 to U8, E1  rocqchk -silent -statement-report on
+#   F1 to F35, F37, F38, U3 to U9, E1  rocqchk -silent -statement-report on
 #       the statement alone, at -j 1 and at -j 2, each run under timeout 60.
 #       A row passes when, at both widths, the run exits 0 and prints
 #       exactly one STATEMENT REPORT line and one END STATEMENT REPORT line,
@@ -29,7 +29,7 @@
 #       Qualified), to give the table's sets, as "Closed under the global
 #       context" when they are empty. The Print Assumptions line of F37,
 #       F38 and the U rows is printed and not required; F37, F38 and U4 to
-#       U8 (Al.v) read a module that an alias or an identity functor names,
+#       U9 (Al.v) read a module that an alias or an identity functor names,
 #       which the report reads where it is declared. For U6 (an alias of a
 #       submodule of a declared module) and U8 (an identity functor applied
 #       to that submodule), Print Assumptions names the sealed parameter of
@@ -40,8 +40,10 @@
 #       B's functor body under the alias or the application, T.Al.CB.a and
 #       T.Al.EB.a, while the report names it under B, T.Al.B.a; for U4 (a
 #       submodule of a sealed alias C of A), Print Assumptions names A.Sub's
-#       axiom under C, T.Al.C.Sub.ax, while the report names T.Al.A.Sub.ax.
-#       An F row and U4 to U8 also need, at each width, rocqchk -compare on
+#       axiom under C, T.Al.C.Sub.ax, while the report names T.Al.A.Sub.ax,
+#       which the base prints too. For U6 and U8 the base prints the
+#       report's names as well.
+#       An F row and U4 to U9 also need, at each width, rocqchk -compare on
 #       a theorem thm_<id> : nat proved by the statement to record exactly
 #       the axioms and flags of the row's report block, with the verdict pass
 #       exactly when both are empty, and a failure's reason naming the first
@@ -79,7 +81,7 @@
 #       three runs. On each S library the -compare verdict is pass, and with
 #       no permitted axiom it is fail, naming that parameter as not
 #       permitted.
-#   C1 to C14, C9b  misc/compare.sh functor-local and functor-prechecked; a
+#   C1 to C17, C9b  misc/compare.sh functor-local and functor-prechecked; a
 #       row passes when compare.sh prints the ok line of its run, and for the
 #       theorems of an honest answer, when the case's expected.json and
 #       config name them.
@@ -111,18 +113,18 @@ export BIN
 
 inventory='F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F17 F18
 F19 F20 F21 F22 F23 F24 F25 F26 F27 F28 F29 F30 F31 F32 F33 F34 F35 F37 F38 U3 U4
-U5 U6 U7 U8 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 B1 B2 B3 B4 B5 B6 E1 E2 X1 D1
-C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C10 C11 C12 C13 C14'
+U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 B1 B2 B3 B4 B5 B6 E1 E2 X1 D1
+C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C10 C11 C12 C13 C14 C15 C16 C17'
 
 # Each id's decision path, a row group of the plan's decision table. U1 and
 # U2 are statement_report_view.sh's rows of outcome-1 (alias_module and
 # fun_alias): the map names them, and this script does not run or count them.
 paths='not-algebraic: U3
-outcome-1: F18 F24 F25 F26 F27 F37 F38 U4 U5 U6 U7 U8
+outcome-1: F18 F24 F25 F26 F27 F37 F38 U4 U5 U6 U7 U8 U9
 outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 B1 B2 B4 B5 E1 E2 X1
 no-body: F17 F34 F35
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 B3 B6
-compare-stop: C3 C7 C10 C11 C12
+compare-stop: C3 C7 C10 C11 C12 C15 C16 C17
 compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C13 C14
 fresh-walk: D1'
 view_rows='U1 U2'
@@ -198,8 +200,9 @@ row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
 row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
 row U5 Al T.Al.u5 outcome-1 - -
 row U6 Al T.Al.u6 outcome-1 T.Al.DM.Sub.x -
-row U7 Al T.Al.u7 outcome-1 - -
+row U7 Al T.Al.u7 outcome-1 - unsafe-fixpoint:T.Al.A2.Sub.f
 row U8 Al T.Al.u8 outcome-1 T.Al.DM.Sub.x -
+row U9 Al T.Al.u9 outcome-1 - -
 row S1 S1 T.Stops.s1 stop T.Stops.Self.p -
 row S2 S2 T.Stops.s2 stop T.Stops.Ping.p -
 row S3 S3 T.Stops.s3 stop T.Stops.Up.C.p -
@@ -236,6 +239,9 @@ row C11 functor-local thm11 compare-stop - -
 row C12 functor-local thm12 compare-stop - -
 row C13 functor-local bad-c13 compare-walk - -
 row C14 functor-local thm14 compare-walk - -
+row C15 functor-local thm15 compare-stop - -
+row C16 functor-local thm16 compare-stop - -
+row C17 functor-local thm17 compare-stop - -
 EOF
 )
 
@@ -257,7 +263,7 @@ mkdir "$w/lib" "$w/req" "$w/out" "$w/pa" "$w/cfg"
 lib=$w/lib
 F=misc/statement_report_functor
 
-# The libraries of the F rows and of U4 to U8, each compiled from $F/<name>.v,
+# The libraries of the F rows and of U4 to U9, each compiled from $F/<name>.v,
 # in this order: T.Use requires T.Lib.
 flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use'
 
@@ -267,9 +273,9 @@ flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use'
 pass_row() { res[$1]=; }
 fail_row() { res[$1]=$2; }
 
-# compared <id>: whether the row is also read with -compare: an F row (F32
-# has no -compare form), or U4 to U8.
-compared() { case $1 in F*|U[4-8]) return 0 ;; *) return 1 ;; esac; }
+# compared <id>: whether the row is also read with -compare: an F row but
+# F32, which has no -compare form, or U4 to U9.
+compared() { case $1 in F32) return 1 ;; F*|U[4-9]) return 0 ;; *) return 1 ;; esac; }
 
 # pa_required <id>: whether the row needs Print Assumptions to give the
 # table's sets: an F row but F37 and F38, whose table, like U6's and U8's,
@@ -663,11 +669,9 @@ while read -r c lb shape st param; do
     broken[$c]="rocqchk -o did not refuse the forged copy ($shape)"
     continue
   fi
-  if [ -n "${o_stop_re[$c]:-}" ]; then
-    printf '%s\n' "$got" | grep -qxE -- "the walk of the module implementations stopped at ${o_stop_re[$c]}\." \
-      || broken[$c]="rocqchk -o refused the forged copy ($shape) with another stop"
-  elif [ -n "${stop_re[$c]:-}" ]; then
-    printf '%s\n' "$got" | grep -qxE -- "the walk of the module implementations stopped at ${stop_re[$c]}\." \
+  re=${o_stop_re[$c]:-${stop_re[$c]:-}}
+  if [ -n "$re" ]; then
+    printf '%s\n' "$got" | grep -qxE -- "the walk of the module implementations stopped at $re\." \
       || broken[$c]="rocqchk -o refused the forged copy ($shape) with another stop"
   elif [ "$got" != "the walk of the module implementations stopped at ${stop_fixed[$c]}." ]; then
     broken[$c]="rocqchk -o refused the forged copy ($shape) with another stop"
@@ -754,7 +758,7 @@ mkdir "$w/X1"
 $coqc -Q "$w/X1" T "$w/X1/X1.v" > "$w/X1/coqc.out" 2>&1 \
   || { broken[X1]="coqc refused the generated X1.v"; show "$w/X1/coqc.out"; }
 
-# ------------------------------------------------------- -compare on the F and U4 to U8 rows
+# ------------------------------------------------------- -compare on the F and U4 to U9 rows
 
 # One challenge tree and one answer tree, both bound to T: the libraries of
 # $flibs, compiled once, and Thm.v, with one theorem thm_<id> : nat per row
@@ -783,7 +787,6 @@ cmp_setup() {
   cp "$c/Thm.v" "$a/Thm.v"
   for id in "${order[@]}"; do
     compared "$id" || continue
-    [ "$id" != F32 ] || continue
     printf 'Lemma thm_%s : nat.\nAdmitted.\n' "$id" >> "$c/Thm.v"
     printf 'Lemma thm_%s : nat.\nProof. exact %s. Qed.\n' "$id" "${t_stmt[$id]}" >> "$a/Thm.v"
     thms="${thms:+$thms, }{\"name\": \"T.Thm.thm_$id\"}"
@@ -888,7 +891,7 @@ end_row() {
   if [ -z "$why" ]; then pass_row "$1"; else fail_row "$1" "$why"; fi
 }
 
-# report_row <id>: an F row, U3 to U8 or E1.
+# report_row <id>: an F row, U3 to U9 or E1.
 report_row() {
   local id=$1 spec=${t_lib[$1]} stmt=${t_stmt[$1]} eax efl libs l j r why= out pa_r= pa_note= cmp_note
   local rargs=()
@@ -1219,7 +1222,7 @@ c_row() {
 
 for id in "${order[@]}"; do
   case $id in
-    F*|U[3-8]|E1) report_row "$id" ;;
+    F*|U[3-9]|E1) report_row "$id" ;;
     S*) s_row "$id" ;;
     B*) b_row "$id" ;;
     E2) e2_row ;;

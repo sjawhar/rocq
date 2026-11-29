@@ -13,16 +13,10 @@
      identity-cycle  Cyc.vo, row S11: Ping := Id Z becomes Ping := Id Pong,
                      where Pong := Id Ping.
 
-   The helpers, and the value layouts they rely on, are those of
-   misc/rocqchk_forge_lib.ml. This file adds checker/values.ml's layouts of
-   a module's implementation: Algebraic (tag 0) [expression], which FThZ,
-   R and Ping have, and Struct (tag 1) [delta resolver; structure], which
-   FTh has, the structure being the functor's body; of an expression
-   MENoFunctor (tag 0) [algebraic expression]; of an algebraic expression
-   MEident (tag 0) [module path] | MEapply (tag 1) [algebraic expression;
-   module path]; and of a module path MPfile (tag 0) [dirpath] | MPdot
-   (tag 2) [module path; label]. Each block is checked to have the expected
-   shape before it is used.
+   The helpers, and the value layouts they rely on, module expressions
+   included, are those of misc/rocqchk_forge_lib.ml; FTh's implementation
+   is Struct, whose structure is the functor's body. Each block is checked
+   to have the expected shape before it is used.
 
    Command:
      forge.ml SHAPE FILE.vo *)
@@ -54,24 +48,16 @@ let empty_body root =
   struc_update root "FTh" (upd 0 (upd 0 (upd 0 (fun i -> set 1 (without (field i 1) "q") i))))
 
 (* The module [name], implemented by [Id Z], made [Id target]: the
-   expression, under MENoFunctor, applies the alias Id to the path of Z,
-   which is the library's path dotted with Z. *)
+   expression applies the alias Id to the path of Z, which is the library's
+   path dotted with Z. *)
 let identity_of root name target =
   let what = name ^ "'s expression" in
-  let impl = impl_of (module_of root name) in
-  expect ~size:1 (name ^ "'s implementation (Algebraic)") 0 impl;
-  let e = field impl 0 in
-  expect ~size:1 (what ^ " (MENoFunctor)") 0 e;
-  let a = field e 0 in
-  expect ~size:2 (what ^ " (MEapply)") 1 a;
-  let head = field a 0 and z = field a 1 in
-  expect ~size:1 (what ^ "'s functor (MEident)") 0 head;
+  let head, z = apply what (no_functor what (expression name (module_of root name))) in
+  ignore (ident (what ^ "'s functor") head);
   if not (mp_is_dot "Z" z) then fail "%s does not apply Id to Z" what;
   let file = field z 0 in
   expect ~size:1 "the library's path (MPfile)" 0 file;
-  let e = block 0 [| block 1 [| head; block 2 [| file; Obj.repr target |] |] |] in
-  (* The fields 0 of SFBmodule, of module_body and of the wrapper. *)
-  struc_update root name (upd 0 (upd 0 (set 0 (block 0 [| e |]))))
+  set_expression root name (me_no_functor (me_apply head (dot file target)))
 
 let forge shape disk =
   let root = root_struc disk in

@@ -40,6 +40,12 @@ Module Type SX. Parameter x : nat. End SX.
 Module Type TX. Declare Module Sub : SX. End TX.
 Module AX. Module Sub. Axiom ax : nat. Definition x := ax. End Sub. End AX.
 Module CX : TX := AX.
+Module F15 (X : FT) : TX. Module Sub. Axiom ax : nat. Definition x := ax. End Sub. End F15.
+Module R15 := F15 Z.
+Module C15 : TX := R15.
+Module CA : ST := A1.Inner.
+Module CU := A1.Inner.
+Module S17 : ST. Definition q := CU.q. End S17.
 
 Theorem thm1 : exists n : nat, n = n.
 Proof. exists MUb.Al.p. reflexivity. Qed.
@@ -61,3 +67,12 @@ Proof. exists CI.q. reflexivity. Qed.
 
 Theorem thm14 : exists n : nat, n = n.
 Proof. exists CX.Sub.x. reflexivity. Qed.
+
+Theorem thm15 : exists n : nat, n = n.
+Proof. exists C15.Sub.x. reflexivity. Qed.
+
+Theorem thm16 : exists n : nat, n = n.
+Proof. exists CA.q. reflexivity. Qed.
+
+Theorem thm17 : exists n : nat, n = n.
+Proof. exists S17.q. reflexivity. Qed.

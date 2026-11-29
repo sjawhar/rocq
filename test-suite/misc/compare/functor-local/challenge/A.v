@@ -1,4 +1,4 @@
-(* Rows C1, C3, C5 to C14 and C9b of misc/statement_report_functor.sh (the
+(* Rows C1, C3, C5 to C17 and C9b of misc/statement_report_functor.sh (the
    spec's -compare rows): sealed functor applications declared in a
    challenge file. FThZ applies FTh, whose body declares the axiom a; FThNZ
    applies FThN, whose body has no axiom; M7 applies FThG, whose body holds
@@ -13,11 +13,15 @@
    which declares Inner with Declare Module, so the environment's A1.Inner
    holds no implementation. C is a sealed alias of the application B, and
    CI a sealed identity application of it; CX is a sealed alias of AX, a
-   structure whose submodule Sub declares the axiom ax. The config permits
-   Top.A.FThZ.q, Top.A.MS.q, Top.A.M21.q, Top.A.FThZ2.q, which the
-   challenge does not declare, Top.A.MU.Inner.q, Top.A.A1.Inner.q,
-   Top.A.MUb.Al.p, Top.A.C.q, Top.A.CI.q and Top.A.CX.Sub.x, and thm14
-   alone Top.A.CX.Sub.x and Top.A.AX.Sub.ax. *)
+   structure whose submodule Sub declares the axiom ax. C15 is a sealed
+   alias of the application R15, whose functor body declares Sub with the
+   axiom ax, and whose type, TX, declares Sub with Declare Module; CA is a
+   sealed alias of A1.Inner, CU an unsealed one, and S17 a plain sealed
+   module whose implementation reads CU.q. The config permits Top.A.FThZ.q,
+   Top.A.MS.q, Top.A.M21.q, Top.A.FThZ2.q, which the challenge does not
+   declare, Top.A.MU.Inner.q, Top.A.A1.Inner.q, Top.A.MUb.Al.p, Top.A.C.q,
+   Top.A.CI.q, Top.A.CX.Sub.x and Top.A.C15.Sub.x, and thm14 alone
+   Top.A.CX.Sub.x and Top.A.AX.Sub.ax. *)
 
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.
@@ -55,6 +59,12 @@ Module Type SX. Parameter x : nat. End SX.
 Module Type TX. Declare Module Sub : SX. End TX.
 Module AX. Module Sub. Axiom ax : nat. Definition x := ax. End Sub. End AX.
 Module CX : TX := AX.
+Module F15 (X : FT) : TX. Module Sub. Axiom ax : nat. Definition x := ax. End Sub. End F15.
+Module R15 := F15 Z.
+Module C15 : TX := R15.
+Module CA : ST := A1.Inner.
+Module CU := A1.Inner.
+Module S17 : ST. Definition q := CU.q. End S17.
 
 Theorem thm1 : exists n : nat, n = n.
 Proof.
@@ -81,5 +91,17 @@ Proof.
 Admitted.
 
 Theorem thm14 : exists n : nat, n = n.
+Proof.
+Admitted.
+
+Theorem thm15 : exists n : nat, n = n.
+Proof.
+Admitted.
+
+Theorem thm16 : exists n : nat, n = n.
+Proof.
+Admitted.
+
+Theorem thm17 : exists n : nat, n = n.
 Proof.
 Admitted.

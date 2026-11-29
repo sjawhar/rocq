@@ -8,7 +8,11 @@
    through CI.q, the permitted parameters of a sealed alias of the
    application B and of a sealed identity application of it (C11, C12);
    thm14 through CX.Sub.x, whose alias CX leads to AX.Sub's axiom ax, which
-   thm14 permits (C14). *)
+   thm14 permits (C14); thm15 through C15.Sub.x, the permitted parameter of
+   a submodule of a sealed alias of the application R15 (C15); thm16
+   through CA.q and thm17 through S17.q, which reach the permitted
+   A1.Inner.q through the sealed alias CA and the unsealed alias CU of
+   A1.Inner (C16, C17). *)
 
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.
@@ -46,6 +50,12 @@ Module Type SX. Parameter x : nat. End SX.
 Module Type TX. Declare Module Sub : SX. End TX.
 Module AX. Module Sub. Axiom ax : nat. Definition x := ax. End Sub. End AX.
 Module CX : TX := AX.
+Module F15 (X : FT) : TX. Module Sub. Axiom ax : nat. Definition x := ax. End Sub. End F15.
+Module R15 := F15 Z.
+Module C15 : TX := R15.
+Module CA : ST := A1.Inner.
+Module CU := A1.Inner.
+Module S17 : ST. Definition q := CU.q. End S17.
 
 Theorem thm1 : exists n : nat, n = n.
 Proof. exists FThNZ.q. reflexivity. Qed.
@@ -67,3 +77,12 @@ Proof. exists CI.q. reflexivity. Qed.
 
 Theorem thm14 : exists n : nat, n = n.
 Proof. exists CX.Sub.x. reflexivity. Qed.
+
+Theorem thm15 : exists n : nat, n = n.
+Proof. exists C15.Sub.x. reflexivity. Qed.
+
+Theorem thm16 : exists n : nat, n = n.
+Proof. exists CA.q. reflexivity. Qed.
+
+Theorem thm17 : exists n : nat, n = n.
+Proof. exists S17.q. reflexivity. Qed.
