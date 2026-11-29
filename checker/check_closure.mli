@@ -76,23 +76,23 @@ END STATEMENT REPORT
     in that body, as [Print Assumptions] reads it. Where it lies under no
     application but the module lies under one, the module is read with the
     reading that does not enter functor applications, the one the closure
-    had before it read them, which here also gives up, as where it cannot
-    read, at a cycle and at a shape that only a crafted library holds, and
-    past [Mod_impl.max_depth] nested reads of expressions that take
-    arguments within one module's fields, which a library that coqc
-    compiles can reach: the module just below the application is the
-    environment's, and each module below that is read from that module's
-    own fields, a structure's implementation included; where the
-    environment holds no module there, or where that reading gives up, the
-    module is read from its implementation. This uses the walk of the
-    [-o] summary ([Mod_impl.resolve]), started anew for each module path:
-    where it stops, at an application read inside [Mod_impl.max_depth]
-    nested applications, past [Mod_impl.max_steps] steps, or at a shape
-    that only a crafted library holds, the statement names the sealed
-    parameter, as it does for an application of a functor declared with no
-    body, and the other statements are not affected. With
-    [-d statement-report-walk], each module path resolved this way prints
-    one debug line,
+    had before it read them, which here also gives up at a cycle and at a
+    shape that only a crafted library holds, past [Mod_impl.max_steps]
+    steps of nested reads of expressions that take arguments, where the
+    walk below stops too, and past a budget of frames and of reads that
+    take none, [Mod_impl.max_steps] for each module the environment holds:
+    the module just below the application is the environment's, and each
+    module below that is read from that module's own fields, a structure's
+    implementation included; where the environment holds no module there,
+    or where that reading gives up, the module is read from its
+    implementation. This uses the walk of the [-o] summary
+    ([Mod_impl.resolve]), started anew for each module path: where it
+    stops, at an application read inside [Mod_impl.max_depth] nested
+    applications, past [Mod_impl.max_steps] steps, or at a shape that only
+    a crafted library holds, the statement names the sealed parameter, as
+    it does for an application of a functor declared with no body, and the
+    other statements are not affected. With [-d statement-report-walk],
+    each module path resolved this way prints one debug line,
     [[statement-report-walk] walk <path>: <answer>, <n> steps], and a path
     whose answer is a module implemented by an expression has that module
     resolved too, with a line of its own; the report is the same with or
@@ -135,15 +135,21 @@ val axioms_and_flags :
     module's implementation, with a bodyless constant, a primitive and a
     symbol each counting as an axiom. With [permitted], the closure that
     does not enter functor applications, the one the closure had before it
-    read them, is walked first, in a state of its own. Then the closure
-    stops at each constant [c] it reaches, in the view [v] that reaches it,
-    where [permitted c] holds and either that earlier walk names [c] as an
-    axiom, or the environment declares [c] without a body and the earlier
-    state's node for [c] in [v] is an axiom. At such a stop, the earlier
-    state's node for [c] in [v], which the earlier walk may not have built,
-    stands for [c]'s, and [c]'s implementation is not read. Where the
-    earlier reading gives up (see above), it opens no stop: if the earlier
-    walk gives up, no constant is a stop by the first case, and if the
-    earlier state's node for [c] gives up, [c] is no stop. Everything else
-    is read as the statement report reads it. Only [permitted] walks the
-    earlier closure: without it, the closure is the statement report's. *)
+    read them, is walked first, in a state of its own, a node whose reading
+    gives up (see above) counting as none: no axiom, no flag, no reference.
+    Then the closure stops at each constant [c] it reaches, in the view [v]
+    that reaches it, where [permitted c] holds and either that earlier walk
+    names [c] as an axiom or the environment declares [c] without a body.
+    At such a stop, the earlier state's node for [c] in [v], with a body or
+    not, which the earlier walk may not have built, stands for [c]'s, the
+    walk goes on from its references, and [c]'s implementation is not read;
+    where the earlier reading of [c] gives up, the environment's bodyless
+    declaration stands for [c], an axiom, and with no such declaration [c]
+    is no stop. So no verdict goes from pass to fail through a permitted
+    name: past the bound, a permitted sealed parameter stays an axiom, as
+    the report names it. With no permitted name on its path, a closure that
+    reads further than the earlier one fails where [Print Assumptions] names
+    an axiom that the earlier reading did not (row C30b of
+    misc/statement_report_functor.sh). Everything else is read as the
+    statement report reads it. Only [permitted] walks the earlier closure:
+    without it, the closure is the statement report's. *)

@@ -21,6 +21,11 @@ val max_steps : int
 (** The most steps one walk takes (mod_impl.ml says what a step is): a step
     that would go past it is not taken, and is a stop. *)
 
+val step_cost : Names.ModPath.t -> int
+(** The steps the walk takes to resolve the functor at this path: one, and
+    one for each name in the path after the library or functor parameter it
+    starts from. *)
+
 exception Stop of { at : Pp.t; why : Pp.t; steps : int }
 (** Raised by [resolve] where its walk stops before it has read an
     implementation it needs: at one of the two bounds above, or at a shape

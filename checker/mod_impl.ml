@@ -232,7 +232,7 @@ let keep_fields w paths fields =
      functor [applied] resolves, at the head of an application and at each
      alias, partial application or functor an expression defines that it
      follows from there, costs one step, and one more for each name in its
-     path after the library or functor parameter it starts from ([labels]):
+     path after the library or functor parameter it starts from ([step_cost]):
      Lib.F costs two steps, Lib.M.F three, since the walk reads each module
      on that path to reach it. A step that would go past the bound is not
      taken.
@@ -286,9 +286,12 @@ let pr_application mp f args =
   in
   Pp.(str "the application " ++ ModPath.print mp ++ str " := " ++ ModPath.print f ++ first 8 args)
 
-let rec labels = function
-  | MPfile _ | MPbound _ -> 0
-  | MPdot (mp, _) -> 1 + labels mp
+let step_cost f =
+  let rec labels = function
+    | MPfile _ | MPbound _ -> 0
+    | MPdot (mp, _) -> 1 + labels mp
+  in
+  1 + labels f
 
 type resolution =
   | Module of ModPath.t
@@ -429,7 +432,7 @@ and applied : type a. a reading -> walk -> ModPath.t -> context -> context ->
   | Some (f, args') ->
     let resolve = Mod_subst.subst_mp ctx.subst in
     let f = resolve f and args = List.map resolve args' @ args in
-    let cost = 1 + labels f in
+    let cost = step_cost f in
     if w.steps + cost > max_steps then
       refuse w (pr_application app f args)
         Pp.(str "which would take it past " ++ int max_steps
