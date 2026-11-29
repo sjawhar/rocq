@@ -97,10 +97,6 @@ END STATEMENT REPORT
 
 (** {6 The closure, for [rocqchk -compare]} *)
 
-val name_of : Names.GlobRef.t -> string
-(** The name an axiom or a flag's object prints, which is not an identity:
-    two objects can print the same name. *)
-
 type closure_state
 
 val closure_state :

@@ -246,14 +246,15 @@ let reading_expression st mp me mty subs args f =
     application while the alias does not, and the closure of a state with
     no [earlier] state, which only [rocqchk -compare] walks
     ([axioms_and_flags]), reads with its [lookup_constant] and
-    [lookup_mind]. *)
-(* [Earlier.fields_of_functor] keeps the pattern of vernac/assumptions.ml:
-   it joins each argument's substitution onto the one in scope
-   ([Mod_subst.join]), which captures an argument when a functor is entered
-   again with its arguments in another order (dispatch://BET-1707; for that
-   reason Print Assumptions names nothing at row F53 of
-   misc/statement_report_functor.sh). The statement report reads
-   applications through [Mod_impl.resolve] instead. *)
+    [lookup_mind]. Its [fields_of_functor] keeps the pattern of
+    vernac/assumptions.ml: it joins each argument's substitution onto the
+    one in scope ([Mod_subst.join]), which captures an argument when a
+    functor is entered again with its arguments in another order
+    (dispatch://BET-1707; for that reason Print Assumptions names nothing at
+    row F53 of misc/statement_report_functor.sh). The statement report reads
+    applications through [Mod_impl.resolve] instead, and reads with
+    [Earlier] in one place only: the source of an alias that lies under an
+    application while the alias does not, at [fields_of_mp]. *)
 module Earlier = struct
 
 let rec fields_of_functor f subs mp0 args = function
@@ -797,50 +798,18 @@ let node st view obj =
     end;
     n
 
-let name_of = function
-  | GlobRef.ConstRef kn -> Constant.to_string kn
-  | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) -> MutInd.to_string mind
-  | GlobRef.VarRef id -> Id.to_string id
-
-(* Place 2 of the name check (checkNames.mli), for a name that the check at
-   load cannot see: a constant or an inductive that a term of an admitted
-   library names and that no library declares, which the report prints as an
-   axiom. Each object whose name an [axiom] or [flag] line would print is
-   tested when the closure reaches it, as are the type names of each inductive
-   block it resolves ([mind_node]). This is before the type verdict, whose
-   conversion can reach an anomaly that prints an unresolved inductive's name,
-   and before the statement's line, so a refusal leaves no END STATEMENT
-   REPORT line. *)
-let check_printed_name obj =
-  let valid = match obj with
-    | GlobRef.ConstRef kn -> CheckNames.valid_kername (Constant.user kn)
-    | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) ->
-      CheckNames.valid_kername (MutInd.user mind)
-    | GlobRef.VarRef id -> CheckNames.valid_id id
-  in
-  if not valid then
-    CErrors.user_err
-      Pp.(str ("The statement report would print the name " ^ CheckNames.quote (name_of obj) ^
-               ", which is not made of identifiers."))
-
-module FlagSet = Stdlib.Set.Make (struct
-    type t = string * GlobRef.t
-    let compare (k1, o1) (k2, o2) =
-      let c = String.compare k1 k2 in
-      if Int.equal c 0 then GlobRef.UserOrd.compare o1 o2 else c
-  end)
-
 (** The axioms and flags of every object reachable from [root]. The axioms
     are the objects themselves, not their printed names: two objects can
     print the same name (a constant [Q.g] of a module [Q] of the library
     [R.P] prints as the constant [g] of the library [R.P.Q]), and the
     comparator must tell them apart. A name the report must not print stops
-    the walk ([check_printed_name]). With [stop], the walk asks it of each
-    constant it reaches, with the view that reached it: where it answers a
-    node, that node stands for the constant's in this state, and the walk
-    goes on from its references; the node caches do not hold it. A node
-    that a guard of [Earlier] ends ([Guarded]), which only the earlier
-    state's lookups meet, is read as none: no axiom, flag or reference. *)
+    the walk ([Printed_names.check_printed_name]). With [stop], the walk
+    asks it of each constant it reaches, with the view that reached it:
+    where it answers a node, that node stands for the constant's in this
+    state, and the walk goes on from its references; the node caches do not
+    hold it. A node that a guard of [Earlier] ends ([Guarded]), which only
+    the earlier state's lookups meet, is read as none: no axiom, flag or
+    reference. *)
 let closure ?stop st root =
   let node_of view obj = match obj, stop with
     | GlobRef.ConstRef c, Some stop ->
@@ -858,27 +827,18 @@ let closure ?stop st root =
       if seen then loop public_seen implementation_seen axioms flags todo
       else
         let n = try node_of view obj with Guarded -> { refs = []; axiom = false; flags = [] } in
-        if n.axiom || not (List.is_empty n.flags) then check_printed_name obj;
+        if n.axiom || not (List.is_empty n.flags) then Printed_names.check_printed_name obj;
         let axioms = if n.axiom then GlobRef.Set_env.add obj axioms else axioms in
-        let flags = List.fold_left (fun flags f -> FlagSet.add f flags) flags n.flags in
+        let flags =
+          List.fold_left (fun flags f -> Printed_names.FlagSet.add f flags) flags n.flags in
         let public_seen, implementation_seen = match view with
           | Public -> GlobRef.Set_env.add obj public_seen, implementation_seen
           | Implementation -> public_seen, GlobRef.Set_env.add obj implementation_seen
         in
         loop public_seen implementation_seen axioms flags (List.rev_append n.refs todo)
   in
-  loop GlobRef.Set_env.empty GlobRef.Set_env.empty GlobRef.Set_env.empty FlagSet.empty [Public, root]
-
-(* The printed names of the axioms and flags, for the report's lines. They
-   are not identities: two objects can print the same name and then make
-   one line, so no grader may check these lines against a permitted list by
-   name ([Check_closure.print]'s documentation). *)
-let axiom_names axioms =
-  GlobRef.Set_env.fold (fun obj acc -> CString.Set.add (name_of obj) acc) axioms CString.Set.empty
-
-let flag_names flags =
-  FlagSet.fold (fun (kind, obj) acc -> CString.Set.add (kind ^ " " ^ name_of obj) acc)
-    flags CString.Set.empty
+  loop GlobRef.Set_env.empty GlobRef.Set_env.empty GlobRef.Set_env.empty Printed_names.FlagSet.empty
+    [Public, root]
 
 (** {6 The type match} *)
 
@@ -992,7 +952,7 @@ let print env access requests =
       | None -> line "statement %s %s %s model-missing 0 0" req_name req_model trusted
       | Some model ->
         let axioms, flags = closure st (GlobRef.ConstRef model) in
-        let axioms = axiom_names axioms and flags = flag_names flags in
+        let axioms = Printed_names.axiom_names axioms and flags = Printed_names.flag_names flags in
         let verdict = match req_trusted with
           | None -> "not-requested"
           | Some t ->
@@ -1056,9 +1016,11 @@ let axioms_and_flags st ?permitted kn =
       permitted
   in
   let axioms, flags = closure ?stop st root in
-  let axioms = List.map (fun obj -> name_of obj, obj) (GlobRef.Set_env.elements axioms) in
+  let axioms =
+    List.map (fun obj -> Printed_names.name_of obj, obj) (GlobRef.Set_env.elements axioms) in
   let flags =
-    List.map (fun (kind, obj) -> kind, name_of obj, obj) (FlagSet.elements flags)
+    List.map (fun (kind, obj) -> kind, Printed_names.name_of obj, obj)
+      (Printed_names.FlagSet.elements flags)
     |> List.stable_sort (fun (k1, n1, _) (k2, n2, _) ->
         let c = String.compare k1 k2 in if Int.equal c 0 then String.compare n1 n2 else c)
   in

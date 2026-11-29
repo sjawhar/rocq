@@ -1945,7 +1945,7 @@ let run t env access senv0 ~answer_deps =
            ([Check_closure.axioms_and_flags]). A theorem that permits no
            axiom asks for no stop. *)
         let permitted_parameter obj =
-          List.mem (Check_closure.name_of obj) permitted && task_axiom obj
+          List.mem (Printed_names.name_of obj) permitted && task_axiom obj
         in
         let verdict, reason, axioms, flags =
           let printing = Option.default [] (CString.Map.find_opt th.th_name an_index) in
