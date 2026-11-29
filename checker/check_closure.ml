@@ -247,6 +247,13 @@ let reading_expression st mp me mty subs args f =
     no [earlier] state, which only [rocqchk -compare] walks
     ([axioms_and_flags]), reads with its [lookup_constant] and
     [lookup_mind]. *)
+(* [Earlier.fields_of_functor] keeps the pattern of vernac/assumptions.ml:
+   it joins each argument's substitution onto the one in scope
+   ([Mod_subst.join]), which captures an argument when a functor is entered
+   again with its arguments in another order (dispatch://BET-1707; for that
+   reason Print Assumptions names nothing at row F53 of
+   misc/statement_report_functor.sh). The statement report reads
+   applications through [Mod_impl.resolve] instead. *)
 module Earlier = struct
 
 let rec fields_of_functor f subs mp0 args = function
