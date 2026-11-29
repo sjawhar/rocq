@@ -148,21 +148,6 @@ let fields_of_signature = function
   | NoFunctor struc -> struc
   | MoreFunctor _ -> raise Not_found
 
-(* The module at [mp], a path under [p], as the types of the modules on the
-   way from [mb], the module at [p], down to [mp] declare it: each
-   submodule is looked up by its label in the type of the one above it. A
-   label missing on the way, which only a crafted library holds, raises
-   [Not_found]. *)
-let rec declared_in_type mb p mp =
-  if ModPath.equal p mp then mb
-  else match mp with
-    | MPdot (enclosing, lab) ->
-      (match CList.assoc_f_opt Id.equal lab
-               (fields_of_signature (mod_type (declared_in_type mb p enclosing))) with
-       | Some (SFBmodule mb) -> mb
-       | Some (SFBconst _ | SFBmind _ | SFBrules _ | SFBmodtype _) | None -> raise Not_found)
-    | MPfile _ | MPbound _ -> raise Not_found
-
 (* The strict prefixes of [mp], the shortest first. *)
 let strict_prefixes mp =
   let rec prefixes acc = function
@@ -170,12 +155,6 @@ let strict_prefixes mp =
     | MPfile _ | MPbound _ -> acc
   in
   prefixes [] mp
-
-(* The shortest strict prefix of [source] that is not a prefix of [alias]:
-   the module just below the scope [source] and [alias] share. [Not_found]
-   where every strict prefix of [source] is a prefix of [alias]. *)
-let below_shared_scope source alias =
-  List.find (fun p -> not (ModPath.subpath p alias)) (strict_prefixes source)
 
 (* With [-d statement-report-walk], one line for each module path the
    closure resolves through [Mod_impl.resolve], when it resolves it:
@@ -247,16 +226,16 @@ and lookup_module_in_impl st mp = match mp with
      applied to, a target that no implementation leads to, such as a module
      under a declared module, and, for such a submodule alias, the submodule
      where the walk finds it declared.
-     [source] is read as the alias's context sees it. Where a strict prefix
-     of its path ends at an application whose body does not hold [mp]
-     ([outside_application]), the alias lies outside that application:
-     the module just below the scope [source] and [mp] share
-     ([below_shared_scope]) is read as that scope's implementation
-     declares it ([lookup_module_in_impl], the environment's module at top
-     level), and [source] as the types of the modules from there down to
-     it declare it ([declared_in_type]): the interface the alias's scope
-     sees. Elsewhere, inside the body of the application [source] lies
-     under included, [source] is read as [lookup_module_in_impl] reads it;
+     Where a strict prefix of [source]'s path ends at an application whose
+     body does not hold [mp] ([outside_application]), the alias lies
+     outside that application, and [source] is read as the environment
+     holds it, the interface that code outside every sealed scope sees, as
+     the closure read it before it read applications: a field that
+     interface leaves without a body is an edge to [source]'s field, which
+     the closure then reads in its implementation. Where the environment
+     holds no module at [source]'s path, and elsewhere, inside the body of
+     the application [source] lies under included, [source] is read as
+     [lookup_module_in_impl] reads it, from its implementation;
    - one that applies a functor with a body gives that body, with each
      parameter bound to its argument and the functor's path renamed to
      [mp], as vernac/assumptions.ml reads it; the resolvers of the body's
@@ -276,8 +255,9 @@ and fields_of_mp st mp =
          | Mod_impl.Module source ->
            let source_mb =
              if outside_application st source mp then
-               let q = below_shared_scope source mp in
-               declared_in_type (lookup_module_in_impl st q) q source
+               (match Environ.lookup_module source st.env with
+                | source_mb -> source_mb
+                | exception Not_found -> lookup_module_in_impl st source)
              else lookup_module_in_impl st source
            in
            let alias = Modops.strengthen_and_subst_module_body source source_mb mp false in
@@ -616,41 +596,65 @@ let environment_reads st mp lab =
      | (Abstract | FullStruct), _ -> false)
   | exception Not_found -> false
 
+(* Whether the module at [m] is implemented by an expression that
+   [Mod_impl.resolve] answers with a module, [source], that lies under an
+   application whose body does not hold [m] ([outside_application]), and
+   the environment holds no module at [source]'s path: [fields_of_mp] then
+   reads [source] from its implementation ([lookup_module_in_impl]). *)
+let hidden_source st m =
+  algebraic st m
+  && match resolution st m with
+  | Mod_impl.Module source ->
+    outside_application st source m
+    && (match Environ.lookup_module source st.env with
+        | _ -> false
+        | exception Not_found -> true)
+  | Mod_impl.Functor_body _ | Mod_impl.No_body -> false
+
 (* Where [rocqchk -compare] stops at the constant [c], which has no body in
-   the environment: where the closure could not read [c]'s implementation
-   before it read applications. With [m] the module that declares [c], the
-   stop holds where (A) [m], followed through its aliases and identity
-   applications, ends at a functor application, with or without a body, or
-   at a bound or a stop of the walk ([ends_at_application]); or where (B) a
-   strict prefix of [m], followed the same way, ends at such an application
+   the environment or which the environment does not hold: where the
+   closure could not read [c]'s implementation before it read
+   applications. With [m] the module that declares [c], the stop holds
+   where (A) [m], followed through its aliases and identity applications,
+   ends at a functor application, with or without a body, or at a bound
+   or a stop of the walk ([ends_at_application]); or where (B) a strict
+   prefix of [m], followed the same way, ends at such an application
    ([under_application]) and the environment's own module at [m] gives
    [c]'s label no body ([environment_reads]): a declared module, as the
    type of a sealed functor declares one, a module implemented by an
-   application, no module, or a missing or bodyless field.
+   application, no module, or a missing or bodyless field; or where (C)
+   [m] is implemented by an expression that [Mod_impl.resolve] answers
+   with a module that lies under an application whose body does not hold
+   [m], and the environment holds no module at that module's path
+   ([hidden_source]).
    (B) does not hold where the environment's module at [m] is a structure
    with a body for [c] (a sealed structure in the body of a functor that is
    not sealed) or a module that an alias or an identity application
    implements (the closure then reaches the target's constant and decides
-   there). Both are evaluated for every [m]. *)
+   there). The three clauses apply to every [m]. *)
 let application_parameter st c =
   let m = Constant.modpath c in
   ends_at_application st m
   || (under_application st m && not (environment_reads st m (Constant.label c)))
+  || hidden_source st m
 
 (* [rocqchk -compare]'s stop at a sealed parameter of an application: a
-   constant that has no body in the environment, that [permitted] accepts,
-   and at which [application_parameter] stops, is an axiom, and its
-   implementation is not read. Its node is that of the environment's
+   constant that has no body in the environment, or that the environment
+   does not hold (a field that a sealed module hides), that [permitted]
+   accepts, and at which [application_parameter] stops, is an axiom, and
+   its implementation is not read. Its node is that of the environment's
    declaration in the public view, as for a constant whose implementation
-   the closure cannot read ([lookup_constant]). [None] for every other
-   constant. The node caches do not hold this node, so that they do not
-   depend on [permitted]. *)
+   the closure cannot read ([lookup_constant]); for a constant that the
+   environment does not hold, it is [unresolved], the node [constant_node]
+   gives a constant that neither the environment nor an implementation
+   resolves. [None] for every other constant. The node caches do not hold
+   this node, so that they do not depend on [permitted]. *)
 let permitted_parameter st permitted c =
+  let stops () = permitted (GlobRef.ConstRef c) && application_parameter st c in
   match Environ.lookup_constant_opt c st.env with
-  | Some cb when not (Declareops.constant_has_body cb)
-                 && permitted (GlobRef.ConstRef c)
-                 && application_parameter st c ->
+  | Some cb when not (Declareops.constant_has_body cb) && stops () ->
     Some (declaration_node st c Public cb)
+  | None when stops () -> Some unresolved
   | Some _ | None -> None
 
 (** The axioms and flags of every object reachable from [root]. The axioms

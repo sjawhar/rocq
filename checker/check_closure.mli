@@ -70,18 +70,18 @@ END STATEMENT REPORT
     named [R.a], as [Print Assumptions] names it; an alias, or an identity
     functor applied to a module, is read through that module, its
     submodules included. A module so reached whose path lies under an
-    application is read as the alias's context sees it: where the alias or
-    the identity application lies outside that application's body, from
-    the interface of the module just below the scope the alias and the
-    module share, as that scope's implementation declares it (at top
-    level, the environment's module), down through the types of the
-    modules on the way; inside it, in that body. This uses the walk of the
-    [-o] summary ([Mod_impl.resolve]), started anew for each module path:
-    where it stops, at an application read inside [Mod_impl.max_depth]
-    nested applications, past [Mod_impl.max_steps] steps, or at a shape
-    that only a crafted library holds, the statement names the sealed
-    parameter, as it does for an application of a functor declared with no
-    body, and the other statements are not affected. With
+    application is read, where the alias or the identity application lies
+    outside that application's body, as the environment holds it, the
+    interface that code outside every sealed scope sees, whose fields
+    without a body lead to the module's implementation in turn; where the
+    environment holds no module at that path, and inside that body, from
+    the module's implementation. This
+    uses the walk of the [-o] summary ([Mod_impl.resolve]), started anew
+    for each module path: where it stops, at an application read inside
+    [Mod_impl.max_depth] nested applications, past [Mod_impl.max_steps]
+    steps, or at a shape that only a crafted library holds, the statement
+    names the sealed parameter, as it does for an application of a functor
+    declared with no body, and the other statements are not affected. With
     [-d statement-report-walk], each module path resolved this way prints
     one debug line,
     [[statement-report-walk] walk <path>: <answer>, <n> steps], and a path
@@ -127,22 +127,27 @@ val axioms_and_flags :
     symbol each counting as an axiom. With [permitted], it takes one stop
     more, at a sealed parameter of a functor application that [permitted]
     accepts: a constant reached in either view, through an alias as any
-    constant is, that has no body in the environment, and whose
-    implementation only the body of an application gives, is an axiom, and
-    the closure does not read its implementation: it walks the
-    environment's declaration of it, as the closure does where it cannot
-    read an implementation. The stop holds exactly where the module that
-    declares the constant, followed through its aliases and identity
-    applications ([Mod_impl.resolve]), ends at a functor application (with
-    or without a body, or at a bound or a stop of the walk); or where a
-    strict prefix of that module's path, followed the same way, ends at
-    one and the environment's own module at the path gives the constant no
-    body: it is a declared module, a module implemented by an application,
-    or no module, or its field is missing or has no body.
-    An environment module there that an alias or an identity application
-    implements does not stop the closure, which follows it to the target's
-    constant and decides there. These are the places where the closure
-    could not read the constant's implementation before it read
-    applications. [permitted] is asked only of constants that have no body
-    in the environment. Without [permitted], the closure is the statement
-    report's. *)
+    constant is, that has no body in the environment or that the
+    environment does not hold, and whose implementation only the body of
+    an application gives, is an axiom, and the closure does not read its
+    implementation: it walks the environment's declaration of it, as the
+    closure does where it cannot read an implementation, and a constant
+    that the environment does not hold is an axiom that reaches nothing.
+    The stop holds exactly where (1) the module that declares the
+    constant, followed through its aliases and identity applications
+    ([Mod_impl.resolve]), ends at a functor application (with or without a
+    body, or at a bound or a stop of the walk); where (2) a strict prefix
+    of that module's path, followed the same way, ends at one and the
+    environment's own module at the path gives the constant no body: it is
+    a declared module, a module implemented by an application, or no
+    module, or its field is missing or has no body; or where (3) that
+    module is implemented by an alias or an identity application whose
+    module lies under an application whose body does not hold the alias,
+    and the environment holds no module at that module's path. An
+    environment module that an alias or an identity application implements
+    does not meet (2): the closure follows it to the target's constant and
+    decides there. These are the places where the closure could not read
+    the constant's implementation before it read applications. [permitted]
+    is asked only of constants that have no body in the environment or
+    that it does not hold. Without [permitted], the closure is the
+    statement report's. *)
