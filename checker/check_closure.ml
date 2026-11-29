@@ -159,7 +159,8 @@ and reading = {
      with the argument lists, as the substitution in scope binds them, it
      is read with *)
   applied_depth : int;
-  (* how many of those reads, one inside the other, take arguments *)
+  (* how many of those reads, one inside the other, take arguments, within
+     the fields [Earlier.fields_of_mp] computes innermost *)
 }
 
 and shared = {
@@ -180,14 +181,30 @@ let while_reading st reading f =
   st.reading <- reading;
   Fun.protect ~finally:(fun () -> st.reading <- saved) f
 
-(* [Earlier]'s guards, which end its reading with [Not_found], as where it
-   cannot read. This one: [f ()] while the fields of the module at [mp]
-   are being computed, and [Not_found] where they already are, a cycle of
-   modules, which only a crafted library holds. *)
+(* [Earlier]'s guards end its reading with [Guarded], which no handler of
+   [Earlier] catches and no cache keeps; [fields_of_mp] then reads the
+   source as [lookup_module_in_impl] does, and [rocqchk -compare] takes no
+   stop that would rest on that reading ([axioms_and_flags]). *)
+exception Guarded
+
+(* [f ()] while the fields of the module at [mp] are being computed, with a
+   count of its own of the nested reads of expressions that take arguments
+   ([reading_expression]), and [Guarded] where those fields are already
+   being computed, a cycle of modules, which only a crafted library holds.
+   The reading ends: each frame of this guard is for a module that is not
+   already on the stack, so the frames on the stack are distinct modules of
+   the environment and of the implementations it keeps; within one frame,
+   the count bounds the nesting of the reads that take arguments, and the
+   test of [reading_expression] on a module read again bounds the reads
+   that take none. A crafted [F (X) := F X.Sub], applied as [R := F M], is
+   read within the frame of [R]'s fields, [F] with [M], then with [M.Sub],
+   and so on, with no frame of its own, until that frame's count passes
+   [Mod_impl.max_depth]. *)
 let reading_fields st mp f =
   let r = st.reading in
-  if ModPath.Set.mem mp r.fields_computed then raise Not_found;
-  while_reading st { r with fields_computed = ModPath.Set.add mp r.fields_computed } f
+  if ModPath.Set.mem mp r.fields_computed then raise Guarded;
+  while_reading st
+    { r with fields_computed = ModPath.Set.add mp r.fields_computed; applied_depth = 0 } f
 
 (* Whether an expression binds no more parameters than the module type
    [mty] declares: where it binds more, [Modops.annotate_module_expression]
@@ -199,30 +216,33 @@ let rec binders_fit me mty = match me, mty with
 
 (* The guard of the expression [me] of the module at [mp], whose type is
    [mty], read with the arguments [args], written where the substitution
-   [subs] is in scope: [f ()] while it is read, and [Not_found] where [me]
+   [subs] is in scope: [f ()] while it is read, and [Guarded] where [me]
    binds more parameters than [mty] declares; where the expression is
    already being read with the modules [args] stand for, or with a tail of
    them, a cycle of expressions, such as an expression that applies its
    own module (these two shapes only a crafted library holds); and where
    this read takes arguments and lies inside [Mod_impl.max_depth] reads
-   that take arguments, one inside the other, the bound of [Mod_impl]'s
-   walk, which also ends an expression that applies its own module to a
-   module that grows each time. *)
+   that take arguments, one inside the other, within the fields of one
+   module ([reading_fields]). That count is not the bound of [Mod_impl]'s
+   walk, which counts the nested applications whose functor bodies it
+   reads, though it uses the same number: a library that coqc compiles
+   reaches it with a chain of more than [Mod_impl.max_depth] functors that
+   expressions define, and [rocqchk -compare] then takes no stop there. *)
 let reading_expression st mp me mty subs args f =
-  if not (binders_fit me mty) then raise Not_found;
+  if not (binders_fit me mty) then raise Guarded;
   let args = List.map (Mod_subst.subst_mp subs) args in
   let r = st.reading in
   let applied_depth =
     if List.is_empty args then r.applied_depth else r.applied_depth + 1
   in
-  if applied_depth > Mod_impl.max_depth then raise Not_found;
+  if applied_depth > Mod_impl.max_depth then raise Guarded;
   let read = Option.default [] (ModPath.Map.find_opt mp r.expressions_read) in
   let n = List.length args in
   let is_tail earlier =
     let k = List.length earlier in
     k <= n && List.equal ModPath.equal earlier (List.lastn k args)
   in
-  if List.exists is_tail read then raise Not_found;
+  if List.exists is_tail read then raise Guarded;
   let expressions_read = ModPath.Map.add mp (args :: read) r.expressions_read in
   while_reading st { r with expressions_read; applied_depth } f
 
@@ -230,20 +250,21 @@ let reading_expression st mp me mty subs args f =
 
     [Earlier] is the module reading the closure had before it read functor
     applications, kept word for word, with one addition, its guards
-    ([reading_fields], [reading_expression]), which end it with [Not_found],
-    as where it cannot read: at a cycle of modules or of expressions and at
-    an expression that binds more parameters than its module's type,
-    shapes that only a crafted library holds, and past [Mod_impl.max_depth]
-    nested reads that take arguments. It reads an application of a functor
-    that an expression defines, such as an identity functor, through to
-    the module that expression reaches; at an application of a functor that
-    a structure or a declaration implements, it raises [Not_found], and a
-    module under the application is taken from the environment
-    ([lookup_module_in_impl]). [fields_of_mp] below reads with it the
-    source of an alias that lies under an application while the alias does
-    not, and the closure of a state with no [earlier] state, which only
-    [rocqchk -compare] walks ([axioms_and_flags]), reads with its
-    [lookup_constant] and [lookup_mind]. *)
+    ([reading_fields], [reading_expression]), which end it with [Guarded]:
+    at a cycle of modules or of expressions and at an expression that binds
+    more parameters than its module's type, shapes that only a crafted
+    library holds, and past [Mod_impl.max_depth] nested reads of
+    expressions that take arguments within one module's fields, which a
+    library that coqc compiles can reach. It reads an application of a
+    functor that an expression defines, such as an identity functor,
+    through to the module that expression reaches; at an application of a
+    functor that a structure or a declaration implements, it raises
+    [Not_found], and a module under the application is taken from the
+    environment ([lookup_module_in_impl]). [fields_of_mp] below reads with
+    it the source of an alias that lies under an application while the
+    alias does not, and the closure of a state with no [earlier] state,
+    which only [rocqchk -compare] walks ([axioms_and_flags]), reads with
+    its [lookup_constant] and [lookup_mind]. *)
 module Earlier = struct
 
 let rec fields_of_functor f subs mp0 args = function
@@ -455,7 +476,8 @@ and lookup_module_in_impl st mp = match mp with
      just below the application from the environment and each module below
      that from that module's own fields, a structure's implementation
      included, and, where the environment holds no module there
-     ([Not_found]), as [lookup_module_in_impl] reads it;
+     ([Not_found]) or a guard ends that reading ([Guarded]), as
+     [lookup_module_in_impl] reads it;
    - one that applies a functor with a body gives that body, with each
      parameter bound to its argument and the functor's path renamed to
      [mp], as vernac/assumptions.ml reads it; the resolvers of the body's
@@ -479,7 +501,7 @@ and fields_of_mp st mp =
              else
                match Earlier.lookup_module_in_impl (earlier st) source with
                | source_mb -> source_mb
-               | exception Not_found -> lookup_module_in_impl st source
+               | exception (Not_found | Guarded) -> lookup_module_in_impl st source
            in
            let alias = Modops.strengthen_and_subst_module_body source source_mb mp false in
            fields_of_signature (mod_type alias)
@@ -941,20 +963,28 @@ let print env access requests =
 type closure_state = state
 
 (* The stop with [permitted] is the one [Check_closure.axioms_and_flags]
-   states (check_closure.mli). *)
+   states (check_closure.mli); where a guard of [Earlier] ends the earlier
+   walk or a node of it, that walk or that node gives no stop. *)
 let axioms_and_flags st ?permitted kn =
   let root = GlobRef.ConstRef kn in
   let stop = Option.map (fun permitted ->
       let e = earlier st in
-      let earlier_axioms, _ = closure e root in
+      let earlier_axioms =
+        match closure e root with axioms, _ -> Some axioms | exception Guarded -> None
+      in
+      let earlier_node view obj =
+        match node e view obj with n -> Some n | exception Guarded -> None
+      in
       fun view c ->
         let obj = GlobRef.ConstRef c in
         if not (permitted obj) then None
-        else if GlobRef.Set_env.mem obj earlier_axioms then Some (node e view obj)
+        else if Option.cata (GlobRef.Set_env.mem obj) false earlier_axioms then
+          earlier_node view obj
         else match Environ.lookup_constant_opt c st.env with
           | Some cb when not (Declareops.constant_has_body cb) ->
-            let n = node e view obj in
-            if n.axiom then Some n else None
+            (match earlier_node view obj with
+             | Some n when n.axiom -> Some n
+             | Some _ | None -> None)
           | Some _ | None -> None)
       permitted
   in
