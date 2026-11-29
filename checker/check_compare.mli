@@ -73,34 +73,12 @@ val read_config : string -> config
     by where the reached object lives and why it is not the task's.
 
     The closure reads the implementation of a functor application in the
-    functor's body ([Check_closure.axioms_and_flags]), except at a sealed
-    parameter of an application that the theorem permits and the task
-    declares: that constant stays an axiom of the closure, its
-    implementation is not read, and an answer that rests on it passes. The
-    stop holds exactly where (1) the module that declares the constant,
-    followed through its aliases and identity applications, ends at a
-    functor application (with or without a body, or at a bound or a stop
-    of the walk); where (2) a strict prefix of that module's path,
-    followed the same way, ends at one and the environment's own module at
-    the path gives the constant no body (a declared module, a module
-    implemented by an application, no module, or a missing or bodyless
-    field); or where (3) that module is implemented by an alias or an
-    identity application whose module lies under an application whose
-    body does not hold the alias, and the environment holds no module at
-    that module's path. An environment module that an alias or an
-    identity application implements does not meet (2): the closure
-    follows it to the target's constant and decides there. The constant
-    may be one that the environment does not hold, a field that a sealed
-    module of a pre-checked or shared library hides: it then stays an
-    axiom that reaches nothing. These are the places where the closure
-    could not read the constant's implementation before it read
-    applications.
-    A module that an alias or an identity application reaches under an
-    application is read, where the alias or the identity application lies
-    outside that application's body, as the environment holds it (as
-    before), the interface that code outside every sealed scope sees;
-    where the environment holds no module at that path, and inside that
-    body, from the module's implementation.
+    functor's body, and a permitted, task-declared constant that the
+    closure read before it read functor applications names as an axiom
+    stays an axiom, with the node it had then, and is read no further
+    ([Check_closure.axioms_and_flags]). So for each theorem that permits
+    an axiom, -compare walks that earlier closure first, and its cost per
+    theorem is at most the earlier closure plus the current one.
 
     A theorem the config names is read by the kernel name of the challenge's
     constant of that printed name (two challenge constants printing it is an

@@ -9,32 +9,22 @@
   started anew for each module path, with its two bounds (64 nested
   applications, 100000 steps) and its stops; where it stops, the
   statement lists the sealed parameter, as before, and the other
-  statements are unchanged. ``rocqchk -compare`` keeps a sealed parameter
-  of an application that the config permits and the task declares as an
-  axiom, and does not read its implementation, so an answer that passed by
-  resting on such a parameter still passes. The stop holds exactly where
-  (1) the module that declares the constant, followed through its aliases
-  and identity applications, ends at a functor application (with or
-  without a body, or at a bound or a stop of the walk); where (2) a strict
-  prefix of that module's path, followed the same way, ends at one and
-  the environment's own module at the path gives the constant no body (a
-  declared module, a module implemented by an application, no module, or
-  a missing or bodyless field); or where (3) that module is implemented
-  by an alias or an identity application whose module lies under an
-  application whose body does not hold the alias, and the environment
-  holds no module at that module's path. An environment module that an
-  alias or an identity application implements does not meet (2): the
-  walk follows it to the target's constant and decides there. The
-  constant may be one that the environment does not hold, a field that a
-  sealed module of a pre-checked or shared library hides: it then stays
-  an axiom that reaches nothing, as before.
-  These are the places where ``rocqchk -compare`` could not read the
-  constant's implementation before. A module that an alias or an identity
-  application reaches under an application is read, where the alias or
-  the identity application lies outside that application's body, as the
-  environment holds it (as before), the interface that code outside every
-  sealed scope sees; where the environment holds no module at that path,
-  and inside that body, from the module's implementation.
+  statements are unchanged. For each theorem that permits an axiom,
+  ``rocqchk -compare`` first walks the closure it walked before it read
+  functor applications; a permitted, task-declared constant that this
+  earlier closure names as an axiom stays an axiom, with the declaration
+  it had there, and is read no further, so an answer that passed by
+  resting on such a constant still passes. Its cost per theorem is at
+  most the earlier closure plus the current one. A module that an alias
+  or an identity application reaches is read in the body of the
+  application that holds the alias, where one does, as ``Print
+  Assumptions`` reads it; where the alias lies under no application but
+  the module lies under one, the module is read as before, the module
+  just below the application from the environment and each module below
+  that from its own fields, and from its implementation where the
+  environment holds no module there. A constant that the environment
+  defines in a module at or under an application keeps that definition,
+  as in ``Print Assumptions``.
   With ``-d statement-report-walk``, each module path read this way prints
   what the walk found and the steps it took, and a path that leads to a
   module implemented by an expression has that module read too, with a
