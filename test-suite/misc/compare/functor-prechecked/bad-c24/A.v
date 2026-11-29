@@ -1,9 +1,10 @@
 (* C24: thm through Pre.Shared.FThPZ.q, whose implementation in the
    pre-checked library reaches the axiom FThPZ.a, which the config permits,
    and, through a's type P, the axiom FThPZ.b, which it does not. The
-   closure reads a's type: FThPZ.a is no stop, since the closure as it was
-   before rocqchk read functor applications names FThPZ.q, not FThPZ.a,
-   and the environment does not declare FThPZ.a. *)
+   closure reads a's type: FThPZ.a, which the environment does not declare
+   and which the closure as it was before rocqchk read functor applications
+   does not resolve, is a stop with its declaration in FThP's body, an
+   axiom whose type P is read on to b. *)
 
 Require Import Pre.Shared.
 
@@ -27,6 +28,12 @@ Module W53 (X : S21) := W52 X. Module W54 (X : S21) := W53 X. Module W55 (X : S2
 Module W57 (X : S21) := W56 X. Module W58 (X : S21) := W57 X. Module W59 (X : S21) := W58 X. Module W60 (X : S21) := W59 X.
 Module W61 (X : S21) := W60 X. Module W62 (X : S21) := W61 X. Module W63 (X : S21) := W62 X. Module W64 (X : S21) := W63 X.
 Module Rd : S21 := W64 Bd.
+Module Type SM36. Definition x : nat := (fun _ : nat => 0) Pre.Shared.O21.y. End SM36.
+Module Type TL36. Declare Module M : SM36. End TL36.
+Module FU36 (X : FT). Module L : TL36. Module M. Definition x := 0. End M. End L. End FU36.
+Module P36 := FU36 Z.
+Module Type OS36. Parameter y : nat. End OS36.
+Module O36 : OS36. Definition y := P36.L.M.x. End O36.
 
 Theorem thm : exists n : nat, n = n.
 Proof. exists Pre.Shared.FThPZ.q. reflexivity. Qed.
@@ -36,3 +43,6 @@ Proof. exists Pre.Shared.O21.y. reflexivity. Qed.
 
 Theorem thm34 : exists n : nat, n = n.
 Proof. exists (Pre.Shared.O21.y + Rd.x). reflexivity. Qed.
+
+Theorem thm36 : exists n : nat, n = n.
+Proof. exists O36.y. reflexivity. Qed.

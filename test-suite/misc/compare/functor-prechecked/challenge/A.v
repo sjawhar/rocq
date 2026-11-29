@@ -1,13 +1,17 @@
-(* Rows C2, C4, C21, C24 and C34 of misc/statement_report_functor.sh: the
-   challenge declares FTh again, and no application of it, and Rd, sealed,
-   which applies W64 to Bd, where W64 to W1 are functors that an expression
-   defines, each applying the one below it to its parameter, and W1
-   applying the identity functor Id34. The config permits
+(* Rows C2, C4, C21, C24, C34 and C36 of misc/statement_report_functor.sh:
+   the challenge declares FTh again, and no application of it, and Rd,
+   sealed, which applies W64 to Bd, where W64 to W1 are functors that an
+   expression defines, each applying the one below it to its parameter,
+   and W1 applying the identity functor Id34. P36 applies the unsealed
+   FU36, whose body declares the sealed L, of type TL36, which declares M
+   with SM36, where x is defined from Pre.Shared.O21.y; M's implementation
+   defines x as 0; O36, sealed, defines y as P36.L.M.x. The config permits
    Pre.Shared.FThZ.a, the axiom of the pre-checked application,
    Top.A.FThZ.a, which the challenge does not declare, Pre.Shared.O21.C.x,
    a parameter of a module that the pre-checked library's sealed module O21
    hides, and Pre.Shared.FThPZ.a, an axiom of the pre-checked application
-   FThPZ whose type rests on the axiom FThPZ.b, which it does not permit. *)
+   FThPZ whose type rests on the axiom FThPZ.b, which it does not permit;
+   thm36 alone permits Pre.Shared.O21.C.x. *)
 
 Require Import Pre.Shared.
 
@@ -31,6 +35,12 @@ Module W53 (X : S21) := W52 X. Module W54 (X : S21) := W53 X. Module W55 (X : S2
 Module W57 (X : S21) := W56 X. Module W58 (X : S21) := W57 X. Module W59 (X : S21) := W58 X. Module W60 (X : S21) := W59 X.
 Module W61 (X : S21) := W60 X. Module W62 (X : S21) := W61 X. Module W63 (X : S21) := W62 X. Module W64 (X : S21) := W63 X.
 Module Rd : S21 := W64 Bd.
+Module Type SM36. Definition x : nat := (fun _ : nat => 0) Pre.Shared.O21.y. End SM36.
+Module Type TL36. Declare Module M : SM36. End TL36.
+Module FU36 (X : FT). Module L : TL36. Module M. Definition x := 0. End M. End L. End FU36.
+Module P36 := FU36 Z.
+Module Type OS36. Parameter y : nat. End OS36.
+Module O36 : OS36. Definition y := P36.L.M.x. End O36.
 
 Theorem thm : exists n : nat, n = n.
 Proof.
@@ -41,5 +51,9 @@ Proof.
 Admitted.
 
 Theorem thm34 : exists n : nat, n = n.
+Proof.
+Admitted.
+
+Theorem thm36 : exists n : nat, n = n.
 Proof.
 Admitted.

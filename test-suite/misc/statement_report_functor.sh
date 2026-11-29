@@ -117,17 +117,23 @@
 #       three runs. On each S library the -compare verdict is pass, and with
 #       no permitted axiom it is fail, naming that parameter as not
 #       permitted.
-#   C1 to C30, C30b, C33, C34, C9b, C9c  misc/compare.sh functor-local and
-#       functor-prechecked; a row passes when compare.sh prints the ok line
-#       of its run, and for the theorems of an honest answer, when the
-#       case's expected.json and config name them.
-#   C31, C32, C35  rocqchk -compare at -j 1 on B5's and B4's libraries and
-#       on C35's (below), each its own challenge and pre-checked, its
-#       statement the theorem, with the parameter it reaches permitted,
-#       R.q (Rq.q for C35), which the environment declares without a body:
-#       the verdict is pass, as before rocqchk read functor applications.
-#       C35's Rq is a sealed alias of an application R whose walk stops at
-#       the step bound, an input where the earlier reading of Rq gives up.
+#   C1 to C30, C30b, C33, C34, C36, C40 to C42, C9b, C9c  misc/compare.sh
+#       functor-local, functor-prechecked, functor-chain (C33),
+#       functor-bound (C40, C42) and functor-reimpl (C41); a row passes when
+#       compare.sh prints the ok line of its run, and for the theorems of an
+#       honest answer, when the case's expected.json and config name them.
+#   C31, C32, C35, C37 to C39  rocqchk -compare at -j 1 on B5's and B4's
+#       libraries and on those generated below, each its own challenge and
+#       pre-checked, its statement the theorem, with one sealed parameter
+#       permitted (cb_permit), which the environment declares without a
+#       body: the verdict records the table's axioms, and is pass where they
+#       are that parameter alone, else fail. C31, C32 and C35 pass, as before
+#       rocqchk read functor applications; C35's Rq is a sealed alias of an
+#       application R whose walk stops at the step bound, an input where the
+#       earlier reading of Rq gives up. C37 to C39 fail, as before: C37 and
+#       C38 on the axiom behind a chain that the earlier reading reads
+#       through, and C39 on an axiom that the type of the permitted
+#       parameter rests on, where that reading gives up.
 #
 # The output: first one line with the number of ids of the inventory below
 # (a list of its own, so that a deleted table line is a missing id), then
@@ -159,7 +165,7 @@ F19 F20 F21 F22 F23 F24 F25 F26 F27 F28 F29 F30 F31 F32 F33 F34 F35 F37 F38 F39 
 F47 F48 F49 F50 F51 F52 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 B1 B2 B3 B4 B5 B6
 E1 E2 E3 X1 D1
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
-C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35'
+C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42'
 
 # Each id's decision path, a row group of the plan's decision table. U1 and
 # U2 are statement_report_view.sh's rows of outcome-1 (alias_module and
@@ -169,8 +175,8 @@ outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F
 outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 B1 B2 B4 B5 E1 E2 X1
 no-body: F17 F34 F35
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 B3 B6
-compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35
-compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b E3
+compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41
+compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 E3
 fresh-walk: D1'
 view_rows='U1 U2'
 
@@ -320,9 +326,16 @@ row C30 functor-local thm30 compare-stop - -
 row C30b functor-local bad-c30b compare-walk - -
 row C31 B5 T.B5.b compare-stop T.B5.R.q -
 row C32 B4 T.B4.b compare-stop T.B4.R.q -
-row C33 functor-local thm33 compare-stop - -
+row C33 functor-chain thm33 compare-stop - -
 row C34 functor-prechecked thm34 compare-stop - -
 row C35 C35 T.C35.b compare-stop T.C35.Rq.q -
+row C36 functor-prechecked thm36 compare-stop - -
+row C37 C37 T.C37.b compare-stop T.C37.B0.hidden -
+row C38 C38 T.C38.b compare-stop T.C38.B0.hidden -
+row C39 C35 T.C35.b39 compare-stop T.C35.Rq39.q,T.C35.ax0 -
+row C40 functor-bound thm40 compare-stop - -
+row C41 functor-reimpl thm41 compare-stop - -
+row C42 functor-bound bad-c42 compare-walk - -
 EOF
 )
 
@@ -820,7 +833,9 @@ b6_stop_re="stop: the application T\.B6\.R := T\.B6\.(M\.)?G[0-9]+ T\.B6\.A$step
 # module M1.M2.M3.M4.M5.M6.M7.M8.M9, so that each costs 1 + 10 steps, and
 # the sealed alias Rq : E := R. The walk of R stops at the step bound, and
 # the earlier reading of Rq, which reads R's application, gives up past
-# that bound too (checker/check_closure.ml).
+# that bound too (checker/check_closure.ml): its 9091st read takes it to
+# 100001 steps. C39 adds Rq39, a sealed alias of R whose type EP gives q a
+# type that rests on the axiom ax0.
 c35() {
   local i
   echo 'Inductive unit : Set := tt.'
@@ -833,11 +848,58 @@ c35() {
   echo 'Module R := M1.M2.M3.M4.M5.M6.M7.M8.M9.G9100 A.'
   echo 'Module Rq : E := R.'
   echo 'Definition b := Rq.q.'
+  echo 'Axiom ax0 : unit.'
+  echo 'Module Type EP. Parameter q : (fun _ : unit => unit) ax0. End EP.'
+  echo 'Module Rq39 : EP := R.'
+  echo 'Definition b39 : unit := Rq39.q.'
 }
-mkdir "$w/C35"
-c35 > "$w/C35/C35.v"
-$coqc -noinit -Q "$w/C35" T "$w/C35/C35.v" > "$w/C35/coqc.out" 2>&1 \
-  || { broken[C35]="coqc refused the generated C35.v"; show "$w/C35/coqc.out"; }
+# C37's library: G0 (X : E) : E := B0, B0 holding the axiom hidden, and
+# 316 functors G<i> (X : E) : E := G<i-1> X at the library's top, applied
+# to A, a structure 315 modules deep. The earlier reading of R costs 2
+# steps for each of its 317 reads, 634 in all, and reads through to B0;
+# charged the argument's path, 317 each, they would come to 100489.
+c37() {
+  echo 'Inductive unit : Set := tt.'
+  echo 'Module Type E. Parameter q : unit. End E.'
+  echo 'Module B0 : E. Axiom hidden : unit. Definition q := hidden. End B0.'
+  seq 1 315 | awk '{ printf "Module N%d. ", $1 } END { print "" }'
+  echo 'Module A : E. Definition q := tt. End A.'
+  seq 315 -1 1 | awk '{ printf "End N%d. ", $1 } END { print "" }'
+  echo 'Module G0 (X : E) : E := B0.'
+  seq 1 316 | awk '{ print "Module G" $1 " (X : E) : E := G" ($1 - 1) " X." }'
+  echo "Module R := G316 $(seq 1 315 | awk '{ printf "N%d.", $1 }')A."
+  echo 'Definition b := R.q.'
+}
+# C38's library: two chains joined by an identity functor, R := F158 A1 and
+# A1 := H158 B0, each F<i> (X : E) : E := F<i-1> X, F0 (X : E) := X, and the
+# H chain the same, all declared 315 modules deep, so that each read costs
+# 317 steps: 159 reads, 50403 steps, for each chain, which the count of the
+# earlier reading restarts at A1, a read that takes no arguments.
+c38() {
+  local d
+  d=$(seq 1 315 | awk '{ printf "N%d.", $1 }')
+  echo 'Inductive unit : Set := tt.'
+  echo 'Module Type E. Parameter q : unit. End E.'
+  echo 'Module B0 : E. Axiom hidden : unit. Definition q := hidden. End B0.'
+  seq 1 315 | awk '{ printf "Module N%d. ", $1 } END { print "" }'
+  echo 'Module F0 (X : E) := X.'
+  seq 1 158 | awk '{ print "Module F" $1 " (X : E) : E := F" ($1 - 1) " X." }'
+  echo 'Module H0 (X : E) := X.'
+  seq 1 158 | awk '{ print "Module H" $1 " (X : E) : E := H" ($1 - 1) " X." }'
+  seq 315 -1 1 | awk '{ printf "End N%d. ", $1 } END { print "" }'
+  echo "Module A1 := ${d}H158 B0."
+  echo "Module R := ${d}F158 A1."
+  echo 'Definition b := R.q.'
+}
+for l in C35 C37 C38; do
+  mkdir "$w/$l"
+  "${l,,}" > "$w/$l/$l.v"
+  $coqc -noinit -Q "$w/$l" T "$w/$l/$l.v" > "$w/$l/coqc.out" 2>&1 \
+    || { broken[$l]="coqc refused the generated $l.v"; show "$w/$l/coqc.out"; }
+done
+# The axiom each row that cb_row runs permits.
+declare -A cb_permit=([C31]=T.B5.R.q [C32]=T.B4.R.q [C35]=T.C35.Rq.q [C37]=T.C37.R.q
+  [C38]=T.C38.R.q [C39]=T.C35.Rq39.q)
 
 # E2's library, with FTh's body forged.
 mkdir "$w/E2"
@@ -1183,25 +1245,31 @@ e3_row() {
 }
 
 # cb_row <id>: rocqchk -compare at -j 1 on the row's library, its own
-# challenge and pre-checked, its statement the theorem, with the table's
-# axiom permitted: the verdict must be pass, recording that axiom. B5's and
-# B4's libraries take about 30 s to read to their end, so the run gets 300 s,
-# not the 60 s of the other rows, and a slower machine does not cut it.
+# challenge and pre-checked, its statement the theorem, with the axiom
+# cb_permit gives permitted: the verdict records the table's axioms, and is
+# pass when they are the permitted one alone, else fail naming the first
+# other one. B5's and B4's libraries take about 30 s to read to their end,
+# so the run gets 300 s, not the 60 s of the other rows, and a slower
+# machine does not cut it.
 cb_row() {
-  local id=$1 c=${t_lib[$1]} stmt=${t_stmt[$1]} eax r= sha line v=- reason=- ax=-
-  eax=$(norm "${t_ax[$id]}")
+  local id=$1 c=${t_lib[$1]} stmt=${t_stmt[$1]} eax r= sha line v=- reason=- ax=- perm ev=pass er=- a
+  eax=$(norm "${t_ax[$id]}"); perm=${cb_permit[$id]:-}
   if [ -n "${broken[$c]:-}" ]; then fail_row "$id" "${broken[$c]}"; return; fi
   if ! [ -s "$w/$c/$c.vo" ]; then fail_row "$id" "no library $c"; return; fi
+  [ -n "$perm" ] || { fail_row "$id" "cb_permit gives no permitted axiom for $id"; return; }
   command -v python3 > /dev/null || { fail_row "$id" "no python3 to read the -compare verdict file"; return; }
+  for a in ${eax//,/ }; do
+    [ "$a" = "$perm" ] || { ev=fail; er="the axiom $a is not permitted"; break; }
+  done
   sha=$(sha_of "$w/$c/$c.vo") || { fail_row "$id" "rocqchk -sha256 gave no digest"; return; }
-  config "{\"name\": \"$stmt\"}" "\"$eax\"" "{\"library\": \"T.$c\", \"sha256\": \"$sha\"}" \
+  config "{\"name\": \"$stmt\"}" "\"$perm\"" "{\"library\": \"T.$c\", \"sha256\": \"$sha\"}" \
     "{\"path\": \"$c.vo\", \"sha256\": \"$sha\"}" > "$w/cfg/$id.json"
   chk "$w/out/$id" 300 -j 1 -compare "$w/cfg/$id.json" -challenge "$w/$c" \
     -compare-out "$w/out/$id.json" -Q "$w/$c" T -admit "T.$c"
   [ "$rc" = 0 ] || r="rocqchk -compare exited with $rc"
   if line=$(verdict_line "$w/out/$id.json" "$stmt"); then
     IFS=$'\t' read -r v reason ax _ <<< "$line"
-    [ "$v|$ax" = "pass|$eax" ] || r=${r:-"-compare says $v ($reason) for $ax, with $eax permitted"}
+    [ "$v|$reason|$ax" = "$ev|$er|$eax" ] || r=${r:-"-compare says $v ($reason) for $ax, with $perm permitted"}
   else
     r=${r:-"the -compare verdict file has no single record of $stmt"}
   fi
@@ -1368,7 +1436,7 @@ d1_row() {
 # The compare cases, each run once. compare.sh prints "ok <case>" when the
 # honest answer and every sub-run of the case passed; the log of a case
 # without that line is shown once.
-for c in functor-local functor-prechecked; do
+for c in functor-local functor-prechecked functor-chain functor-bound functor-reimpl; do
   COMPARE_KEEP_VERDICTS="$w/verdicts" bash misc/compare.sh "$c" > "$w/compare.$c.log" 2>&1
   if ! grep -qxF "ok $c" "$w/compare.$c.log"; then
     echo "    misc/compare.sh $c:"
@@ -1417,7 +1485,7 @@ for id in "${order[@]}"; do
     E3) e3_row ;;
     X1) x1_row ;;
     D1) d1_row ;;
-    C31|C32|C35) cb_row "$id" ;;
+    C31|C32|C35|C37|C38|C39) cb_row "$id" ;;
     C*) c_row "$id" ;;
     *) echo "    the table names $id, which no part of this test runs" ;;
   esac
