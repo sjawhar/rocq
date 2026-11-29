@@ -137,22 +137,22 @@ val axioms_and_flags :
     for it, an axiom whose type is read: the environment's, or else the one
     this closure reads; where the environment gives [c] a body, [c] is then
     no stop. So the stop never hides what the closure read at a permitted
-    constant before it read functor applications. No verdict goes from pass
-    to fail through a permitted name, except where the walk's bound stands
-    in front of it: the closure then names the sealed parameter at the
-    bound, as the report does (row C42 of
-    misc/statement_report_functor.sh). With no permitted name on its path,
-    a closure that reads further than the earlier one fails where
-    [Print Assumptions] names an axiom that the earlier reading did not
-    reach (row C30b). A verdict goes from fail to pass in four places, and
-    only there: by the fix itself, where this closure reads an application
-    and finds no axiom, or only permitted ones that are the task's (rows C1
-    and C4); at a permitted, task-declared constant that the earlier
-    closure reached through an alias of an application (rows C11 and C12);
-    at a permitted, task-declared constant that only this closure reaches,
-    through an application it reads, where the stop holds and the walk does
-    not read that constant's body (row C36); and past the walk's bound,
-    where the closure names a permitted sealed parameter, which an answer
-    can place there (row C40). Everything else is read as the statement
-    report reads it. Only [permitted] walks the earlier closure: without
-    it, the closure is the statement report's. *)
+    constant before it read functor applications. The verdict follows from
+    this rule; the rows of misc/statement_report_functor.sh named here are
+    examples. Through a permitted constant that the earlier closure
+    reached, the verdict is the earlier reading's, except where the walk's
+    bound stands in front of it: the closure then names the sealed
+    parameter at the bound, as the report does, so a pass can turn into a
+    fail (row C42), and a fail into a pass at a parameter that an answer
+    can place there, as it could re-implement one before rocqchk read
+    functor applications (rows C40 and C41). Everywhere else the verdict
+    follows what this closure names. Where it reads differently from the
+    earlier reading (an application, or an alias whose source lies under
+    one, as [Print Assumptions] reads them), a verdict can go either way:
+    from pass to fail where this closure names an axiom or a flag that the
+    earlier reading did not reach, in a term or in the declared type of a
+    permitted constant (rows C30b and C46); from fail to pass where the
+    earlier reading named an axiom that the comparator refuses and this
+    closure names none (rows C1, C4, C36 and C47). Everything else is read
+    as the statement report reads it. Only [permitted] walks the earlier
+    closure: without it, the closure is the statement report's. *)

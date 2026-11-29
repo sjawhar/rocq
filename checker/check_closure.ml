@@ -1024,15 +1024,25 @@ let axioms_and_flags st ?permitted kn =
             else (try Some (node e view obj) with Guarded -> None)
           | Some cb ->
             (try Some (node e view obj) with Guarded -> Some (declaration_node e view c Public cb))
-          | None when GlobRef.Set_env.mem obj earlier_axioms -> Some (node e view obj)
           | None ->
-            match lookup_constant e view c with
-            | Some _ -> Some (node e view obj)
-            | None | exception Guarded ->
-              Some (match lookup_constant st view c with
-                  | Some (dview, cb) ->
-                    declaration_node st view c dview { cb with const_body = Undef None }
-                  | None -> unresolved))
+            (* [c]'s declaration without its body, where the earlier reading
+               reads no declaration of [c] or gives up; and in place of an
+               earlier node that raises [Guarded], so that the stop never
+               raises it, which [closure]'s handler of each node would take
+               for a node with no references. No input is known to reach
+               that fallback: the earlier walk built the node of each of its
+               axioms without a guard, and [lookup_constant e] has just read
+               the fields the node is built from. *)
+            let bodyless () = match lookup_constant st view c with
+              | Some (dview, cb) ->
+                declaration_node st view c dview { cb with const_body = Undef None }
+              | None -> unresolved
+            in
+            let earlier_node () = try node e view obj with Guarded -> bodyless () in
+            if GlobRef.Set_env.mem obj earlier_axioms then Some (earlier_node ())
+            else Some (match lookup_constant e view c with
+                | Some _ -> earlier_node ()
+                | None | exception Guarded -> bodyless ()))
       permitted
   in
   let axioms, flags = closure ?stop st root in

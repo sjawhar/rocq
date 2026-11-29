@@ -20,20 +20,19 @@
   finds no declaration of one it does not declare and the earlier closure
   does not name, the constant's declaration stands for it without its
   body, an axiom. So the closure never hides what it read at a permitted
-  constant before it read functor applications. An answer that passed
-  before fails now through a permitted name only where the walk's step
-  bound stands in front of it, the statement then listing the sealed
-  parameter at the bound; with no permitted name on its path, it fails
-  where the closure reads further than before and ``Print Assumptions``
-  lists an axiom there. An answer that failed before passes now in four
-  places only: by the fix itself, where the closure reads an application
-  and finds no axiom, or only permitted ones that are the task's; at a
-  permitted, task-declared constant that the earlier closure reached
-  through an alias of an application; at a permitted, task-declared
-  constant that only the new closure reaches, through an application it
-  reads, where the closure stops and does not read that constant's body;
-  and past the walk's step bound, where a permitted sealed parameter stays
-  an axiom, as the statement lists it, and an answer can place one there.
+  constant before it read functor applications. Through a permitted
+  constant that the earlier closure reached, the verdict is the earlier
+  one, except where the walk's step bound stands in front of it: the
+  statement then lists the sealed parameter at the bound, so a pass can
+  turn into a fail, and a fail into a pass at a parameter that an answer
+  can place there, as it could already re-implement one. Everywhere else
+  the verdict follows what the new closure names. Where it reads differently
+  from before (an application, or an alias whose source lies under one,
+  as ``Print Assumptions`` reads them), a verdict can go either way: from
+  pass to fail where it names an axiom or a flag that the earlier closure
+  did not reach, in a term or in the declared type of a permitted
+  constant; from fail to pass where the earlier closure named an axiom
+  that the comparator refuses and the new closure names none.
   A theorem costs at most the two closures and one node of the earlier one
   for each such constant and view that the current closure reaches outside
   it. A module that an
