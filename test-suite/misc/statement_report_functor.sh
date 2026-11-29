@@ -30,7 +30,8 @@
 #       empty; and, at each width, rocqchk -compare on
 #       a theorem thm_<id> : nat proved by the statement to record exactly
 #       the axioms and flags of the row's report block, with the verdict pass
-#       exactly when both are empty. F31 and F33 are read in two -compare
+#       exactly when both are empty, and a failure's reason naming the first
+#       of them. F31 and F33 are read in two -compare
 #       runs, the library T.Lib checked in the first and pre-checked in the
 #       second; F32 loads T.Lib with -norec, which has no -compare form. E1
 #       also needs the warning that names the opaque body it cannot read.
@@ -683,11 +684,14 @@ $coqc -Q "$w/X1" T "$w/X1/X1.v" > "$w/X1/coqc.out" 2>&1 \
 # libraries, compiled once, and Thm.v, with one theorem thm_<id> : nat per F
 # row, Admitted in the challenge and proved by the row's statement in the
 # answer. A nat theorem reaches no eq, so its closure is the statement's.
-# Run 1 checks every library; run 2 pre-checks T.Lib, for F33.
+# Run 1 checks every library; run 2 pre-checks T.Lib, for F33. Each run's
+# config names every theorem of Thm.v: a nat declaration that the answer
+# proves and the config does not name is a changed declaration
+# (checker/check_compare.ml), which fails every theorem of the run.
 declare -A cmp_run_why
 cmp_broken=
 cmp_setup() {
-  local l id j c=$w/cmp/challenge a=$w/cmp/answer prelude psha lsha= f s files files2 thms1= thms2=
+  local l id j c=$w/cmp/challenge a=$w/cmp/answer prelude psha lsha= f s files files2 thms=
   for l in Rep Ext Nest2 Sp2 Ind W Lib Use; do
     if [ -n "${broken[$l]:-}" ]; then cmp_broken="no -compare run: ${broken[$l]}"; return; fi
   done
@@ -702,8 +706,7 @@ cmp_setup() {
     [ "$id" != F32 ] || continue
     printf 'Lemma thm_%s : nat.\nAdmitted.\n' "$id" >> "$c/Thm.v"
     printf 'Lemma thm_%s : nat.\nProof. exact %s. Qed.\n' "$id" "${t_stmt[$id]}" >> "$a/Thm.v"
-    if [ "$id" = F33 ]; then thms2="{\"name\": \"T.Thm.thm_$id\"}"
-    else thms1="${thms1:+$thms1, }{\"name\": \"T.Thm.thm_$id\"}"; fi
+    thms="${thms:+$thms, }{\"name\": \"T.Thm.thm_$id\"}"
   done
   if ! $coqc -Q "$c" T "$c/Thm.v" > "$w/cmp/challenge.out" 2>&1; then
     cmp_broken="coqc refused the challenge's Thm.v"; show "$w/cmp/challenge.out"; return
@@ -720,44 +723,52 @@ cmp_setup() {
     if [ "$f" = Lib ]; then lsha=$s; else files2="${files2:+$files2, }{\"path\": \"$f.vo\", \"sha256\": \"$s\"}"; fi
   done
   printf '{"theorems": [%s],\n "permitted_axioms": [],\n "tolerated_flags": [],\n "rewrite_rules": false,\n "prechecked": [{"library": "Corelib.Init.Prelude", "sha256": "%s"}],\n "challenge_files": [%s]}\n' \
-    "$thms1" "$psha" "$files" > "$w/cmp/cfg1.json"
+    "$thms" "$psha" "$files" > "$w/cmp/cfg1.json"
   printf '{"theorems": [%s],\n "permitted_axioms": [],\n "tolerated_flags": [],\n "rewrite_rules": false,\n "prechecked": [{"library": "Corelib.Init.Prelude", "sha256": "%s"}, {"library": "T.Lib", "sha256": "%s"}],\n "challenge_files": [%s]}\n' \
-    "$thms2" "$psha" "$lsha" "$files2" > "$w/cmp/cfg2.json"
+    "$thms" "$psha" "$lsha" "$files2" > "$w/cmp/cfg2.json"
+  [ -n "$thms" ] || { cmp_broken="the table has no F row for -compare"; return; }
   for j in 1 2; do
-    if [ -n "$thms1" ]; then
-      chk "$w/cmp/run1.j$j" 60 -j "$j" -Q "$a" T -compare "$w/cmp/cfg1.json" -challenge "$c" \
-        -compare-out "$w/cmp/v1.j$j.json" T.Rep T.Ext T.Nest2 T.Sp2 T.Ind T.W T.Lib T.Use T.Thm
-      if [ "$rc" != 0 ]; then
-        cmp_run_why[1.$j]="rocqchk -compare (T.Lib checked) at -j $j exited with $rc"
-        show "$w/cmp/run1.j$j"
-      fi
+    chk "$w/cmp/run1.j$j" 60 -j "$j" -Q "$a" T -compare "$w/cmp/cfg1.json" -challenge "$c" \
+      -compare-out "$w/cmp/v1.j$j.json" T.Rep T.Ext T.Nest2 T.Sp2 T.Ind T.W T.Lib T.Use T.Thm
+    if [ "$rc" != 0 ]; then
+      cmp_run_why[1.$j]="rocqchk -compare (T.Lib checked) at -j $j exited with $rc"
+      show "$w/cmp/run1.j$j"
     fi
-    if [ -n "$thms2" ]; then
-      chk "$w/cmp/run2.j$j" 60 -j "$j" -Q "$a" T -compare "$w/cmp/cfg2.json" -challenge "$c" \
-        -compare-out "$w/cmp/v2.j$j.json" T.Rep T.Ext T.Nest2 T.Sp2 T.Ind T.W T.Use T.Thm
-      if [ "$rc" != 0 ]; then
-        cmp_run_why[2.$j]="rocqchk -compare (T.Lib pre-checked) at -j $j exited with $rc"
-        show "$w/cmp/run2.j$j"
-      fi
+    chk "$w/cmp/run2.j$j" 60 -j "$j" -Q "$a" T -compare "$w/cmp/cfg2.json" -challenge "$c" \
+      -compare-out "$w/cmp/v2.j$j.json" T.Rep T.Ext T.Nest2 T.Sp2 T.Ind T.W T.Use T.Thm
+    if [ "$rc" != 0 ]; then
+      cmp_run_why[2.$j]="rocqchk -compare (T.Lib pre-checked) at -j $j exited with $rc"
+      show "$w/cmp/run2.j$j"
     fi
   done
 }
 cmp_setup
 
-# cmp_lookup <id> <width>: sets cmp_v, cmp_ax and cmp_fl from the verdict
-# of thm_<id>, or cmp_why.
+# cmp_lookup <id> <width>: sets cmp_v, cmp_reason, cmp_ax and cmp_fl from
+# the verdict of thm_<id>, or cmp_why.
 cmp_lookup() {
-  local run=1 file line reason
+  local run=1 file line
   [ "$1" != F33 ] || run=2
   file=$w/cmp/v$run.j$2.json
-  cmp_why=; cmp_v=-; cmp_ax=-; cmp_fl=-
+  cmp_why=; cmp_v=-; cmp_reason=-; cmp_ax=-; cmp_fl=-
   if [ -n "$cmp_broken" ]; then cmp_why=$cmp_broken
   elif [ -n "${cmp_run_why[$run.$2]:-}" ]; then cmp_why=${cmp_run_why[$run.$2]}
   elif ! [ -s "$file" ]; then cmp_why="rocqchk -compare at -j $2 wrote no verdict file"
   elif ! line=$(verdict_line "$file" "T.Thm.thm_$1"); then
     cmp_why="the -compare verdict file at -j $2 has no single record of T.Thm.thm_$1"
   else
-    IFS=$'\t' read -r cmp_v reason cmp_ax cmp_fl <<< "$line"
+    IFS=$'\t' read -r cmp_v cmp_reason cmp_ax cmp_fl <<< "$line"
+  fi
+}
+
+# cmp_reason_of <axioms> <flags>: the reason -compare gives with no permitted
+# axiom and no tolerated flag (checker/check_compare.ml, run): the first
+# axiom by name, else the first flag; - when both are -.
+cmp_reason_of() {
+  local first
+  if [ "$1" != - ]; then echo "the axiom ${1%%,*} is not permitted"
+  elif [ "$2" != - ]; then first=${2%%,*}; echo "the relaxed typing flag ${first%%:*} on ${first#*:} is not tolerated"
+  else echo -
   fi
 }
 
@@ -819,6 +830,8 @@ report_row() {
           r=${r:-"-compare records $cmp_ax | $cmp_fl, the report $got_ax | $got_fl"}
         elif { [ "$got_ax|$got_fl" = '-|-' ] && [ "$cmp_v" != pass ]; } || { [ "$got_ax|$got_fl" != '-|-' ] && [ "$cmp_v" != fail ]; }; then
           r=${r:-"-compare says $cmp_v for $cmp_ax | $cmp_fl"}
+        elif [ "$cmp_reason" != "$(cmp_reason_of "$got_ax" "$got_fl")" ]; then
+          r=${r:-"-compare gives the reason: $cmp_reason"}
         fi
         cmp_note="; compare $cmp_v $cmp_ax | $cmp_fl" ;;
     esac
