@@ -700,13 +700,18 @@ and lack of checking of relevance marks on constants in coqchk
 
 - component: name handling / typechecker
 - introduced: a long time ago
-- impacted versions: until 9.2.0
+- impacted versions: until 9.2.0; for primitive projections, until 9.3.0 (included)
 - impacted coqchk versions: same
-- fixed in: 9.2.0
+- fixed in: 9.2.0 ([#21049](https://github.com/rocq-prover/rocq/pull/21049));
+  for primitive projections, 9.4 ([#XXXXX](https://github.com/rocq-prover/rocq/pull/XXXXX))
 - found by: Pierre-Marie Pédrot
 - GH issue number: rocq-prover/rocq#7609
-- exploit: see issue (requires a plugin or hand crafted .vo file)
+- exploit: see issue (requires a plugin or hand crafted .vo file);
+  for primitive projections, test-suite/misc/rocqchk_projection_names.sh
 - risk: low
+- additional note: #21049 checks the canonical name of constants, inductive
+  types, constructors and matched inductive types, but not of the inductive
+  type of a primitive projection, whose field type is looked up by user name
 
 ### Incorrect subtyping of inductives with letins in constructor types
 - component: subtyping, inductive declarations

@@ -526,6 +526,8 @@ let type_of_case env (mib, mip as specif) ci u pms (pctx, pnas, p, rp, pt) iv c 
   rslty
 
 let type_of_projection env p c ct =
+  (* lookup_projection looks up by user name; QInd.equal compares canonical names *)
+  let () = check_mind env (Projection.mind p) in
   let pr, pty = lookup_projection p env in
   let (ind,u), args =
     try find_rectype env ct
