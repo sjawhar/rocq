@@ -15,8 +15,8 @@
    implementation reaches the permitted O21P.C.x, whose type P21 rests on
    the axiom b21; the closure before rocqchk read functor applications
    names O21P.C.x as an axiom and reads no type for it, and the closure
-   stops there with that node. thm44 and thm45 hold by 0 (bad-c44 and
-   bad-c45 go through the rows' constants). *)
+   stops there with that node. thm44, thm45 and thm46 hold by 0 (bad-c44,
+   bad-c45 and bad-c46 go through the rows' constants). *)
 
 Require Import Pre.Shared.
 
@@ -66,4 +66,7 @@ Theorem thm44 : exists n : nat, n = n.
 Proof. exists 0. reflexivity. Qed.
 
 Theorem thm45 : exists n : nat, n = n.
+Proof. exists 0. reflexivity. Qed.
+
+Theorem thm46 : exists n : nat, n = n.
 Proof. exists 0. reflexivity. Qed.

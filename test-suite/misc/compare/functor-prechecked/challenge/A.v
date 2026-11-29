@@ -1,4 +1,4 @@
-(* Rows C2, C4, C21, C24, C34, C36, C43, C44 and C45 of
+(* Rows C2, C4, C21, C24, C34, C36, C43 to C46 of
    misc/statement_report_functor.sh: the challenge declares FTh again, and
    no application of it, and Rd, sealed, which applies W64 to Bd, where W64
    to W1 are functors that an expression defines, each applying the one
@@ -12,7 +12,7 @@
    a parameter of a module that the pre-checked library's sealed module O21
    hides, and Pre.Shared.FThPZ.a, an axiom of the pre-checked application
    FThPZ whose type rests on the axiom FThPZ.b, which it does not permit;
-   thm36 alone permits Pre.Shared.O21.C.x, thm43 alone
+   thm36 alone permits Pre.Shared.O21.C.x, thm43 and thm46 alone
    Pre.Shared.O21P.C.x, whose type rests on the axiom Pre.Shared.b21, thm44
    alone Pre.Shared.Rf.A.f, a fixpoint whose guard check is bypassed, and
    thm45 alone Pre.Shared.Oi.Inner.x, defined from the axiom
@@ -72,5 +72,9 @@ Proof.
 Admitted.
 
 Theorem thm45 : exists n : nat, n = n.
+Proof.
+Admitted.
+
+Theorem thm46 : exists n : nat, n = n.
 Proof.
 Admitted.

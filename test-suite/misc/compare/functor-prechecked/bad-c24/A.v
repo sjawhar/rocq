@@ -55,3 +55,6 @@ Proof. exists 0. reflexivity. Qed.
 
 Theorem thm45 : exists n : nat, n = n.
 Proof. exists 0. reflexivity. Qed.
+
+Theorem thm46 : exists n : nat, n = n.
+Proof. exists 0. reflexivity. Qed.

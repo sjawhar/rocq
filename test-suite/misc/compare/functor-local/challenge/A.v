@@ -1,4 +1,4 @@
-(* Rows C1, C3, C5 to C20, C22, C23, C25 to C30, C30b, C9b and C9c of
+(* Rows C1, C3, C5 to C20, C22, C23, C25 to C30, C30b, C47, C9b and C9c of
    misc/statement_report_functor.sh (the spec's -compare rows): sealed
    functor applications declared in a challenge file. FThZ applies FTh,
    whose body declares the axiom a; FThNZ applies FThN, whose body has no
@@ -48,7 +48,8 @@
    Top.A.O20.C.x; thm14 alone permits Top.A.CX.Sub.x and Top.A.AX.Sub.ax,
    thm22 alone Top.A.CI22.x, thm23 none, thm25 alone Top.A.C25.y, thm26
    alone Top.A.R25.x and Top.A.C25.y, thm27 alone Top.A.O20.C.x, thm28
-   alone Top.A.Cp28.y, thm30 alone Top.A.R28.C.x, and thm30b none. *)
+   alone Top.A.Cp28.y, thm30 alone Top.A.R28.C.x, and thm30b and thm47
+   none. *)
 
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.
@@ -227,5 +228,9 @@ Proof.
 Admitted.
 
 Theorem thm30b : exists n : nat, n = n.
+Proof.
+Admitted.
+
+Theorem thm47 : exists n : nat, n = n.
 Proof.
 Admitted.

@@ -162,3 +162,6 @@ Proof. exists R28.y. reflexivity. Qed.
 
 Theorem thm30b : exists n : nat, n = n.
 Proof. exists R28.y. reflexivity. Qed.
+
+Theorem thm47 : exists n : nat, n = n.
+Proof. exists 0. reflexivity. Qed.
