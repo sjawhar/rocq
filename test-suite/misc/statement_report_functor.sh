@@ -390,20 +390,16 @@ fail_row() { res[$1]=$2; }
 # F32, which has no -compare form, or U4 to U9.
 compared() { case $1 in F32) return 1 ;; F*|U[4-9]) return 0 ;; *) return 1 ;; esac; }
 
-# pa_required <id>: whether the row needs Print Assumptions to give the
-# table's sets: an F row but F37, F38, F44 to F46, F51 and F53, whose table,
-# like U6's and U8's, holds a name Print Assumptions does not print, or
-# lacks one it prints (see the header).
-pa_required() { case $1 in F37|F38|F44|F45|F46|F51|F53) return 1 ;; F*) return 0 ;; *) return 1 ;; esac; }
-
-# The answer Print Assumptions must give for each row that pa_required leaves
-# out, "<axioms>|<flags>" as a table line writes them: its own answer, the
-# one coqc gave when this test was written.
+# The answer Print Assumptions must give, "<axioms>|<flags>" as a table line
+# writes them, for each U row and for the F rows whose table it does not
+# give: its own answer, the one coqc gave when this test was written (see the
+# header). An F row with none needs the table's sets (pa_required).
 declare -A pa_pin=([F37]='T.Al.CB.a|-' [F38]='T.Al.EB.a|-'
   [F44]='-|unsafe-fixpoint:T.Al.C44.g' [F45]='-|unsafe-fixpoint:T.Al.O45.C.g'
   [F46]='-|unsafe-fixpoint:T.Al.O46.RG.A.g' [F51]='T.Al.C51.ax|-' [F53]='-|-'
   [U3]='T.Rep.M15.a|-' [U4]='T.Al.C.Sub.ax|unsafe-fixpoint:T.Al.C.Sub.loop' [U5]='-|-'
   [U6]='T.Al.C6.x|-' [U7]='-|-' [U8]='T.Al.E.x|-' [U9]='-|-')
+pa_required() { [[ $1 == F* ]] && [ -z "${pa_pin[$1]:-}" ]; }
 
 # A log, indented, so that none of its lines reads as one of this test's.
 show() { sed -n '1,60s/^/    | /p' "$1"; }
