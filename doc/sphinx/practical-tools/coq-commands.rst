@@ -854,8 +854,11 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   ``A``, so an axiom of that body is listed as ``R.a``, the name ``Print
   Assumptions`` gives it, and a parameter of ``T`` that the body defines is
   not listed. An alias, and an identity functor applied to a module, are read
-  through that module, its submodules included. Where such an alias lies
-  under no application but the module it reaches lies below an
+  through that module, its submodules included. A module or a field that a
+  term read in an application's implementation names, and that the sealing
+  type hides, such as a sibling of the module that names it, is read in
+  that implementation, as ``Print Assumptions`` reads it. Where an alias
+  lies under no application but the module it reaches lies below an
   application whose functor's body the walk reads, or cannot read, or below
   a module of such a body, the module is the one the environment declares,
   found without taking a module of an application's body as the walk reads

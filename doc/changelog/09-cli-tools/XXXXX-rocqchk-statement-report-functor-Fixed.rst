@@ -38,7 +38,11 @@
   a flag that the comparator refuses and the new closure names none.
   A theorem costs at most the two closures and one node of the earlier one
   for each such constant and view that the current closure reaches outside
-  it. A module that an
+  it. A module or a field that a term read in an application's
+  implementation names, and that the sealing type hides, such as a
+  sibling of the module that names it, is read in that implementation, as
+  ``Print Assumptions`` reads it, and no longer listed as an axiom under
+  the name the term gives it. A module that an
   alias or an identity application reaches is read in the body of the
   application that holds the alias, where one does, as
   ``Print Assumptions`` reads it; where the alias lies under no

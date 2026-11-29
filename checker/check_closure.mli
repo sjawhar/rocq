@@ -58,7 +58,13 @@ END STATEMENT REPORT
     or [Module R : T := F A], is F's body with F's parameter bound to A, so
     an axiom of that body is named [R.a], as [Print Assumptions] names it;
     an alias, or an identity functor applied to a module, is read through
-    that module, its submodules included. Where the alias or the identity
+    that module, its submodules included. A module or a field that a term
+    read in an application's implementation names (in the functor's body,
+    or in a sealed module an identity application reaches), and that the
+    sealing type hides, such as a sibling of the module that names it, is
+    read in that implementation as the walk below reads it, as [Print
+    Assumptions] reads it; where the walk stops on the way, it stays an
+    axiom, under the name the term gives it. Where the alias or the identity
     application lies in the body of an application, that module is read
     in that body, as [Print Assumptions] reads it. Where it lies under no
     application but the module lies below a module whose fields the walk

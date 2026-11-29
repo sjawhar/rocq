@@ -627,6 +627,13 @@ let resolve env mp =
   in
   answer, w.steps
 
+(* What [fields_in_implementation] reads at [mp], where it reads that
+   inside an application ([depth]). *)
+let implementation env mp =
+  let fields = fields_in_implementation (fresh_walk env) mp in
+  if fields.implemented && fields.ctx.depth > 0 then Some (fields.struc, fields.ctx.subst)
+  else None
+
 (* The -o summary's walk, kept for the last environment it asked about. *)
 let summary = ref None
 

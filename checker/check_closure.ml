@@ -53,6 +53,9 @@ type state = {
      stop of its walk kept as [No_body] ([resolution]); only the state that
      has an [earlier] state fills it, since the earlier state reads with
      [Earlier] alone *)
+  mutable bodies : field_index option ModPath.Map.t;
+  (* [body_fields] for each module path it read so far, which only the
+     state that has an [earlier] state fills, as [resolutions] *)
   mutable public_nodes : node GlobRef.Map_env.t;
   mutable implementation_nodes : node GlobRef.Map_env.t;
   (* each object reached so far, keyed by its constant or by the first
@@ -567,11 +570,35 @@ and declared_under_application st source =
   in
   read (ModPath.Set.singleton source) source
 
+(* The fields of the structure the walk reads as the implementation of the
+   module at [mp], where it reads it inside an application
+   ([Mod_impl.implementation]), substituted as [fields_of_mp] substitutes a
+   functor body; [None] elsewhere and where the walk stops. *)
+let body_fields st mp =
+  match ModPath.Map.find_opt mp st.bodies with
+  | Some fields -> fields
+  | None ->
+    let fields = match Mod_impl.implementation st.env mp with
+      | Some (structure, subst) ->
+        Some (index_fields
+                (Mod_declarations.subst_structure Mod_declarations.subst_dom_codom subst mp structure))
+      | None | exception Mod_impl.Stop _ -> None
+    in
+    st.bodies <- ModPath.Map.add mp fields st.bodies;
+    fields
+
+(* [get]'s answer for [kn] in the fields of its module ([fields_of_mp]), or,
+   where those do not hold it, in the implementation the walk reads that
+   module in, inside an application ([body_fields]): a field that the
+   sealing type hides, such as a sibling of the module that names it. *)
 let in_impl st get kn =
   let mp, lab = KerName.repr kn in
-  match fields_of_mp st mp with
-  | fields -> get fields lab
-  | exception Not_found -> None
+  let found = match fields_of_mp st mp with
+    | fields -> get fields lab
+    | exception Not_found -> None
+  in
+  if Option.has_some found then found
+  else Option.bind (body_fields st mp) (fun fields -> get fields lab)
 
 (* A public term uses its final-environment declaration. When that declaration
    has no body, its proof witness is the implementation. A term already
@@ -691,22 +718,6 @@ let push_context view ctx todo =
       Context.Rel.Declaration.fold_constr (fun c todo -> (view, c) :: todo) d todo)
     todo ctx
 
-let typing_flags obj (tf : typing_flags) acc =
-  let add ok kind acc = if ok then acc else (kind, obj) :: acc in
-  acc
-  |> add tf.check_universes "type-in-type"
-  |> add tf.check_guarded "unsafe-fixpoint"
-  |> add tf.check_eliminations "unchecked-eliminations"
-
-(* The same test as vernac/assumptions.ml's [uses_uip]. *)
-let uses_uip mib =
-  Array.exists (fun mip ->
-      Option.is_empty mip.mind_squashed
-      && (match mip.mind_relevance with Sorts.Irrelevant -> true | _ -> false)
-      && Int.equal (Array.length mip.mind_nf_lc) 1
-      && Int.equal (List.length (fst mip.mind_nf_lc.(0))) (List.length mib.mind_params_ctxt))
-    mib.mind_packets
-
 let unresolved = { refs = []; axiom = true; flags = [] }
 
 (* Test-only seam, beside [test_fault] below: a test sets this to make the
@@ -766,8 +777,7 @@ let declaration_node st view kn declaration_view cb =
     | Undef _ | Primitive _ | Symbol _ -> [], true
   in
   let refs = walk st (fresh_gen st) empty_refs ((declaration_view, cb.const_type) :: body) in
-  { refs = refs_to_list refs; axiom;
-    flags = typing_flags (GlobRef.ConstRef kn) cb.const_typing_flags [] }
+  { refs = refs_to_list refs; axiom; flags = Relaxed_flags.of_constant kn cb }
 
 let constant_node st view kn =
   match lookup_constant st view kn with
@@ -792,19 +802,7 @@ let mind_node st view mind =
                      CheckNames.quote (Id.to_string mip.mind_typename) ^
                      ", which is not an identifier.")))
       mib.mind_packets;
-    let name = GlobRef.IndRef (mind, 0) in
-    let tf = mib.mind_typing_flags in
-    let flags = typing_flags name tf [] in
-    let add cond kind flags = if cond then (kind, name) :: flags else flags in
-    let flags =
-      flags
-      |> add (not tf.check_positive) "assumed-positive"
-      |> add (uses_uip mib) "uip"
-      |> add (not tf.indices_matter
-              && Array.exists (fun mip -> mip.mind_relies_on_indices_not_mattering) mib.mind_packets)
-        "indices-not-mattering"
-    in
-    { refs = refs_to_list refs; axiom = false; flags }
+    { refs = refs_to_list refs; axiom = false; flags = Relaxed_flags.of_mind mind mib }
 
 let node st view obj =
   let nodes = match view with
@@ -953,6 +951,7 @@ let closure_state env access =
   in
   let empty earlier = {
     env; access; fields = ModPath.Map.empty; resolutions = ModPath.Map.empty;
+    bodies = ModPath.Map.empty;
     public_nodes = GlobRef.Map_env.empty; implementation_nodes = GlobRef.Map_env.empty;
     earlier;
     reading = {

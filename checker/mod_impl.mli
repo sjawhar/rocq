@@ -107,6 +107,18 @@ val resolve : Environ.env -> Names.ModPath.t -> resolution * int
     enclose the path are read as the -o summary reads them. Raises [Stop]
     where the walk stops. *)
 
+val implementation :
+  Environ.env -> Names.ModPath.t -> (Mod_declarations.structure_body * Mod_subst.substitution) option
+(** The structure the walk reads as the implementation of the module at
+    this path, with the substitution it reads it under, as [Functor_body]
+    gives them, where the walk reads that structure inside an application:
+    in the body of the functor an application reaches, or in the
+    implementation of the module that is not a functor that an application
+    reaches, such as the argument of an identity functor, or in a module of
+    either. [None] elsewhere. It reads with a walk of its own, as [resolve]
+    does, so its answer depends on the environment and the path alone.
+    Raises [Stop] where the walk stops. *)
+
 val debug_counts : Environ.env -> unit
 (** With [-d checker-summary], print how many steps the walk took for this
     environment, against the most it takes (mod_impl.ml says what a step
