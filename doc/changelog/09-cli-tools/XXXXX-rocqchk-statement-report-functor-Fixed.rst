@@ -20,15 +20,17 @@
   finds no declaration of one it does not declare and the earlier closure
   does not name, the constant's declaration stands for it without its
   body, an axiom. So the closure never hides what it read at a permitted
-  constant before it read functor applications. Through a permitted
-  constant that the earlier closure reached, the verdict is the earlier
-  one, except where the walk's step bound stands in front of it: the
-  statement then lists the sealed parameter at the bound, so a pass can
-  turn into a fail, and a fail into a pass at a parameter that an answer
-  can place there, as it could already re-implement one. Everywhere else
-  the verdict follows what the new closure names. Where it reads differently
-  from before (an application, or an alias whose source lies under one,
-  as ``Print Assumptions`` reads them), a verdict can go either way: from
+  constant before it read functor applications. At a permitted constant
+  that the earlier closure reached, the closure takes the earlier
+  closure's node, except where the walk's step bound stands in front of
+  it: the statement then lists the sealed parameter at the bound, so a
+  pass can turn into a fail, and a fail into a pass at a parameter that an
+  answer can place there, as it could already re-implement one. From that
+  node's references on, as everywhere else, the verdict follows what the
+  new closure names. Where it reads differently from before (an
+  application, an alias whose source lies under one, or a constant at or
+  under one whose definition the environment gives, as
+  ``Print Assumptions`` reads them), a verdict can go either way: from
   pass to fail where it names an axiom or a flag that the earlier closure
   did not reach, in a term or in the declared type of a permitted
   constant; from fail to pass where the earlier closure named an axiom
