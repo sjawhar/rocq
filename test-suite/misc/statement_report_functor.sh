@@ -16,7 +16,7 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, F37, F38, U3 to U9, E1  rocqchk -silent -statement-report on
+#   F1 to F35, F37 to F40, U3 to U9, E1  rocqchk -silent -statement-report on
 #       the statement alone, at -j 1 and at -j 2, each run under timeout 60.
 #       A row passes when, at both widths, the run exits 0 and prints
 #       exactly one STATEMENT REPORT line and one END STATEMENT REPORT line,
@@ -28,9 +28,10 @@
 #       fixture with a Print Assumptions command sets Printing Fully
 #       Qualified), to give the table's sets, as "Closed under the global
 #       context" when they are empty. The Print Assumptions line of F37,
-#       F38 and the U rows is printed and not required; F37, F38 and U4 to
-#       U9 (Al.v) read a module that an alias or an identity functor names,
-#       which the report reads where it is declared. For U6 (an alias of a
+#       F38 and the U rows is printed and not required; F37 to F40 and U4
+#       to U9 (Al.v) read a module that an alias or an identity functor
+#       names, which the report reads where it is declared; F39 and F40 do
+#       so inside a sealed functor's body. For U6 (an alias of a
 #       submodule of a declared module) and U8 (an identity functor applied
 #       to that submodule), Print Assumptions names the sealed parameter of
 #       the alias or of the application, T.Al.C6.x and T.Al.E.x, while the
@@ -81,7 +82,7 @@
 #       three runs. On each S library the -compare verdict is pass, and with
 #       no permitted axiom it is fail, naming that parameter as not
 #       permitted.
-#   C1 to C17, C9b  misc/compare.sh functor-local and functor-prechecked; a
+#   C1 to C17, C9b, C9c  misc/compare.sh functor-local and functor-prechecked; a
 #       row passes when compare.sh prints the ok line of its run, and for the
 #       theorems of an honest answer, when the case's expected.json and
 #       config name them.
@@ -112,20 +113,20 @@ export BIN
 # ------------------------------------------------------- the inventory
 
 inventory='F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F17 F18
-F19 F20 F21 F22 F23 F24 F25 F26 F27 F28 F29 F30 F31 F32 F33 F34 F35 F37 F38 U3 U4
+F19 F20 F21 F22 F23 F24 F25 F26 F27 F28 F29 F30 F31 F32 F33 F34 F35 F37 F38 F39 F40 U3 U4
 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 B1 B2 B3 B4 B5 B6 E1 E2 X1 D1
-C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C10 C11 C12 C13 C14 C15 C16 C17'
+C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17'
 
 # Each id's decision path, a row group of the plan's decision table. U1 and
 # U2 are statement_report_view.sh's rows of outcome-1 (alias_module and
 # fun_alias): the map names them, and this script does not run or count them.
 paths='not-algebraic: U3
-outcome-1: F18 F24 F25 F26 F27 F37 F38 U4 U5 U6 U7 U8 U9
+outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 U4 U5 U6 U7 U8 U9
 outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 B1 B2 B4 B5 E1 E2 X1
 no-body: F17 F34 F35
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 B3 B6
 compare-stop: C3 C7 C10 C11 C12 C15 C16 C17
-compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C13 C14
+compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14
 fresh-walk: D1'
 view_rows='U1 U2'
 
@@ -196,6 +197,8 @@ row F34 W T.W.gw no-body T.W.M21.a -
 row F35 W T.W.gwi no-body T.W.M21.a -
 row F37 Al T.Al.f37 outcome-1 T.Al.B.a -
 row F38 Al T.Al.f38 outcome-1 T.Al.B.a -
+row F39 Al T.Al.f39 outcome-1 - -
+row F40 Al T.Al.f40 outcome-1 - -
 row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
 row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
 row U5 Al T.Al.u5 outcome-1 - -
@@ -234,6 +237,7 @@ row C7 functor-local thm7 compare-stop - -
 row C8 functor-local bad-c8 compare-walk - -
 row C9 functor-local bad-c9 compare-walk - -
 row C9b functor-local bad-c9b compare-walk - -
+row C9c functor-local bad-c9c compare-walk - -
 row C10 functor-local thm10 compare-stop - -
 row C11 functor-local thm11 compare-stop - -
 row C12 functor-local thm12 compare-stop - -

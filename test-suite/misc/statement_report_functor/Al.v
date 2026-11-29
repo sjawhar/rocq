@@ -1,18 +1,19 @@
-(* Rows U4 (u4) to U9 (u9), F37 (f37) and F38 (f38) of
+(* Rows U4 (u4) to U9 (u9) and F37 (f37) to F40 (f40) of
    misc/statement_report_functor.sh, in the library T.Al: a module that a
    module alias or an identity functor makes another name for. U4 to U9
    read it at a submodule (U4, U5, U7, U9) or at a target that no
-   implementation leads to (U6, U8); F37 and F38 at an application. The
-   report reads each where the module it names declares it: U4 names
-   A.Sub's axiom, T.Al.A.Sub.ax, and its unguarded fixpoint as the alias
-   holds it, T.Al.C.Sub.loop, where Print Assumptions names both under C;
-   U5 and U9 are closed, as Print Assumptions says; U7 names the unguarded
-   fixpoint of A2.Sub's implementation, T.Al.A2.Sub.f, which the opaque
-   proof of A2.Sub's type does not hold; U6 and U8 name the parameter of
-   the declared module DM, T.Al.DM.Sub.x, where Print Assumptions names the
-   sealed parameter of C6 and of E; F37 and F38 name the axiom of B's
-   functor body, T.Al.B.a, where Print Assumptions names it under CB and
-   EB. *)
+   implementation leads to (U6, U8); F37 and F38 at an application; F39
+   and F40 inside the body of a sealed functor that an application reads,
+   at a module of that body. The report reads each where the module it
+   names declares it: U4 names A.Sub's axiom, T.Al.A.Sub.ax, and its
+   unguarded fixpoint as the alias holds it, T.Al.C.Sub.loop, where Print
+   Assumptions names both under C; U5, U9, F39 and F40 are closed, as Print
+   Assumptions says; U7 names the unguarded fixpoint of A2.Sub's
+   implementation, T.Al.A2.Sub.f, which the opaque proof of A2.Sub's type
+   does not hold; U6 and U8 name the parameter of the declared module DM,
+   T.Al.DM.Sub.x, where Print Assumptions names the sealed parameter of C6
+   and of E; F37 and F38 name the axiom of B's functor body, T.Al.B.a,
+   where Print Assumptions names it under CB and EB. *)
 Set Printing Fully Qualified.
 Module Type S. Parameter x : nat. End S.
 Module Type T. Declare Module Sub : S. End T.
@@ -87,3 +88,22 @@ Module Id9 (X : T) := X.
 Module E9 : T := Id9 A9.
 Definition u9 := E9.Sub.x.
 Print Assumptions u9.
+
+(* F39: an alias of a module of a sealed functor's body, which the
+   functor's type does not declare *)
+Module F39 (X : S) : ST. Module A. Definition x := 0. End A. Module C := A. Definition q := C.x. End F39.
+Module R39 := F39 A5.Sub.
+Definition f39 := R39.q.
+Print Assumptions f39.
+
+(* F40: an alias of a module of a sealed functor's body, which the
+   functor's type declares with fewer fields *)
+Module Type SM40. Declare Module Inner : ST. Parameter q2 : nat. End SM40.
+Module F40 (X : S) : SM40.
+  Module Inner. Definition q := 0. Definition r := 0. End Inner.
+  Module CI := Inner.
+  Definition q2 := CI.r.
+End F40.
+Module A40 := F40 A5.Sub.
+Definition f40 := A40.q2.
+Print Assumptions f40.

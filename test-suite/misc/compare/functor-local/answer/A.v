@@ -33,9 +33,11 @@ Module Id (X : ST) := X.
 Module E := Id M21.
 Module S8 : ST. Definition q := M22.q. End S8.
 Module S8e : ST. Definition q := E.q. End S8e.
+Module IdFT (X : FT) := X.
 Module FU (X : FT).
   Module Inner : ST. Axiom a : nat. Definition q := a + X.p. End Inner.
   Module Al : FT := X.
+  Module AlI : FT := IdFT X.
 End FU.
 Module MU := FU Z.
 Module Zb : FT. Axiom b : nat. Definition p := b. End Zb.

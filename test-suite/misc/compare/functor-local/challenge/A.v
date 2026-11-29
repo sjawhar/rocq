@@ -1,4 +1,4 @@
-(* Rows C1, C3, C5 to C17 and C9b of misc/statement_report_functor.sh (the
+(* Rows C1, C3, C5 to C17, C9b and C9c of misc/statement_report_functor.sh (the
    spec's -compare rows): sealed functor applications declared in a
    challenge file. FThZ applies FTh, whose body declares the axiom a; FThNZ
    applies FThN, whose body has no axiom; M7 applies FThG, whose body holds
@@ -8,8 +8,9 @@
    and S8e are plain sealed modules whose implementations read M22.q and
    E.q. MU and MUb apply the unsealed FU, whose body declares a sealed
    structure Inner with the axiom a, so the environment's MU.Inner holds
-   that implementation, and a sealed alias Al of its parameter, Zb for MUb,
-   whose implementation declares the axiom b; A1 applies FThM, sealed by SM,
+   that implementation, a sealed alias Al of its parameter and a sealed
+   identity application AlI of it, Zb for MUb, whose implementation
+   declares the axiom b; A1 applies FThM, sealed by SM,
    which declares Inner with Declare Module, so the environment's A1.Inner
    holds no implementation. C is a sealed alias of the application B, and
    CI a sealed identity application of it; CX is a sealed alias of AX, a
@@ -19,9 +20,9 @@
    sealed alias of A1.Inner, CU an unsealed one, and S17 a plain sealed
    module whose implementation reads CU.q. The config permits Top.A.FThZ.q,
    Top.A.MS.q, Top.A.M21.q, Top.A.FThZ2.q, which the challenge does not
-   declare, Top.A.MU.Inner.q, Top.A.A1.Inner.q, Top.A.MUb.Al.p, Top.A.C.q,
-   Top.A.CI.q, Top.A.CX.Sub.x and Top.A.C15.Sub.x, and thm14 alone
-   Top.A.CX.Sub.x and Top.A.AX.Sub.ax. *)
+   declare, Top.A.MU.Inner.q, Top.A.A1.Inner.q, Top.A.MUb.Al.p,
+   Top.A.MUb.AlI.p, Top.A.C.q, Top.A.CI.q, Top.A.CX.Sub.x and
+   Top.A.C15.Sub.x, and thm14 alone Top.A.CX.Sub.x and Top.A.AX.Sub.ax. *)
 
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.
@@ -42,9 +43,11 @@ Module Id (X : ST) := X.
 Module E := Id M21.
 Module S8 : ST. Definition q := M22.q. End S8.
 Module S8e : ST. Definition q := E.q. End S8e.
+Module IdFT (X : FT) := X.
 Module FU (X : FT).
   Module Inner : ST. Axiom a : nat. Definition q := a + X.p. End Inner.
   Module Al : FT := X.
+  Module AlI : FT := IdFT X.
 End FU.
 Module MU := FU Z.
 Module Zb : FT. Axiom b : nat. Definition p := b. End Zb.
