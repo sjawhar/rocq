@@ -207,14 +207,16 @@ let rec lookup_module_in_impl st mp = match mp with
      applied to, a target that no implementation leads to, such as a module
      under a declared module, and, for such a submodule alias, the submodule
      where the walk finds it declared.
-     [source] is read as the base read it: from the environment, which
-     holds its interface, where a strict prefix of its path ends at an
-     application ([under_application]), since the base could not read that
-     application's implementation and fell back to the environment there;
-     elsewhere as [lookup_module_in_impl] reads it;
+     [source] is read from the environment, which holds its interface,
+     where a strict prefix of its path ends at an application whose body
+     does not hold [mp], that is, where the alias lies outside the body of
+     the application [source] lies under ([outside_application]); elsewhere,
+     inside that body included, as [lookup_module_in_impl] reads it;
    - one that applies a functor with a body gives that body, with each
      parameter bound to its argument and the functor's path renamed to
-     [mp], as vernac/assumptions.ml reads it;
+     [mp], as vernac/assumptions.ml reads it; the resolvers of the body's
+     modules are renamed too, so that a module of the body can be the
+     [source] of an alias in it;
    - one that reads no body, or a walk that stops, gives no fields
      ([Not_found]): the caller then keeps the public declaration. *)
 and fields_of_mp st mp =
@@ -228,13 +230,13 @@ and fields_of_mp st mp =
         (match resolution st mp with
          | Mod_impl.Module source ->
            let source_mb =
-             if under_application st source then Environ.lookup_module source st.env
+             if outside_application st source mp then Environ.lookup_module source st.env
              else lookup_module_in_impl st source
            in
            let alias = Modops.strengthen_and_subst_module_body source source_mb mp false in
            fields_of_signature (mod_type alias)
          | Mod_impl.Functor_body { structure; subst } ->
-           Modops.subst_structure subst mp structure
+           Mod_declarations.subst_structure Mod_declarations.subst_dom_codom subst mp structure
          | Mod_impl.No_body -> raise Not_found)
       | Struct (_, struc) -> fields_of_signature (Modops.annotate_struct_body struc (mod_type mb))
       | Abstract | FullStruct -> fields_of_signature (mod_type mb)
@@ -273,6 +275,15 @@ and ends_at_application st mp =
    ([ends_at_application]). *)
 and under_application st = function
   | MPdot (enclosing, _) -> ends_at_application st enclosing || under_application st enclosing
+  | MPfile _ | MPbound _ -> false
+
+(* Whether a strict prefix of [source] ends at an application and is not a
+   prefix of [alias] either: [source] lies under an application whose body
+   does not hold [alias]. *)
+and outside_application st source alias = match source with
+  | MPdot (enclosing, _) ->
+    (not (ModPath.subpath enclosing alias) && ends_at_application st enclosing)
+    || outside_application st enclosing alias
   | MPfile _ | MPbound _ -> false
 
 let in_impl st get kn =
@@ -534,14 +545,15 @@ module FlagSet = Stdlib.Set.Make (struct
       if Int.equal c 0 then GlobRef.UserOrd.compare o1 o2 else c
   end)
 
-(* Whether the environment's own module at [mp], the one the base read
-   there, gives the constant [lab] a body or leads to one: a structure, or
-   the type of a module declared with [Module M. ... End M], whose field
-   [lab] is a constant with a body; or an alias, which the base followed to
-   its target, where the closure decides the stop at the target's constant
-   in turn. A declared module, a module implemented by another expression,
-   a missing or bodyless field, and a module the environment does not hold
-   give it none. *)
+(* Whether the environment's own module at [mp] gives the constant [lab] a
+   body or leads to one: a structure, or the type of a module declared
+   with [Module M. ... End M], whose field [lab] is a constant with a body;
+   or a module implemented by an expression that [Mod_impl.resolve]
+   answers with a module, an alias or an identity application, where the
+   closure decides the stop at the target's constant in turn. A declared
+   module, a module implemented by another expression, a missing or
+   bodyless field, and a module the environment does not hold give it
+   none. *)
 let environment_reads st mp lab =
   let defines struc =
     match CList.assoc_f_opt Id.equal lab struc with
@@ -551,25 +563,30 @@ let environment_reads st mp lab =
   match Environ.lookup_module mp st.env with
   | mb ->
     (match mod_expr mb, mod_type mb with
-     | Algebraic (MENoFunctor (MEident _)), _ -> true
+     | Algebraic _, _ ->
+       (match resolution st mp with
+        | Mod_impl.Module _ -> true
+        | Mod_impl.Functor_body _ | Mod_impl.No_body -> false)
      | Struct (_, struc), _ | FullStruct, NoFunctor struc -> defines struc
-     | (Abstract | Algebraic _ | FullStruct), _ -> false)
+     | (Abstract | FullStruct), _ -> false)
   | exception Not_found -> false
 
 (* Where [rocqchk -compare] stops at the constant [c], which has no body in
-   the environment: exactly where the base's walk could not read [c]'s
-   implementation. With [m] the module that declares [c], the stop holds
-   where (A) [m], followed through its aliases and identity applications,
-   ends at a functor application, with or without a body, or at a bound or
-   a stop of the walk ([ends_at_application]); or where (B) a strict prefix
-   of [m], followed the same way, ends at such an application
+   the environment: where the closure could not read [c]'s implementation
+   before it read applications. With [m] the module that declares [c], the
+   stop holds where (A) [m], followed through its aliases and identity
+   applications, ends at a functor application, with or without a body, or
+   at a bound or a stop of the walk ([ends_at_application]); or where (B) a
+   strict prefix of [m], followed the same way, ends at such an application
    ([under_application]) and the environment's own module at [m] gives
    [c]'s label no body ([environment_reads]): a declared module, as the
-   type of a sealed functor declares one, or a missing or bodyless field.
+   type of a sealed functor declares one, a module implemented by an
+   application, no module, or a missing or bodyless field.
    (B) does not hold where the environment's module at [m] is a structure
    with a body for [c] (a sealed structure in the body of a functor that is
-   not sealed) or an alias (the closure then reaches the target's constant
-   and decides there). Both are evaluated for every [m]. *)
+   not sealed) or a module that an alias or an identity application
+   implements (the closure then reaches the target's constant and decides
+   there). Both are evaluated for every [m]. *)
 let application_parameter st c =
   let m = Constant.modpath c in
   ends_at_application st m

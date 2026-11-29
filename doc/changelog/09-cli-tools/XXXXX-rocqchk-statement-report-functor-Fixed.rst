@@ -13,18 +13,21 @@
   of an application that the config permits and the task declares as an
   axiom, and does not read its implementation, so an answer that passed by
   resting on such a parameter still passes. The stop holds exactly where
-  ``rocqchk -compare`` could not read the constant's implementation
-  before: the module that declares the constant, followed through its
-  aliases and identity applications, ends at a functor application (with
-  or without a body, or at a bound or a stop of the walk); or a strict
-  prefix of that module's path, followed the same way, ends at one and
-  the environment's own module at the path gives the constant no body (a
-  declared module, or a missing or bodyless field). An alias there does
-  not stop the walk, which follows it to the target's constant and
-  decides there, and a module that an alias or an identity application
-  reaches under an application is read from the environment, as before.
-  With
-  ``-d statement-report-walk``, each module path read this way prints
-  what the walk found and the steps it took
+  the module that declares the constant, followed through its aliases and
+  identity applications, ends at a functor application (with or without
+  a body, or at a bound or a stop of the walk); or where a strict prefix
+  of that module's path, followed the same way, ends at one and the
+  environment's own module at the path gives the constant no body (a
+  declared module, a module implemented by an application, no module, or
+  a missing or bodyless field). An environment module there that an alias
+  or an identity application implements does not stop the walk, which
+  follows it to the target's constant and decides there.
+  These are the places where ``rocqchk -compare`` could not read the
+  constant's implementation before. A module that an alias or an identity
+  application reaches under an application is read from the environment,
+  as before, where the alias or the identity application lies outside
+  that application's body; inside it, the module is read in that body.
+  With ``-d statement-report-walk``, each module path read this way
+  prints what the walk found and the steps it took
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).

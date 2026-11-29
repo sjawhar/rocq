@@ -71,7 +71,9 @@ END STATEMENT REPORT
     functor applied to a module, is read through that module, its
     submodules included. A module so reached whose path lies under an
     application is read from the environment, which holds its interface,
-    as the closure read it before it read applications. This uses the
+    where the alias or the identity application lies outside that
+    application's body; inside it, the module is read in that body. This
+    uses the
     walk of the [-o] summary ([Mod_impl.resolve]), started anew for each
     module path: where it stops, at an application read inside
     [Mod_impl.max_depth] nested applications, past [Mod_impl.max_steps]
@@ -125,15 +127,18 @@ val axioms_and_flags :
     implementation only the body of an application gives, is an axiom, and
     the closure does not read its implementation: it walks the
     environment's declaration of it, as the closure does where it cannot
-    read an implementation. The stop holds exactly where the closure could
-    not read the constant's implementation before it read applications:
-    where the module that declares the constant, followed through its
-    aliases and identity applications ([Mod_impl.resolve]), ends at a
-    functor application (with or without a body, or at a bound or a stop
-    of the walk); or where a strict prefix of that module's path, followed
-    the same way, ends at one and the environment's own module at the path
-    gives the constant no body: it is a declared module, or its field is
-    missing or has no body. An alias there does not stop the closure, which
-    follows it to the target's constant and decides there. [permitted] is
-    asked only of constants that have no body in the environment. Without
-    [permitted], the closure is the statement report's. *)
+    read an implementation. The stop holds exactly where the module that
+    declares the constant, followed through its aliases and identity
+    applications ([Mod_impl.resolve]), ends at a functor application (with
+    or without a body, or at a bound or a stop of the walk); or where a
+    strict prefix of that module's path, followed the same way, ends at
+    one and the environment's own module at the path gives the constant no
+    body: it is a declared module, a module implemented by an application,
+    or no module, or its field is missing or has no body.
+    An environment module there that an alias or an identity application
+    implements does not stop the closure, which follows it to the target's
+    constant and decides there. These are the places where the closure
+    could not read the constant's implementation before it read
+    applications. [permitted] is asked only of constants that have no body
+    in the environment. Without [permitted], the closure is the statement
+    report's. *)
