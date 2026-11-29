@@ -16,7 +16,7 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, F37 to F67, U3 to U9, E1  rocqchk -silent
+#   F1 to F35, F37 to F74, U3 to U9, E1  rocqchk -silent
 #       -statement-report on the statement alone, at -j 1 and at -j 2, each
 #       run under timeout 60.
 #       A row passes when, at both widths, the run exits 0 and prints
@@ -25,17 +25,18 @@
 #       axiom and flag lines, and those sets equal the table's; and the two
 #       widths print the same block, byte for byte, once the lines that
 #       begin "Debug: " are left out. An F row but F37, F38, F44 to F46, F51,
-#       F53, F59, F62 and F63 also needs Print Assumptions, from the coqc that
-#       compiled its fixture (each fixture with a Print Assumptions command
-#       sets Printing Fully Qualified), to give the table's sets, as "Closed
-#       under the global context" when they are empty. The Print
-#       Assumptions line of F37, F38, F44 to F46, F51, F53, F59, F62, F63 and
-#       the U rows must give the answer pinned for the row (pa_pin below):
-#       Print Assumptions' own answer, which differs from the report's for
-#       F37, F38, F44 to F46, F51, F53, F59, F62, F63, U4, U6, U7 and U8, so
-#       that a change in either reading shows. F37 to F49, F51 and U4 to U9
-#       (Al.v) read a module that an alias or an identity functor names,
-#       which the report reads where it is declared; F39 and F40 do so inside a
+#       F53, F59, F62, F63, F68 and F72 also needs Print Assumptions, from the
+#       coqc that compiled its fixture (each fixture with a Print Assumptions
+#       command sets Printing Fully Qualified), to give the table's sets, as
+#       "Closed under the global context" when they are empty. The Print
+#       Assumptions line of F37, F38, F44 to F46, F51, F53, F59, F62, F63,
+#       F68, F72 and the U rows must give the answer pinned for the row
+#       (pa_pin below): Print Assumptions' own answer, which differs from the
+#       report's for F37, F38, F44 to F46, F51, F53, F59, F62, F63, F68, F72,
+#       U4, U6, U7 and U8, so that a change in either reading shows. F37 to
+#       F49, F51 and U4 to U9 (Al.v) read a module that an alias or an
+#       identity functor names, which the report reads where it is declared;
+#       F39 and F40 do so inside a
 #       sealed functor's body, F41 to F46 at a module of an application
 #       that a sealed scope hides, F47 at a submodule of a sealed module in
 #       the body of an unsealed functor, F48 and F49 inside the body of an
@@ -67,7 +68,17 @@
 #       hides: a module Hid whose h rests on an axiom (F64, a sealed Sub;
 #       F66, an unsealed one) or on a fixpoint whose guard check is bypassed
 #       (F65), or a constant h of the body itself (F67). The report names
-#       what h reaches, as Print Assumptions does. For U6 (an alias of a
+#       what h reaches, as Print Assumptions does. F68 to F73 (Hide.v) read
+#       the submodule Sub of a sealed identity application of a sealed
+#       module, whose implementation defines Sub by an expression naming its
+#       sibling M0, which the sealing type hides: an alias (F68, and F72 with
+#       a fixpoint whose guard check is bypassed), an identity application
+#       (F69), or an application of a sealed or an unsealed functor (F70,
+#       F71); F73 is F68 with M0 reading a sibling Hid. The report names
+#       what M0 reaches, as Print Assumptions does, except under the alias
+#       of F68 and F72, where it names the object under the module the
+#       alias names, as on F37. F74 (Hide.v) reads F64's sibling straight
+#       through the application, as Bh.Sub.x. For U6 (an alias of a
 #       submodule of a declared module) and U8 (an identity functor applied
 #       to that submodule), Print Assumptions names the sealed parameter
 #       of the alias or of the application, T.Al.C6.x and T.Al.E.x, while
@@ -191,7 +202,8 @@ export BIN
 
 inventory='F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F17 F18
 F19 F20 F21 F22 F23 F24 F25 F26 F27 F28 F29 F30 F31 F32 F33 F34 F35 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46
-F47 F48 F49 F50 F51 F52 F53 F54 F55 F56 F57 F58 F59 F60 F61 F62 F63 F64 F65 F66 F67 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 B1 B2 B3 B4 B5 B6
+F47 F48 F49 F50 F51 F52 F53 F54 F55 F56 F57 F58 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74
+U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 B1 B2 B3 B4 B5 B6
 E1 E2 E3 X1 D1
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
 C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42 C43 C44 C45 C46 C47'
@@ -200,7 +212,7 @@ C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42 C43
 # U2 are statement_report_view.sh's rows of outcome-1 (alias_module and
 # fun_alias): the map names them, and this script does not run or count them.
 paths='not-algebraic: U3
-outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 U4 U5 U6 U7 U8 U9
+outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 U4 U5 U6 U7 U8 U9
 outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 B1 B2 B4 B5 E1 E2 X1
 no-body: F17 F34 F35
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 B3 B6
@@ -305,6 +317,13 @@ row F64 Sib T.Sib.f64 outcome-1 T.Sib.EBh.Hid.ax -
 row F65 Sib T.Sib.f65 outcome-1 - unsafe-fixpoint:T.Sib.EBg.Hid.g
 row F66 Sib T.Sib.f66 outcome-1 T.Sib.EBu.Hid.ax -
 row F67 Sib T.Sib.f67 outcome-1 T.Sib.EBc.ax -
+row F68 Hide T.Hide.f68 outcome-1 T.Hide.Ca.M0.ax -
+row F69 Hide T.Hide.f69 outcome-1 T.Hide.Ci.Sub.ax -
+row F70 Hide T.Hide.f70 outcome-1 T.Hide.Cs.M0.ax -
+row F71 Hide T.Hide.f71 outcome-1 T.Hide.Cu.M0.ax -
+row F72 Hide T.Hide.f72 outcome-1 - unsafe-fixpoint:T.Hide.Cg.M0.g
+row F73 Hide T.Hide.f73 outcome-1 T.Hide.Ce.Hid.ax -
+row F74 Hide T.Hide.f74 outcome-1 T.Sib.Bh.Hid.ax -
 row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
 row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
 row U5 Al T.Al.u5 outcome-1 - -
@@ -407,8 +426,8 @@ lib=$w/lib
 F=misc/statement_report_functor
 
 # The libraries of the F rows and of U4 to U9, each compiled from $F/<name>.v,
-# in this order: T.Use requires T.Lib.
-flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib'
+# in this order: T.Use requires T.Lib, and T.Hide requires T.Sib.
+flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide'
 
 # shellcheck source=misc/rocqchk_summary_common.bash
 . misc/rocqchk_summary_common.bash
@@ -427,7 +446,8 @@ compared() { case $1 in F32) return 1 ;; F*|U[4-9]) return 0 ;; *) return 1 ;; e
 declare -A pa_pin=([F37]='T.Al.CB.a|-' [F38]='T.Al.EB.a|-'
   [F44]='-|unsafe-fixpoint:T.Al.C44.g' [F45]='-|unsafe-fixpoint:T.Al.O45.C.g'
   [F46]='-|unsafe-fixpoint:T.Al.O46.RG.A.g' [F51]='T.Al.C51.ax|-' [F53]='-|-' [F59]='-|-'
-  [F62]='T.Deep.C62.ax|-' [F63]='-|-'
+  [F62]='T.Deep.C62.ax|-' [F63]='-|-' [F68]='T.Hide.Ca.Sub.ax|-'
+  [F72]='-|unsafe-fixpoint:T.Hide.Cg.Sub.g'
   [U3]='T.Rep.M15.a|-' [U4]='T.Al.C.Sub.ax|unsafe-fixpoint:T.Al.C.Sub.loop' [U5]='-|-'
   [U6]='T.Al.C6.x|-' [U7]='-|-' [U8]='T.Al.E.x|-' [U9]='-|-')
 pa_required() { [[ $1 == F* ]] && [ -z "${pa_pin[$1]:-}" ]; }
