@@ -11,7 +11,12 @@
    from Pre.Shared.O21.y, as Print Assumptions reads it; O21.y reaches the
    permitted O21.C.x, which the environment does not declare and the
    closure before rocqchk read functor applications did not reach, where
-   the closure stops. *)
+   the closure stops. C43: thm43 through Pre.Shared.O21P.y, whose
+   implementation reaches the permitted O21P.C.x, whose type P21 rests on
+   the axiom b21; the closure before rocqchk read functor applications
+   names O21P.C.x as an axiom and reads no type for it, and the closure
+   stops there with that node. thm44 and thm45 hold by 0 (bad-c44 and
+   bad-c45 go through the rows' constants). *)
 
 Require Import Pre.Shared.
 
@@ -53,3 +58,12 @@ Proof. exists (Pre.Shared.O21.y + Rd.x). reflexivity. Qed.
 
 Theorem thm36 : exists n : nat, n = n.
 Proof. exists O36.y. reflexivity. Qed.
+
+Theorem thm43 : exists n : nat, n = n.
+Proof. exists Pre.Shared.O21P.y. reflexivity. Qed.
+
+Theorem thm44 : exists n : nat, n = n.
+Proof. exists 0. reflexivity. Qed.
+
+Theorem thm45 : exists n : nat, n = n.
+Proof. exists 0. reflexivity. Qed.

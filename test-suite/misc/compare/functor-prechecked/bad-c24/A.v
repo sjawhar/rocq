@@ -46,3 +46,12 @@ Proof. exists (Pre.Shared.O21.y + Rd.x). reflexivity. Qed.
 
 Theorem thm36 : exists n : nat, n = n.
 Proof. exists O36.y. reflexivity. Qed.
+
+Theorem thm43 : exists n : nat, n = n.
+Proof. exists Pre.Shared.O21P.y. reflexivity. Qed.
+
+Theorem thm44 : exists n : nat, n = n.
+Proof. exists 0. reflexivity. Qed.
+
+Theorem thm45 : exists n : nat, n = n.
+Proof. exists 0. reflexivity. Qed.
