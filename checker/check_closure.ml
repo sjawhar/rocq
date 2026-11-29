@@ -163,6 +163,20 @@ let rec declared_in_type mb p mp =
        | Some (SFBconst _ | SFBmind _ | SFBrules _ | SFBmodtype _) | None -> raise Not_found)
     | MPfile _ | MPbound _ -> raise Not_found
 
+(* The strict prefixes of [mp], the shortest first. *)
+let strict_prefixes mp =
+  let rec prefixes acc = function
+    | MPdot (enclosing, _) -> prefixes (enclosing :: acc) enclosing
+    | MPfile _ | MPbound _ -> acc
+  in
+  prefixes [] mp
+
+(* The shortest strict prefix of [source] that is not a prefix of [alias]:
+   the module just below the scope [source] and [alias] share. [Not_found]
+   where every strict prefix of [source] is a prefix of [alias]. *)
+let below_shared_scope source alias =
+  List.find (fun p -> not (ModPath.subpath p alias)) (strict_prefixes source)
+
 (* With [-d statement-report-walk], one line for each module path the
    closure resolves through [Mod_impl.resolve], when it resolves it:
    "walk <path>: <answer>, <n> steps", the answer being "module <path>",
@@ -234,14 +248,15 @@ and lookup_module_in_impl st mp = match mp with
      under a declared module, and, for such a submodule alias, the submodule
      where the walk finds it declared.
      [source] is read as the alias's context sees it. Where a strict prefix
-     of its path ends at an application whose body does not hold [mp],
-     the alias lies outside that application; the shortest such prefix
-     [p] ([application_outside]) is read as its enclosing implementation
+     of its path ends at an application whose body does not hold [mp]
+     ([outside_application]), the alias lies outside that application:
+     the module just below the scope [source] and [mp] share
+     ([below_shared_scope]) is read as that scope's implementation
      declares it ([lookup_module_in_impl], the environment's module at top
-     level), and [source] as the types of the modules from [p] down to it
-     declare it ([declared_in_type]): an application's interface. Elsewhere,
-     inside the body of the application [source] lies under included,
-     [source] is read as [lookup_module_in_impl] reads it;
+     level), and [source] as the types of the modules from there down to
+     it declare it ([declared_in_type]): the interface the alias's scope
+     sees. Elsewhere, inside the body of the application [source] lies
+     under included, [source] is read as [lookup_module_in_impl] reads it;
    - one that applies a functor with a body gives that body, with each
      parameter bound to its argument and the functor's path renamed to
      [mp], as vernac/assumptions.ml reads it; the resolvers of the body's
@@ -259,9 +274,11 @@ and fields_of_mp st mp =
       | Algebraic _ ->
         (match resolution st mp with
          | Mod_impl.Module source ->
-           let source_mb = match application_outside st source mp with
-             | Some p -> declared_in_type (lookup_module_in_impl st p) p source
-             | None -> lookup_module_in_impl st source
+           let source_mb =
+             if outside_application st source mp then
+               let q = below_shared_scope source mp in
+               declared_in_type (lookup_module_in_impl st q) q source
+             else lookup_module_in_impl st source
            in
            let alias = Modops.strengthen_and_subst_module_body source source_mb mp false in
            fields_of_signature (mod_type alias)
@@ -307,17 +324,12 @@ and under_application st = function
   | MPdot (enclosing, _) -> ends_at_application st enclosing || under_application st enclosing
   | MPfile _ | MPbound _ -> false
 
-(* The shortest strict prefix of [source] that ends at an application
-   ([ends_at_application]) and is not a prefix of [alias] either: the
-   outermost application [source] lies under whose body does not hold
-   [alias]. [None] where there is none. *)
-and application_outside st source alias =
-  let rec prefixes acc = function
-    | MPdot (enclosing, _) -> prefixes (enclosing :: acc) enclosing
-    | MPfile _ | MPbound _ -> acc
-  in
-  List.find_opt (fun p -> not (ModPath.subpath p alias) && ends_at_application st p)
-    (prefixes [] source)
+(* Whether a strict prefix of [source] that is not a prefix of [alias]
+   ends at an application ([ends_at_application]): [source] lies under an
+   application whose body does not hold [alias]. *)
+and outside_application st source alias =
+  List.exists (fun p -> not (ModPath.subpath p alias) && ends_at_application st p)
+    (strict_prefixes source)
 
 let in_impl st get kn =
   let mp, lab = KerName.repr kn in

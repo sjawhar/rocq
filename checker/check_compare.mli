@@ -89,9 +89,11 @@ val read_config : string -> config
     constant and decides there. A module that an alias or an identity
     application reaches under an application is read as the alias's
     context sees it: where the alias or the identity application lies
-    outside that application's body, from the interface that the
-    outermost such application's type gives it (for an application at top
-    level, the environment's module, as before); inside it, in that body.
+    outside that application's body, from the interface of the module just
+    below the scope the alias and the module share, as that scope's
+    implementation declares it (at top level, the environment's module, as
+    before), down through the types of the modules on the way; inside it,
+    in that body.
     These are the places where the closure could not read the constant's
     implementation before it read applications.
 
