@@ -53,12 +53,18 @@ val application_axioms :
 (** What the expression that implements a module reaches ([resolve]). *)
 type resolution =
   | Module of Names.ModPath.t
-  (** A module that is not a functor: the target of an alias, followed
-      through a chain of aliases to the first module that is not an alias,
-      or the first module that is not a functor that an application reaches
-      with no argument left for it, such as the argument of an identity
-      functor. Its path is the one the expression denotes where it is read.
-      That module's own implementation is not read. *)
+  (** A module that is not a functor, whose fields the answer does not
+      give: the target of an alias, followed through a chain of aliases to
+      the first module that is not an alias or to the first target that no
+      implementation leads to; the first module that is not a functor that
+      an application reaches with no argument left for it, such as the
+      argument of an identity functor, whether an implementation leads to it
+      or not (the walk reads that module's own expression too, an alias or
+      an application, so that a cycle through it is a stop); or, for a
+      module that is not implemented by an expression and that the walk
+      finds declared at another path than the one [resolve] was given, such
+      as a submodule of an alias's target, that path. Its path is the one
+      the expression or the declaration denotes where it is read. *)
   | Functor_body of {
       structure : Mod_declarations.structure_body;
       subst : Mod_subst.substitution;
@@ -72,10 +78,10 @@ type resolution =
       given. *)
   | No_body
   (** Nothing is read: no implementation leads to the module; it is a
-      functor; it is not implemented by an expression; its alias chain ends
-      at a functor or at a module no implementation leads to; or its
-      application reaches a module declared without a body
-      ([Declare Module]) or one no implementation leads to. *)
+      functor; it is not implemented by an expression and the walk finds it
+      declared at the path [resolve] was given; its alias chain ends at a
+      functor; or its application reaches a functor declared without a body
+      ([Declare Module]) or one that no implementation leads to. *)
 
 val resolve : Environ.env -> Names.ModPath.t -> resolution * int
 (** What the expression that implements the module at this path reaches,

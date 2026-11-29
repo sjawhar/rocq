@@ -244,13 +244,16 @@ let max_steps = 100_000
    [steps] is the steps it had taken. Besides the two bounds above, each
    stop is a shape that coqc does not write, which only a crafted .vo holds:
    an alias whose target the walk is already reading; a module whose
-   implementation it needs while it reads it; an application whose
-   arguments do not fit the parameters of its functor, or those the
-   expression that defines its functor binds; an application whose functor
-   is a 'with' constraint; and a module that is not a functor but is
-   implemented by a functor or a 'with' constraint. The tests
-   misc/rocqchk_walk_stop_summary.sh and misc/rocqchk_functor_loop_summary.sh
-   forge one library for each. *)
+   implementation it needs while it reads it; for [resolve], a module that
+   an application reaches with no argument left while the walk reads it;
+   an application whose arguments do not fit the parameters of its
+   functor, or those the expression that defines its functor binds; an
+   application whose functor is a 'with' constraint; and a module that is
+   not a functor but is implemented by a functor or a 'with' constraint.
+   The tests misc/rocqchk_walk_stop_summary.sh and
+   misc/rocqchk_functor_loop_summary.sh forge one library for each but the
+   third, which misc/statement_report_functor.sh forges (rows S10 and
+   S11). *)
 exception Stop of { at : Pp.t; why : Pp.t; steps : int }
 
 let refuse w at why = raise (Stop { at; why; steps = w.steps })
@@ -398,8 +401,9 @@ let rec read_module w read ctx mb =
    body, the -o summary's empty record carries them, for the listing.
    [resolve] stops at the first module that is not a functor that the
    expression names with no argument left for it, such as the argument of
-   an identity functor, and answers that module; the -o summary reads on
-   through its implementation. *)
+   an identity functor, and answers that module, whether an implementation
+   leads to it or not; the -o summary reads on through its
+   implementation. *)
 and applied : type a. a reading -> walk -> ModPath.t -> context -> context ->
   structure_body list -> (Constr.t * UVars.AbstractContext.t option) module_alg_expr ->
   ModPath.t list -> a =
@@ -419,26 +423,28 @@ and applied : type a. a reading -> walk -> ModPath.t -> context -> context ->
     else
     let () = w.steps <- w.steps + cost in
     match module_at w f with
-    | None -> unread reading outer
+    | None ->
+      (match reading, args with
+       | Resolution, [] -> Module f
+       | _, _ -> unread reading outer)
     | Some (mb, ctx) ->
       let sign = mod_type mb in
-      match reading, sign, args with
-      | Resolution, NoFunctor _, [] -> Module f
-      | _ ->
-        match mod_expr mb with
-        | Struct (_, struc) -> body reading (instantiate w app site ctx sign args) struc
-        | FullStruct -> body reading (instantiate w app site ctx sign args) (functor_result sign)
-        | Abstract -> unread reading (functor_result sign :: outer)
-        | Algebraic fe ->
-          (* [bind_expression] gives [MENoFunctor me] back as [me], with
-             [ctx]'s substitution and [args] unchanged. *)
-          match bind_expression ctx.subst sign fe args with
-          | None ->
-            refuse w (pr_application app f args)
-              (Pp.str "whose arguments do not fit the parameters that the \
-                       expression defining its functor binds")
-          | Some (subst, me, args) ->
-            applied reading w app site { ctx with subst } (functor_result sign :: outer) me args
+      match reading, sign, args, mod_expr mb with
+      | Resolution, NoFunctor _, [], _ -> (read_reached w f ctx mb : unit); Module f
+      | _, _, _, Struct (_, struc) -> body reading (instantiate w app site ctx sign args) struc
+      | _, _, _, FullStruct ->
+        body reading (instantiate w app site ctx sign args) (functor_result sign)
+      | _, _, _, Abstract -> unread reading (functor_result sign :: outer)
+      | _, _, _, Algebraic fe ->
+        (* [bind_expression] gives [MENoFunctor me] back as [me], with
+           [ctx]'s substitution and [args] unchanged. *)
+        match bind_expression ctx.subst sign fe args with
+        | None ->
+          refuse w (pr_application app f args)
+            (Pp.str "whose arguments do not fit the parameters that the \
+                     expression defining its functor binds")
+        | Some (subst, me, args) ->
+          applied reading w app site { ctx with subst } (functor_result sign :: outer) me args
 
 (* A path's own root is the only module read from the environment. Under it,
    each module is the one its enclosing implementation declares, and a label
@@ -488,15 +494,21 @@ and fields_in_implementation w mp =
 (* [resolve]'s reading of the module [mb] at [mp], declared where [ctx]
    says: what its own expression reaches. An alias is followed, link by
    link, to the first module that is not an alias, whose implementation is
-   not read; an application, by [applied]. A module that is not
-   implemented by an expression has nothing to resolve. *)
-let rec reached w mp ctx mb =
+   not read, or to the first target that no implementation leads to, such
+   as a module under a declared module, which the caller reads from the
+   environment; an application, by [applied]. A module that is not
+   implemented by an expression has nothing to resolve where the walk finds
+   it at [mp] itself. Where the walk finds it at another path, the module
+   is the one declared at that path, as denoted where it is read: the
+   walk read [mp]'s enclosing module through an alias or an application,
+   and found, say, the submodule of that alias's target. *)
+and reached w mp ctx mb =
   match mod_type mb, mod_expr mb with
   | MoreFunctor _, _ -> No_body
   | NoFunctor _, Algebraic (MENoFunctor (MEident target)) ->
     let target = alias_target w mp ctx target in
     (match module_at w target with
-     | None -> No_body
+     | None -> Module target
      | Some (mb, ctx) ->
        match mod_type mb, mod_expr mb with
        | NoFunctor _, Algebraic (MENoFunctor (MEident _)) ->
@@ -507,7 +519,27 @@ let rec reached w mp ctx mb =
     applied Resolution w mp ctx ctx [] me []
   | NoFunctor _, Algebraic (MENoFunctor (MEwith _) | MEMoreFunctor _) ->
     not_a_functor w mp
-  | NoFunctor _, (Struct _ | FullStruct | Abstract) -> No_body
+  | NoFunctor _, (Struct _ | FullStruct | Abstract) ->
+    let declared = Mod_subst.subst_mp ctx.subst ctx.raw in
+    if ModPath.equal declared mp then No_body else Module declared
+
+(* Before [resolve] answers [Module f] for the module [mb] at [f], the
+   first module that is not a functor that an application reaches with no
+   argument left for it, [f]'s own expression, an alias or an application,
+   is read in the same walk, which answers nothing more but stops where it
+   stops: a module that the walk is already reading, such as [R] in
+   [R := Id R] or in [R := Id S] with [S := Id R], closes a cycle, a
+   stop. *)
+and read_reached w f ctx mb =
+  if ModPath.Set.mem f w.reading then
+    refuse w Pp.(str "the module " ++ ModPath.print f)
+      (Pp.str "which an application reaches while it reads it: the \
+               implementations form a cycle")
+  else
+    match mod_expr mb with
+    | Algebraic (MENoFunctor (MEident _ | MEapply _)) ->
+      start_reading w f; ignore (reached w f ctx mb : resolution)
+    | Algebraic (MENoFunctor (MEwith _) | MEMoreFunctor _) | Struct _ | FullStruct | Abstract -> ()
 
 let resolve env mp =
   let w = fresh_walk env in

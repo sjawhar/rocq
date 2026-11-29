@@ -1943,12 +1943,10 @@ let run t env access senv0 ~answer_deps =
         in
         (* The closure stops at a sealed parameter of a functor application
            that this theorem permits and the task declares
-           ([Check_closure.axioms_and_flags]): an axiom the verdict passes,
-           by its printed name, which for a constant is the name
-           [Constant.to_string] gives, the one [axioms_and_flags] gives it. *)
-        let permitted_parameter obj = match obj with
-          | GlobRef.ConstRef c -> List.mem (Constant.to_string c) permitted && task_axiom obj
-          | GlobRef.IndRef _ | GlobRef.ConstructRef _ | GlobRef.VarRef _ -> false
+           ([Check_closure.axioms_and_flags]): an axiom the verdict passes.
+           A theorem that permits no axiom asks for no such stop. *)
+        let permitted_parameter obj =
+          List.mem (Check_closure.name_of obj) permitted && task_axiom obj
         in
         let verdict, reason, axioms, flags =
           let printing = Option.default [] (CString.Map.find_opt th.th_name an_index) in
@@ -1956,7 +1954,8 @@ let run t env access senv0 ~answer_deps =
           | None -> "fail", "missing", [], []
           | Some kn ->
             let axioms, flags =
-              Check_closure.axioms_and_flags st ~permitted:permitted_parameter kn
+              Check_closure.axioms_and_flags st
+                ?permitted:(if List.is_empty permitted then None else Some permitted_parameter) kn
             in
             let flags = List.map (fun (k, o, obj) -> k, o, Some obj) flags in
             let flags =

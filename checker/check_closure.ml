@@ -117,9 +117,9 @@ type state = {
   access : Opaqueproof.opaque -> Opaqueproof.opaque_proofterm;
   mutable fields : field_index ModPath.Map.t;
   (* the indexed fields of the implementation of each module looked up so far *)
-  mutable resolutions : Mod_impl.resolution option ModPath.Map.t;
-  (* [Mod_impl.resolve]'s answer for each module path resolved so far, [None]
-     where its walk stopped ([resolution]) *)
+  mutable resolutions : Mod_impl.resolution ModPath.Map.t;
+  (* [Mod_impl.resolve]'s answer for each module path resolved so far, a
+     stop of its walk kept as [No_body] ([resolution]) *)
   mutable public_nodes : node GlobRef.Map_env.t;
   mutable implementation_nodes : node GlobRef.Map_env.t;
   (* each object reached so far, keyed by its constant or by the first
@@ -154,10 +154,11 @@ let fields_of_signature = function
    "functor body", "no body", or "stop: " and where and why the walk
    stopped, and <n> the steps the walk took. The whole line is one string,
    so that the printer cannot break it. *)
-let walk_debug, _ = CDebug.create_full ~name:"statement-report-walk" ()
+let walk_debug_flag, _ = CDebug.create_full ~name:"statement-report-walk" ()
 
-(* [Mod_impl.resolve]'s answer for the module at [mp], [None] where its walk
-   stopped. Each path is resolved once for a state. *)
+(* [Mod_impl.resolve]'s answer for the module at [mp]. Where its walk
+   stops, the answer is [No_body]: nothing is read, and the closure keeps
+   the public declaration. Each path is resolved once for a state. *)
 let resolution st mp =
   match ModPath.Map.find_opt mp st.resolutions with
   | Some r -> r
@@ -165,15 +166,15 @@ let resolution st mp =
     let r, steps, answer =
       match Mod_impl.resolve st.env mp with
       | r, steps ->
-        Some r, steps, (fun () -> match r with
+        r, steps, (fun () -> match r with
             | Mod_impl.Module source -> "module " ^ ModPath.to_string source
             | Mod_impl.Functor_body _ -> "functor body"
             | Mod_impl.No_body -> "no body")
       | exception Mod_impl.Stop { at; why; steps } ->
-        None, steps,
+        Mod_impl.No_body, steps,
         (fun () -> "stop: " ^ Pp.string_of_ppcmds at ^ ", " ^ Pp.string_of_ppcmds why)
     in
-    if CDebug.get_flag walk_debug then
+    if CDebug.get_flag walk_debug_flag then
       Feedback.msg_debug
         (Pp.str (Printf.sprintf "[statement-report-walk] walk %s: %s, %d steps"
                    (ModPath.to_string mp) (answer ()) steps));
@@ -196,10 +197,16 @@ let rec lookup_module_in_impl st mp = match mp with
 (* The fields of the implementation of the module at [mp]. A module
    implemented by an expression is read by [Mod_impl.resolve], whose walk
    has the bounds and the stops of the -o summary's:
-   - an expression that reaches a module that is not a functor, an alias or
-     an identity functor applied, gives that module's signature strengthened
+   - an expression that reaches a module that is not a functor gives that
+     module's signature, as [lookup_module_in_impl] reads it, strengthened
      into [mp]: a field it leaves without a body becomes an edge to that
-     module's field;
+     module's field. That module is the target of an alias, or of a chain
+     of them, the argument an identity functor is applied to, or, for a
+     module the environment holds as an alias where the walk finds a
+     structure, as for a submodule of an alias's target, the module where
+     that structure is declared; a target that no implementation leads to,
+     such as a module under a declared module, is read from the
+     environment;
    - one that applies a functor with a body gives that body, with each
      parameter bound to its argument and the functor's path renamed to
      [mp], as vernac/assumptions.ml reads it;
@@ -214,14 +221,14 @@ and fields_of_mp st mp =
       match mod_expr mb with
       | Algebraic _ ->
         (match resolution st mp with
-         | Some (Mod_impl.Module source) ->
+         | Mod_impl.Module source ->
            let alias =
              Modops.strengthen_and_subst_module_body source (lookup_module_in_impl st source) mp false
            in
            fields_of_signature (mod_type alias)
-         | Some (Mod_impl.Functor_body { structure; subst }) ->
+         | Mod_impl.Functor_body { structure; subst } ->
            Modops.subst_structure subst mp structure
-         | Some Mod_impl.No_body | None -> raise Not_found)
+         | Mod_impl.No_body -> raise Not_found)
       | Struct (_, struc) -> fields_of_signature (Modops.annotate_struct_body struc (mod_type mb))
       | Abstract | FullStruct -> fields_of_signature (mod_type mb)
     in
@@ -488,54 +495,101 @@ module FlagSet = Stdlib.Set.Make (struct
       if Int.equal c 0 then GlobRef.UserOrd.compare o1 o2 else c
   end)
 
-(* Whether a module of the path [mp], [mp] itself included, is implemented
-   by an expression that [Mod_impl.resolve] does not answer with a module:
-   one that applies a functor, or one whose walk stops or reads no body. A
-   constant under such a module is on an application's path. A module of
-   the path that neither the implementations nor the environment hold is
-   not one. *)
-let rec on_application_path st mp =
-  (match lookup_module_in_impl st mp with
-   | mb ->
-     (match mod_expr mb with
-      | Algebraic _ ->
-        (match resolution st mp with
-         | Some (Mod_impl.Module _) -> false
-         | Some (Mod_impl.Functor_body _ | Mod_impl.No_body) | None -> true)
-      | Struct _ | FullStruct | Abstract -> false)
-   | exception Not_found -> false)
-  || match mp with
-  | MPdot (enclosing, _) -> on_application_path st enclosing
-  | MPfile _ | MPbound _ -> false
+(* Whether the module at [mp], followed through its aliases and identity
+   applications, ends at a functor application, with or without a body, or
+   where the walk stops: [Some true]; [Some false] where it ends at a
+   module that no expression implements, such as a structure or a declared
+   module; [None] for a module that is itself not implemented by an
+   expression, or that neither the implementations nor the environment
+   hold. A module that [Mod_impl.resolve] answers with another module is
+   followed to that module when an expression implements it; a cycle of
+   such answers, which only a crafted library holds, counts as an
+   application. *)
+let ends_at_application st mp =
+  let algebraic mp =
+    match mod_expr (lookup_module_in_impl st mp) with
+    | Algebraic _ -> true
+    | Struct _ | FullStruct | Abstract -> false
+    | exception Not_found -> false
+  in
+  let rec follow seen mp =
+    ModPath.Set.mem mp seen
+    || match resolution st mp with
+    | Mod_impl.Module s -> algebraic s && follow (ModPath.Set.add mp seen) s
+    | Mod_impl.Functor_body _ | Mod_impl.No_body -> true
+  in
+  if algebraic mp then Some (follow ModPath.Set.empty mp) else None
+
+(* Whether the environment's own module at [mp] gives the constant [lab] a
+   body in its implementation: a structure, or the type of a module
+   declared with [Module M. ... End M], whose field [lab] is a constant
+   with a body. A declared module, one implemented by an expression, and a
+   module the environment does not hold give it none. *)
+let environment_defines st mp lab =
+  let defines struc =
+    match CList.assoc_f_opt Id.equal lab struc with
+    | Some (SFBconst cb) -> Declareops.constant_has_body cb
+    | Some (SFBmind _ | SFBrules _ | SFBmodule _ | SFBmodtype _) | None -> false
+  in
+  match Environ.lookup_module mp st.env with
+  | mb ->
+    (match mod_expr mb, mod_type mb with
+     | Struct (_, struc), _ | FullStruct, NoFunctor struc -> defines struc
+     | (Abstract | Algebraic _ | FullStruct), _ -> false)
+  | exception Not_found -> false
+
+(* Where [rocqchk -compare] stops at the constant [c], which has no body in
+   the environment. The stop holds exactly where the module that declares
+   the constant, followed through its aliases and identity applications,
+   ends at a functor application (with or without a body, or at a bound or
+   a stop of the walk), or where the constant lies under such an
+   application and the environment's own module at its path gives it no
+   body in its implementation, as for a module that the type of a sealed
+   functor declares: there the closure reads [c]'s implementation, if at
+   all, only in the body of an application. Elsewhere it reads that
+   implementation without one: through an alias's target, through the
+   implementations of modules that no application encloses, or in the
+   structure that the environment holds at [c]'s module, as for a sealed
+   structure in the body of a functor that is not sealed. *)
+let application_parameter st c =
+  let rec under = function
+    | MPdot (enclosing, _) ->
+      (match ends_at_application st enclosing with
+       | Some true -> true
+       | Some false | None -> under enclosing)
+    | MPfile _ | MPbound _ -> false
+  in
+  let m = Constant.modpath c in
+  match ends_at_application st m with
+  | Some ends -> ends
+  | None -> under m && not (environment_defines st m (Constant.label c))
 
 (* [rocqchk -compare]'s stop at a sealed parameter of an application: a
-   constant that has no body in the environment, that is on an
-   application's path, and that [permitted] accepts, is an axiom, and its
+   constant that has no body in the environment, that [permitted] accepts,
+   and at which [application_parameter] stops, is an axiom, and its
    implementation is not read. Its node is that of the environment's
    declaration in the public view, as for a constant whose implementation
    the closure cannot read ([lookup_constant]). [None] for every other
    constant. The node caches do not hold this node, so that they do not
    depend on [permitted]. *)
 let permitted_parameter st permitted c =
-  if Environ.mem_constant c st.env then
-    let cb = Environ.lookup_constant c st.env in
-    if not (Declareops.constant_has_body cb)
-    && permitted (GlobRef.ConstRef c)
-    && on_application_path st (Constant.modpath c)
-    then Some (declaration_node st c Public cb)
-    else None
-  else None
+  match Environ.lookup_constant_opt c st.env with
+  | Some cb when not (Declareops.constant_has_body cb)
+                 && permitted (GlobRef.ConstRef c)
+                 && application_parameter st c ->
+    Some (declaration_node st c Public cb)
+  | Some _ | None -> None
 
 (** The axioms and flags of every object reachable from [root]. The axioms
     are the objects themselves, not their printed names: two objects can
     print the same name (a constant [Q.g] of a module [Q] of the library
     [R.P] prints as the constant [g] of the library [R.P.Q]), and the
     comparator must tell them apart. A name the report must not print stops
-    the walk ([check_printed_name]). The walk does not go on into the
-    implementation of a constant [permitted_parameter] stops at, in either
-    view; the statement report gives no [permitted], which permits
-    nothing. *)
-let closure ?(permitted = fun _ -> false) st root =
+    the walk ([check_printed_name]). With [permitted], the walk does not go
+    on into the implementation of a constant [permitted_parameter] stops
+    at, in either view; without it, as for the statement report, it asks
+    nothing for that stop. *)
+let closure ?permitted st root =
   let rec loop public_seen implementation_seen axioms flags = function
     | [] -> axioms, flags
     | (view, obj) :: todo ->
@@ -545,12 +599,13 @@ let closure ?(permitted = fun _ -> false) st root =
       in
       if seen then loop public_seen implementation_seen axioms flags todo
       else
-        let n = match obj with
-          | GlobRef.ConstRef c ->
+        let n = match obj, permitted with
+          | GlobRef.ConstRef c, Some permitted ->
             (match permitted_parameter st permitted c with
              | Some n -> n
              | None -> node st view obj)
-          | GlobRef.IndRef _ | GlobRef.ConstructRef _ | GlobRef.VarRef _ -> node st view obj
+          | GlobRef.ConstRef _, None
+          | (GlobRef.IndRef _ | GlobRef.ConstructRef _ | GlobRef.VarRef _), _ -> node st view obj
         in
         if n.axiom || not (List.is_empty n.flags) then check_printed_name obj;
         let axioms = if n.axiom then GlobRef.Set_env.add obj axioms else axioms in
@@ -696,7 +751,7 @@ let test_fault () =
   | None | Some _ -> ()
 
 (* A state with every cache empty. *)
-let new_state env access = {
+let closure_state env access = {
   env; access; fields = ModPath.Map.empty; resolutions = ModPath.Map.empty;
   public_nodes = GlobRef.Map_env.empty; implementation_nodes = GlobRef.Map_env.empty; gen = 0;
   keys = Array.make cache_size Constr.mkProp; gens = Array.make cache_size (-1);
@@ -707,7 +762,7 @@ let print env access requests =
     Environ.fold_constants (fun c _ acc -> CString.Map.add (Constant.to_string c) c acc)
       env CString.Map.empty
   in
-  let st = new_state env access in
+  let st = closure_state env access in
   line "STATEMENT REPORT";
   test_fault ();
 
@@ -740,10 +795,8 @@ let print env access requests =
 
 type closure_state = state
 
-let closure_state = new_state
-
-let axioms_and_flags st ~permitted kn =
-  let axioms, flags = closure ~permitted st (GlobRef.ConstRef kn) in
+let axioms_and_flags st ?permitted kn =
+  let axioms, flags = closure ?permitted st (GlobRef.ConstRef kn) in
   let axioms = List.map (fun obj -> name_of obj, obj) (GlobRef.Set_env.elements axioms) in
   let flags =
     List.map (fun (kind, obj) -> kind, name_of obj, obj) (FlagSet.elements flags)

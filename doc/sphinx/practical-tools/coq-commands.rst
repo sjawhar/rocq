@@ -854,17 +854,18 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   ``A``, so an axiom of that body is listed as ``R.a``, the name ``Print
   Assumptions`` gives it, and a parameter of ``T`` that the body defines is
   not listed. An alias, and an identity functor applied to a module, are read
-  through that module. Applications are read with the walk of ``-o``, started
-  anew for each module path, with its bounds: an application read inside 64
-  nested applications, or a walk that would take more than 100000 steps,
-  stops it, as does a shape that only a crafted ``.vo`` holds, such as an
-  alias cycle. Where the walk stops, the statement lists the sealed parameter
-  it could not read the implementation of, as it does for an application of
-  a functor declared with ``Declare Module``, and the other statements are
-  unchanged. Each path is read within these bounds, but a library can still
-  give one closure exponentially many distinct applications (each functor
-  of a chain applying the one before it twice), and the report then runs
-  until its caller's time or memory limit stops it. With
+  through that module, its submodules included. Applications are read with
+  the walk of ``-o``, started anew for each module path, with its bounds: an
+  application read inside 64 nested applications, or a walk that would take
+  more than 100000 steps, stops it, as does a shape that only a crafted
+  ``.vo`` holds, such as an alias cycle. Where the walk stops, the statement
+  lists the sealed parameter it could not read the implementation of, as it
+  does for an application of a functor declared with ``Declare Module``, and
+  the other statements are not affected. Each path is read within these
+  bounds, but a library can still give one closure exponentially many
+  distinct applications (each functor of a chain applying the one before it
+  twice), and the report then runs until its caller's time or memory limit
+  stops it. With
   ``-d statement-report-walk``, each module path read this way prints one
   debug line, ``[statement-report-walk] walk <path>: <answer>, <n> steps``.
   The report is printed between the lines ``STATEMENT REPORT`` and
