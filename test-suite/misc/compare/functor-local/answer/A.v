@@ -13,7 +13,12 @@
    through CA.q and thm17 through S17.q, which reach the permitted
    A1.Inner.q through the sealed alias CA and the unsealed alias CU of
    A1.Inner (C16, C17); thm18 through C18.x, which reaches the permitted
-   O18.RG.A.x through the interface O18's type gives RG (C18). *)
+   O18.RG.A.x through the interface O18's type gives RG (C18); thm19
+   through O19.y, whose implementation reaches the permitted O19.RG.A.x
+   through the sealed alias C of O19.RG.A, which the environment holds as
+   O19's type shows it (C19); thm20 through O20.C.x, the permitted
+   parameter of the sealed alias C of O20.RG.A, a module the environment
+   does not hold (C20). *)
 
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.
@@ -68,6 +73,19 @@ Module G18 (Y : FT) : SG18. Module A. Definition x := ax18. End A. End G18.
 Module Type OS18. Declare Module RG : SG18p. End OS18.
 Module O18 : OS18. Module RG := G18 Z. End O18.
 Module C18 : S18p := O18.RG.A.
+Axiom ax19 : nat.
+Module Type S19. Definition x : nat := ax19. End S19.
+Module Type SG19. Declare Module A : S19. End SG19.
+Module Type S19p. Parameter x : nat. End S19p.
+Module Type SG19p. Declare Module A : S19p. End SG19p.
+Module G19 (Y : FT) : SG19. Module A. Definition x := ax19. End A. End G19.
+Module Type OS19. Declare Module RG : SG19p. Parameter y : nat. End OS19.
+Module O19 : OS19. Module RG := G19 Z. Module C : S19p := RG.A. Definition y := C.x. End O19.
+Module Type S20. Parameter x : nat. End S20.
+Module Type SG20. Declare Module A : S20. End SG20.
+Module G20 (Y : FT) : SG20. Module A. Axiom ax : nat. Definition x := ax. End A. End G20.
+Module Type OS20. Declare Module C : S20. End OS20.
+Module O20 : OS20. Module RG := G20 Z. Module C : S20 := RG.A. End O20.
 
 Theorem thm1 : exists n : nat, n = n.
 Proof. exists FThNZ.q. reflexivity. Qed.
@@ -101,3 +119,9 @@ Proof. exists S17.q. reflexivity. Qed.
 
 Theorem thm18 : exists n : nat, n = n.
 Proof. exists C18.x. reflexivity. Qed.
+
+Theorem thm19 : exists n : nat, n = n.
+Proof. exists O19.y. reflexivity. Qed.
+
+Theorem thm20 : exists n : nat, n = n.
+Proof. exists O20.C.x. reflexivity. Qed.

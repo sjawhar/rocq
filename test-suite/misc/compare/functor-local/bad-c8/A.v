@@ -57,6 +57,19 @@ Module G18 (Y : FT) : SG18. Module A. Definition x := ax18. End A. End G18.
 Module Type OS18. Declare Module RG : SG18p. End OS18.
 Module O18 : OS18. Module RG := G18 Z. End O18.
 Module C18 : S18p := O18.RG.A.
+Axiom ax19 : nat.
+Module Type S19. Definition x : nat := ax19. End S19.
+Module Type SG19. Declare Module A : S19. End SG19.
+Module Type S19p. Parameter x : nat. End S19p.
+Module Type SG19p. Declare Module A : S19p. End SG19p.
+Module G19 (Y : FT) : SG19. Module A. Definition x := ax19. End A. End G19.
+Module Type OS19. Declare Module RG : SG19p. Parameter y : nat. End OS19.
+Module O19 : OS19. Module RG := G19 Z. Module C : S19p := RG.A. Definition y := C.x. End O19.
+Module Type S20. Parameter x : nat. End S20.
+Module Type SG20. Declare Module A : S20. End SG20.
+Module G20 (Y : FT) : SG20. Module A. Axiom ax : nat. Definition x := ax. End A. End G20.
+Module Type OS20. Declare Module C : S20. End OS20.
+Module O20 : OS20. Module RG := G20 Z. Module C : S20 := RG.A. End O20.
 Module FThZ2 := FTh Z.
 
 Theorem thm1 : exists n : nat, n = n.
@@ -91,3 +104,9 @@ Proof. exists S17.q. reflexivity. Qed.
 
 Theorem thm18 : exists n : nat, n = n.
 Proof. exists C18.x. reflexivity. Qed.
+
+Theorem thm19 : exists n : nat, n = n.
+Proof. exists O19.y. reflexivity. Qed.
+
+Theorem thm20 : exists n : nat, n = n.
+Proof. exists O20.C.x. reflexivity. Qed.

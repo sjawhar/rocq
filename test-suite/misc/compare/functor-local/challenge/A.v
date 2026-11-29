@@ -1,4 +1,4 @@
-(* Rows C1, C3, C5 to C18, C9b and C9c of misc/statement_report_functor.sh (the
+(* Rows C1, C3, C5 to C20, C9b and C9c of misc/statement_report_functor.sh (the
    spec's -compare rows): sealed functor applications declared in a
    challenge file. FThZ applies FTh, whose body declares the axiom a; FThNZ
    applies FThN, whose body has no axiom; M7 applies FThG, whose body holds
@@ -21,12 +21,17 @@
    module whose implementation reads CU.q. C18 is a sealed alias of the
    module A of the application RG in the sealed module O18, whose type
    declares RG with SG18p, where A's x is a parameter; RG's own type, SG18,
-   defines x as the axiom ax18. The config permits Top.A.FThZ.q,
+   defines x as the axiom ax18. O19 holds the application RG, the sealed
+   alias C of its module A and y := C.x; O19's type declares RG with
+   SG19p, where A's x is a parameter, and y; RG's own type, SG19, defines x
+   as the axiom ax19. O20 holds the application RG, whose functor body
+   declares A with the axiom ax, and the sealed alias C of RG.A; O20's
+   type declares C alone. The config permits Top.A.FThZ.q,
    Top.A.MS.q, Top.A.M21.q, Top.A.FThZ2.q, which the challenge does not
    declare, Top.A.MU.Inner.q, Top.A.A1.Inner.q, Top.A.MUb.Al.p,
    Top.A.MUb.AlI.p, Top.A.C.q, Top.A.CI.q, Top.A.CX.Sub.x,
-   Top.A.C15.Sub.x and Top.A.O18.RG.A.x, and thm14 alone Top.A.CX.Sub.x
-   and Top.A.AX.Sub.ax. *)
+   Top.A.C15.Sub.x, Top.A.O18.RG.A.x, Top.A.O19.RG.A.x and
+   Top.A.O20.C.x, and thm14 alone Top.A.CX.Sub.x and Top.A.AX.Sub.ax. *)
 
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.
@@ -81,6 +86,19 @@ Module G18 (Y : FT) : SG18. Module A. Definition x := ax18. End A. End G18.
 Module Type OS18. Declare Module RG : SG18p. End OS18.
 Module O18 : OS18. Module RG := G18 Z. End O18.
 Module C18 : S18p := O18.RG.A.
+Axiom ax19 : nat.
+Module Type S19. Definition x : nat := ax19. End S19.
+Module Type SG19. Declare Module A : S19. End SG19.
+Module Type S19p. Parameter x : nat. End S19p.
+Module Type SG19p. Declare Module A : S19p. End SG19p.
+Module G19 (Y : FT) : SG19. Module A. Definition x := ax19. End A. End G19.
+Module Type OS19. Declare Module RG : SG19p. Parameter y : nat. End OS19.
+Module O19 : OS19. Module RG := G19 Z. Module C : S19p := RG.A. Definition y := C.x. End O19.
+Module Type S20. Parameter x : nat. End S20.
+Module Type SG20. Declare Module A : S20. End SG20.
+Module G20 (Y : FT) : SG20. Module A. Axiom ax : nat. Definition x := ax. End A. End G20.
+Module Type OS20. Declare Module C : S20. End OS20.
+Module O20 : OS20. Module RG := G20 Z. Module C : S20 := RG.A. End O20.
 
 Theorem thm1 : exists n : nat, n = n.
 Proof.
@@ -123,5 +141,13 @@ Proof.
 Admitted.
 
 Theorem thm18 : exists n : nat, n = n.
+Proof.
+Admitted.
+
+Theorem thm19 : exists n : nat, n = n.
+Proof.
+Admitted.
+
+Theorem thm20 : exists n : nat, n = n.
 Proof.
 Admitted.

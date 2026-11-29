@@ -10,3 +10,6 @@ Module FThZ := FTh Z.
 
 Theorem thm : exists n : nat, n = n.
 Proof. exists FThZ.q. reflexivity. Qed.
+
+Theorem thm21 : exists n : nat, n = n.
+Proof. exists Pre.Shared.O21.y. reflexivity. Qed.

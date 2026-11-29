@@ -1,4 +1,4 @@
-(* Rows U4 (u4) to U9 (u9) and F37 (f37) to F44 (f44) of
+(* Rows U4 (u4) to U9 (u9) and F37 (f37) to F46 (f46) of
    misc/statement_report_functor.sh, in the library T.Al: a module that a
    module alias or an identity functor makes another name for. U4 to U9
    read it at a submodule (U4, U5, U7, U9) or at a target that no
@@ -10,7 +10,9 @@
    of an application R1, both outside the alias, where R1's type and R2's
    own type say different things of the module; F44 at a module of an
    application RG in a sealed module O44, whose type shows that module's
-   field as a parameter where RG's own type defines it. The report reads each
+   field as a parameter where RG's own type defines it; F45 and F46 at
+   such a module from an alias inside the sealed module, whose type shows
+   RG (F45) or hides it (F46). The report reads each
    where the module it names declares it: U4 names A.Sub's axiom,
    T.Al.A.Sub.ax, and its unguarded fixpoint as the alias holds it,
    T.Al.C.Sub.loop, where Print Assumptions names both under C; U5, U9 and
@@ -21,8 +23,11 @@
    parameter of the declared module DM, T.Al.DM.Sub.x, where Print
    Assumptions names the sealed parameter of C6 and of E; F37 and F38 name
    the axiom of B's functor body, T.Al.B.a, where Print Assumptions names
-   it under CB and EB; F44 names the unguarded fixpoint of RG's body,
-   T.Al.O44.RG.A.g, where Print Assumptions names it under C44. *)
+   it under CB and EB; F44 and F45 name the unguarded fixpoint of RG's
+   body, T.Al.O44.RG.A.g and T.Al.O45.RG.A.g, where Print Assumptions
+   names it under C44 and under O45.C; F46 names it under the alias,
+   T.Al.O46.C.g, where Print Assumptions names it under RG,
+   T.Al.O46.RG.A.g. *)
 Set Printing Fully Qualified.
 Module Type S. Parameter x : nat. End S.
 Module Type T. Declare Module Sub : S. End T.
@@ -134,7 +139,8 @@ Print Assumptions f42.
 (* F43: an alias, in a sealed module, of a module of an application R2 in
    the body of an application R1. R1's type shows R2.A.x as a parameter,
    R2's own type as the manifest x := 0, and R2's body defines x from the
-   axiom ax; the alias's scope sees R1's type, so C.x leads to R2's body. *)
+   axiom ax; the environment holds no R1, which O43's type hides, so C is
+   read in R2's body, and C.x reaches ax. *)
 Module Type SA043. Definition x : nat := 0. End SA043.
 Module Type SAabs43. Parameter x : nat. End SAabs43.
 Module Type SIG2m43. Declare Module A : SA043. End SIG2m43.
@@ -151,8 +157,8 @@ Print Assumptions f43.
 (* F44: an alias of the module A of an application RG in a sealed module
    O44. O44's type shows A.x as a parameter; RG's own type, SG44, defines
    it as 0; RG's body defines it from a fixpoint whose guard check is
-   bypassed. The alias's scope sees O44's type, so C44.x leads to RG's
-   body and its fixpoint. *)
+   bypassed. The environment holds RG.A as O44's type shows it, so C44.x
+   leads to RG's body and its fixpoint. *)
 Module Type SD44. Definition x : nat := 0. End SD44.
 Module Type SG44. Declare Module A : SD44. End SG44.
 Module Type SGp44. Declare Module A : S. End SGp44.
@@ -168,3 +174,23 @@ Module O44 : OS44. Module RG := G44 A5.Sub. End O44.
 Module C44 : S := O44.RG.A.
 Definition f44 := C44.x.
 Print Assumptions f44.
+
+(* F45: an alias, in a sealed module O45, of the module A of an
+   application RG in O45 itself. O45's type shows A.x as a parameter; RG's
+   own type, SG44, defines it as 0; RG's body defines it from a fixpoint
+   whose guard check is bypassed. The environment holds RG.A as O45's type
+   shows it, so C.x leads to RG's body and its fixpoint, which RG's own
+   type would hide. *)
+Module Type OS45. Declare Module RG : SGp44. Parameter y : nat. End OS45.
+Module O45 : OS45. Module RG := G44 A5.Sub. Module C : S := RG.A. Definition y := C.x. End O45.
+Definition f45 := O45.y.
+Print Assumptions f45.
+
+(* F46: an alias, in a sealed module O46 whose type hides RG, of the
+   module A of an application RG. RG's own type, SG44, defines A.x as 0;
+   RG's body defines it from a fixpoint whose guard check is bypassed. The
+   environment holds no RG.A, so C is read from RG's body, and C.x reaches
+   its fixpoint, which RG's own type would hide. *)
+Module O46 : OS. Module RG := G44 A5.Sub. Module C := RG.A. Definition y := C.x. End O46.
+Definition f46 := O46.y.
+Print Assumptions f46.
