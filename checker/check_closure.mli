@@ -61,22 +61,27 @@ END STATEMENT REPORT
     that module, its submodules included. Where the alias or the identity
     application lies in the body of an application, that module is read
     in that body, as [Print Assumptions] reads it. Where it lies under no
-    application but the module lies under one, the module is read with the
-    reading that does not enter functor applications, the one the closure
-    had before it read them, which here also gives up at a cycle and at a
-    shape that only a crafted library holds, past [Mod_impl.max_steps]
-    steps of nested reads of expressions that take arguments, where the
-    walk below stops too (in an implementation), and past a budget of
-    frames and of reads that take none, [Mod_impl.max_steps] for each
-    module the environment holds: the module just below the application
-    is the environment's, and each module below that is read from that
-    module's own fields, a structure's implementation included; where the
-    environment holds no module there, or where that reading gives up, the
-    module is read from its implementation. This uses the walk of the [-o]
-    summary ([Mod_impl.resolve]), started anew for each module path: where
-    it stops, at an application read inside [Mod_impl.max_depth] nested
-    applications, past [Mod_impl.max_steps] steps, or at a shape that only
-    a crafted library holds, the statement names the sealed parameter, as
+    application but the module lies below a module whose fields the walk
+    below reads from a functor's body, or cannot read (an application, or a
+    module in an application's body), the module is the one the environment
+    declares, and no module is taken from an application's body to find
+    it: the module just below the outermost such module is the
+    environment's, and each module below that is the one its enclosing
+    module's own fields declare, a sealed structure's implementation
+    included, or the environment's where the enclosing module is
+    implemented by an expression or does not declare it. A definition that
+    module gives a field then stands for the application's body, and a
+    field it leaves without a body is read as the application's, through
+    the walk below; where the environment holds no module there, the module
+    is read from its implementation. On the way there, an alias, or an
+    application that reaches another module, such as an identity
+    functor's, is replaced by the module the walk below says it reaches,
+    and the module is the one at the path that gives, read the same way.
+    This uses the walk of the [-o] summary ([Mod_impl.resolve]), started
+    anew for each module path: where it stops, at an application read
+    inside [Mod_impl.max_depth] nested applications, past
+    [Mod_impl.max_steps] steps, or at a shape that only a crafted library
+    holds, the statement names the sealed parameter, as
     it does for an application of a functor declared with no body, and the
     other statements are not affected. With [-d statement-report-walk],
     each module path resolved this way prints one debug line,

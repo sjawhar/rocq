@@ -855,12 +855,17 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   Assumptions`` gives it, and a parameter of ``T`` that the body defines is
   not listed. An alias, and an identity functor applied to a module, are read
   through that module, its submodules included. Where such an alias lies
-  under no application but the module it reaches lies under one, the
-  module is read as before ``rocqchk`` read applications, from the
-  environment's module just below the application down: a definition the
-  environment gives it then stands for the application's body, and an
-  axiom or a relaxed condition of that body that ``Print Assumptions``
-  lists is not listed. Applications are read with
+  under no application but the module it reaches lies below an
+  application whose functor's body the walk reads, or cannot read, or below
+  a module of such a body, the module is the one the environment declares,
+  found without taking a module from an application's body, from the
+  environment's module just below the outermost such module down: a
+  definition the environment gives it then stands for the application's
+  body, and an axiom or a relaxed condition of that body that ``Print
+  Assumptions`` lists is not listed; a field it leaves without a body is
+  read in the application's body. On the way, an alias or an application
+  that reaches another module is replaced by the module it reaches.
+  Applications are read with
   the walk of ``-o``, started anew for each module path, with its bounds: an
   application read inside 64 nested applications, or a walk that would take
   more than 100000 steps, stops it, as does a shape that only a crafted

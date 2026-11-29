@@ -82,21 +82,30 @@ type resolution =
       [subst] holds the substitution of the structure that declares the
       functor, each parameter of the functor bound to its argument, and the
       path the functor is declared at mapped to the path [resolve] was
-      given. *)
+      given. Or, for a module that is not implemented by an expression and
+      that the walk finds declared at the path [resolve] was given, inside
+      the body of an application it read on the way, such as a submodule
+      of a sealed identity application of an application: [structure] is
+      that module's implementation as the body declares it, and [subst]
+      the substitution of that body. *)
   | No_body
   (** Nothing is read: no implementation leads to the module; it is a
       functor; it is not implemented by an expression and the walk finds it
-      declared at the path [resolve] was given; its alias chain ends at a
-      functor; or its application reaches a functor declared without a body
-      ([Declare Module]) or one that no implementation leads to. *)
+      declared at the path [resolve] was given, outside every application's
+      body; its alias chain ends at a functor; or its application reaches a
+      functor declared without a body ([Declare Module]) or one that no
+      implementation leads to. *)
 
 val resolve : Environ.env -> Names.ModPath.t -> resolution * int
 (** What the expression that implements the module at this path reaches,
     and how many steps the walk took. Each call reads with a walk of its
-    own, which starts with nothing read and no step taken, so its answer
-    depends on the environment and the path alone, and it takes no step of
-    the -o summary's walk. The modules that enclose the path are read as the
-    -o summary reads them. Raises [Stop] where the walk stops. *)
+    own, which starts with no step taken and nothing read but the fields of
+    the libraries, which every walk of the environment shares since they
+    depend on it alone: so its answer depends on the environment and the
+    path alone, it takes no step of the -o summary's walk, and a run that
+    resolves many paths reads each library's fields once. The modules that
+    enclose the path are read as the -o summary reads them. Raises [Stop]
+    where the walk stops. *)
 
 val debug_counts : Environ.env -> unit
 (** With [-d checker-summary], print how many steps the walk took for this

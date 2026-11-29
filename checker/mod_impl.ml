@@ -188,7 +188,8 @@ let rec functor_result = function
    environment it asks about, compared by identity, as the memo of Print
    Assumptions is (sync_memo in vernac/assumptions.ml), since what a path
    resolves to depends on it. [resolve] reads each path it is asked about
-   with a walk of its own. *)
+   with a walk of its own, which shares with the others only the fields of
+   the libraries ([library_fields]). *)
 type walk = {
   env : Environ.env;
   mutable read : fields ModPath.Map.t;
@@ -205,6 +206,42 @@ let keep_fields w paths fields =
   w.read <- List.fold_left (fun read mp -> ModPath.Map.add mp fields read) w.read paths;
   w.reading <- List.fold_left (fun s mp -> ModPath.Set.remove mp s) w.reading paths;
   fields
+
+(* The fields of the library at [mp], a path [MPfile], kept once for the
+   environment they are read in, compared by identity: a library is a
+   structure, whose fields are read with no step and no stop and depend on
+   the environment alone, so a walk that takes them from here answers as one
+   that reads them itself. [resolve] starts a walk for each path it is asked
+   about, and the statement report asks about one path for each application
+   it reads: without this, each of those walks would read the fields of its
+   library again, and the report's time would grow as the applications
+   times the library's fields. [None] where the environment holds no
+   structure at [mp]. *)
+let libraries = ref None
+
+let library_fields env mp =
+  let kept = match !libraries with
+    | Some (env', kept) when env' == env -> kept
+    | Some _ | None ->
+      let kept = ref ModPath.Map.empty in
+      libraries := Some (env, kept);
+      kept
+  in
+  match ModPath.Map.find_opt mp !kept with
+  | Some fields -> Some fields
+  | None ->
+    let struc = match lookup_module env mp with
+      | Some mb ->
+        (match mod_type mb, mod_expr mb with
+         | NoFunctor _, Struct (_, struc) | NoFunctor struc, FullStruct -> Some struc
+         | (NoFunctor _ | MoreFunctor _), (Struct _ | FullStruct | Algebraic _ | Abstract) -> None)
+      | None -> None
+    in
+    Option.map (fun struc ->
+        let fields = fields_of_structure (root_context mp) struc in
+        kept := ModPath.Map.add mp fields !kept;
+        fields)
+      struc
 
 (* The walk of a library coqc compiled has an end: a functor body names only
    parameters, the modules it declares itself and modules declared before
@@ -505,7 +542,13 @@ and fields_in_implementation w mp =
       let mp = MPdot (mp, lab) in
       mp, read_at mp (fun () -> member fields lab)
     in
-    let root_fields = read_at root (fun () -> module_at w root) in
+    let root_fields = match root with
+      | MPfile _ ->
+        (match library_fields w.env root with
+         | Some fields -> fields
+         | None -> read_at root (fun () -> module_at w root))
+      | MPbound _ | MPdot _ -> read_at root (fun () -> module_at w root)
+    in
     snd (List.fold_left descend (root, root_fields) labs)
 
 (* [resolve]'s reading of the module [mb] at [mp], declared where [ctx]
@@ -516,13 +559,17 @@ and fields_in_implementation w mp =
    environment; an application, by [applied], and where it reaches a module
    that is not a functor, that module's own expression is read too
    ([read_reached]). A module that is not implemented by an expression has
-   nothing to resolve where the walk finds it declared at [mp] itself.
-   Where the walk finds it declared at another path, the module is the one
-   declared at that path, as denoted where it is read, before the renaming
-   of a module that is not a functor to an application that reaches it
-   ([context]): the walk read [mp]'s enclosing module through an alias or
-   an application, and found, say, the submodule of that alias's target, or
-   of the module an identity functor is applied to. *)
+   nothing to resolve where the walk finds it declared at [mp] itself
+   outside every application's body; inside one, which the walk read on
+   its way to [mp], its answer is the module's structure as that body
+   declares it, the implementation of a sealed one, in the application's
+   context ([Functor_body]). Where the walk finds it declared at
+   another path, the module is the one declared at that path, as denoted
+   where it is read, before the renaming of a module that is not a functor
+   to an application that reaches it ([context]): the walk read [mp]'s
+   enclosing module through an alias or an application, and found, say,
+   the submodule of that alias's target, or of the module an identity
+   functor is applied to. *)
 let rec reached w mp ctx mb =
   match mod_type mb, mod_expr mb with
   | MoreFunctor _, _ -> No_body
@@ -544,9 +591,14 @@ let rec reached w mp ctx mb =
     r
   | NoFunctor _, Algebraic (MENoFunctor (MEwith _) | MEMoreFunctor _) ->
     not_a_functor w mp
-  | NoFunctor _, (Struct _ | FullStruct | Abstract) ->
+  | NoFunctor struc, (Struct _ | FullStruct | Abstract as impl) ->
     let at = Mod_subst.subst_mp ctx.declared ctx.raw in
-    if ModPath.equal at mp then No_body else Module at
+    if not (ModPath.equal at mp) then Module at
+    else
+      match impl with
+      | Struct (_, impl) when ctx.depth > 0 -> Functor_body { structure = impl; subst = ctx.subst }
+      | FullStruct when ctx.depth > 0 -> Functor_body { structure = struc; subst = ctx.subst }
+      | Struct _ | FullStruct | Abstract | Algebraic _ -> No_body
 
 (* After [applied] answers [Module f], [f] being the first module that is
    not a functor that an application reaches with no argument left for it,

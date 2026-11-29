@@ -146,8 +146,7 @@ let while_reading st reading f =
   Fun.protect ~finally:(fun () -> st.reading <- saved) f
 
 (* [Earlier]'s guards end its reading with [Guarded], which no handler of
-   [Earlier] catches and no cache keeps; [fields_of_mp] then reads the
-   source as [lookup_module_in_impl] does, and the earlier closure as
+   [Earlier] catches and no cache keeps; the earlier closure then reads as
    [closure] and [axioms_and_flags] say. *)
 exception Guarded
 
@@ -173,9 +172,8 @@ let spend st =
    reading the closure had before it read functor applications, which
    [Earlier] keeps: a flat chain of aliases deep enough to exhaust the
    stack here but not there gets no verdict where that reading gave one,
-   in [rocqchk -compare] with a permitted list and in a report that reads
-   a source with [Earlier] ([fields_of_mp]). At a 64 MiB stack that takes
-   on the order of 10^5 aliases. *)
+   in [rocqchk -compare] with a permitted list. At a 64 MiB stack that
+   takes on the order of 10^5 aliases. *)
 let reading_fields st mp f =
   let r = st.reading in
   if ModPath.Set.mem mp r.fields_computed then raise Guarded;
@@ -241,20 +239,17 @@ let reading_expression st mp me mty subs args f =
     an identity functor, through to the module that expression reaches; at
     an application of a functor that a structure or a declaration
     implements, it raises [Not_found], and a module under the application
-    is taken from the environment ([lookup_module_in_impl]). [fields_of_mp]
-    below reads with it the source of an alias that lies under an
-    application while the alias does not, and the closure of a state with
-    no [earlier] state, which only [rocqchk -compare] walks
-    ([axioms_and_flags]), reads with its [lookup_constant] and
-    [lookup_mind]. Its [fields_of_functor] keeps the pattern of
-    vernac/assumptions.ml: it joins each argument's substitution onto the
-    one in scope ([Mod_subst.join]), which captures an argument when a
-    functor is entered again with its arguments in another order
-    (dispatch://BET-1707; for that reason Print Assumptions names nothing at
-    row F53 of misc/statement_report_functor.sh). The statement report reads
-    applications through [Mod_impl.resolve] instead, and reads with
-    [Earlier] in one place only: the source of an alias that lies under an
-    application while the alias does not, at [fields_of_mp]. *)
+    is taken from the environment ([lookup_module_in_impl]). Only the
+    closure of a state with no [earlier] state, which [rocqchk -compare]
+    alone walks, for its stop ([axioms_and_flags]), reads with it, through
+    its [lookup_constant] and [lookup_mind]. Its [fields_of_functor] keeps
+    the pattern of vernac/assumptions.ml: it joins each argument's
+    substitution onto the one in scope ([Mod_subst.join]), which captures
+    an argument when a functor is entered again with its arguments in
+    another order (dispatch://BET-1707; for that reason Print Assumptions
+    names nothing at rows F53 and F59 of misc/statement_report_functor.sh).
+    The statement report reads applications through [Mod_impl.resolve]
+    instead, and never with [Earlier]. *)
 module Earlier = struct
 
 let rec fields_of_functor f subs mp0 args = function
@@ -460,14 +455,16 @@ and lookup_module_in_impl st mp = match mp with
      [source] is read as [lookup_module_in_impl] reads it (in the body of
      the application [mp] lies in, if it lies in one, as
      vernac/assumptions.ml reads it), except where [mp] lies under no
-     application and [source] lies under one ([under_application]): there
-     [source] is read with the reading that does not enter functor
-     applications ([Earlier.lookup_module_in_impl]), which takes the module
-     just below the application from the environment and each module below
-     that from that module's own fields, a structure's implementation
-     included, and, where the environment holds no module there
-     ([Not_found]) or a guard ends that reading ([Guarded]), as
-     [lookup_module_in_impl] reads it;
+     application and [source] lies below a module whose fields the current
+     reading takes from a functor's body, or has none of, or below a module
+     the walk answers with another, where the path that other module gives
+     lies below such a module: there [source] is the module the
+     environment declares at [source], or at the path that other module
+     gives ([declared_under_application]), or, where the environment holds
+     no module on the way, the module [lookup_module_in_impl] reads at
+     [source]; a field that module leaves without a body is an edge to the
+     field at the path it was found at, which the closure reads through
+     [Mod_impl.resolve];
    - one that applies a functor with a body gives that body, with each
      parameter bound to its argument and the functor's path renamed to
      [mp], as vernac/assumptions.ml reads it; the resolvers of the body's
@@ -485,13 +482,12 @@ and fields_of_mp st mp =
       | Algebraic _ ->
         (match resolution st mp with
          | Mod_impl.Module source ->
-           let source_mb =
-             if under_application st mp || not (under_application st source) then
-               lookup_module_in_impl st source
-             else
-               match Earlier.lookup_module_in_impl (earlier st) source with
-               | source_mb -> source_mb
-               | exception (Not_found | Guarded) -> lookup_module_in_impl st source
+           let declared =
+             if under_application st mp then None else declared_under_application st source
+           in
+           let source, source_mb = match declared with
+             | Some declared -> declared
+             | None -> source, lookup_module_in_impl st source
            in
            let alias = Modops.strengthen_and_subst_module_body source source_mb mp false in
            fields_of_signature (mod_type alias)
@@ -539,6 +535,68 @@ and under_application st = function
 
 (* Whether [mp] or a strict prefix of it ends at an application. *)
 and at_or_under_application st mp = ends_at_application st mp || under_application st mp
+
+(* The module at [source] as the environment declares it, with the path it
+   is declared at, where a strict prefix of [source] is a module
+   implemented by an expression that [Mod_impl.resolve] answers with a
+   functor body, no body or a stop: an application, or a module the walk
+   finds in an application's body, from which the current reading would
+   take the modules below it. The module just below the shortest such
+   prefix is the environment's, and each module below that is the one its
+   enclosing module's own fields declare, a sealed structure's
+   implementation included, or, where the enclosing module is implemented
+   by an expression or does not declare it, the environment's. A prefix
+   met before such a prefix, from the root down, that the walk answers
+   with another module, such as an alias, an identity application or an
+   application that reaches a module, is replaced by that module, and the
+   path so given is read the same way: the module at [source] is the one
+   at that path, as the walk reads that prefix. No module is taken from an
+   application's body on the way. [None] where no prefix is such a module,
+   where the environment holds no module on the way, and where a path given
+   so has been read already. *)
+and declared_under_application st source =
+  let environment mp = match Environ.lookup_module mp st.env with
+    | mb -> Some mb
+    | exception Not_found -> None
+  in
+  let rec below mp mb = function
+    | [] -> Some mb
+    | lab :: labs ->
+      let mp = MPdot (mp, lab) in
+      let declared = match mod_type mb, mod_expr mb with
+        | NoFunctor _, Struct (_, struc) | NoFunctor struc, (FullStruct | Abstract) ->
+          List.find_map (fun (l, field) -> match field with
+              | SFBmodule mb when Id.equal l lab -> Some mb
+              | SFBmodule _ | SFBconst _ | SFBmind _ | SFBrules _ | SFBmodtype _ -> None)
+            struc
+        | NoFunctor _, Algebraic _ | MoreFunctor _, _ -> None
+      in
+      match declared with
+      | Some mb -> below mp mb labs
+      | None -> Option.bind (environment mp) (fun mb -> below mp mb labs)
+  in
+  let rec split mp labs = match mp with
+    | MPdot (enclosing, lab) -> split enclosing (lab :: labs)
+    | MPfile _ | MPbound _ -> mp, labs
+  in
+  let rec read seen source =
+    let rec scope mp = function
+      | [] -> None
+      | lab :: labs ->
+        let child = MPdot (mp, lab) in
+        if not (algebraic st mp) then scope child labs
+        else match resolution st mp with
+          | Mod_impl.Functor_body _ | Mod_impl.No_body ->
+            Option.bind (environment child) (fun mb ->
+                Option.map (fun mb -> source, mb) (below child mb labs))
+          | Mod_impl.Module target ->
+            let given = List.fold_left (fun mp lab -> MPdot (mp, lab)) target (lab :: labs) in
+            if ModPath.Set.mem given seen then None else read (ModPath.Set.add given seen) given
+    in
+    let root, labs = split source [] in
+    scope root labs
+  in
+  read (ModPath.Set.singleton source) source
 
 let in_impl st get kn =
   let mp, lab = KerName.repr kn in

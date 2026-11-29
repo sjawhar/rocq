@@ -42,14 +42,22 @@
   alias or an identity application reaches is read in the body of the
   application that holds the alias, where one does, as
   ``Print Assumptions`` reads it; where the alias lies under no
-  application but the module lies under one, the module is read as
-  before, the module just below the application from the environment and
-  each module below that from its own fields; where the environment holds
-  no module there, or that reading gives up, it is read from its
-  implementation. There, as before, a definition the environment gives
-  the module stands for the application's body, where
-  ``Print Assumptions`` reads the body and can list an axiom or a relaxed
-  typing condition of it. A constant that the environment defines in a
+  application but the module lies below an application whose functor's
+  body the walk reads, or cannot read, or below a module of such a body,
+  the module is the one the environment declares, found without taking a
+  module from an application's body: the module just below the outermost
+  such module from the environment, and each module below that from its
+  enclosing module's own fields, or from the environment where that
+  module is an expression or does not declare it; where the environment
+  holds no module there, it is read from its implementation. There a
+  definition the environment gives the module stands for the
+  application's body, where ``Print Assumptions`` reads the body and can
+  list an axiom or a relaxed typing condition of it, and a field it
+  leaves without a body is read in the application's body. On the way,
+  an alias, or an application that reaches another module, such as an
+  identity functor's, is replaced by the module the walk says it
+  reaches, and the module is read at the path that gives.
+  A constant that the environment defines in a
   module at or under an application keeps that definition, as in
   ``Print Assumptions``.
   With ``-d statement-report-walk``, each module path read this way prints
