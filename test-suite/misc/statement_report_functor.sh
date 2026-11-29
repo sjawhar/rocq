@@ -1404,8 +1404,12 @@ d1_row() {
     chk "$w/out/D1.$l.o" 60 -j 2 -o "${oa[@]}"; rc_o=$rc
     chk "$w/out/D1.$l.r" 60 -j 2 -o -statement-report "$w/req/D1.$l" "${oa[@]}"; rc_r=$rc
     # -compare with the parameter permitted reads B4-B6 to their end first
-    # (about 30 s); 300 s keeps a slower machine from cutting it.
-    chk "$w/out/D1.$l.c" 300 -j 2 -o -compare "$w/cfg/$l.perm.json" -challenge "$w/$l" \
+    # (about 30 s), so their runs get 300 s and a slower machine does not cut
+    # them. The others keep 60 s: a forged S library that a checker without
+    # this change never ends on grows its memory until the limit stops it.
+    local ct=60
+    case $l in B4|B5|B6) ct=300 ;; esac
+    chk "$w/out/D1.$l.c" "$ct" -j 2 -o -compare "$w/cfg/$l.perm.json" -challenge "$w/$l" \
       -compare-out "$w/out/D1.$l.c.json" "${oa[@]}"; rc_c=$rc
     for run in o r c; do summary_of "$w/out/D1.$l.$run" > "$w/out/D1.$l.$run.sum"; done
     local r=
@@ -1421,7 +1425,7 @@ d1_row() {
       line=$(verdict_line "$w/out/D1.$l.c.json" "$stmt") || line=
       v=${line%%$'\t'*}
       [ "$v" = pass ] || r=${r:-"the -compare verdict with $param permitted is ${v:-missing}, not pass"}
-      chk "$w/out/D1.$l.e" 300 -j 2 -o -compare "$w/cfg/$l.empty.json" -challenge "$w/$l" \
+      chk "$w/out/D1.$l.e" "$ct" -j 2 -o -compare "$w/cfg/$l.empty.json" -challenge "$w/$l" \
         -compare-out "$w/out/D1.$l.e.json" "${oa[@]}"
       line=$(verdict_line "$w/out/D1.$l.e.json" "$stmt") || line=
       local ev er
