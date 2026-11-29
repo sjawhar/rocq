@@ -368,6 +368,9 @@ let explain_exn = function
   | Modops.ModuleTypingError _ ->
     hov 0 (str "Module typing error")
 
+  | Mod_checking.BadResolver (owner, why) ->
+    hov 0 (str "The delta resolver of " ++ ModPath.print owner ++ str " " ++ why)
+
   | Assert_failure (s,b,e) ->
       hov 0 (anomaly_string () ++ str "assert failure" ++ spc () ++
                (if s = "" then mt ()

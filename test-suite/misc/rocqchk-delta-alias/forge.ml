@@ -1,7 +1,8 @@
 (* Forge the .vo files of misc/rocqchk_delta_alias.sh,
-   misc/rocqchk_forged_aliases.sh and misc/rocqchk_copied_body.sh. The
-   code is deliberately independent of Rocq's OCaml libraries: this is an
-   untrusted file producer, not another path through the kernel API.
+   misc/rocqchk_forged_aliases.sh, misc/rocqchk_copied_body.sh and
+   misc/rocqchk_resolver_entries.sh. The code is deliberately independent
+   of Rocq's OCaml libraries: this is an untrusted file producer, not
+   another path through the kernel API.
 
    ocaml forge.ml FILE.vo DONOR.vo constant|inductive
      Replace a declaration in B by an incompatible declaration from another
@@ -21,29 +22,53 @@
      Record the digest of LIB.vo as that of the dependency LIB_DIRPATH of
      CLIENT.vo, so that a client compiled against another library loads
      LIB.vo.
+   ocaml forge.ml kn-entry LIB.vo OUT.vo OWNER KEY TARGET [HASH-OFFSET]
+   ocaml forge.ml mp-entry LIB.vo OUT.vo OWNER KEY TARGET
+     Give the delta resolver OWNER of LIB.vo, which has no entry of that
+     kind yet, the one entry KEY -> TARGET, between kernel names or between
+     module paths. KEY gets the hash that KerName.make gives it, plus
+     HASH-OFFSET if given.
+   ocaml forge.ml mp-target LIB.vo OUT.vo OWNER KEY TARGET
+     Give the module path entry KEY of the delta resolver OWNER of LIB.vo
+     the target TARGET.
+   ocaml forge.ml root LIB.vo OUT.vo OWNER ROOT
+     Give the delta resolver OWNER of LIB.vo the root ROOT.
+   A module path is "." for the library, "M.N" for its module M.N, or "^F"
+   for the parameter of the functor at the path F, followed by ":M.N" for
+   the parameter's module M.N. A kernel name is a module path, a dot (a
+   colon after "^F") and a label, or a label alone for the library's
+   fields. OWNER is the module path of a module, module type or functor
+   for its own resolver, "^F" for that of the type of F's parameter, and
+   "impl:M" for that of the implementation of the module M : T.
 
    The values read and written are laid out as in checker/values.ml:
-   - library segment: (compiled_library, _, _); compiled_library fields 1,
-     the root module_body, and 4, the dependencies, an array of (dirpath,
-     vodigest), a dirpath being a list of identifiers, innermost first, and
-     a vodigest Dvo_or_vi (tag 0) [digest of the library segment]; summary
-     segment: field 1, the same dependencies;
-   - module_body: 1 signature, 3 delta resolver; module_type_body: 1
-     signature; signature: NoFunctor (tag 0) [structure] | MoreFunctor (tag
-     1) [parameter; parameter's type; signature]; structure: a list of
-     (label, field), a field being SFBconst (tag 0) [constant_body], SFBmind
-     (tag 1) [mutual_inductive_body], SFBmodule (tag 3) [module_body] or
-     SFBmodtype (tag 4) [module_type_body];
+   - library segment: (compiled_library, _, _); compiled_library fields 0,
+     the library's dirpath, 1, the root module_body, and 4, the
+     dependencies, an array of (dirpath, vodigest), a dirpath being a list
+     of identifiers, innermost first, and a vodigest Dvo_or_vi (tag 0)
+     [digest of the library segment]; summary segment: field 1, the same
+     dependencies;
+   - module_body: 0 [implementation], Struct (tag 1) [delta resolver;
+     structure] for a module M : T; 1 signature, 3 delta resolver;
+     module_type_body: 1 signature; signature: NoFunctor (tag 0)
+     [structure] | MoreFunctor (tag 1) [parameter; parameter's type;
+     signature]; structure: a list of (label, field), a field being
+     SFBconst (tag 0) [constant_body], SFBmind (tag 1)
+     [mutual_inductive_body], SFBmodule (tag 3) [module_body] or SFBmodtype
+     (tag 4) [module_type_body];
    - constant_body: 2 body, Def (tag 1) [term] for a definition, 3 type;
      term: Prod (tag 6) [binder; domain; codomain], App (tag 9) [function;
      arguments], Const (tag 10) [(name, instance)] or Ind (tag 11) [((name,
      index), instance)], among others; name, of a constant or an inductive:
      Same (tag 0) [kernel name] | Dual (tag 1) [user name; canonical name];
-     kernel name: [module path; label; hash];
-   - delta resolver: field 2, the canonical names, an Int.Map from a kernel
-     name's hash to a map from kernel names to kernel names; both are the
-     standard library's maps, Empty (0) | Node [left; key; value; right;
-     height]. *)
+     kernel name: [module path; label; hash]; module path: MPfile (tag 0)
+     [dirpath] | MPbound (tag 1) [(number, identifier, dirpath)] | MPdot
+     (tag 2) [module path; label];
+   - delta resolver: 0 root; 1 the module path equivalences, a map from
+     module paths to MPlift (0) | MPequiv (tag 0) [module path]; 2 the
+     canonical names, an Int.Map from a kernel name's hash to a map from
+     kernel names to kernel names; the maps are the standard library's,
+     Empty (0) | Node [left; key; value; right; height]. *)
 
 type segment = {
   name : string;
@@ -248,6 +273,24 @@ let add_alias user canonical reso =
   if Obj.is_block (field reso 2) then failwith "the resolver already has canonical names";
   upd 2 (fun _ -> node (field user 2) (node user canonical)) reso
 
+(* [reso] with the canonical module path [target] for [key]. As for
+   add_alias, the resolver has no module path entry yet. *)
+let add_mp key target reso =
+  if Obj.is_block (field reso 1) then failwith "the resolver already has module paths";
+  upd 1 (fun _ -> block 0 [| Obj.repr 0; key; block 0 [| target |]; Obj.repr 0; Obj.repr 1 |]) reso
+
+(* [reso] with the canonical module path [target] for [key], in place of
+   the one it has. *)
+let set_mp key target reso =
+  let rec set m =
+    if Obj.is_int m then m
+    else if field m 1 = key then upd 2 (fun _ -> block 0 [| target |]) m
+    else m |> upd 0 set |> upd 3 set
+  in
+  let reso' = upd 1 set reso in
+  if reso' == reso then failwith "no such module path entry";
+  reso'
+
 (* In the type of M2 : TF, M2.c becomes an alias of M1.c, declared in the
    type of M1 : TT: M2's resolver gets the alias, and TF's f : c = false
    names M2.c with the canonical name M1.c. *)
@@ -285,6 +328,80 @@ let label root =
 
 let rec strings l = if Obj.is_int l then [] else string (field l 0) :: strings (field l 1)
 
+(* The hash that KerName.make gives the kernel name [mp].[label], from
+   CString.hash (clib/cString.ml), Hashset.Combine (clib/hashset.ml) and
+   the hashes of kernel/names.ml. *)
+let id_hash s = String.fold_left (fun h c -> (h * 19) + Char.code c) 0 s
+
+let combine x y = (x * 65599) + y
+
+let combinesmall x y = (7 * x) + y
+
+let dp_hash dp = List.fold_left (fun h id -> combine (id_hash id) h) 0 (strings dp)
+
+let rec mp_hash mp =
+  match Obj.tag mp with
+  | 0 -> combinesmall 1 (dp_hash (field mp 0))
+  | 1 ->
+    let mbid = field mp 0 in
+    combinesmall 2
+      (combine ((Obj.obj (field mbid 0) : int) land 0x3FFFFFFF)
+         (combine (id_hash (string (field mbid 1))) (dp_hash (field mbid 2))))
+  | _ -> combinesmall 3 (combine (mp_hash (field mp 0)) (id_hash (string (field mp 1))))
+
+let kernel_name mp label =
+  block 0 [| mp; Obj.repr label; Obj.repr (combine (mp_hash mp) (id_hash label) land 0x3FFFFFFF) |]
+
+(* The module paths and kernel names of the head of this file, in the
+   library whose module path is [lib] and whose root module is [root]. *)
+let labels p = if String.equal p "." then [] else String.split_on_char '.' p
+
+let dot mp l = block 2 [| mp; Obj.repr l |]
+
+let module_at p root = List.fold_left (fun mb l -> get l (struc mb)) root (labels p)
+
+let functor_signature mb =
+  let signature = field mb 1 in
+  if Obj.is_int signature || Obj.tag signature <> 1 then failwith "not a functor";
+  signature
+
+let module_path_at root lib p =
+  if p <> "" && p.[0] = '^' then
+    let f, below =
+      match String.index_opt p ':' with
+      | Some i -> String.sub p 1 (i - 1), String.sub p (i + 1) (String.length p - i - 1)
+      | None -> String.sub p 1 (String.length p - 1), "."
+    in
+    List.fold_left dot (block 1 [| field (functor_signature (module_at f root)) 0 |]) (labels below)
+  else List.fold_left dot lib (labels p)
+
+let kernel_name_at root lib p =
+  let last c = Option.value ~default:(-1) (String.rindex_opt p c) in
+  let i = max (last '.') (last ':') in
+  let path = if i < 0 then "." else String.sub p 0 i in
+  kernel_name (module_path_at root lib path) (String.sub p (i + 1) (String.length p - i - 1))
+
+(* The root module [root] with [f] applied to the delta resolver [owner]:
+   see the head of this file. A Struct implementation (tag 1) holds its
+   resolver in its field 0. *)
+let on_resolver owner f root =
+  let rec on_module labels g mb =
+    match labels with
+    | [] -> g mb
+    | l :: labels -> on_struc (on l (on_module labels g)) mb
+  in
+  let n = String.length owner in
+  if n > 0 && owner.[0] = '^' then
+    on_module (labels (String.sub owner 1 (n - 1)))
+      (fun mb -> ignore (functor_signature mb); upd 1 (upd 1 (upd 3 f)) mb) root
+  else if n > 5 && String.equal (String.sub owner 0 5) "impl:" then
+    let on_struct impl =
+      if Obj.is_int impl || Obj.tag impl <> 1 then failwith "not a Struct implementation";
+      upd 0 f impl
+    in
+    on_module (labels (String.sub owner 5 (n - 5))) (upd 0 (upd 0 on_struct)) root
+  else on_module (labels owner) (upd 3 f) root
+
 (* [deps] with [digest] as the digest of the library [dp]. *)
 let set_digest dp digest deps =
   let set dep =
@@ -306,6 +423,19 @@ let marshalled f data = Marshal.to_string (f (Marshal.from_string data 0)) []
 
 let () =
   let forge f = [ "library", marshalled (upd 0 (upd 1 (on_struc f))) ] in
+  (* The library segment with the delta resolver [owner] of its root module
+     replaced by [f path name] of it, [path] and [name] reading the module
+     paths and the kernel names of the library. *)
+  let entry owner f =
+    let edit library =
+      let lib = block 0 [| field (field library 0) 0 |] in
+      let edit_root root =
+        on_resolver owner (f (module_path_at root lib) (kernel_name_at root lib)) root
+      in
+      upd 0 (upd 1 edit_root) library
+    in
+    [ "library", marshalled edit ]
+  in
   match List.tl (Array.to_list Sys.argv) with
   | [ "parameter"; src; dst ] -> rewrite src dst (forge parameter)
   | [ ("nested" | "nested-missing"); src; dst ] ->
@@ -319,6 +449,16 @@ let () =
     rewrite src dst
       [ "summary", marshalled (upd 1 (set_digest dp library.hash));
         "library", marshalled (upd 0 (upd 4 (set_digest dp library.hash))) ]
+  | "kn-entry" :: src :: dst :: owner :: key :: target :: ([] | [ _ ] as offset) ->
+    let offset = match offset with [ n ] -> int_of_string n | _ -> 0 in
+    let shift h = Obj.repr ((Obj.obj h + offset) land 0x3FFFFFFF) in
+    rewrite src dst (entry owner (fun _ name -> add_alias (upd 2 shift (name key)) (name target)))
+  | [ "mp-entry"; src; dst; owner; key; target ] ->
+    rewrite src dst (entry owner (fun path _ -> add_mp (path key) (path target)))
+  | [ "mp-target"; src; dst; owner; key; target ] ->
+    rewrite src dst (entry owner (fun path _ -> set_mp (path key) (path target)))
+  | [ "root"; src; dst; owner; root ] ->
+    rewrite src dst (entry owner (fun path _ -> upd 0 (fun _ -> path root)))
   | [ file; donor; ("constant" | "inductive" as mode) ] ->
     let name = if String.equal mode "constant" then "x" else "inhabited" in
     let _, data = find_segment "library" (snd (read_vo donor)) in

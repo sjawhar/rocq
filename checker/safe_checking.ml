@@ -37,6 +37,9 @@ let import senv clib digest =
   let dp = Safe_typing.dirpath_of_library clib in
   let retro = Safe_typing.retroknowledge_of_library clib in
   let env = env_of_library senv clib in
+  (* Before anything names the declarations of the library through its
+     resolvers: the bytecode compilation and [Mod_checking.check_module]. *)
+  let () = Mod_checking.check_resolvers env dp (Safe_typing.module_of_library clib) in
   let vmtab, clib = vm_library_of env clib in
   let env = Environ.set_vm_library vmtab env in
   let mb = Safe_typing.module_of_library clib in

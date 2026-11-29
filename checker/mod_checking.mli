@@ -20,6 +20,15 @@ val check_module : Environ.env -> Retroknowledge.action list -> Names.ModPath.t 
 
 exception BadConstant of Names.Constant.t * Pp.t
 
+(** [BadResolver (owner, why)]: the delta resolver of [owner] breaks the
+    rule stated in mod_checking.ml, as [why] says. *)
+exception BadResolver of Names.ModPath.t * Pp.t
+
+(** [check_resolvers env library mb] raises [BadResolver] for a delta
+    resolver that the module [mb] of the library [library] stores. [env]
+    holds the libraries loaded before [library]. *)
+val check_resolvers : Environ.env -> Names.DirPath.t -> Mod_declarations.module_body -> unit
+
 val empty_axioms : axioms
 
 val is_axiom_free : Environ.env -> axioms -> bool

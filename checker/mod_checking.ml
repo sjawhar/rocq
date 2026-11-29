@@ -472,3 +472,238 @@ let check_module env retro mp mb =
     ~args:(fun () -> [("name", `String (ModPath.to_string mp))])
     (fun () -> check_module env retro mp mb)
     ()
+
+(** {6 Checking the delta resolvers of a library }
+
+    [check_resolvers] reads each resolver that a library stores: that of the
+    library, of each module, functor and module type, of the type of each
+    functor parameter (owned by the bound module) and of each [Struct]
+    implementation. A key is placed below the owner of its resolver through
+    the modules of the owner's structure that are not functors. A kernel
+    name keyed at a constant or inductive field found that way is accepted
+    as it is: the alias checks read it ([check_structure_field],
+    [check_nested_resolver]).
+
+    Any other entry is accepted when its target is declared in the library,
+    in a library of the environment, or in the body of a functor, a module
+    type, a [Struct] implementation or the type of a functor parameter of
+    one of them:
+    - a kernel name: as a constant, inductive or rewrite rules field with
+      the label of the key, and a rewrite rules field when the key is at one;
+    - a module path, the owner and the modules found that way included: as
+      a module, functor, module type or functor parameter, or as the root of
+      such a library, whatever its label.
+    Refused whatever the target: a kernel name key whose stored hash is not
+    the hash of its name, a key outside the owner that such a library
+    declares, a module path key above the owner, and a resolver whose root
+    is not its owner.
+
+    No declaration that the environment holds has such a kernel name key for
+    user name, nor a name in the body of a functor or in a module type below
+    such a module path key, so typing fails on a term that names one
+    ([Typeops.check_constant], [Typeops.check_mind]). [Subtyping.check_modtypes]
+    still reads these keys: it substitutes a stored module type through the
+    resolver of the enclosing module, down into its nested module types and
+    functor bodies, so that an accepted entry can make two of their fields
+    convertible. Closing that is a separate change. *)
+
+exception BadResolver of ModPath.t * Pp.t
+
+(* What a library holds: [names] maps each constant, inductive and rewrite
+   rules field of its structures to whether it is a rewrite rules field;
+   [paths] holds its root and each module, functor, module type and
+   functor parameter. *)
+type held = {
+  names : bool KerName.Map.t;
+  paths : ModPath.Set.t;
+}
+
+let rec held_structure mp struc held =
+  let add held (l, field) = match field with
+    | SFBconst _ | SFBmind _ ->
+      { held with names = KerName.Map.add (KerName.make mp l) false held.names }
+    | SFBrules _ ->
+      { held with names = KerName.Map.add (KerName.make mp l) true held.names }
+    | SFBmodule mb ->
+      let mp = MPdot (mp, l) in
+      let held = held_signature mp (mod_type mb) { held with paths = ModPath.Set.add mp held.paths } in
+      begin match mod_expr mb with
+      | Struct (_, struc) -> held_structure mp struc held
+      | Abstract | Algebraic _ | FullStruct -> held
+      end
+    | SFBmodtype mtb ->
+      let mp = MPdot (mp, l) in
+      held_signature mp (mod_type mtb) { held with paths = ModPath.Set.add mp held.paths }
+  in
+  List.fold_left add held struc
+
+and held_signature mp sign held = match sign with
+  | NoFunctor struc -> held_structure mp struc held
+  | MoreFunctor (mbid, mtb, body) ->
+    let bound = MPbound mbid in
+    let held = { held with paths = ModPath.Set.add bound held.paths } in
+    held_signature mp body (held_signature bound (mod_type mtb) held)
+
+(* The fields of a structure by label, the first field of a label, in its
+   two namespaces: [objects] maps each constant, inductive and rewrite
+   rules field to whether it is a rewrite rules field; [modules] maps each
+   module that is not a functor to its own fields, and each functor and
+   module type to [None]. They are computed when an entry needs them. *)
+type fields = {
+  objects : bool Id.Map.t Lazy.t;
+  modules : fields option Id.Map.t Lazy.t;
+}
+
+let rec fields_of struc =
+  let first l v map = if Id.Map.mem l map then map else Id.Map.add l v map in
+  let add_object map (l, field) = match field with
+    | SFBconst _ | SFBmind _ -> first l false map
+    | SFBrules _ -> first l true map
+    | SFBmodule _ | SFBmodtype _ -> map
+  in
+  let add_module map (l, field) = match field with
+    | SFBmodule mb ->
+      let fields = match mod_type mb with
+        | NoFunctor struc -> Some (fields_of struc)
+        | MoreFunctor _ -> None
+      in
+      first l fields map
+    | SFBmodtype _ -> first l None map
+    | SFBconst _ | SFBmind _ | SFBrules _ -> map
+  in
+  { objects = lazy (List.fold_left add_object Id.Map.empty struc);
+    modules = lazy (List.fold_left add_module Id.Map.empty struc) }
+
+(* The fields of the structure that [labels] reach from [fields] through
+   modules that are not functors; [None] at or below a functor or a module
+   type, and where no module is. *)
+let rec fields_at fields = function
+  | [] -> Some fields
+  | l :: labels ->
+    match Id.Map.find_opt l (Lazy.force fields.modules) with
+    | Some (Some fields) -> fields_at fields labels
+    | Some None | None -> None
+
+(* The labels from [owner] down to [mp], when [mp] is [owner] or below it. *)
+let labels_below owner mp =
+  let rec below mp labels =
+    if ModPath.equal mp owner then Some labels
+    else match mp with
+      | MPdot (mp, l) -> below mp (l :: labels)
+      | MPfile _ | MPbound _ -> None
+  in
+  below mp []
+
+let rec structure_of_signature = function
+  | NoFunctor struc -> struc
+  | MoreFunctor (_, _, body) -> structure_of_signature body
+
+let check_resolvers env library mb =
+  (* What the library of [mp] holds, computed when an entry first needs it:
+     nothing, for a library that the environment does not hold. *)
+  let libraries = ref DirPath.Map.empty in
+  let held mp =
+    let dp = ModPath.dp mp in
+    match DirPath.Map.find_opt dp !libraries with
+    | Some held -> held
+    | None ->
+      let root = MPfile dp in
+      let of_library mb =
+        held_signature root (mod_type mb)
+          { names = KerName.Map.empty; paths = ModPath.Set.singleton root }
+      in
+      let held =
+        if DirPath.equal dp library then of_library mb
+        else match Environ.lookup_module root env with
+          | mb -> of_library mb
+          | exception Not_found -> { names = KerName.Map.empty; paths = ModPath.Set.empty }
+      in
+      libraries := DirPath.Map.add dp held !libraries;
+      held
+  in
+  (* By the name and not by the stored hash, which a target may have wrong. *)
+  let name_held kn =
+    let mp, l = KerName.repr kn in
+    KerName.Map.find_opt (KerName.make mp l) (held mp).names
+  in
+  let path_held mp = ModPath.Set.mem mp (held mp).paths in
+  let check_resolver owner struc reso =
+    let refuse why = raise (BadResolver (owner, why)) in
+    let () =
+      if not (Mod_subst.has_root_delta_resolver owner reso) then
+        refuse (str "is not rooted at " ++ ModPath.print owner ++ str ".")
+    in
+    let refuse_entry key target why =
+      refuse (str "has an invalid entry " ++ key ++ str " -> " ++ target ++ str ": " ++ why ++ str ".")
+    in
+    let outside () = str "the key is declared outside of " ++ ModPath.print owner in
+    let undeclared = str "the target is not declared" in
+    let fields = fields_of struc in
+    let check_mp key target () =
+      let refuse why = refuse_entry (ModPath.print key) (ModPath.print target) why in
+      let () =
+        if Option.is_empty (labels_below owner key) then begin
+          if Option.has_some (labels_below key owner) then
+            refuse (str "the key is a prefix of " ++ ModPath.print owner)
+          else if path_held key then refuse (outside ())
+        end
+      in
+      if not (path_held target) then refuse undeclared
+    in
+    let check_kn key target () =
+      let refuse why = refuse_entry (KerName.print key) (KerName.print target) why in
+      let mp, l = KerName.repr key in
+      let () =
+        if not (Int.equal (KerName.hash key) (KerName.hash (KerName.make mp l))) then
+          refuse (str "the stored hash of the key is not the hash of its name")
+      in
+      let by_target ~rules =
+        if not (Id.equal l (KerName.label target)) then
+          refuse (str "the target does not have the label of the key")
+        else match name_held target with
+          | None -> refuse undeclared
+          | Some is_rules ->
+            if rules && not is_rules then
+              refuse (str "the key is a rewrite rules block and the target is not")
+      in
+      match labels_below owner mp with
+      | None ->
+        if Option.has_some (name_held key) then refuse (outside ())
+        else by_target ~rules:false
+      | Some labels ->
+        match fields_at fields labels with
+        | Some fields ->
+          begin match Id.Map.find_opt l (Lazy.force fields.objects) with
+          | Some false -> ()
+          | Some true -> by_target ~rules:true
+          | None -> by_target ~rules:false
+          end
+        | None -> by_target ~rules:false
+    in
+    Mod_subst.fold_delta_resolver check_mp check_kn reso ()
+  in
+  let rec visit_signature mp = function
+    | NoFunctor struc -> visit_structure mp struc
+    | MoreFunctor (mbid, mtb, body) ->
+      visit_module_type (MPbound mbid) mtb;
+      visit_signature mp body
+  and visit_module_type mp mtb =
+    check_resolver mp (structure_of_signature (mod_type mtb)) (mod_delta mtb);
+    visit_signature mp (mod_type mtb)
+  and visit_structure mp struc =
+    let visit (l, field) = match field with
+      | SFBmodule mb -> visit_module (MPdot (mp, l)) mb
+      | SFBmodtype mtb -> visit_module_type (MPdot (mp, l)) mtb
+      | SFBconst _ | SFBmind _ | SFBrules _ -> ()
+    in
+    List.iter visit struc
+  and visit_module mp mb =
+    check_resolver mp (structure_of_signature (mod_type mb)) (mod_delta mb);
+    visit_signature mp (mod_type mb);
+    match mod_expr mb with
+    | Struct (reso, struc) ->
+      check_resolver mp struc reso;
+      visit_structure mp struc
+    | Abstract | Algebraic _ | FullStruct -> ()
+  in
+  visit_module (MPfile library) mb
