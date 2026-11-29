@@ -42,7 +42,8 @@
   implementation names, and that the sealing type hides, such as a
   sibling of the module that names it, is read in that implementation, as
   ``Print Assumptions`` reads it, and no longer listed as an axiom under
-  the name the term gives it. A module that an
+  the name the term gives it, except where the walk stops on the way. A
+  module that an
   alias or an identity application reaches is read in the body of the
   application that holds the alias, where one does, as
   ``Print Assumptions`` reads it; where the alias lies under no
