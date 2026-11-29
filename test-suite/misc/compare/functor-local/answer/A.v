@@ -12,7 +12,8 @@
    a submodule of a sealed alias of the application R15 (C15); thm16
    through CA.q and thm17 through S17.q, which reach the permitted
    A1.Inner.q through the sealed alias CA and the unsealed alias CU of
-   A1.Inner (C16, C17). *)
+   A1.Inner (C16, C17); thm18 through C18.x, which reaches the permitted
+   O18.RG.A.x through the interface O18's type gives RG (C18). *)
 
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.
@@ -58,6 +59,15 @@ Module C15 : TX := R15.
 Module CA : ST := A1.Inner.
 Module CU := A1.Inner.
 Module S17 : ST. Definition q := CU.q. End S17.
+Axiom ax18 : nat.
+Module Type S18. Definition x : nat := ax18. End S18.
+Module Type SG18. Declare Module A : S18. End SG18.
+Module Type S18p. Parameter x : nat. End S18p.
+Module Type SG18p. Declare Module A : S18p. End SG18p.
+Module G18 (Y : FT) : SG18. Module A. Definition x := ax18. End A. End G18.
+Module Type OS18. Declare Module RG : SG18p. End OS18.
+Module O18 : OS18. Module RG := G18 Z. End O18.
+Module C18 : S18p := O18.RG.A.
 
 Theorem thm1 : exists n : nat, n = n.
 Proof. exists FThNZ.q. reflexivity. Qed.
@@ -88,3 +98,6 @@ Proof. exists CA.q. reflexivity. Qed.
 
 Theorem thm17 : exists n : nat, n = n.
 Proof. exists S17.q. reflexivity. Qed.
+
+Theorem thm18 : exists n : nat, n = n.
+Proof. exists C18.x. reflexivity. Qed.

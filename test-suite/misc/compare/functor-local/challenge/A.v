@@ -1,4 +1,4 @@
-(* Rows C1, C3, C5 to C17, C9b and C9c of misc/statement_report_functor.sh (the
+(* Rows C1, C3, C5 to C18, C9b and C9c of misc/statement_report_functor.sh (the
    spec's -compare rows): sealed functor applications declared in a
    challenge file. FThZ applies FTh, whose body declares the axiom a; FThNZ
    applies FThN, whose body has no axiom; M7 applies FThG, whose body holds
@@ -18,11 +18,15 @@
    alias of the application R15, whose functor body declares Sub with the
    axiom ax, and whose type, TX, declares Sub with Declare Module; CA is a
    sealed alias of A1.Inner, CU an unsealed one, and S17 a plain sealed
-   module whose implementation reads CU.q. The config permits Top.A.FThZ.q,
+   module whose implementation reads CU.q. C18 is a sealed alias of the
+   module A of the application RG in the sealed module O18, whose type
+   declares RG with SG18p, where A's x is a parameter; RG's own type, SG18,
+   defines x as the axiom ax18. The config permits Top.A.FThZ.q,
    Top.A.MS.q, Top.A.M21.q, Top.A.FThZ2.q, which the challenge does not
    declare, Top.A.MU.Inner.q, Top.A.A1.Inner.q, Top.A.MUb.Al.p,
-   Top.A.MUb.AlI.p, Top.A.C.q, Top.A.CI.q, Top.A.CX.Sub.x and
-   Top.A.C15.Sub.x, and thm14 alone Top.A.CX.Sub.x and Top.A.AX.Sub.ax. *)
+   Top.A.MUb.AlI.p, Top.A.C.q, Top.A.CI.q, Top.A.CX.Sub.x,
+   Top.A.C15.Sub.x and Top.A.O18.RG.A.x, and thm14 alone Top.A.CX.Sub.x
+   and Top.A.AX.Sub.ax. *)
 
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.
@@ -68,6 +72,15 @@ Module C15 : TX := R15.
 Module CA : ST := A1.Inner.
 Module CU := A1.Inner.
 Module S17 : ST. Definition q := CU.q. End S17.
+Axiom ax18 : nat.
+Module Type S18. Definition x : nat := ax18. End S18.
+Module Type SG18. Declare Module A : S18. End SG18.
+Module Type S18p. Parameter x : nat. End S18p.
+Module Type SG18p. Declare Module A : S18p. End SG18p.
+Module G18 (Y : FT) : SG18. Module A. Definition x := ax18. End A. End G18.
+Module Type OS18. Declare Module RG : SG18p. End OS18.
+Module O18 : OS18. Module RG := G18 Z. End O18.
+Module C18 : S18p := O18.RG.A.
 
 Theorem thm1 : exists n : nat, n = n.
 Proof.
@@ -106,5 +119,9 @@ Proof.
 Admitted.
 
 Theorem thm17 : exists n : nat, n = n.
+Proof.
+Admitted.
+
+Theorem thm18 : exists n : nat, n = n.
 Proof.
 Admitted.
