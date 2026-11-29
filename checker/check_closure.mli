@@ -132,18 +132,27 @@ val axioms_and_flags :
     built, stands for [c]'s: [c] is read as that reading reads it, never
     through a functor application, and the walk goes on from the node's
     references. Where the earlier reading of [c] gives up, or reads no
-    declaration of a [c] the environment does not declare, [c]'s
-    declaration with no body stands for it, an axiom whose type is read:
-    the environment's, or else the one this closure reads; where the
-    environment gives [c] a body, [c] is then no stop. So the stop never
-    hides what the closure read at a permitted constant before it read
-    functor applications. Past the walk's bound, a permitted sealed
-    parameter stays an axiom, as the report names it, and an answer can
-    place one there. A verdict goes from pass to fail only where the walk's
-    bound stands in front of a permitted name, the closure then naming the
-    parameter at the bound, as the report does, or, past no stop, where the
-    closure reads further than the earlier one and [Print Assumptions]
-    names an axiom that the earlier reading did not reach (row C30b of
-    misc/statement_report_functor.sh). Everything else is read as the
-    statement report reads it. Only [permitted] walks the earlier closure:
-    without it, the closure is the statement report's. *)
+    declaration of a [c] that the environment does not declare and that
+    the earlier walk does not name, [c]'s declaration with no body stands
+    for it, an axiom whose type is read: the environment's, or else the one
+    this closure reads; where the environment gives [c] a body, [c] is then
+    no stop. So the stop never hides what the closure read at a permitted
+    constant before it read functor applications. No verdict goes from pass
+    to fail through a permitted name, except where the walk's bound stands
+    in front of it: the closure then names the sealed parameter at the
+    bound, as the report does (row C42 of
+    misc/statement_report_functor.sh). With no permitted name on its path,
+    a closure that reads further than the earlier one fails where
+    [Print Assumptions] names an axiom that the earlier reading did not
+    reach (row C30b). A verdict goes from fail to pass in four places, and
+    only there: by the fix itself, where this closure reads an application
+    and finds no axiom, or only permitted ones that are the task's (rows C1
+    and C4); at a permitted, task-declared constant that the earlier
+    closure reached through an alias of an application (rows C11 and C12);
+    at a permitted, task-declared constant that only this closure reaches,
+    through an application it reads, where the stop holds and the walk does
+    not read that constant's body (row C36); and past the walk's bound,
+    where the closure names a permitted sealed parameter, which an answer
+    can place there (row C40). Everything else is read as the statement
+    report reads it. Only [permitted] walks the earlier closure: without
+    it, the closure is the statement report's. *)

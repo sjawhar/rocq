@@ -168,8 +168,14 @@ let spend st =
    bound the depth of the stack below what the stack holds: a nesting of
    frames and reads that take no arguments, through distinct modules,
    deeper than the stack holds ends with [Stack_overflow], and rocqchk with
-   no verdict, as the reading the closure had before it read functor
-   applications ends on the same library ([Earlier] keeps its text). *)
+   no verdict. Each nested read here adds this guard's frames
+   ([reading_expression], [while_reading], [Fun.protect]) to those of the
+   reading the closure had before it read functor applications, which
+   [Earlier] keeps: a flat chain of aliases deep enough to exhaust the
+   stack here but not there gets no verdict where that reading gave one,
+   in [rocqchk -compare] with a permitted list and in a report that reads
+   a source with [Earlier] ([fields_of_mp]). At a 64 MiB stack that takes
+   on the order of 10^5 aliases. *)
 let reading_fields st mp f =
   let r = st.reading in
   if ModPath.Set.mem mp r.fields_computed then raise Guarded;
@@ -880,9 +886,13 @@ let flag_names flags =
    and can minimize them when the model's universe context has sort variables
    or constraints; this check does not replay that, so it answers
    [universes-differ] for such a model, which the sealing may still accept.
-   A release lane reads the verdicts a statement line can carry from the
-   string literals of this top-level definition and of [print], in this
-   file: keep both here, with their verdicts written as literals. *)
+   A release lane's release_toolchain.py ([checker_verdicts]) reads the
+   verdicts a statement line can carry from the string literals of this
+   top-level definition and of [print], in this file, and from the fifth
+   field of [print]'s "statement ..." format strings (dispatch://BET-1404:
+   round 9 broke it by moving [type_verdict] out of this file); a test of
+   that lane pins the tokens it reads. Keep both definitions here, with
+   their verdicts written as literals. *)
 let type_verdict env model trusted =
   let cm = Environ.lookup_constant model env and ct = Environ.lookup_constant trusted env in
   let infer env =
@@ -959,6 +969,7 @@ let closure_state env access =
   in
   empty (Some (empty None))
 
+(* A release lane reads this definition's verdicts: see [type_verdict]. *)
 let print env access requests =
   let index =
     Environ.fold_constants (fun c _ acc -> CString.Map.add (Constant.to_string c) c acc)
@@ -1013,10 +1024,11 @@ let axioms_and_flags st ?permitted kn =
             else (try Some (node e view obj) with Guarded -> None)
           | Some cb ->
             (try Some (node e view obj) with Guarded -> Some (declaration_node e view c Public cb))
+          | None when GlobRef.Set_env.mem obj earlier_axioms -> Some (node e view obj)
           | None ->
-            match node e view obj with
-            | n when n != unresolved -> Some n
-            | _ | exception Guarded ->
+            match lookup_constant e view c with
+            | Some _ -> Some (node e view obj)
+            | None | exception Guarded ->
               Some (match lookup_constant st view c with
                   | Some (dview, cb) ->
                     declaration_node st view c dview { cb with const_body = Undef None }

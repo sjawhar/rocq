@@ -17,17 +17,26 @@
   closure's node, reading the constant as that closure reads it and never
   through a functor application; where the earlier reading gives up on a
   constant the environment declares without a body or does not declare, or
-  finds no declaration of one it does not declare, the constant's
-  declaration stands for it without its body, an axiom. So
-  the closure never hides what it read at a permitted constant before it
-  read functor applications. Past the walk's step bound, a permitted
-  sealed parameter stays an axiom, as the statement lists it, and an answer
-  can place one there. An answer that passed before fails now only where
-  the walk's bound stands in front of a permitted name, or where the
-  closure reads, past no such constant, further than before and
-  ``Print Assumptions`` lists an axiom there. A theorem costs at most the
-  two closures and one node of the earlier one for each such constant and
-  view that the current closure reaches outside it. A module that an
+  finds no declaration of one it does not declare and the earlier closure
+  does not name, the constant's declaration stands for it without its
+  body, an axiom. So the closure never hides what it read at a permitted
+  constant before it read functor applications. An answer that passed
+  before fails now through a permitted name only where the walk's step
+  bound stands in front of it, the statement then listing the sealed
+  parameter at the bound; with no permitted name on its path, it fails
+  where the closure reads further than before and ``Print Assumptions``
+  lists an axiom there. An answer that failed before passes now in four
+  places only: by the fix itself, where the closure reads an application
+  and finds no axiom, or only permitted ones that are the task's; at a
+  permitted, task-declared constant that the earlier closure reached
+  through an alias of an application; at a permitted, task-declared
+  constant that only the new closure reaches, through an application it
+  reads, where the closure stops and does not read that constant's body;
+  and past the walk's step bound, where a permitted sealed parameter stays
+  an axiom, as the statement lists it, and an answer can place one there.
+  A theorem costs at most the two closures and one node of the earlier one
+  for each such constant and view that the current closure reaches outside
+  it. A module that an
   alias or an identity application reaches is read in the body of the
   application that holds the alias, where one does, as
   ``Print Assumptions`` reads it; where the alias lies under no
