@@ -1,4 +1,4 @@
-(* Rows U4 (u4) to U9 (u9) and F37 (f37) to F46 (f46) of
+(* Rows U4 (u4) to U9 (u9) and F37 (f37) to F50 (f50) of
    misc/statement_report_functor.sh, in the library T.Al: a module that a
    module alias or an identity functor makes another name for. U4 to U9
    read it at a submodule (U4, U5, U7, U9) or at a target that no
@@ -12,7 +12,11 @@
    application RG in a sealed module O44, whose type shows that module's
    field as a parameter where RG's own type defines it; F45 and F46 at
    such a module from an alias inside the sealed module, whose type shows
-   RG (F45) or hides it (F46). The report reads each
+   RG (F45) or hides it (F46); F47 at a module of a sealed module in the
+   body of an unsealed functor that an application reads; F48 and F49
+   from an alias in the body of an application, at a module of another
+   application in that body. F50 reads a field that the environment
+   defines in a module of an application. The report reads each
    where the module it names declares it: U4 names A.Sub's axiom,
    T.Al.A.Sub.ax, and its unguarded fixpoint as the alias holds it,
    T.Al.C.Sub.loop, where Print Assumptions names both under C; U5, U9 and
@@ -27,7 +31,9 @@
    body, T.Al.O44.RG.A.g and T.Al.O45.RG.A.g, where Print Assumptions
    names it under C44 and under O45.C; F46 names it under the alias,
    T.Al.O46.C.g, where Print Assumptions names it under RG,
-   T.Al.O46.RG.A.g. *)
+   T.Al.O46.RG.A.g; F47 and F48 name the unguarded fixpoint under the
+   alias, T.Al.C47.g and T.Al.R48.C.g, as Print Assumptions does; F49 and
+   F50 are closed, as Print Assumptions says. *)
 Set Printing Fully Qualified.
 Module Type S. Parameter x : nat. End S.
 Module Type T. Declare Module Sub : S. End T.
@@ -194,3 +200,58 @@ Print Assumptions f45.
 Module O46 : OS. Module RG := G44 A5.Sub. Module C := RG.A. Definition y := C.x. End O46.
 Definition f46 := O46.y.
 Print Assumptions f46.
+
+(* F47: an alias of the module M of a sealed module L in the body of the
+   unsealed functor FU47 that P47 applies. L's type, TL47, defines M.x as
+   0; M's implementation defines it from a fixpoint whose guard check is
+   bypassed. The environment holds P47.L as FU47's body gives it, with M's
+   implementation, so C47.x reaches the fixpoint. *)
+Module Type TL47. Declare Module M : SD44. End TL47.
+Module FU47 (X : S).
+  Module L : TL47.
+    Module M.
+      #[bypass_check(guard)]
+      Fixpoint g (n : nat) : nat := match n with 0 => 0 | Datatypes.S m => g (Datatypes.S m) end.
+      Definition x := g 0.
+    End M.
+  End L.
+End FU47.
+Module P47 := FU47 A5.Sub.
+Module C47 : S := P47.L.M.
+Definition f47 := C47.x.
+Print Assumptions f47.
+
+(* F48: an alias, in the body of the sealed functor F48, of the module A of
+   the application RG in that body. F48's type, SF48, shows RG with RG's own
+   type, SG44, which defines A.x as 0; RG's body defines it from a fixpoint
+   whose guard check is bypassed. The alias lies inside the body of the
+   application R48, so its source is read in that body, as Print
+   Assumptions reads it. *)
+Module Type SF48. Declare Module RG : SG44. Parameter y : nat. End SF48.
+Module F48 (X : S) : SF48. Module RG := G44 X. Module C : S := RG.A. Definition y := C.x. End F48.
+Module R48 := F48 A5.Sub.
+Definition f48 := R48.y.
+Print Assumptions f48.
+
+(* F49: an alias, in the body of the sealed functor F49, of the module A of
+   the application RG in that body. F49's type shows RG with A.x alone
+   (SGp44); RG's own type, SGz49, gives A both x and z, and RG's body
+   defines z as 0. The alias reads RG's body, where C.z is 0. *)
+Module Type SAz49. Parameter x : nat. Parameter z : nat. End SAz49.
+Module Type SGz49. Declare Module A : SAz49. End SGz49.
+Module G49 (Y : S) : SGz49. Module A. Definition x := 0. Definition z := 0. End A. End G49.
+Module Type SF49. Declare Module RG : SGp44. Parameter y : nat. End SF49.
+Module F49 (X : S) : SF49. Module RG := G49 X. Module C := RG.A. Definition y := C.z. End F49.
+Module R49 := F49 A5.Sub.
+Definition f49 := R49.y.
+Print Assumptions f49.
+
+(* F50: the field x of the module A of the application RG50, which the
+   environment defines as 0 (RG50's type, SG44), read from the
+   implementation of the sealed module O50; RG50's body defines it from a
+   fixpoint whose guard check is bypassed. The closure takes the
+   environment's definition, as Print Assumptions does. *)
+Module RG50 := G44 A5.Sub.
+Module O50 : OS. Definition y := RG50.A.x. End O50.
+Definition f50 := O50.y.
+Print Assumptions f50.

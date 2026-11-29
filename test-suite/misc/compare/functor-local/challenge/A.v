@@ -1,4 +1,4 @@
-(* Rows C1, C3, C5 to C20, C9b and C9c of misc/statement_report_functor.sh (the
+(* Rows C1, C3, C5 to C23, C9b and C9c of misc/statement_report_functor.sh (the
    spec's -compare rows): sealed functor applications declared in a
    challenge file. FThZ applies FTh, whose body declares the axiom a; FThNZ
    applies FThN, whose body has no axiom; M7 applies FThG, whose body holds
@@ -26,12 +26,17 @@
    SG19p, where A's x is a parameter, and y; RG's own type, SG19, defines x
    as the axiom ax19. O20 holds the application RG, whose functor body
    declares A with the axiom ax, and the sealed alias C of RG.A; O20's
-   type declares C alone. The config permits Top.A.FThZ.q,
-   Top.A.MS.q, Top.A.M21.q, Top.A.FThZ2.q, which the challenge does not
-   declare, Top.A.MU.Inner.q, Top.A.A1.Inner.q, Top.A.MUb.Al.p,
-   Top.A.MUb.AlI.p, Top.A.C.q, Top.A.CI.q, Top.A.CX.Sub.x,
+   type declares C alone. CI22 is a sealed identity application of O20.C.
+   P23 applies the unsealed FU23, whose body declares the sealed L, of type
+   TL, which declares M with SMa, where x is defined from the axiom ax0;
+   M's implementation defines x as 0, so the environment's P23.L holds that
+   implementation; C23 is a sealed alias of P23.L.M. The config permits
+   Top.A.FThZ.q, Top.A.MS.q, Top.A.M21.q, Top.A.FThZ2.q, which the
+   challenge does not declare, Top.A.MU.Inner.q, Top.A.A1.Inner.q,
+   Top.A.MUb.Al.p, Top.A.MUb.AlI.p, Top.A.C.q, Top.A.CI.q, Top.A.CX.Sub.x,
    Top.A.C15.Sub.x, Top.A.O18.RG.A.x, Top.A.O19.RG.A.x and
-   Top.A.O20.C.x, and thm14 alone Top.A.CX.Sub.x and Top.A.AX.Sub.ax. *)
+   Top.A.O20.C.x; thm14 alone permits Top.A.CX.Sub.x and Top.A.AX.Sub.ax,
+   thm22 alone Top.A.CI22.x, and thm23 none. *)
 
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.
@@ -99,6 +104,14 @@ Module Type SG20. Declare Module A : S20. End SG20.
 Module G20 (Y : FT) : SG20. Module A. Axiom ax : nat. Definition x := ax. End A. End G20.
 Module Type OS20. Declare Module C : S20. End OS20.
 Module O20 : OS20. Module RG := G20 Z. Module C : S20 := RG.A. End O20.
+Module IdS (X : S20) := X.
+Module CI22 : S20 := IdS O20.C.
+Axiom ax0 : nat.
+Module Type SMa. Definition x : nat := (fun _ : nat => 0) ax0. End SMa.
+Module Type TL. Declare Module M : SMa. End TL.
+Module FU23 (X : FT). Module L : TL. Module M. Definition x := 0. End M. End L. End FU23.
+Module P23 := FU23 Z.
+Module C23 : S20 := P23.L.M.
 
 Theorem thm1 : exists n : nat, n = n.
 Proof.
@@ -149,5 +162,13 @@ Proof.
 Admitted.
 
 Theorem thm20 : exists n : nat, n = n.
+Proof.
+Admitted.
+
+Theorem thm22 : exists n : nat, n = n.
+Proof.
+Admitted.
+
+Theorem thm23 : exists n : nat, n = n.
 Proof.
 Admitted.

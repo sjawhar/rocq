@@ -70,6 +70,14 @@ Module Type SG20. Declare Module A : S20. End SG20.
 Module G20 (Y : FT) : SG20. Module A. Axiom ax : nat. Definition x := ax. End A. End G20.
 Module Type OS20. Declare Module C : S20. End OS20.
 Module O20 : OS20. Module RG := G20 Z. Module C : S20 := RG.A. End O20.
+Module IdS (X : S20) := X.
+Module CI22 : S20 := IdS O20.C.
+Axiom ax0 : nat.
+Module Type SMa. Definition x : nat := (fun _ : nat => 0) ax0. End SMa.
+Module Type TL. Declare Module M : SMa. End TL.
+Module FU23 (X : FT). Module L : TL. Module M. Definition x := 0. End M. End L. End FU23.
+Module P23 := FU23 Z.
+Module C23 : S20 := P23.L.M.
 
 Theorem thm1 : exists n : nat, n = n.
 Proof. exists MU.Inner.q. reflexivity. Qed.
@@ -109,3 +117,9 @@ Proof. exists O19.y. reflexivity. Qed.
 
 Theorem thm20 : exists n : nat, n = n.
 Proof. exists O20.C.x. reflexivity. Qed.
+
+Theorem thm22 : exists n : nat, n = n.
+Proof. exists CI22.x. reflexivity. Qed.
+
+Theorem thm23 : exists n : nat, n = n.
+Proof. exists C23.x. reflexivity. Qed.
