@@ -1,0 +1,253 @@
+(* bad-missing-field: the honest answer without M.unused, an admitted lemma
+   of the challenge's sealed M that its signature hides. Every theorem is
+   still proved with only its permitted axioms: main from M.f_spec, and
+   M.pick, defined 0 in M. *)
+
+(* PrimInt63 gives padd its primitive type. Without elimination schemes, an
+   inductive block adds no constant beside itself. *)
+Require Import Corelib.Numbers.Cyclic.Int63.PrimInt63.
+Unset Elimination Schemes.
+
+(* T types the functor parameters and the modules X, Y, D0 and M.DX; FT is
+   the functor module type of F's declared functor DF (module table: a
+   functor against a functor; a hidden module's signature,
+   bad-declared-functor). *)
+Module Type T.
+  Parameter x : nat.
+End T.
+
+Module Type FT (B : T).
+  Parameter r : nat.
+End FT.
+
+Module Type TP (B : T).
+  Parameter q0 : nat.
+End TP.
+
+Module Extra.
+  Definition e : nat := 0.
+End Extra.
+
+(* The argument of F in N1 and N2 (module table: Struct against Struct). *)
+Module X : T.
+  Definition x : nat := 1.
+End X.
+
+(* The signature of M, the sealed module of dispatch://BET-1924: f, the
+   permitted axiom f_spec, f_double, which the answer proves, and pick, a
+   theorem of the config. *)
+Module Type S.
+  Parameter f : nat -> nat.
+  Parameter f_spec : forall n : nat, f n = n + n + 1.
+  Parameter f_double : forall n : nat, f n = n + (n + 0).
+  Parameter pick : nat.
+End S.
+
+(* The signatures of M.N and of M2; SNone hides every field. *)
+Module Type SN.
+  Parameter g : nat.
+End SN.
+
+Module Type SNone.
+End SNone.
+
+(* A sealed module whose signature exports its submodule N. The hidden
+   lemma ng names a field of P.N, which the environment already holds, and
+   the honest answer proves it: the typing environment must take it
+   without adding P.N a second time (field table: no body, its type a
+   proposition, against a body). *)
+Module Type SP.
+  Declare Module N : SN.
+End SP.
+
+Module P : SP.
+  Module N : SN.
+    Definition g : nat := 5.
+  End N.
+  Lemma ng : N.g = N.g.
+  Proof. reflexivity. Qed.
+End P.
+
+(* pu, a public level, which bad-hidden-level-constraint constrains from a
+   hidden field (verdict table: a universe level that only a hidden field
+   names). *)
+Monomorphic Universe pu.
+Monomorphic Definition spu : Type@{pu} := nat.
+
+(* The sealed module of the case (module table: Struct against Struct). The
+   environment holds only S's fields of it; the walk compares each field
+   of its implementation by the field table. *)
+Module M : S.
+  (* Data with no body (field table: no body against no body; data with no
+     body against a body, bad-open-data-defined; no body against a symbol,
+     bad-open-to-symbol). *)
+  Parameter k : nat.
+  (* The case of dispatch://BET-1924/comment/06050cc1-86ce-4a81-b8ae-32c4d0a1bebb:
+     f is 2 * n, so f_spec is false and stays admitted, and f_double holds
+     and the answer proves it (field table: transparent definition with an
+     equal term; no body, its type a proposition, against a body; another
+     term, bad-p3c). *)
+  Definition f (n : nat) : nat := 2 * n.
+  Definition helper : nat := 7.
+  Lemma f_spec : forall n : nat, f n = n + n + 1.
+  Proof. Admitted.
+  Lemma f_double : forall n : nat, f n = n + (n + 0).
+  Proof. intros n; reflexivity. Qed.
+  (* A theorem of the config, data with no body, which the answer defines
+     (field table: no body, a field the config names as a theorem, against
+     a body). *)
+  Definition pick : nat := 0.
+  (* two_spec names two, a field S hides; the answer proves it (field
+     table: a proposition that names a field the signature hides). *)
+  Definition two : nat := 2.
+  Lemma two_spec : two = 2.
+  Proof. reflexivity. Qed.
+  (* An admitted lemma no theorem reaches (field table: no body against no
+     body; missing, bad-missing-field). *)
+  (* An opaque proof, which the answer proves another way (field table:
+     opaque proof against opaque proof; against a transparent definition,
+     bad-opaque-transparent). *)
+  Lemma q : 2 = 2.
+  Proof. exact (eq_refl 2). Qed.
+  (* Transparent definitions (field table: against an opaque proof,
+     bad-def-opaque; another type, bad-field-type; another kind,
+     bad-field-kind; another universe context, bad-field-polymorphic). *)
+  Definition c0 : nat := 0.
+  Definition c1 : nat := 0.
+  Definition kd : nat := 0.
+  Definition pid (A : Type) (a : A) : A := a.
+  (* An inductive block, a primitive, two symbols and rewrite rules (field
+     table: each against its equal; bad-inductive-constructor,
+     bad-primitive-other, bad-symbol-not-symbol, bad-rules-other). *)
+  Inductive color : Set := Red | Green.
+  Primitive padd := #int63_add.
+  Symbol sy : nat.
+  Symbol sy2 : nat.
+  Rewrite Rule rr := sy => 0.
+  (* The label sub for an object and for a module, an unsealed module in a
+     sealed implementation (field table: a label used once for a module and
+     once for an object; module table: FullStruct, hidden,
+     bad-nested-unsealed). *)
+  Definition sub : nat := 0.
+  Module sub.
+    Definition z : nat := 1.
+  End sub.
+  (* A module in a sealed implementation (module table: missing,
+     bad-missing-module; not a functor against a functor,
+     bad-module-is-functor). *)
+  Module PM.
+    Definition p : nat := 0.
+  End PM.
+  (* A sealed module in a sealed implementation (module table: Struct
+     against Struct, hidden, bad-nested-sealed; its signature compared,
+     bad-hidden-signature). *)
+  Module N : SN.
+    Definition g : nat := 3.
+  End N.
+  (* A declared module in a sealed implementation (module table: Abstract,
+     hidden, against Abstract; its signature compared,
+     bad-hidden-declared-module). *)
+  Declare Module DX : T.
+  (* Module types in a sealed implementation: MT uses the label w for an
+     object and for a module; FT2 has a parameter, before which the answer
+     declares Pre (field table: module type, bad-hidden-modtype; a label
+     used once for a module and once for an object; the parameter
+     renaming). *)
+  Module Type MT.
+    Parameter w : nat.
+    Declare Module w : T.
+  End MT.
+  Module Type Pre (B : T).
+  End Pre.
+  Module Type FT2 (B : T).
+    Parameter r2 : nat.
+  End FT2.
+  (* The levels a and b of D appear only in max(a,b), so the walk sets D
+     aside until Xa and Yb, later fields, map them (verdict table: a field
+     whose universe levels the map does not hold yet). *)
+  Monomorphic Universes a b.
+  Definition D : forall _ : Type@{max(a,b)}, nat := fun _ => 0.
+  Inductive Xa : Type@{a} := cxa.
+  Inductive Yb : Type@{b} := cyb.
+  (* w0, a level only a hidden field names (verdict table: a universe level
+     that only a hidden field names, bad-hidden-level-constraint). *)
+  Monomorphic Universe w0.
+  Monomorphic Definition sw : Type@{w0} := nat.
+End M.
+
+(* An unsealed module (module table: FullStruct, not hidden, against
+   Struct, bad-answer-seals). *)
+Module Pl.
+  Parameter po : nat.
+End Pl.
+
+(* A module whose signature hides every field (module table: Struct
+   against FullStruct, bad-answer-unseals). *)
+Module M2 : SNone.
+  Definition hid : nat := 1.
+End M2.
+
+(* A sealed module whose field tb the answer can retype both in the
+   signature and in the implementation (verdict table: two records with one
+   name, bad-type-both). *)
+Module Type SB.
+  Parameter tb : nat.
+End SB.
+
+Module MB : SB.
+  Definition tb : nat := 0.
+End MB.
+
+(* A sealed module, the argument of N2 in bad-algebraic-other (module table:
+   Struct against Algebraic, bad-struct-to-algebraic; Struct against
+   Abstract, bad-declares-implemented). *)
+Module Y : T.
+  Definition x : nat := 1.
+End Y.
+
+(* A sealed functor: h_spec names its parameter A and the answer proves it,
+   and DF is a declared functor in its body (module table: a functor
+   against a functor, its body hidden, bad-functor-body; a hidden module's
+   signature, bad-declared-functor; field table: a proposition that names a
+   functor parameter). *)
+Module Type SF.
+  Parameter h : nat.
+End SF.
+
+Module F (A : T) : SF.
+  Definition h : nat := A.x.
+  Lemma h_spec : h = A.x.
+  Proof. reflexivity. Qed.
+  Declare Module DF : FT.
+End F.
+
+(* F applied, unsealed and sealed (module table: Algebraic against the same
+   expression; against another expression, bad-algebraic-other; Algebraic
+   against Struct, bad-algebraic-to-struct). *)
+Module N1 := F X.
+
+Module N2 : SF := F X.
+
+(* An unsealed functor (module table: another number of parameters,
+   bad-functor-arity; a parameter's module type, bad-functor-param-type). *)
+Module G (A : T).
+  Definition g0 : nat := 0.
+End G.
+
+(* A sealed functor (module table: the functor's signature,
+   bad-functor-signature). *)
+Module Type SG.
+  Parameter k2 : nat.
+End SG.
+
+Module G2 (A : T) : SG.
+  Definition k2 : nat := 0.
+End G2.
+
+(* A declared module (module table: Abstract, not hidden, against Abstract;
+   Abstract against Struct, bad-implements-declared). *)
+Declare Module D0 : T.
+
+(* The theorem; the answer proves it from the permitted M.f_spec. *)
+Theorem main : forall n : nat, M.f n = n + n + 1.
+Proof. exact M.f_spec. Qed.
