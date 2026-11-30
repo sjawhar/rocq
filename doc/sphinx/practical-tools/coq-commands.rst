@@ -847,14 +847,22 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   A public declaration uses the environment; a bodyless public declaration
   uses its module implementation and then follows references in that
   implementation view. This prevents an independent signature proof from
-  hiding a relaxed implementation proof. In a module read through a functor
-  application, a constant or an inductive type of a module outside the
-  ones the functor's body was typed inside (that module, the application,
-  the outermost module that encloses the functor's declaration, and those
-  the module declaring the functor was itself typed inside, each with the
-  modules below it) uses its public
-  declaration where that has a body or the environment holds the type,
-  since the functor's body was typed against its parameter's signature.
+  hiding a relaxed implementation proof. Where a term, or the object it
+  names, is read through a functor application, a constant or an
+  inductive type of a module the term was typed inside, found from where
+  the term is declared, through aliases and applications (that module,
+  and outside every application the outermost module that is or encloses
+  it, or for a term of a functor's body the application, the outermost
+  module that encloses the functor's declaration, and those the module
+  declaring the functor was itself typed inside, each with the modules
+  below it that no application separates from it), uses its
+  implementation, even where the environment gives the constant a body,
+  since the term was typed against that implementation; one of any other
+  module uses its public declaration where that has a body or the
+  environment holds the type, since the term was typed against it: a
+  functor's body against its parameter's signature, a term outside an
+  application against the application's type, even in the module that
+  declares the application.
   Integer, float and string literals and arrays also reach their registered
   primitive type. A declaration reached under an alias's name and under its
   target's is listed once, under the target's.

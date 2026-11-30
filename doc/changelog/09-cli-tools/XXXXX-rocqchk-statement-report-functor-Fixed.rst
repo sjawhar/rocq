@@ -32,8 +32,9 @@
   re-implement one. From that node's references on, as everywhere else,
   the verdict follows what the
   new closure names. Where it reads differently from before (an
-  application, an alias whose source lies under one, or a constant at or
-  under one whose definition the environment gives, as
+  application, an alias whose source lies under one, or the public
+  declaration that the rule below gives a constant or an inductive type of
+  a module outside those a term was typed inside, as
   ``Print Assumptions`` reads them), a verdict can go either way: from
   pass to fail where it names an axiom or a flag that the earlier closure
   did not reach, in a term or in the declared type of a permitted
@@ -89,21 +90,34 @@
   an alias, or an application that reaches another module, such as an
   identity functor's, is replaced by the module the walk says it
   reaches, and the module is read at the path that gives.
-  A constant that the environment defines in a
-  module at or under an application keeps that definition, as in
-  ``Print Assumptions``. In a module read through an application, a
-  constant or an inductive type of a module outside the ones the
-  functor's body was typed inside (that module, the application, the
-  outermost module that encloses the functor's declaration, and those the
-  module declaring the functor was itself typed inside, each with the
-  modules below it) is read as its public
+  Where a term, or the object it names, is read through an application,
+  a constant or an inductive type of a module the term was typed inside,
+  found from where the term is declared, through aliases and
+  applications (that module, and outside every application the outermost
+  module that is or encloses it, or for a term of a functor's body the
+  application, the outermost module that encloses the functor's
+  declaration, and those the module declaring the functor was itself
+  typed inside, each with the modules below it that no application
+  separates from it), is read in its implementation, even where the
+  environment
+  gives the constant a body: a proof in a functor's body that rests by
+  conversion on the body's own definition of a constant, which the
+  sealing type proves with an opaque lemma, lists what that definition
+  rests on, and so does one in a module ``Ms.Sub`` that ``R.Sub := X``
+  reaches in ``R := F Ms.Sub``, against ``Ms``'s implementation. A
+  constant or an inductive type of any other module is read as its public
   declaration gives it, where that has a body or the environment holds
   the type, as ``Print Assumptions`` reads it: a term of a functor's body
   was typed against its parameter's signature, so for
   ``Rc : T1 := F Mm``, with ``p := A.x`` in ``F`` and ``Mm : TM`` where
   ``TM`` defines ``x``, ``Rc.p`` no longer lists an axiom that only
-  ``Mm``'s implementation of ``x`` reaches, while a functor declared in a
-  sealed module keeps that module's implementation. A declaration reached
+  ``Mm``'s implementation of ``x`` reaches, and a term outside an
+  application was typed against the application's type, even in the
+  module that declares the application, so a match on a constructor of
+  the application lists what that type's declaration of the constructor
+  rests on, and a constant that the type defines from an axiom lists
+  that axiom, while a functor declared in a sealed module keeps that
+  module's implementation. A declaration reached
   under an alias's name and under its target's is listed once, under the
   target's.
   With ``-d statement-report-walk``, each module path read this way prints

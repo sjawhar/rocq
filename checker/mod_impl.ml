@@ -386,16 +386,17 @@ let unread : type a. a reading -> context -> structure_body -> structure_body li
     | Resolution -> No_body
 
 (* The outermost module below the root, a library or a functor parameter,
-   that encloses the module declared at [mp], if one does: [Ms] for a
-   functor declared at [Ms.F] or [Ms.N.F], none for one declared at the top
-   of a library. *)
-let outermost_enclosing mp =
-  let rec outermost = function
-    | MPdot ((MPfile _ | MPbound _), _) as mp -> Some mp
-    | MPdot (mp, _) -> outermost mp
-    | MPfile _ | MPbound _ -> None
-  in
-  match mp with
+   that is the module at [mp] or encloses it, if one does: [Ms] for [Ms],
+   [Ms.F] or [Ms.N.F], none for a root. *)
+let rec outermost = function
+  | MPdot ((MPfile _ | MPbound _), _) as mp -> Some mp
+  | MPdot (mp, _) -> outermost mp
+  | MPfile _ | MPbound _ -> None
+
+(* The outermost module below the root that encloses the module declared at
+   [mp], if one does: [Ms] for a functor declared at [Ms.F] or [Ms.N.F],
+   none for one declared at the top of a library. *)
+let outermost_enclosing = function
   | MPdot (parent, _) -> outermost parent
   | MPfile _ | MPbound _ -> None
 
@@ -761,11 +762,19 @@ let resolve env mp =
 (* What [fields_in_implementation] reads at [mp], where it reads that
    inside an application ([depth]): the structure it reads, or, for an
    application of a functor that has no body, that functor's result type
-   ([unread]), with its substitution and the modules whose implementation
-   its terms were typed inside ([inside]). *)
+   ([unread]), with its substitution. Beside it, at every depth, the
+   modules whose implementation the terms of what it reads were typed
+   inside: inside an application, [inside]; outside every application,
+   where it reads an implementation, the outermost module below the root
+   that is or encloses the module declaring that structure, [raw], which
+   is where the walk finds it declared through aliases, not the path it
+   was asked about; none where it reads no implementation. *)
 let implementation env mp =
   let fields = fields_in_implementation (fresh_walk env) mp in
-  if fields.ctx.depth > 0 then Some (fields.struc, fields.ctx.subst, fields.ctx.inside) else None
+  let ctx = fields.ctx in
+  if ctx.depth > 0 then (Some (fields.struc, ctx.subst), ctx.inside)
+  else if fields.implemented then (None, Option.List.cons (outermost ctx.raw) [])
+  else (None, [])
 
 (* The -o summary's walk, kept for the last environment it asked about. *)
 let summary = ref None

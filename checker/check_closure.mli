@@ -51,30 +51,49 @@ END STATEMENT REPORT
     the final environment; a bodyless public declaration uses its module
     implementation, and its dependencies continue in that implementation
     view. This keeps an implementation proof's typing conditions from being
-    replaced by an independent signature proof. A constant to which the
-    environment gives a body, in a module at or under a functor
-    application, uses that body in either view, as [Print Assumptions]
-    does. In the implementation of a module read through a functor
-    application, one at or under an application, or an alias or an
-    identity application, or a chain of them, whose source lies at or
-    under one, a constant or an inductive block outside the modules the
-    term was typed inside uses its public declaration where the
-    environment gives the constant a body, transparent or opaque, or holds
-    the block, as [Print Assumptions] does, and its implementation only
-    elsewhere: a term of a functor's body was typed against the signatures
-    of the functor's parameters, so it cannot rest on an argument's
-    implementation. The term was typed inside that module, the application,
-    the outermost module below the root (a library or a functor parameter)
-    that encloses the functor's declaration, and the modules the structure
-    declaring the functor was typed inside, each with the modules below it:
-    there, as in
-    an implementation that no application leads to, a term reached from an
-    implementation keeps that view, so that a functor declared in a sealed
-    module keeps the implementation of that module's fields, and so does a
-    term read further in, in a functor declared in that functor's body or
-    in a module an identity application in it reaches. The stop of
-    [axioms_and_flags] and the earlier reading it takes nodes from are not
-    affected by this rule. The implementation of a functor application,
+    replaced by an independent signature proof. Where an application is
+    read, that is where the module of a declaration read in the
+    implementation view, or the module of a constant or an inductive block
+    it names, is read through a functor application (at or under one, or
+    an alias or an identity application, or a chain of them, whose source
+    lies at or under one), the view of that reference follows from the
+    modules the term was typed inside. They are found from where the term
+    is declared, followed through aliases and applications to the module
+    that declares it, and never from the path the walk took: that module,
+    under the name the walk reads it at, and, for a term read outside every
+    application, the outermost module below the root (a library or a
+    functor parameter) that is or encloses the module declaring it, or, for
+    a term of a functor's body, the application, the outermost module below
+    the root that encloses the functor's declaration, and the modules the
+    structure declaring the functor was typed inside, each with the modules
+    below it that no application separates from it: the innermost
+    application a module below one of them is read through (at or under
+    one, or through an alias or an identity application), if any, must be
+    one of them or enclose one. A constant or an
+    inductive block of one of those modules is read in its implementation,
+    even where the environment gives the constant a body: the term was
+    typed against that implementation, as a term of a functor's body
+    against the body's own definitions, where the sealing type can prove
+    one of them with an opaque lemma, and a term of [Ms.Sub] reached
+    through [R.Sub := X] in [R := F Ms.Sub] against [Ms]'s. So a functor
+    declared in a sealed module keeps the implementation of that module's
+    fields, and so does a term read further in, in a functor declared in
+    that functor's body or in a module an identity application in it
+    reaches. A constant or an inductive block of any other module uses its
+    public declaration where the environment gives the constant a body,
+    transparent or opaque, or holds the block, as [Print Assumptions] does,
+    and its implementation only elsewhere: a term of a functor's body was
+    typed against the signatures of the functor's parameters, so it cannot
+    rest on an argument's implementation, and a term outside an application
+    was typed against the application's public declaration, not against
+    the functor's body, even a term of the module [M] that declares the
+    application [M.R := F A], of a module below [M], or one that names
+    [M.R] through an alias in [M]. Where no application is read, a term
+    reached from an implementation keeps that view. The stop of
+    [axioms_and_flags] and
+    the earlier reading it takes nodes from are not affected by this rule:
+    the stop's own node keeps the view of each reference its declaration
+    gives. The implementation of a functor application,
     [Module R := F A] or [Module R : T := F A], is F's body with F's
     parameter bound to A, so
     an axiom of that body is named [R.a], as [Print Assumptions] names it;
@@ -210,8 +229,9 @@ val axioms_and_flags :
     functor applications (rows C40 and C41). From that node's references
     on, as everywhere else, the verdict follows what this closure names.
     Where it reads differently from the earlier reading (an application, an
-    alias whose source lies under one, or a constant at or under one whose
-    definition the environment gives, as [Print Assumptions] reads them), a
+    alias whose source lies under one, or the public declaration the rule
+    above gives a constant or an inductive block of a module outside those
+    a term was typed inside, as [Print Assumptions] reads them), a
     verdict can go either way: from pass to fail where this closure names
     an axiom or a flag that the earlier reading did not reach, in a term or
     in the declared type of a permitted constant (rows C30b and C46); from
