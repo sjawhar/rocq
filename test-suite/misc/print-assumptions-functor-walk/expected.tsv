@@ -1,23 +1,31 @@
-# row	query	written names (space separated, without the library prefix; - for none)
-T01	f	RA.a
-T02	h	Zfix.afix
-T03	h	-
-T04	h	Zfix.afix
-T05	h	Za.a
-T06	e	Zc.c Zb.b
-T07	f1	Z.z
-T08	h	Za.a
-T09	h	Zb.b
-T10	h	-
-T11	h	-
-T12	h	M.m
-T13	h	-
-T14	h	Za.a
-T15	h	Zfix.afix
-P1	h	Za.a
-P2	h	Za.a
-P3	h	Za.a
-P5	h	Za.a
-P6	h	Hb.Sub.b
-P7	h	Za.a
-P8	h	R.q
+# row	written names (space separated, without the library prefix; - for none)
+T01	RA.a
+T02	Zfix.afix
+T03	-
+T04	Zfix.afix
+T05	Za.a
+T06	Zc.c Zb.b
+T07	Z.z
+T08	Za.a
+T09	Zb.b
+T10	-
+T11	-
+T12	M.m
+T13	-
+T14	Za.a
+T15	Zfix.afix
+P1	Za.a
+P2	Za.a
+P3	Za.a
+P5	Za.a
+P6	Hb.Sub.b
+P7	Za.a
+P8	R.q
+P9	Za.a
+P10	Y.p
+P11	Za.a
+P12	Za.a
+P13	Za.a
+P14	Za.a
+P15	R.a Z.z
+P16	R.a Z.z
