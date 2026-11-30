@@ -13,9 +13,46 @@
 # once with ROCQ_ASSUMPTIONS_SHARED_DIR set to a fresh directory, where the
 # shared cache of Print Assumptions (vernac/assumptionsShared.ml) must start
 # and walk the objects itself. An "inline" row queries inside an open module
-# or functor, which no other file can do, so it is compiled as it is. Each
-# query must exit 0 and name exactly the axioms of expected.tsv, compared as
-# sets without the library prefix.
+# or functor, which no other file can do, so its own file is compiled, with
+# its sentence.
+#
+# Every file the script compiles (each library, each second file, each
+# inline row's copy and P4's copy) starts with Set Default Timeout 60.,
+# Rocq's own bound on each command of the file (each sentence of a library
+# or an inline row, the Require, the query), which stops no process: a
+# command that reaches the limit fails its case with the limit's reason.
+# The files in the tree hold no bound. Each query must exit 0 and name
+# exactly the axioms of expected.tsv, compared as sets without the library
+# prefix.
+#
+# Each case gives one line, the first of these whose condition holds:
+#
+#   FAIL <row> library: the compile reached the 60 s limit at <location>
+#   FAIL <row> shared: the compile reached the 60 s limit at <location>
+#       the compile of the library T.L<row> exits 1 with a line exactly
+#       "Error: Timeout!", the error Rocq prints when the bound stops a
+#       command; <location> is the line before it, where Rocq names the
+#       command it stopped;
+#   FAIL <row> library: compile failed: <first 300 bytes of its output>
+#   FAIL <row> shared: compile failed
+#       the compile of the library exits non-zero for any other reason
+#       (its output on one line);
+#   FAIL <row> <leg>: the query reached the 60 s limit at <location>
+#       the compile of the file that holds the query (the second file, the
+#       inline row's copy, P4's copy) exits 1 with a stderr line exactly
+#       "Error: Timeout!"; <location>, the line before it, names the command
+#       the bound stopped, which may be the Require or an earlier sentence;
+#   FAIL <row> <leg>: exit <n>: <first stderr line>
+#       it exits <n>, not 0, for any other reason;
+#   FAIL <row> <leg>: unreadable
+#       stdout is no answer of Print Assumptions (see names below);
+#   FAIL <row> shared: the shared cache did not run (walked <n>): <...>
+#       stderr holds a line that is not the shared cache's, or one that
+#       turns the cache off, or the cache walked no object;
+#   FAIL <row> <leg>: printed {<names>}, written {<names>}
+#       the query names other axioms than expected.tsv;
+#   ok <row> <leg>
+#       the query names exactly the axioms of expected.tsv.
 #
 # P4 queries inside the functor whose parameter is one of the arguments,
 # before the functor ends: it must name exactly one assumption, R.q or Y.p,
@@ -36,13 +73,17 @@ unset ROCQ_ASSUMPTIONS_SHARED_DIR
 here=misc/print-assumptions-functor-walk
 # A Print Assumptions sentence, as this test reads, counts and removes it.
 sentence='Print Assumptions [A-Za-z0-9_]*[.]'
+# The bound of each command of every file the script compiles, in seconds,
+# and the first line of each such file.
+limit=60
+bound="Set Default Timeout $limit."
 failed=0
 judged=" "
 # The pin: the rows, and of them the inline ones. P4 is no row but the one
 # case P4/inline. A library row has the cases <row>/library and
 # <row>/shared, an inline row the case <row>/inline.
 pinned="T01 T02 T03 T04 T05 T06 T07 T08 T09 T10 T11 T12 T13 T14 T15"
-pinned="$pinned P1 P2 P3 P5 P6 P7 P8 P9 P10 P11 P12 P13 P14 P15 P16"
+pinned="$pinned P1 P2 P3 P5 P6 P7 P8 P9 P10 P11 P12 P13 P14 P15 P16 P20"
 inline_rows="P10 P11 P12 P13"
 required=" P4/inline "
 for row in $pinned; do
@@ -53,87 +94,129 @@ for row in $pinned; do
 done
 
 # [names <lib> <file>]: the sorted names of a Print Assumptions answer on
-# stdout <file>, each without the prefix "T.<lib>." or "<lib>.", one per
-# line. The answer is exactly "Closed under the global context" (no names),
-# or "Axioms:" followed by one or more "<name> : <type>" lines. Anything else
-# prints "unreadable".
+# stdout <file>, each without the prefix "T.<lib>." or "<lib>.", on one
+# line, each followed by a space. The answer is exactly "Closed under the
+# global context" (no names), or "Axioms:" followed by one or more "<name> :
+# <type>" lines. Anything else is unreadable: names prints nothing and
+# returns 1.
 names() {
   if [ "$(cat "$2")" = "Closed under the global context" ]; then
-    return
+    return 0
   fi
   if [ "$(head -n 1 "$2")" != "Axioms:" ] || [ "$(wc -l < "$2")" -lt 2 ] \
      || tail -n +2 "$2" | grep -q -v -E '^[^ ]+ : .+$'; then
-    echo unreadable
-    return
+    return 1
   fi
   tail -n +2 "$2" \
-    | sed -e 's/^\([^ ]*\) : .*/\1/' -e "s/^T\.$1\.//" -e "s/^$1\.//" | sort
+    | sed -e 's/^\([^ ]*\) : .*/\1/' -e "s/^T\.$1\.//" -e "s/^$1\.//" | sort \
+    | tr '\n' ' '
 }
 
-# [judge <row> <leg> <printed> <written>]: one ok or FAIL line, and the case
-# recorded as judged.
+# [judge <row> <leg> <status> <printed> <written>]: one ok or FAIL line, and
+# the case recorded as judged. Callers pass query's status and output, or 1
+# with a reason of their own (a library compile that reached the limit or
+# failed, a shared cache that did not run): with status 0, <printed> is the
+# names, compared with <written>; with status 1, it is the reason the case
+# fails.
 judge() {
   case "$judged" in
     *" $1/$2 "*) echo "FAIL $1 $2: judged twice"; failed=1; return ;;
   esac
   judged="$judged$1/$2 "
-  if [ "$3" = "$4" ]; then
+  if [ "$3" != 0 ]; then
+    echo "FAIL $1 $2: $4"
+    failed=1
+  elif [ "$4" = "$5" ]; then
     echo "ok $1 $2"
   else
-    echo "FAIL $1 $2: printed {$3}, written {$4}"
+    echo "FAIL $1 $2: printed {$4}, written {$5}"
     failed=1
   fi
 }
 
+# [limited <rc> <file>]: when rocq exited 1 with a line exactly "Error:
+# Timeout!" in <file>, the error Rocq prints when the bound stops a command,
+# prints the line before it, where Rocq names the stopped command, and
+# returns 0; else returns 1.
+limited() {
+  [ "$1" = 1 ] && grep -q -x -F 'Error: Timeout!' "$2" \
+    && awk '$0 == "Error: Timeout!" { print prev; exit } { prev = $0 }' "$2"
+}
+
 # [query <dir> <file> <lib> <label> [env...]]: compiles <file> in <dir> with
-# the given environment, stdout to <label>.out and stderr to <label>.err;
-# prints the answer's names on one line, or "exit <n>: <first stderr line>"
-# when rocq fails.
+# the given environment, stdout to <label>.out and stderr to <label>.err.
+# When rocq exits 0 with an answer, it prints the answer's names (see names)
+# and returns 0. Else it returns 1 and prints the reason: "the query reached
+# the <limit> s limit at <location>" (see limited), "exit <n>: <first stderr
+# line>" for any other failure of rocq, or "unreadable".
 query() {
-  local d=$1 file=$2 lib=$3 label=$4; shift 4
+  local d=$1 file=$2 lib=$3 label=$4 rc at; shift 4
   (cd "$d" && env "$@" rocq c -q -Q . T "$file") > "$d/$label.out" 2> "$d/$label.err"
-  local rc=$?
-  if [ "$rc" != 0 ]; then
+  rc=$?
+  if at=$(limited "$rc" "$d/$label.err"); then
+    echo "the query reached the $limit s limit at $at"
+  elif [ "$rc" != 0 ]; then
     echo "exit $rc: $(head -n 1 "$d/$label.err")"
+  elif names "$lib" "$d/$label.out"; then
+    return 0
   else
-    names "$lib" "$d/$label.out" | tr '\n' ' '
+    echo unreadable
   fi
+  return 1
 }
 
 # [library_legs <row> <constant> <want>]: the plain and the shared leg of a
 # library row.
 library_legs() {
-  local row=$1 constant=$2 want=$3 lib=L$1 d printed other walked
+  local row=$1 constant=$2 want=$3 lib=L$1 d rc at why why_shared printed status other walked
   d=$(mktemp -d)
-  sed "s/$sentence//" "output/PrintAssumptionsFunctorWalk_$row.v" > "$d/$lib.v"
-  printf 'Require T.%s.\nPrint Assumptions T.%s.%s.\n' "$lib" "$lib" "$constant" > "$d/Q.v"
-  if ! (cd "$d" && rocq c -q -Q . T "$lib.v") > "$d/compile.out" 2>&1; then
-    judge "$row" library "compile failed: $(head -c 300 "$d/compile.out")" "$want"
-    judge "$row" shared "compile failed" "$want"
+  { echo "$bound"; sed "s/$sentence//" "output/PrintAssumptionsFunctorWalk_$row.v"; } > "$d/$lib.v"
+  printf '%s\nRequire T.%s.\nPrint Assumptions T.%s.%s.\n' \
+    "$bound" "$lib" "$lib" "$constant" > "$d/Q.v"
+  (cd "$d" && rocq c -q -Q . T "$lib.v") > "$d/compile.out" 2>&1
+  rc=$?
+  if [ "$rc" != 0 ]; then
+    if at=$(limited "$rc" "$d/compile.out"); then
+      why="the compile reached the $limit s limit at $at"
+      why_shared=$why
+    else
+      why="compile failed: $(head -c 300 "$d/compile.out" | tr '\n' ' ')"
+      why_shared="compile failed"
+    fi
+    judge "$row" library 1 "$why" "$want"
+    judge "$row" shared 1 "$why_shared" "$want"
     rm -rf "$d"
     return
   fi
-  judge "$row" library "$(query "$d" Q.v "$lib" plain)" "$want"
+  printed=$(query "$d" Q.v "$lib" plain)
+  judge "$row" library $? "$printed" "$want"
   mkdir "$d/shared"
   printed=$(query "$d" Q.v "$lib" shared ROCQ_ASSUMPTIONS_SHARED_DIR="$d/shared" ROCQ_DEBUG_ASSUMPTIONS_SHARED=1)
-  # The shared cache must have run: no line on stderr but its own, none that
-  # turns it off, and a walk of at least one object in the fresh directory.
-  other=$(grep -v '^\[assumptions-shared\] ' "$d/shared.err")
-  walked=$(grep -o 'walked [0-9]*' "$d/shared.err" | awk '{ s += $2 } END { print s + 0 }')
-  if [ -n "$other" ] || grep -q -E '^\[assumptions-shared\] off|sharing off' "$d/shared.err" \
-     || [ "$walked" -eq 0 ]; then
-    printed="the shared cache did not run (walked $walked): $(head -n 1 "$d/shared.err")"
+  status=$?
+  # A query that answered must show that the shared cache ran: no line on
+  # stderr but its own, none that turns it off, and a walk of at least one
+  # object in the fresh directory. A query that did not keeps its reason.
+  if [ "$status" = 0 ]; then
+    other=$(grep -v '^\[assumptions-shared\] ' "$d/shared.err")
+    walked=$(grep -o 'walked [0-9]*' "$d/shared.err" | awk '{ s += $2 } END { print s + 0 }')
+    if [ -n "$other" ] || grep -q -E '^\[assumptions-shared\] off|sharing off' "$d/shared.err" \
+       || [ "$walked" -eq 0 ]; then
+      printed="the shared cache did not run (walked $walked): $(head -n 1 "$d/shared.err")"
+      status=1
+    fi
   fi
-  judge "$row" shared "$printed" "$want"
+  judge "$row" shared "$status" "$printed" "$want"
   rm -rf "$d"
 }
 
-# [inline_leg <row> <want>]: an inline row, compiled as it is.
+# [inline_leg <row> <want>]: an inline row, compiled as it is after the
+# bound.
 inline_leg() {
-  local row=$1 want=$2 d
+  local row=$1 want=$2 d printed
   d=$(mktemp -d)
-  cp "output/PrintAssumptionsFunctorWalk_$row.v" "$d/$row.v"
-  judge "$row" inline "$(query "$d" "$row.v" "$row" inline)" "$want"
+  { echo "$bound"; cat "output/PrintAssumptionsFunctorWalk_$row.v"; } > "$d/$row.v"
+  printed=$(query "$d" "$row.v" "$row" inline)
+  judge "$row" inline $? "$printed" "$want"
   rm -rf "$d"
 }
 
@@ -168,14 +251,16 @@ for row in $outputs; do
   esac
 done
 
+# P4, compiled as it is after the bound.
 d=$(mktemp -d)
-cp "$here/PrintAssumptionsFunctorWalk_P4.v" "$d/P4.v"
+{ echo "$bound"; cat "$here/PrintAssumptionsFunctorWalk_P4.v"; } > "$d/P4.v"
 p4=$(query "$d" P4.v P4 P4)
+p4_status=$?
 case "$p4" in
   'R.q '|'Y.p ') p4_want=$p4 ;;
   *) p4_want="exactly one of R.q, Y.p" ;;
 esac
-judge P4 inline "$p4" "$p4_want"
+judge P4 inline "$p4_status" "$p4" "$p4_want"
 rm -rf "$d"
 
 for key in $required; do
