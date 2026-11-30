@@ -1,5 +1,5 @@
-(* Row 16: the challenge's file, plus five orders between the image's
-   levels, a1 to a5 below b. The reason names all 5. *)
+(* The challenge's file, plus five orders between the image's levels, a1
+   to a5 below b. The reason names all 5. *)
 
 Require Img.V.
 Require Img.W.

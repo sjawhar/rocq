@@ -1,5 +1,5 @@
-(* Row 12, with no tolerance: the challenge's file, with its own u < u2
-   replaced by u2 <= u, plus v < w between two of the image's levels. The
+(* With no tolerance: the challenge's file, with its own u < u2 replaced
+   by u2 <= u, plus v < w between two of the image's levels. The
    challenge-to-answer direction fails first, on u < u2, so the answer's
    direction is not read and the reason does not name v < w. *)
 

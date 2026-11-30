@@ -1,8 +1,12 @@
-(* The same statement as image-universes, where the image's Glue already
-   relates v and w. The answer's Qed records v < w, and the comparator
-   compares it as it compares every answer constraint between mapped
-   levels. It passes, because Glue, which the challenge Requires, already
-   holds that order. *)
+(* The same statement as image-universes, where the image's Glue, which
+   the challenge Requires, puts v below w. An answer constraint between two
+   mapped levels must hold in the challenge's graph, image levels included
+   (dispatch://BET-1997).
+
+   answer   its Qed puts v below w, and it puts v at or below a level x
+            that the map does not hold and x at or below w, which the
+            projection onto the mapped levels reads as v <= w. Both of
+            the answer's orders hold under Glue's v < w: passes *)
 
 Require Img.Glue.
 Require Img.V.

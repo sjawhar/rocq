@@ -4,13 +4,19 @@
    (dispatch://BET-1997). thm2 stands on no level: each refused answer
    fails every theorem, thm2 as well as thm.
 
-   answer       leaves thm and thm2 Admitted (permitted), with an order on
-                a level the map does not hold: not compared, passes
-   bad-forged   its Qed puts v below w: refused; passes under the
-                answer-universe-constraints tolerance, which it records
-   bad-routed   puts v below w through that unmapped level: refused
-   bad-le       a Constraint puts v at or below w: refused
-   bad-eq       a Constraint makes v and w equal: refused *)
+   answer       leaves thm and thm2 Admitted (permitted), and puts v below
+                a level x that the map does not hold, with no order from x
+                to a mapped level: not compared, passes
+   bad-forged   its Qed puts v below w: refused, the reason names v < w;
+                passes under the answer-universe-constraints tolerance,
+                which it records
+   bad-routed   puts v below x and x below w: refused, the reason names
+                v < w
+   bad-le       a Constraint puts v at or below w: refused, the reason
+                names v <= w
+   bad-eq       two opposite Constraints, v <= w and w <= v, which the
+                kernel merges into v = w: refused, the reason names v = w
+                or w = v *)
 
 Require Img.V.
 Require Img.W.

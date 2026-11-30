@@ -1,6 +1,6 @@
-(* Row 14: the challenge's file, plus u < w, from one of the challenge's
-   own levels to one of the image's, and v < w, between two of the
-   image's. The reason names both, in sorted order. *)
+(* The challenge's file, plus u < w, from one of the challenge's own
+   levels to one of the image's, and v < w, between two of the image's.
+   The reason names both, in sorted order. *)
 
 Require Img.V.
 Require Img.W.

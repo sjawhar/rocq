@@ -1,6 +1,6 @@
-(* Row 12, with the tolerance: the honest answer, with the challenge's own
-   u < u2 replaced by u2 <= u. The challenge-to-answer direction fails
-   first, so the tolerance does not apply and no flag is recorded. *)
+(* With the tolerance: the honest answer, with the challenge's own u < u2
+   replaced by u2 <= u. The challenge-to-answer direction fails first, so
+   the tolerance does not apply and no flag is recorded. *)
 
 Require Img.V.
 Require Img.W.

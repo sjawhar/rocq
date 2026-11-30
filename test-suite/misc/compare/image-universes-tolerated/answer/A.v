@@ -1,7 +1,7 @@
-(* Row 4: thm's Qed puts v below w, which the challenge leaves apart; thm2
-   stays Admitted (permitted). The config tolerates
-   answer-universe-constraints, so the answer passes, and each theorem
-   records the flag with v < w in its object. *)
+(* thm's Qed puts v below w, which the challenge leaves apart; thm2 stays
+   Admitted (permitted). The config tolerates answer-universe-constraints,
+   so the answer passes, and each theorem records the flag with v < w in
+   its object. *)
 
 Require Img.V.
 Require Img.W.

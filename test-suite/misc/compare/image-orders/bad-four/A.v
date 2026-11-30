@@ -1,5 +1,5 @@
-(* Row 15: the challenge's file, plus four orders between the image's
-   levels, a1 to a4 below b. The reason names all 4. *)
+(* The challenge's file, plus four orders between the image's levels, a1
+   to a4 below b. The reason names all 4. *)
 
 Require Img.V.
 Require Img.W.

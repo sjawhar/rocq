@@ -1,6 +1,6 @@
-(* Row 2 (dispatch://BET-1997): the challenge's file, plus a Constraint
-   that puts v at or below w, Img.V.v <= Img.W.w. The challenge leaves
-   them apart, so every theorem fails. *)
+(* The challenge's file, plus a Constraint that puts v at or below w,
+   Img.V.v <= Img.W.w. The challenge leaves them apart, so every theorem
+   fails, and the reason names v <= w. *)
 
 Require Img.V.
 Require Img.W.

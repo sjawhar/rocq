@@ -1,5 +1,5 @@
-(* Row 17: the challenge's file, plus six orders between the image's
-   levels, a1 to a6 below b. The reason names 5, then "(and 1 more)". *)
+(* The challenge's file, plus six orders between the image's levels, a1
+   to a6 below b. The reason names 5, then "(and 1 more)". *)
 
 Require Img.V.
 Require Img.W.
