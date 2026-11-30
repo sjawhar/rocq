@@ -125,11 +125,13 @@ val implementation :
     is or through a parameter bound to it, the result type of that functor,
     as the walk finds it declared, or as the type of a declared module the
     walk finds declares it, even where a sealing type hides that module, and
-    below a module that type defines as a structure ([Module E. ... End E.]),
-    as an alias ([Module E := X]), or as an application of a functor with a
-    body or an expression ([Module E := Mk X]; an application of a functor
-    declared with no body, directly or through an expression, or reaching a
-    declared module, is not followed there), or else as the environment holds
+    below a module that type defines as an unsealed structure ([Module E.
+    ... End E.]), as an alias ([Module E := X]), or as an application of a
+    functor with a body or an expression ([Module E := Mk X]; a sealed
+    structure, an application of a functor declared with no body, directly
+    or through an expression, or one reaching a module the walk finds in no
+    implementation, such as a declared module or one below it, is not
+    followed there), or else as the environment holds
     it, with each of its parameters bound
     to its argument and its path mapped to the application's; a functor
     such a type declares with a body or an expression, such as an alias of

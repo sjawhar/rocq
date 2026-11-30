@@ -49,18 +49,20 @@
   it, except where the walk stops on the way. A field of a sealed
   application of a functor declared with no body, with ``Declare Module``
   or in the type of a module declared so, even one a sealing type hides,
-  and below a module that type defines as a structure, an alias, or an
-  application of a functor with a body or an expression
+  and below a module that type defines as an unsealed structure, an alias,
+  or an application of a functor with a body or an expression
   (``Module E. ... End E.``, ``Module E := X``, ``Module E := Mk X``),
   applied as it is or through a functor's
   parameter, is read in the
   functor's type bound to the
   arguments, as ``Print Assumptions`` reads it: a field that type leaves
   without a body stays an axiom, and its type is read; a field that type
-  defines is read through that definition. Where such a module is an
-  application of a functor declared with no body (directly or through an
-  expression), or an application that reaches a declared module, it is not
-  followed there: the field is read in the functor's type as the
+  defines is read through that definition. Where such a module is a sealed
+  structure (``Module E : ET. ... End E.``), an application of a functor
+  declared with no body (directly or through an expression), or an
+  application that reaches a module the walk finds in no implementation,
+  such as a declared module or a module below one, it is not followed
+  there: the field is read in the functor's type as the
   environment holds it, where the environment holds that functor, and the
   statement lists the sealed parameter, as before, where it holds none.
   A functor that such a type

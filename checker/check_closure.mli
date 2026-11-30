@@ -89,16 +89,18 @@ END STATEMENT REPORT
     name the term gives it. A field of a sealed application of a functor
     declared with no body, with [Declare Module] or in the type of a module
     declared so, even one a sealing type hides, below a module that type
-    defines as a structure, an alias, or an application of a functor with a
-    body or an expression ([Module E. ... End E.], [Module E := X],
+    defines as an unsealed structure, an alias, or an application of a
+    functor with a body or an expression ([Module E. ... End E.], [Module E := X],
     [Module E := Mk X]) too, applied as it is or through a parameter bound
     to it, is read in that functor's type, with its parameters bound to the
     arguments, as [Print Assumptions] reads it: a
     field that type leaves without a body stays an axiom, and its type is
     read; a field that type defines is read through that definition. Where
-    such a module is an application of a functor declared with no body
-    (directly or through an expression), or an application that reaches a
-    declared module, it is not followed there: the field is read in the
+    such a module is a sealed structure ([Module E : ET. ... End E.]), an
+    application of a functor declared with no body (directly or through an
+    expression), or an application that reaches a module the walk finds in
+    no implementation, such as a declared module or a module below one, it
+    is not followed there: the field is read in the
     functor's type as the environment holds it, where the environment holds
     that functor, and the statement names the sealed parameter, as before,
     where it holds none. A

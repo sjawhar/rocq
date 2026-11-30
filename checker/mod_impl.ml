@@ -106,8 +106,8 @@ let root_context mp =
    implementation leads to, such as a declared one. For an application of
    a functor that has no body ([applied]), [types] then holds the result
    types that the -o summary lists: that of each functor the walk followed
-   to the functor applied, and that of the functor applied where the walk
-   finds it, the innermost first. [struc] holds the result type of the
+   to the functor applied, and that of the module applied where the walk
+   finds it declared with no body, the innermost first. [struc] holds the result type of the
    module applied, as the walk, the type of a declared module the walk
    finds ([declared_at]) or else the environment declares it: a functor's,
    or the own type of a module that is no functor where the walk finds it
@@ -377,7 +377,8 @@ let body : type a. a reading -> context -> structure_body -> a =
    the result type of the module applied, as the comment of [fields] says,
    [ctx] the context it is read in as the application's, and [types] the
    result types that the -o summary lists: those of the functors followed
-   to it, and the functor's own where the walk finds it. *)
+   to it, and the module applied's own where the walk finds it declared
+   with no body. *)
 let unread : type a. a reading -> context -> structure_body -> structure_body list -> a =
   fun reading ctx struc types -> match reading with
     | Fields -> { no_fields with struc; ctx; types }
@@ -608,15 +609,17 @@ and module_at w mp =
    with no implementation that the walk finds: the module that declared
    module's type declares at [mp], in the context of that declared module,
    which the walk reads from the implementation that declares it, such as a
-   sealed module or a functor's body. Below it, a module that type defines,
-   [Module E. ... End E.], is read as that type is; one that type defines
+   sealed module or a functor's body. Below it, a module that type defines
+   as an unsealed structure, [Module E. ... End E.], is read as that type
+   is, and a sealed one, [Module E : ET. ... End E.], is not; one that type defines
    as an alias, [Module E := X], is read where the alias leads, and an alias
    whose target the reading already followed closes a cycle, a stop; and one
    that type defines as an application, [Module E := Mk X], is read as the
    walk reads an application ([applied]), with its bounds and stops: it is
    followed where the application's functor has a body or an expression, and
    not where it applies a functor declared with no body (directly or through
-   an expression) or reaches a declared module ([applied Fields] then
+   an expression) or reaches a module the walk finds in no implementation,
+   such as a declared module or one below it ([applied Fields] then
    returns [unread], whose [modules] map is empty, whereas [fields_of_mb] in
    vernac/assumptions.ml also reads the declared type there). *)
 and declared_at w mp = declared_below w ModPath.Set.empty mp

@@ -870,15 +870,17 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   module below it on a path. A field of a sealed application of a functor
   declared with no body, with ``Declare Module`` or in the type of a module
   declared so, even one a sealing type hides, and below a module that type
-  defines as a structure, an alias, or an application of a functor with a
-  body or an expression (``Module E. ... End E.``, ``Module E := X``,
+  defines as an unsealed structure, an alias, or an application of a
+  functor with a body or an expression (``Module E. ... End E.``, ``Module E := X``,
   ``Module E := Mk X``), applied as it is or through a functor's parameter,
   is read in the functor's type bound to the arguments: a field that type
   leaves without a body is listed, and so is what its type rests on; a
   field that type defines is read through that definition. Where such a
-  module is an application of a functor declared with no body (directly or
-  through an expression), or an application that reaches a declared module,
-  it is not followed there: the field is read in the functor's type as the
+  module is a sealed structure (``Module E : ET. ... End E.``), an
+  application of a functor declared with no body (directly or through an
+  expression), or an application that reaches a module the walk finds in
+  no implementation, such as a declared module or a module below one, it
+  is not followed there: the field is read in the functor's type as the
   environment holds it, where the environment holds that functor, and the
   statement lists the sealed parameter, as before, where it holds none.
   A functor that such a type
