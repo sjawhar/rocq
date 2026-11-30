@@ -1,8 +1,15 @@
-(* The honest answer leaves the statement Admitted; the config permits that
-   axiom. *)
+(* The honest answer leaves thm Admitted; the config permits that axiom.
+   It also declares x, a level only the answer has, and lift records
+   Img.V.v < Top.A.x. No compared declaration names x, so x is not in the
+   level map and that order is not compared: the answer passes, and it
+   records no flag under bad-forged's tolerance. *)
 
 Require Img.V.
 Require Img.W.
+
+Monomorphic Universe x.
+
+Monomorphic Definition lift : Type@{x} := Type@{Img.V.v}.
 
 Theorem thm : forall R : Prop,
     (forall (T : Type@{Img.W.w}) (f : Type@{Img.V.v} -> T),

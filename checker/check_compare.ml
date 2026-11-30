@@ -1571,15 +1571,18 @@ let seed_umap t ~challenge_env ~answer_env =
    challenge's own levels against one of the image's, dispatch://BET-1997
    for two of the image's).
 
-   An order the image itself holds is in the challenge's graph too: the
-   challenge loads the shared libraries the answer loaded
-   ([load_challenge]). So only what the answer's own libraries add can
-   fail. An honest proof that instantiates the image's definitions can add
-   an order between two of the image's levels, and then fails unless the
-   challenge holds that order or the config tolerates
-   [answer-universe-constraints]. A constraint with a level the map does
-   not hold is not compared, but a path through such a level between two
-   mapped levels is (the projection, below).
+   An order the image itself holds is in both graphs ([load_challenge]), so
+   it passes. A pre-checked library is never a shared one: the admit list
+   puts it in the answer's environment whether the challenge's files
+   Require it or not. When they do not, its levels are not in the map, and
+   an order it adds between two of the image's levels, directly or through
+   those levels, is in the answer's graph alone: it fails like one the
+   answer's own files add. An honest proof that instantiates the image's
+   definitions can add an order between two of the image's levels, and
+   then fails unless the challenge holds that order or the config tolerates
+   [answer-universe-constraints]. The real task's key and its untouched
+   control each failed on one such order, every theorem of both runs
+   failing on it (dispatch://BET-901).
 
    A config that tolerates [answer-universe-constraints] skips this
    direction alone, and only once the challenge-to-answer direction has
@@ -1591,8 +1594,9 @@ let seed_umap t ~challenge_env ~answer_env =
 
    Both directions compare the PROJECTION of one graph onto the mapped
    levels ([constraints_for], which walks on through a level it does not
-   keep), so a path through levels the map does not hold is compared like a
-   direct edge, and a forgery cannot be routed around.
+   keep): a constraint with a level the map does not hold is not compared,
+   and a path through such levels between two mapped ones is compared like
+   a direct edge, so a forgery cannot be routed around.
 
    Every failing constraint is reported, not the first: a run that names one
    costs another run to learn whether there are more. *)
