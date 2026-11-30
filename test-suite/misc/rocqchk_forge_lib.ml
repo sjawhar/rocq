@@ -3,10 +3,10 @@
    misc/rocqchk_inline_hint.sh, misc/rocqchk_primitive_type.sh,
    misc/rocqchk_alias_rewrite_rule.sh, misc/rocqchk_register_type.sh,
    misc/rocqchk_functor_loop_summary.sh,
-   misc/rocqchk_walk_stop_summary.sh and
-   misc/rocqchk_repeated_label.sh share: reading and writing the
-   segments of a .vo file, copy-on-write edits of its values, the delta
-   resolver's maps, and the command client. Each of them starts with
+   misc/rocqchk_walk_stop_summary.sh, misc/rocqchk_repeated_label.sh and
+   misc/rocqchk_section_lets.sh share: reading and writing the segments
+   of a .vo file, copy-on-write edits of its values, the delta resolver's
+   maps, and the command client. Each of them starts with
 
      #use "./misc/rocqchk_forge_lib.ml";;
 
@@ -124,12 +124,18 @@ let write_vo file header contents =
   Sys.rename temporary file;
   rewritten
 
-(* The value of the library segment of [file]. *)
-let library_value file =
+(* The data of the segment [name] of [file]. *)
+let segment file name =
   let _, _, contents = read_vo file in
-  match Array.find_opt (fun (n, _) -> String.equal n "library") contents with
-  | Some (_, data) -> Obj.repr (Marshal.from_string data 0)
-  | None -> fail "%s has no library segment" file
+  match Array.find_opt (fun (n, _) -> String.equal n name) contents with
+  | Some (_, data) -> data
+  | None -> fail "%s has no %s segment" file name
+
+(* The value that the segment [name] of [file] holds. *)
+let segment_value file name = Obj.repr (Marshal.from_string (segment file name) 0)
+
+(* The value of the library segment of [file]. *)
+let library_value file = segment_value file "library"
 
 (* Rewrite the segments named in [edits] with their functions, keep the
    others byte for byte, and write [dst] with fresh segment checksums. *)
@@ -255,16 +261,19 @@ let mp_is_bound mp = tag mp = 1
 (* Copy-on-write map of [fc] over the Const nodes of a term, and of [fi] over
    its Ind nodes. [fc] gets the (constant, instance) pair, [fi] the
    ((inductive, index), instance) pair, and each returns its replacement, or
-   None. [fi] leaves every Ind node as it is by default. *)
-let rec map_constr ?(fi = fun _ -> None) fc c =
+   None. [fi] leaves every Ind node as it is by default. [fa] gets each App
+   node before its subterms, and returns its replacement, whose subterms
+   are then left as they are, or None (the default). *)
+let rec map_constr ?(fi = fun _ -> None) ?(fa = fun _ -> None) fc c =
   if Obj.is_int c then c
   else
-    let m = map_constr ~fi fc in
+    let m = map_constr ~fi ~fa fc in
     match tag c with
     | 5 -> c |> upd 0 m |> upd 2 m (* Cast *)
     | 6 | 7 -> c |> upd 1 m |> upd 2 m (* Prod, Lambda *)
     | 8 -> c |> upd 1 m |> upd 2 m |> upd 3 m (* LetIn *)
-    | 9 -> c |> upd 0 m |> upd 1 (map_array m) (* App *)
+    | 9 -> (* App *)
+      (match fa c with Some c' -> c' | None -> c |> upd 0 m |> upd 1 (map_array m))
     | 10 -> (* Const *)
       (match fc (field c 0) with Some p -> block 10 [| p |] | None -> c)
     | 11 -> (* Ind *)
@@ -356,12 +365,19 @@ let module_of struc name =
    a functor. *)
 let sig_struc struc name = nofunctor ("module " ^ name) (field (module_of struc name) 1)
 
-let constant_of struc name =
-  let sfb = struc_find struc name in
+(* The constant_body of the field [sfb], the constant [name]. *)
+let cb_of_field name sfb =
   expect ~size:1 ("field " ^ name ^ " (a constant)") 0 sfb;
   let cb = field sfb 0 in
   expect ~size:9 (name ^ "'s constant_body") 0 cb;
   cb
+
+let constant_of struc name = cb_of_field name (struc_find struc name)
+
+(* [struc] with the constant_body of its constant [name] replaced by [f] of
+   it. *)
+let constant_update struc name f =
+  struc_update struc name (fun sfb -> set 0 (f (cb_of_field name sfb)) sfb)
 
 let impl_of mb = field (field mb 0) 0
 
