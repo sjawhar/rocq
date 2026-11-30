@@ -16,7 +16,7 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, F37 to F136, U3 to U9, E1  rocqchk -silent
+#   F1 to F35, F37 to F140, F142 to F148, F148b, U3 to U9, E1  rocqchk -silent
 #       -statement-report on the statement alone, at -j 1 and at -j 2, each
 #       run under timeout 60.
 #       A row passes when, at both widths, the run exits 0 and prints
@@ -24,20 +24,17 @@
 #       the statement's line says not-requested and its counts equal its
 #       axiom and flag lines, and those sets equal the table's; and the two
 #       widths print the same block, byte for byte, once the lines that
-#       begin "Debug: " are left out. An F row but F37, F38, F44 to F46, F51,
-#       F53, F59, F62, F63, F68, F72, F81, F82, F84, F85, F107, F115 to F118,
-#       F121 to F123, F126, F127, F135 and F136 also needs Print Assumptions,
-#       from the coqc that compiled its fixture (each fixture with a Print
-#       Assumptions command sets Printing Fully Qualified), to give the
-#       table's sets, as "Closed under the global context" when they are
-#       empty. The Print Assumptions line of F37, F38, F44 to F46, F51, F53,
-#       F59, F62, F63, F68, F72, F81, F82, F84, F85, F107, F115 to F118, F121
-#       to F123, F126, F127, F135, F136 and the U rows must give the answer
-#       pinned for the row (pa_pin below): Print Assumptions' own answer,
-#       which differs from the report's for F37, F38, F44 to F46, F51, F53,
-#       F59, F62, F63, F68, F72, F81, F82, F84, F85, F107, F115 to F118, F121
-#       to F123, F126, F127, F135, F136, U4, U6, U7 and U8, so that a change
-#       in either reading shows.
+#       begin "Debug: " are left out. An F row that pa_pin (below) does not
+#       name also needs Print Assumptions, from the coqc that compiled its
+#       fixture (each fixture with a Print Assumptions command sets Printing
+#       Fully Qualified), to give the table's sets, as "Closed under the
+#       global context" when they are empty. The Print Assumptions line of
+#       the F rows pa_pin names and of the U rows must give the answer
+#       pinned for the row: Print Assumptions' own answer, which differs
+#       from the report's for each F row pa_pin names and for U4, U6, U7
+#       and U8, so that a change in either reading shows. F140 also needs
+#       the walk line (-d statement-report-walk) of the module walk_pin
+#       gives it to give the answer and the step count pinned there.
 #       F37 to F49, F51 and U4 to U9 (Al.v) read a module that an alias or
 #       an identity functor names, which the report reads where it is
 #       declared; F39 and F40 do so inside a sealed functor's body, F41 to
@@ -193,8 +190,28 @@
 #       implementation reads, where Print Assumptions is closed. F136
 #       (Once.v) is F116's shape with the identity application's name
 #       sorting before its target's: the report names the declaration under
-#       its canonical name, the target's, not the first by name. For U6 (an
-#       alias of a
+#       its canonical name, the target's, not the first by name. F137
+#       (DeclLevApp.v) is F124's shape with the functor below a module that
+#       the declared module's type defines by an application, read as the
+#       walk reads an application. F138 and F142 (PFull.v) read an unsealed
+#       and a sealed application of a functor that the type of a declared
+#       module defines with a body, Module G (X : T0). ... End G., in that
+#       body, which is G's type. F139 (EnclIn3.v) is F122's shape one
+#       functor level deeper, and names the flag where Print Assumptions is
+#       closed. F140 is F119's statement, read with its walk line, whose step
+#       count charges the functor the declared module's type names and the
+#       functor its alias names (walk_pin). F143 (PFr.v) is PFull.v's functor
+#       in the type of a module declared in a functor's body, F144 (PEnv.v)
+#       F119's alias in the result type of a declared functor's application,
+#       which the environment holds, F145 (PDL2.v) F124's shape two levels
+#       down, and F146 (PDLm.v) F125's alias naming the parameter of the
+#       functor whose body declares the module. F147 (PTie4.v), F148 and
+#       F148b (PTie5.v) are F117's shape through two and six sealed aliases:
+#       the report names each declaration once, under its canonical name or
+#       else the first of its names by user order, where Print Assumptions
+#       names every name. F141 is DeclAlias.v of
+#       misc/rocqchk_application_bound_summary.sh, whose -o refuses at the
+#       depth bound. For U6 (an alias of a
 #       submodule of a declared module) and U8 (an identity functor applied
 #       to that submodule), Print Assumptions names the sealed parameter
 #       of the alias or of the application, T.Al.C6.x and T.Al.E.x, while
@@ -230,9 +247,9 @@
 #       runs, the library T.Lib checked in the first and pre-checked in the
 #       second; F32 loads T.Lib with -norec, which has no -compare form. E1
 #       also needs the warning that names the opaque body it cannot read.
-#   S1 to S12  one forged copy of misc/rocqchk-walk-stop/Stops.v (S1 to
+#   S1 to S13  one forged copy of misc/rocqchk-walk-stop/Stops.v (S1 to
 #       S8, S12), misc/rocqchk-functor-loop/Loop.v (S9) or this test's Cyc.v
-#       (S10, S11), written by that test's forge.ml, whose rocqchk -o must
+#       (S10, S11, S13), written by that test's forge.ml, whose rocqchk -o must
 #       still refuse with that shape's own stop. The statement runs beside
 #       F1's, under -d statement-report-walk: the report checks above (not
 #       Print Assumptions or -compare), the walk line's stop text, and F1's
@@ -352,7 +369,8 @@ F75 F76 F77 F78 F79 F80 F81 F82 F83 F84 F85 F86 F87 F88 F89 F90 F91 F92 F93 F94 
 F97 F98 F99 F100 F101 F102 F103 F104 F105 F106 F107 F108 F109 F110
 F111 F112 F113 F114 F115 F116 F117 F118
 F119 F120 F121 F122 F123 F124 F125 F126 F127 F128 F129 F130 F131 F132 F133 F134 F135 F136
-U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 B1 B2 B3 B4 B5 B6
+F137 F138 F139 F140 F142 F143 F144 F145 F146 F147 F148 F148b
+U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 B1 B2 B3 B4 B5 B6
 E1 E2 E3 X1 D1
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
 C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42 C43 C44 C45 C46 C47
@@ -363,10 +381,10 @@ P59 P59b'
 # U2 are statement_report_view.sh's rows of outcome-1 (alias_module and
 # fun_alias): the map names them, and this script does not run or count them.
 paths='not-algebraic: U3
-outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 U4 U5 U6 U7 U8 U9
-outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 F101 F104 F111 F112 F115 F118 F122 F123 F130 F131 F132 B1 B2 B4 B5 E1 E2 X1
-no-body: F17 F34 F35 F79 F80 F86 F87 F88 F89 F90 F91 F92 F93 F94 F95 F96 F97 F98 F99 F100 F102 F103 F105 F106 F113 F114 F119 F120 F124 F125 F133
-stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 B3 B6
+outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 F147 F148 F148b U4 U5 U6 U7 U8 U9
+outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 F101 F104 F111 F112 F115 F118 F122 F123 F130 F131 F132 F139 B1 B2 B4 B5 E1 E2 X1
+no-body: F17 F34 F35 F79 F80 F86 F87 F88 F89 F90 F91 F92 F93 F94 F95 F96 F97 F98 F99 F100 F102 F103 F105 F106 F113 F114 F119 F120 F124 F125 F133 F137 F138 F140 F142 F143 F144 F145 F146
+stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 B3 B6
 compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45 C48 C49 P59 P59b
 compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 E3
 fresh-walk: D1'
@@ -537,6 +555,18 @@ row F133 PSelfD T.PSelfD.fq no-body T.PSelfD.Ma.ax,T.PSelfD.Rq.p,T.PSelfD.Rq.q -
 row F134 PAlU T.PAlU.f5s outcome-1 - -
 row F135 PHid2 T.PHid2.fa outcome-1 T.PHid2.Nn.ax -
 row F136 Once T.Once.s outcome-1 T.Once.Zm.M0.Sub0.x0,T.Once.Zm.M1.p1 -
+row F137 DeclLevApp T.DeclLevApp.f137 no-body T.DeclLevApp.Md.ax,T.DeclLevApp.S.Rd.p -
+row F138 PFull T.PFull.fu no-body T.PFull.Ru.hax -
+row F139 EnclIn3 T.EnclIn3.f3 outcome-2 - unsafe-fixpoint:T.EnclIn3.M3.f
+row F140 PAlFun T.PAlFun.fa2 no-body T.PAlFun.Ra.hax -
+row F142 PFull T.PFull.ff no-body T.PFull.Rf.hax -
+row F143 PFr T.PFr.fr no-body T.PFr.Ro.Rr.hax -
+row F144 PEnv T.PEnv.fe no-body T.PEnv.Re.hax -
+row F145 PDL2 T.PDL2.f2 no-body T.PDL2.Md.ax,T.PDL2.S.Rd.p -
+row F146 PDLm T.PDLm.fm no-body T.PDLm.Md.ax,T.PDLm.Ro.Rd.p -
+row F147 PTie4 T.PTie4.s4 outcome-1 T.PTie4.M4.R1.p1 unsafe-fixpoint:T.PTie4.M2.M0.g0
+row F148 PTie5 T.PTie5.s5 outcome-1 T.PTie5.M4a.R1.p1 -
+row F148b PTie5 T.PTie5.s5b outcome-1 T.PTie5.M4c.R1.p1 -
 row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
 row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
 row U5 Al T.Al.u5 outcome-1 - -
@@ -556,6 +586,7 @@ row S9 S9 T.Loop.s9 stop T.Loop.R.Grow.q -
 row S10 S10 T.Cyc.s10 stop T.Cyc.R.p -
 row S11 S11 T.Cyc.s11 stop T.Cyc.Ping.p -
 row S12 S12 T.Stops.s6 stop T.Stops.RE.ax -
+row S13 S13 T.Cyc.s13 stop T.Cyc.Rd.p -
 row B1 B1 T.B1.b outcome-2 T.B1.R.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.hidden -
 row B2 B2 T.B2.b outcome-2 T.B2.R.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.hidden -
 row B3 B3 T.B3.b stop T.B3.R.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.q -
@@ -645,7 +676,7 @@ F=misc/statement_report_functor
 
 # The libraries of the F rows and of U4 to U9, each compiled from $F/<name>.v,
 # in this order: T.Use requires T.Lib, and T.Hide requires T.Sib.
-flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide HidInd DeclFun Below DeclApp DeclMod X1_0000061 X1_0000121 X2_0000241 X2_0008993 PArgs PLocal PSelf PWrap PBody PMani S2_0017667 S4_23277468 AlSrc ArgInd HidDecl EnclFix S4_17535850 S4_29218047 M3_0027682 PAlFun EnclIn DeclLev PIn PAlOut POpq PInd PSelfD PAlU PHid2 Once'
+flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide HidInd DeclFun Below DeclApp DeclMod X1_0000061 X1_0000121 X2_0000241 X2_0008993 PArgs PLocal PSelf PWrap PBody PMani S2_0017667 S4_23277468 AlSrc ArgInd HidDecl EnclFix S4_17535850 S4_29218047 M3_0027682 PAlFun EnclIn DeclLev PIn PAlOut POpq PInd PSelfD PAlU PHid2 Once DeclLevApp PFull EnclIn3 PFr PEnv PDL2 PDLm PTie4 PTie5'
 
 # shellcheck source=misc/rocqchk_summary_common.bash
 . misc/rocqchk_summary_common.bash
@@ -672,10 +703,19 @@ declare -A pa_pin=([F37]='T.Al.CB.a|-' [F38]='T.Al.EB.a|-'
   [F117]='T.S4_29218047.M4.R1.p1|unsafe-fixpoint:T.S4_29218047.M3.M0.g0'
   [F118]='T.M3_0027682.M3.M1.ax0|-' [F121]='-|-' [F122]='-|-' [F123]='-|-'
   [F126]='-|-' [F127]='-|-' [F135]='-|-'
-  [F136]='T.Once.Am.M0.Sub0.x0,T.Once.Am.Sub3.p1|-'
+  [F136]='T.Once.Am.M0.Sub0.x0,T.Once.Am.Sub3.p1|-' [F139]='-|-'
+  [F147]='T.PTie4.M4.R1.p1,T.PTie4.M4b.R1.p1|unsafe-fixpoint:T.PTie4.M3.M0.g0,unsafe-fixpoint:T.PTie4.M3b.M0.g0'
+  [F148]='T.PTie5.M4a.R1.p1,T.PTie5.M4b.R1.p1,T.PTie5.M4c.R1.p1,T.PTie5.M4d.R1.p1,T.PTie5.M4e.R1.p1,T.PTie5.M4f.R1.p1|-'
+  [F148b]='T.PTie5.M4c.R1.p1,T.PTie5.M4e.R1.p1|-'
   [U3]='T.Rep.M15.a|-' [U4]='T.Al.C.Sub.ax|unsafe-fixpoint:T.Al.C.Sub.loop' [U5]='-|-'
   [U6]='T.Al.C6.x|-' [U7]='-|-' [U8]='T.Al.E.x|-' [U9]='-|-')
 pa_required() { [[ $1 == F* ]] && [ -z "${pa_pin[$1]:-}" ]; }
+
+# The walk line a row also needs, with -d statement-report-walk: the module
+# and its "<answer>|<steps>" as walk_answers gives them. F140: the functor
+# Da.G, a path of two names after the library, costs 3 steps, and Fh, the
+# functor its alias in Da's type names, 2 more.
+declare -A walk_pin=([F140]='T.PAlFun.Ra functor body|5')
 
 # A log, indented, so that none of its lines reads as one of this test's.
 show() { sed -n '1,60s/^/    | /p' "$1"; }
@@ -988,7 +1028,8 @@ S8 Stops argument-chain T.Stops.s8 T.Stops.RG.q
 S9 Loop functor-loop T.Loop.s9 T.Loop.R.Grow.q
 S10 Cyc self-identity T.Cyc.s10 T.Cyc.R.p
 S11 Cyc identity-cycle T.Cyc.s11 T.Cyc.Ping.p
-S12 Stops argument-growth T.Stops.s6 T.Stops.RE.ax'
+S12 Stops argument-growth T.Stops.s6 T.Stops.RE.ax
+S13 Cyc declared-alias-cycle T.Cyc.s13 T.Cyc.Rd.p'
 
 declare -A flib fshape fstmt fparam stop_fixed stop_re o_stop_re
 L=T.Stops
@@ -1006,6 +1047,7 @@ stop_fixed[S9]="the application T.Loop.R.Grow := T.Loop.F T.Loop.A T.Loop.R.Loc,
 cycle_why='which an application reaches while it reads it: the implementations form a cycle'
 stop_fixed[S10]="the module T.Cyc.R, $cycle_why"
 stop_fixed[S11]="the module T.Cyc.Ping, $cycle_why"
+stop_fixed[S13]="the alias T.Cyc.D.E := T.Cyc.D.E, whose target it is already reading: the aliases form a cycle"
 o_stop_re[S10]="the application T\.Cyc\.R := T\.Cyc\.(Id T\.Cyc\.)?R$steps_bound"
 o_stop_re[S11]="the application T\.Cyc\.(Ping|Pong) := T\.Cyc\.(Id T\.Cyc\.)?(Ping|Pong)$steps_bound"
 
@@ -1377,7 +1419,10 @@ end_row() {
 # report_row <id>: an F row, U3 to U9 or E1.
 report_row() {
   local id=$1 spec=${t_lib[$1]} stmt=${t_stmt[$1]} eax efl libs l j r why= out pa_r= pa_note= cmp_note
-  local rargs=()
+  local rargs=() dargs=() wpath= wwant= wgot wnote
+  if [ -n "${walk_pin[$id]:-}" ]; then
+    wpath=${walk_pin[$id]%% *}; wwant=${walk_pin[$id]#* }; dargs=(-d statement-report-walk)
+  fi
   eax=$(norm "${t_ax[$id]}"); efl=$(norm "${t_fl[$id]}")
   case $spec in
     Use) libs='Lib Use'; rargs=(-Q "$lib" T T.Use) ;;
@@ -1407,7 +1452,7 @@ report_row() {
   for j in 1 2; do
     chk_env=
     [ "$id" != E1 ] || chk_env=COQ_TEST_SUITE_STATEMENT_REPORT_UNREADABLE=T.Rep.FThOZ.q
-    report_at "$id" "$j" "$eax" "$efl" -statement-report "$w/req/$id" "${rargs[@]}"
+    report_at "$id" "$j" "$eax" "$efl" "${dargs[@]}" -statement-report "$w/req/$id" "${rargs[@]}"
     chk_env=
     if [ "$id" = E1 ] && ! grep -qF 'Statement report: the opaque body of T.Rep.FThOZ.q could not be read' "$out"; then
       r=${r:-"no warning names the opaque body of T.Rep.FThOZ.q"}
@@ -1426,8 +1471,14 @@ report_row() {
       fi
       cmp_note="; compare $cmp_v $cmp_ax | $cmp_fl"
     fi
+    wnote=
+    if [ -n "$wpath" ]; then
+      wgot=$(walk_answers "$out" "$wpath" | LC_ALL=C sort -u | paste -sd ';' -)
+      [ "$wgot" = "$wwant" ] || r=${r:-"the walk line of $wpath gives ${wgot:-none}, not $wwant"}
+      wnote="; walk $wpath $wgot"
+    fi
     if [ -z "$r" ] && [ -z "$pa_r" ]; then v=pass; else v=fail; fi
-    echo "names $id -j$j: $v; exit $rc; report $got_ax | $got_fl$pa_note$cmp_note"
+    echo "names $id -j$j: $v; exit $rc; report $got_ax | $got_fl$pa_note$cmp_note$wnote"
     [ -z "$r" ] || { why="${why:+$why; }-j $j: $r"; show "$out"; }
   done
   end_row "$id" "$why"
@@ -1695,7 +1746,7 @@ d1_row() {
 
   # The -o summary of each B and S library, with and without the report and
   # the comparator.
-  for l in B1 B2 B3 B4 B5 B6 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12; do
+  for l in B1 B2 B3 B4 B5 B6 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13; do
     if [ -n "${broken[$l]:-}" ]; then why="${why:+$why; }$l: ${broken[$l]}"; continue; fi
     lb=${flib[$l]}; stmt=${fstmt[$l]}; param=${fparam[$l]:-}
     if ! sha=$(sha_of "$w/$l/$lb.vo"); then why="${why:+$why; }$l: rocqchk -sha256 gave no digest"; continue; fi

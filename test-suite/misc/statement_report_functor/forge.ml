@@ -12,6 +12,9 @@
      self-identity   Cyc.vo, row S10: R := Id Z becomes R := Id R.
      identity-cycle  Cyc.vo, row S11: Ping := Id Z becomes Ping := Id Pong,
                      where Pong := Id Ping.
+     declared-alias-cycle
+                     Cyc.vo, row S13: the alias E := X in the type of the
+                     declared module D becomes E := D.E.
 
    The helpers, and the value layouts they rely on, module expressions
    included, are those of misc/rocqchk_forge_lib.ml; FTh's implementation
@@ -59,6 +62,19 @@ let identity_of root name target =
   expect ~size:1 "the library's path (MPfile)" 0 file;
   set_expression root name (me_no_functor (me_apply head (dot file target)))
 
+(* The alias E := X in the type of the declared module D made E := D.E,
+   which names itself: D's type is field 1 of its module_body, NoFunctor of
+   the structure. *)
+let declared_alias_cycle root =
+  let dsig = sig_struc root "D" in
+  let what = "D.E's expression" in
+  let x = ident what (no_functor what (expression "D.E" (module_of dsig "E"))) in
+  if not (mp_is_dot "X" x) then fail "%s is not the alias of X" what;
+  let file = field x 0 in
+  expect ~size:1 "the library's path (MPfile)" 0 file;
+  let dsig = set_expression dsig "E" (me_no_functor (me_ident (dot (dot file "D") "E"))) in
+  struc_update root "D" (upd 0 (upd 1 (set 0 dsig)))
+
 let forge shape disk =
   let root = root_struc disk in
   let root =
@@ -66,6 +82,7 @@ let forge shape disk =
     | "empty-body" -> say "forge: the body of FTh has no field q"; empty_body root
     | "self-identity" -> say "forge: R := Id R"; identity_of root "R" "R"
     | "identity-cycle" -> say "forge: Ping := Id Pong"; identity_of root "Ping" "Pong"
+    | "declared-alias-cycle" -> say "forge: D.E := D.E"; declared_alias_cycle root
     | _ -> fail "unknown shape %s" shape
   in
   set_root_struc disk root;

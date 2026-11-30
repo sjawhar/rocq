@@ -7,9 +7,8 @@ CONTEXT SUMMARY
 * Theory: Rewrite rules are not allowed
   
 * Axioms:
-    DeclFunctor.PDeclO.Rg.p
-    DeclFunctor.PDeclO.Rd.p
-    DeclFunctor.PDeclO.Rg.q
+    PAlFun.Ra.hax
+    PAlFun.Rs.hax
   
 * Constants/Inductives relying on type-in-type: <none>
   

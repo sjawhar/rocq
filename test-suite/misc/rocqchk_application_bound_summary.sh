@@ -7,7 +7,7 @@
 # after the library or functor parameter it starts from. At a stop it has
 # not read the body that declares the application's axioms, and the
 # application's type need not name them, so rocqchk -o must refuse to print
-# a summary, while rocqchk without -o accepts the library. The five
+# a summary, while rocqchk without -o accepts the library. The seven
 # libraries below are honest: coqc writes them from their source. Each is
 # checked as the BET grader checks a library, with -o -bytecode-compiler yes,
 # and with rocqchk's default options, neither flag: the refusal comes from -o
@@ -19,6 +19,15 @@
 # Each result type is the empty E, so no type names hidden. The control,
 # Short.v, is the same chain one shorter, F0..F63 and R := F63 A: it is read
 # to its end and lists R.N...N.hidden, with 63 times N.
+#
+# Declared.v: Deep's chain with F0 declared with Declare Module, of type FE,
+# which declares hidden. An application of a functor declared with no body
+# has no body to read, so the depth bound does not apply to it: the walk
+# reads R.N...N, 64 times N, as FE bound to A, and lists R.N...N.hidden.
+# DeclAlias.v: Deep's chain whose innermost application applies Da.G, the
+# alias G := F0 in the type of the declared module Da. The walk reads it
+# through that alias, in F0's body, so it stops there, inside 64
+# applications, as on Deep.
 #
 # Wide.v: each Fi (i = 1..5) applies F(i-1) in ten modules N0..N9, and
 # R := F5 A holds 111111 applications, each of which costs two steps: its
@@ -40,26 +49,43 @@ set -eu
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 
+# prelude <kind>: E, A and the functor F0 that the chain applies innermost,
+# with a body (body), declared with Declare Module (declared), or with a
+# body and named by the alias G := F0 in the type of the declared module Da
+# (alias).
 prelude() {
   echo 'Inductive False : Prop := .'
   echo 'Module Type E. End E.'
   echo 'Module A : E. End A.'
-  echo 'Module F0 (X : E) : E. Axiom hidden : False. End F0.'
+  case $1 in
+    body) echo 'Module F0 (X : E) : E. Axiom hidden : False. End F0.' ;;
+    declared) echo 'Module Type FE (X : E). Parameter hidden : False. End FE.'; echo 'Declare Module F0 : FE.' ;;
+    alias)
+      echo 'Module F0 (X : E) : E. Axiom hidden : False. End F0.'
+      echo 'Module Type DT. Module G := F0. End DT.'
+      echo 'Declare Module Da : DT.' ;;
+  esac
 }
 
-# chain <n>: F0 .. F<n>, each applying the one before, and R := F<n> A.
+# chain <n> <kind>: F0 .. F<n>, each applying the one before, F1 applying F0
+# or, for alias, Da.G, and R := F<n> A.
 chain() {
-  prelude
-  for i in $(seq 1 "$1"); do
+  local first=F0
+  prelude "$2"
+  [ "$2" != alias ] || first=Da.G
+  echo "Module F1 (X : E) : E. Module N := $first X. End F1."
+  for i in $(seq 2 "$1"); do
     echo "Module F$i (X : E) : E. Module N := F$((i - 1)) X. End F$i."
   done
   echo "Module R := F$1 A."
 }
 
-chain 64 > "$d/Deep.v"
-chain 63 > "$d/Short.v"
+chain 64 body > "$d/Deep.v"
+chain 63 body > "$d/Short.v"
+chain 64 declared > "$d/Declared.v"
+chain 64 alias > "$d/DeclAlias.v"
 {
-  prelude
+  prelude body
   for i in 1 2 3 4 5; do
     printf 'Module F%d (X : E) : E.' "$i"
     for j in 0 1 2 3 4 5 6 7 8 9; do printf ' Module N%d := F%d X.' "$j" "$((i - 1))"; done
@@ -89,7 +115,7 @@ Module AF := Apply F.
 Module R := Apply AF Q.
 EOF
 
-for lib in Deep Short Wide Inner Apply; do
+for lib in Deep Short Declared DeclAlias Wide Inner Apply; do
   $coqc -noinit -Q "$d" Bound "$d/$lib.v"
   R=0
   timeout 120 "$BIN"rocqchk -silent -Q "$d" Bound -norec "Bound.$lib" > "$d/$lib-check.log" 2>&1 || R=$?
@@ -111,6 +137,17 @@ fi
 
 lists "$d/short.log" "Bound.Short.R$(printf '.N%.0s' $(seq 63)).hidden" \
   -bytecode-compiler yes -Q "$d" Bound -norec Bound.Short
+
+lists "$d/declared.log" "Bound.Declared.R$n64.hidden" \
+  -bytecode-compiler yes -Q "$d" Bound -norec Bound.Declared
+
+expected="the walk of the module implementations stopped at the application Bound.DeclAlias.R$n64 := Bound.DeclAlias.F0 Bound.DeclAlias.A, which is read inside 64 nested applications, the most it reads."
+got=$(refusal "$d/declalias.log" -bytecode-compiler yes -Q "$d" Bound -norec Bound.DeclAlias)
+if [ "$got" != "$expected" ]; then
+  echo "rocqchk -o refused DeclAlias with another error"
+  cat "$d/declalias.log"
+  exit 1
+fi
 
 got=$(refusal "$d/wide.log" -bytecode-compiler yes -Q "$d" Bound -norec Bound.Wide)
 if ! printf '%s\n' "$got" | grep -q -x -E 'the walk of the module implementations stopped at the application Bound\.Wide\.R(\.N[0-9])+ := Bound\.Wide\.F[0-4] Bound\.Wide\.A, which would take it past 100000 steps, the most it takes for one summary\.'; then

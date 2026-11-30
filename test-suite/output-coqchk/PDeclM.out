@@ -7,12 +7,12 @@ CONTEXT SUMMARY
 * Theory: Rewrite rules are not allowed
   
 * Axioms:
-    DeclFunctor.PDeclM.Ru.q
-    DeclFunctor.PDeclM.Rm.p
-    DeclFunctor.PDeclM.Mm.ax
-    DeclFunctor.PDeclM.Ru.Sub.x
-    DeclFunctor.PDeclM.Rm.q
-    DeclFunctor.PDeclM.Rm.Sub.x
+    PDeclM.Ru.Sub.x
+    PDeclM.Ru.q
+    PDeclM.Rm.p
+    PDeclM.Mm.ax
+    PDeclM.Rm.q
+    PDeclM.Rm.Sub.x
   
 * Constants/Inductives relying on type-in-type: <none>
   
