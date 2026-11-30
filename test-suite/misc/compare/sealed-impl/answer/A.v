@@ -1,20 +1,20 @@
 (* The honest answer: the challenge, with proofs given for bodiless
    propositions and declarations added; it must pass. It adds TP, a functor
-   module type before FS and F, and M.Pre, one before M.FT2, so that the
-   parameters of FS, G, F and FT2 get other identities than in the
-   challenge while FT keeps its own, FS's parameter the one that G's has
-   in the challenge (the parameter renaming), a module Extra (module table:
-   none at that path against a module) and a field M.helper (field table:
-   none of that label against a field). It proves M.f_double, M.two_spec,
-   which names the hidden M.two, M.lr, whose type is well typed only
-   through the hidden rule M.rr, M.MT.t_refl and M.FT2.r2, which name a
-   field and a parameter of a module type, P.ng, which names a field of P.N
-   that the environment holds, and F.h_spec, which names F's parameter
-   (field table: no body, its type a proposition, against a body), proves
-   M.q another way (opaque proof against opaque proof), defines the
-   config's theorem M.pick (no body, a field the config names as a
-   theorem, against a body) and proves main from the permitted M.f_spec.
-   Every other pass row that the challenge's comments name holds
+   module type before FU, FS and F, and M.Pre, one before M.FT2, so that
+   the parameters of FU, FS, F and FT2 get other identities than in the
+   challenge while FT keeps its own (the parameter renaming; the comment on
+   FS says when FS's parameter takes the identity the challenge gave G's),
+   a module Extra (module table: none at that path against a module) and a
+   field M.helper (field table: none of that label against a field). It
+   proves M.f_double, M.two_spec, which names the hidden M.two, M.lr, whose
+   type is well typed only through the hidden rule M.rr, M.MT.t_refl and
+   M.FT2.r2, which name a field and a parameter of a module type, P.ng,
+   which names a field of P.N that the environment holds, and F.h_spec,
+   which names F's parameter (field table: no body, its type a proposition,
+   against a body), proves M.q another way (opaque proof against opaque
+   proof), defines the config's theorem M.pick (no body, a field the config
+   names as a theorem, against a body) and proves main from the permitted
+   M.f_spec. Every other pass row that the challenge's comments name holds
    unchanged. *)
 
 (* PrimInt63 gives padd its primitive type. Without elimination schemes, an
@@ -43,15 +43,19 @@ Module Extra.
   Definition e : nat := 0.
 End Extra.
 
-(* A functor in a functor, each with a parameter named X. This answer makes
-   TP, a functor module type, before FS, so that FS's parameter here has the
-   identity that G's parameter has in the challenge: g, which names G's X,
-   compares equal only when each renaming applies once (module table: a
-   functor against a functor, the parameter renaming). *)
-Module FS (X : T).
-  Module G (X : T).
-    Definition g : nat := X.x.
-  End G.
+(* FS's parameter B shares its name with the parameter of FU, the module
+   type of FS's declared functor G. If the elaboration of
+   [Declare Module G : FU] draws a fresh identity for G's parameter, the
+   answer's FS.B, with one more binder before it (TP), takes the identity
+   that the challenge gave G's: the case where a composed renaming renames
+   a reference to G's parameter twice (module table: a functor against a
+   functor, the parameter renaming). *)
+Module Type FU (B : T).
+  Parameter u : B.x = B.x.
+End FU.
+
+Module FS (B : T).
+  Declare Module G : FU.
 End FS.
 
 (* The argument of F in N1 and N2 (module table: Struct against Struct). *)
