@@ -90,21 +90,27 @@
   an alias, or an application that reaches another module, such as an
   identity functor's, is replaced by the module the walk says it
   reaches, and the module is read at the path that gives.
-  Where a term, or the object it names, is read through an application,
+  Where a term, or the object it names, is read through an application
+  (in its body, through an alias whose source lies under one, or below
+  such an alias),
   a constant or an inductive type of a module the term was typed inside,
   found from where the term is declared, through aliases and
   applications (that module, and outside every application the outermost
   module that is or encloses it, or for a term of a functor's body the
   application, the outermost module that encloses the functor's
   declaration, and those the module declaring the functor was itself
-  typed inside, each with the modules below it that no application
-  separates from it), is read in its implementation, even where the
+  typed inside, each with the modules below it that no application and no
+  sealed module, unless the term lies in it, separates from it), is read
+  in its implementation, even where the
   environment
   gives the constant a body: a proof in a functor's body that rests by
   conversion on the body's own definition of a constant, which the
   sealing type proves with an opaque lemma, lists what that definition
   rests on, and so does one in a module ``Ms.Sub`` that ``R.Sub := X``
-  reaches in ``R := F Ms.Sub``, against ``Ms``'s implementation. A
+  reaches in ``R := F Ms.Sub``, against ``Ms``'s implementation, and so
+  does a proof of ``M0`` read at ``M2 : OT0 := M1.Sub1``, with
+  ``M1 := F1 M0`` and ``Sub1 := X1`` in ``F1``: the application is only
+  the route to the proof. A
   constant or an inductive type of any other module is read as its public
   declaration gives it, where that has a body or the environment holds
   the type, as ``Print Assumptions`` reads it: a term of a functor's body
@@ -116,7 +122,9 @@
   module that declares the application, so a match on a constructor of
   the application lists what that type's declaration of the constructor
   rests on, and a constant that the type defines from an axiom lists
-  that axiom, while a functor declared in a sealed module keeps that
+  that axiom, and a term outside a module sealed in its own module or
+  functor body, ``Module K : KT. ... End K.``, was typed against ``KT``,
+  while a functor declared in a sealed module keeps that
   module's implementation. A declaration reached
   under an alias's name and under its target's is listed once, under the
   target's.

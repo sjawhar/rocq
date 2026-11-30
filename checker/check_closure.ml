@@ -293,49 +293,39 @@ and declared_under_application st source =
   in
   read (ModPath.Set.singleton source) source
 
-(* Whether the implementation of the module at [mp] is read through a
-   functor application: [mp] is at or under one ([at_or_under_application]),
-   or it is an alias, an identity application or a chain of them whose
-   source lies at or under one, each link as its expression names it: an
-   alias by the path it names, which the walk can follow further to a
-   module outside every application, as [Sub := A] in a functor's body
-   leads [C := R.Sub] to the argument of [R]; an application by the module
-   [Mod_impl.resolve] says it reaches. [at_or_under_application] decides
-   each link that [Mod_impl.resolve] answers with a functor body, no body
-   or a stop, a cycle included, which counts as an application
-   ([ends_at_application]); [seen] only ends the loop over the targets the
-   aliases name. The answer is kept for the state: [reference_views] asks it
-   of the module of each reference it reads. *)
-let through_application st mp =
-  let rec follow seen mp =
-    at_or_under_application st mp
-    || (not (ModPath.Set.mem mp seen)
-        && match mod_expr (lookup_module_in_impl st mp) with
-        | Algebraic (MENoFunctor (MEident target)) -> follow (ModPath.Set.add mp seen) target
-        | Algebraic _ ->
-          (match resolution st mp with
-           | Mod_impl.Module s -> follow (ModPath.Set.add mp seen) s
-           | Mod_impl.Functor_body _ | Mod_impl.No_body ->
-             (* answered above: [ends_at_application] holds for [mp] *)
-             true)
-        | Struct _ | FullStruct | Abstract -> false
-        | exception Not_found -> false)
-  in
-  match ModPath.Map.find_opt mp st.through with
-  | Some through -> through
-  | None ->
-    let through = follow ModPath.Set.empty mp in
-    st.through <- ModPath.Map.add mp through st.through;
-    through
+(* One link of the reading of the module at [p], as its expression names
+   it, [p] taken as [lookup_module_in_impl] gives it: an alias leads to the
+   path it names, which the walk can follow further to a module outside
+   every application, as [Sub := A] in a functor's body leads [C := R.Sub]
+   to the argument of [R]; an application to the module [Mod_impl.resolve]
+   says it reaches ([Source]), or is one where [Mod_impl.resolve] answers
+   it with a functor body, no body or a stop ([Application]); a module that
+   no expression implements, or that is not found, leads nowhere. *)
+type link = Source of ModPath.t | Application | No_link
+
+let link st p =
+  match mod_expr (lookup_module_in_impl st p) with
+  | Algebraic (MENoFunctor (MEident target)) -> Source target
+  | Algebraic _ ->
+    (match resolution st p with
+     | Mod_impl.Module s -> Source s
+     | Mod_impl.Functor_body _ | Mod_impl.No_body -> Application)
+  | Struct _ | FullStruct | Abstract -> No_link
+  | exception Not_found -> No_link
 
 (* The innermost functor application that the module at [p] is read
-   through, alias-followed as [through_application] follows it: [p] itself
-   where an expression implements it that [Mod_impl.resolve] answers with
-   a functor body, no body or a stop; where [p] is an alias, an identity
-   application or a chain of them, the one its source is read through;
-   else the one of the module that encloses [p]. [None] where [p] is read
-   through none. [seen] only ends the loop over the targets the aliases
-   name, as in [through_application]. *)
+   through: [p] itself where its link is an application; where [p] is an
+   alias, an identity application or a chain of them, the one its source
+   or a module enclosing that source is read through; else the one of the
+   module that encloses [p], found the same way. So a module below an
+   alias whose source lies under an application is read through that
+   application too: [C.x] with [C := R.Sub], [R := F A] and [Sub := X] in
+   [F]'s body, although [C]'s link and [C.x]'s, followed to their end, reach
+   [A] and [A.x]. A link that leads back to a module the chain has already
+   followed, a cycle that only a crafted library holds, counts as an
+   application there, as [Mod_impl.resolve] stops on it. [None] where [p]
+   is read through none. The answer is kept for the state: [reference_views]
+   asks it of the module of each reference it reads. *)
 let application_of st p =
   let rec through seen p =
     match own seen p with
@@ -345,50 +335,164 @@ let application_of st p =
        | MPdot (enclosing, _) -> through seen enclosing
        | MPfile _ | MPbound _ -> None)
   and own seen p =
-    if ModPath.Set.mem p seen then None
-    else match mod_expr (lookup_module_in_impl st p) with
-      | Algebraic (MENoFunctor (MEident target)) -> through (ModPath.Set.add p seen) target
-      | Algebraic _ ->
-        (match resolution st p with
-         | Mod_impl.Module s -> through (ModPath.Set.add p seen) s
-         | Mod_impl.Functor_body _ | Mod_impl.No_body -> Some p)
-      | Struct _ | FullStruct | Abstract -> None
-      | exception Not_found -> None
+    if ModPath.Set.mem p seen then Some p
+    else match link st p with
+      | Source target -> through (ModPath.Set.add p seen) target
+      | Application -> Some p
+      | No_link -> None
   in
-  through ModPath.Set.empty p
+  match ModPath.Map.find_opt p st.applications with
+  | Some found -> found
+  | None ->
+    let found = through ModPath.Set.empty p in
+    st.applications <- ModPath.Map.add p found st.applications;
+    found
+
+(* Whether the implementation of the module at [p] is read through a
+   functor application ([application_of]): [p] is at or under one, or is an
+   alias, an identity application or a chain of them whose source lies at
+   or under one, or lies below such a module. *)
+let through_application st p = Option.has_some (application_of st p)
+
+(* [Mod_impl.declared] at [q], cached for the state. *)
+let declared st q =
+  match ModPath.Map.find_opt q st.declared with
+  | Some d -> d
+  | None ->
+    let d = Mod_impl.declared st.env q in
+    st.declared <- ModPath.Map.add q d st.declared;
+    d
 
 (* Whether a term of the module at [mp] was typed inside the module at [p]:
    the implementation of [p] is the one the term was typed against. The
-   modules a term was typed inside, each with the modules below it, are
-   named as the term's references name them: [mp], the module itself under
-   the name the closure reads its fields at, and the modules
-   [Mod_impl.implementation] finds from where the term is declared,
-   followed through aliases and applications to the module that declares
-   it, never from the path the walk took: for [Ms.Sub] reached at
-   [R.Sub := X] in [R := F Ms.Sub], [Ms]; for a term of a functor's body,
-   the application, the outermost module that encloses the functor's
-   declaration, and those the structure declaring the functor was typed
-   inside. [p] lies below one of them, and no application lies between:
-   the innermost application [p] is read through ([application_of]), if
-   any, is one of them or encloses one, so that the term lies inside it,
-   as a term of a functor's body lies inside the application that reads
-   that body. An application [M.R := F A] that a module [M] declares is
-   not one: a term of [M] was typed against [M.R]'s public declaration,
-   not against [F]'s body, and so was one of [M.N], or one that names
-   [M.R] through an alias [M.Sub := M.R]. A library or a functor parameter
-   is none of them, so the walk that finds them is never taken for an
-   object of one. *)
+   modules a term was typed inside, each with the modules below it that it
+   saw the implementation of, are named as the term's references name
+   them: [mp], the module itself under the name the closure reads its
+   fields at, and the modules [Mod_impl.implementation] finds from where
+   the term is declared, followed through aliases and applications to the
+   module that declares it, never from the path the walk took: for
+   [Ms.Sub] reached at [R.Sub := X] in [R := F Ms.Sub], [Ms.Sub] and [Ms];
+   for a term of a functor's body, the application, the outermost module
+   that encloses the functor's declaration, and those the structure
+   declaring the functor was typed inside; and, for each of these, the
+   module its links ([link]: an alias or an identity application) lead to
+   at their end, since the walk may name the structure holding the term by
+   an alias or an identity application of the module the closure reads it
+   at, or the other way round. So the walk that reaches the term (an alias,
+   an application or a chain of them, as [M2 := M1.Sub1] with
+   [M1 := F1 M0] and [Sub1 := X1] in [F1]'s body, which reads [M0]'s terms
+   at [M2]) is only the route to the term: [p] is [M2] for a term of [M0]
+   that names [M0.f0], read as [M2.f0], and the term was typed inside it.
+   The closure can also name an object of such a module through a module
+   on the route: [p] read through the first module on its path, from the
+   root down, whose link leads to another module ([renamed]), and so on,
+   reaching a module that encloses the term, is one the term was typed
+   inside, as [M1.f0] is [M0.f0] for [M1 : OT0S := M0] on the route, or
+   [M2.Sub2.Sub1.f0] is [M2.M0.f0] for [Sub2 := F1 M0] in [M2] and
+   [Sub1 := X1] in [F1]'s body; a [p] below none of them is asked the same
+   question at the path the first such module gives. Otherwise [p] is one
+   of them, [m], or lies below one, each module from below
+   [m] down to [p] as the implementation that declares it does
+   ([Mod_impl.declared]): a structure with no type of its own, or a
+   declared module, is seen; a module that encloses the term is seen,
+   whatever implements it; an alias, or an application that reaches a
+   module ([Mod_impl.resolve]), as an identity application does, is seen
+   as the module it leads to, and [p] then lies below that module, as the
+   path that gives says, which the same question is asked of; a structure
+   under a type of its own ([Module K : KT. ... End K.]), an application
+   that reads a functor's body or none, or a module the walk stops at, is
+   seen through its type, and what lies below it is not typed inside. So a
+   term of a functor's body that names [K.g], [K] sealed in that body, was
+   typed against [KT]'s [g], not [K]'s, and a term of a module [M] that
+   declares the application [M.R := F A] was typed against [M.R]'s public
+   declaration, not against [F]'s body, and so was one of [M.N], or one that
+   names [M.R] through an alias [M.Sub := M.R]. A module the walk finds in
+   no implementation, such as one of a declared functor's type, is seen as
+   the reading reads it. A library or a functor parameter is none of the
+   modules the term was typed inside, so the walk that finds them is never
+   taken for an object of one; an alias that leads back to a module on the
+   way, which only a crafted library holds, is seen through its type. *)
 let typed_inside st mp p = match mp, p with
   | MPdot _, MPdot _ ->
-    let found = lazy (snd (implementation st mp)) in
-    let inside m =
-      ModPath.subpath mp m || List.exists (fun t -> ModPath.subpath t m) (Lazy.force found) in
-    let encloses a =
-      ModPath.subpath a mp || List.exists (ModPath.subpath a) (Lazy.force found) in
-    inside p
-    && (match application_of st p with
-        | None -> true
-        | Some a -> encloses a)
+    (* [mp] and the modules [Mod_impl.implementation] finds, each with the
+       module its links lead to at their end: the walk may name the
+       structure holding the term by an alias or an identity application of
+       the module the closure names it by, or the other way round *)
+    let typing = lazy (
+      let rec last seen m =
+        if ModPath.Set.mem m seen then m
+        else match link st m with
+          | Source s -> last (ModPath.Set.add m seen) s
+          | Application | No_link -> m
+      in
+      List.concat_map (fun m -> [m; last ModPath.Set.empty m]) (mp :: snd (implementation st mp)))
+    in
+    let encloses q = List.exists (ModPath.subpath q) (Lazy.force typing) in
+    let covered p = List.exists (fun m -> ModPath.subpath m p) (Lazy.force typing) in
+    (* the labels from [m] down to [p], where [p] lies at or below [m] *)
+    let rec below m p labs =
+      if ModPath.equal m p then Some labs
+      else match p with
+        | MPdot (enclosing, lab) -> below m enclosing (lab :: labs)
+        | MPfile _ | MPbound _ -> None
+    in
+    (* [p] read through the first module on its path, from the root down,
+       whose link leads to another module (an alias or an identity
+       application, [link]), and that module *)
+    let renamed seen p =
+      let rec split p labs = match p with
+        | MPdot (enclosing, lab) -> split enclosing (lab :: labs)
+        | MPfile _ | MPbound _ -> p, labs
+      in
+      let rec first q = function
+        | [] -> None
+        | lab :: labs ->
+          let q = MPdot (q, lab) in
+          match link st q with
+          | Source s when not (ModPath.Set.mem q seen) ->
+            Some (q, List.fold_left (fun q lab -> MPdot (q, lab)) s labs)
+          | Source _ | Application | No_link -> first q labs
+      in
+      let root, labs = split p [] in
+      first root labs
+    in
+    (* [p], or the module a chain of renamings leads it to ([renamed]),
+       encloses the term *)
+    let rec named_from_route seen p =
+      encloses p
+      || match renamed seen p with
+      | Some (q, p) -> named_from_route (ModPath.Set.add q seen) p
+      | None -> false
+    in
+    let rec typed seen p =
+      List.exists (fun m -> match below m p [] with
+          | Some labs -> down seen m labs
+          | None -> false)
+        (Lazy.force typing)
+      || match renamed seen p with
+      | Some (q, p') ->
+        let seen = ModPath.Set.add q seen in
+        (not (covered p) && typed seen p') || named_from_route seen p'
+      | None -> false
+    and down seen q = function
+      | [] -> true
+      | lab :: labs ->
+        let q = MPdot (q, lab) in
+        let leads target =
+          not (ModPath.Set.mem q seen)
+          && typed (ModPath.Set.add q seen) (List.fold_left (fun q lab -> MPdot (q, lab)) target labs)
+        in
+        if encloses q then down seen q labs
+        else match declared st q with
+          | Mod_impl.Structure | Mod_impl.Absent -> down seen q labs
+          | Mod_impl.Alias target -> leads target
+          | Mod_impl.Expression ->
+            (match resolution st q with
+             | Mod_impl.Module s -> leads s
+             | Mod_impl.Functor_body _ | Mod_impl.No_body -> false)
+          | Mod_impl.Sealed -> false
+    in
+    typed ModPath.Set.empty p
   | (MPfile _ | MPbound _), _ | MPdot _, (MPfile _ | MPbound _) -> false
 
 (* [get]'s answer for [kn] in the fields of its module ([fields_of_mp]), or,
@@ -491,16 +595,18 @@ let refs_to_list (public, implementation) =
    where the module at [mp] or the module of the referenced constant or
    inductive block is read through a functor application
    ([through_application]: at or under one, or reached through an alias
-   or an identity application whose source lies at or under one), the
+   or an identity application whose source lies at or under one, or below
+   such a module), the
    rule of dispatch://BET-1404/comment/53ca9bf1-75d2-4d15-b7e6-639062222f43
    holds:
    - a constant or a block of a module the term was typed inside, or of a
-     module below one with no application between them ([typed_inside]:
-     those modules are found from where the term is declared, never from
-     the path the walk took), keeps the implementation view, even where
-     the environment gives the constant a body: the term was typed against
-     that implementation, as [boom] of a functor's body against the body's
-     unguarded [f] where the sealing type proves [f] with an opaque lemma;
+     module below one with no application and no sealed module between
+     them that does not enclose the term ([typed_inside]: those modules are
+     found from where the term is declared, never from the path the walk
+     took), keeps the implementation view, even where the environment gives
+     the constant a body: the term was typed against that implementation,
+     as [boom] of a functor's body against the body's unguarded [f] where
+     the sealing type proves [f] with an opaque lemma;
    - a constant or a block of any other module takes its public
      declaration where the environment gives the constant a body,
      transparent or opaque, or holds the block, as vernac/assumptions.ml
@@ -508,46 +614,42 @@ let refs_to_list (public, implementation) =
      functor's body was typed against the signatures of the functor's
      parameters, so it cannot rest on an argument's implementation, only
      on the public declaration the kernel checked the argument against,
-     and a term outside an application was typed against the application's
+     a term outside an application was typed against the application's
      public declaration, not against the functor's body, even where it
-     lies inside the module that declares the application.
+     lies inside the module that declares the application, and a term
+     outside a sealed module [K : KT] was typed against [KT], even where
+     [K] lies in the term's own module or functor body.
    Wherever no application is read, a term reached from an implementation
    keeps that view
    (dispatch://BET-1404/comment/dd990b07-7daf-44ea-943c-acb07d8d0245).
    [lookup_constant] and [lookup_mind] read a reference in the view this
    gives it. A reference with no public declaration that has a body keeps
-   the implementation view either way, so only those that have one are
-   asked whether an application is read, and only those where one is read
-   whether the term was typed inside their module. *)
+   the implementation view either way ([public_module] gives it no module),
+   so only those that have one are asked whether an application is read,
+   and only those where one is read whether the term was typed inside their
+   module. *)
 let reference_views st declaration_view mp refs =
-  let modpath = function
-    | GlobRef.ConstRef c -> Some (Constant.modpath c)
-    | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) -> Some (MutInd.modpath mind)
-    | GlobRef.VarRef _ -> None
-  in
-  let public = function
+  let public_module = function
     | GlobRef.ConstRef c ->
       (match Environ.lookup_constant_opt c st.env with
-       | Some cb -> Declareops.constant_has_body cb
-       | None -> false)
-    | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) -> Environ.mem_mind mind st.env
-    | GlobRef.VarRef _ -> false
+       | Some cb when Declareops.constant_has_body cb -> Some (Constant.modpath c)
+       | Some _ | None -> None)
+    | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) ->
+      if Environ.mem_mind mind st.env then Some (MutInd.modpath mind) else None
+    | GlobRef.VarRef _ -> None
   in
   match st.earlier, declaration_view with
   | None, _ | Some _, Public -> refs
   | Some _, Implementation ->
-    let candidates = GlobRef.Set_env.filter public (snd refs) in
-    if GlobRef.Set_env.is_empty candidates then refs
-    else
-      let declaration_read = lazy (through_application st mp) in
-      let moved = GlobRef.Set_env.filter (fun obj -> match modpath obj with
-          | Some p ->
-            (Lazy.force declaration_read || through_application st p)
-            && not (typed_inside st mp p)
-          | None -> false)
-          candidates in
-      if GlobRef.Set_env.is_empty moved then refs
-      else (GlobRef.Set_env.union moved (fst refs), GlobRef.Set_env.diff (snd refs) moved)
+    let declaration_read = lazy (through_application st mp) in
+    let moved = GlobRef.Set_env.filter (fun obj -> match public_module obj with
+        | Some p ->
+          (Lazy.force declaration_read || through_application st p)
+          && not (typed_inside st mp p)
+        | None -> false)
+        (snd refs) in
+    if GlobRef.Set_env.is_empty moved then refs
+    else (GlobRef.Set_env.union moved (fst refs), GlobRef.Set_env.diff (snd refs) moved)
 
 (* The walk keeps its own list of terms to visit, so its depth does not depend
    on the depth of the terms. A term retains the declaration view that typed
@@ -865,7 +967,7 @@ let closure_state env access =
   in
   let empty earlier = {
     env; access; fields = ModPath.Map.empty; resolutions = ModPath.Map.empty;
-    bodies = ModPath.Map.empty; through = ModPath.Map.empty;
+    bodies = ModPath.Map.empty; applications = ModPath.Map.empty; declared = ModPath.Map.empty;
     public_nodes = GlobRef.Map_env.empty; implementation_nodes = GlobRef.Map_env.empty;
     earlier;
     reading = Earlier.no_reading;
@@ -920,15 +1022,27 @@ let axioms_and_flags st ?permitted kn =
   let stop = Option.map (fun permitted ->
       let e = Option.default st st.earlier in
       let earlier_axioms, _ = closure e root in
+      (* The earlier state's node for [c] in [view], each of its
+         implementation-view references read in the view [reference_views]
+         of this closure gives it, as the declaration of [c], in [c]'s
+         module, would give it in this closure: this closure reads those
+         references on, where an application can be read, and the earlier
+         state gives them back unchanged. *)
+      let earlier_node view c obj =
+        let n = node e view obj in
+        let refs = List.fold_left (fun refs (v, o) -> add_ref v o refs) empty_refs n.refs in
+        let views = reference_views st Implementation (Constant.modpath c) refs in
+        if views == refs then n else { n with refs = refs_to_list views }
+      in
       fun view c ->
         let obj = GlobRef.ConstRef c in
         if not (permitted obj) then None
         else match Environ.lookup_constant_opt c st.env with
           | Some cb when Declareops.constant_has_body cb ->
             if not (GlobRef.Set_env.mem obj earlier_axioms) then None
-            else (try Some (node e view obj) with Earlier.Guarded -> None)
+            else (try Some (earlier_node view c obj) with Earlier.Guarded -> None)
           | Some cb ->
-            (try Some (node e view obj)
+            (try Some (earlier_node view c obj)
              with Earlier.Guarded -> Some (declaration_node e view c Public cb))
           | None ->
             (* [c]'s declaration without its body, where the earlier reading
@@ -948,9 +1062,9 @@ let axioms_and_flags st ?permitted kn =
               | None -> unresolved
             in
             if GlobRef.Set_env.mem obj earlier_axioms then
-              Some (try node e view obj with Earlier.Guarded -> bodyless ())
+              Some (try earlier_node view c obj with Earlier.Guarded -> bodyless ())
             else (match lookup_constant e view c with
-                | Some _ -> (try Some (node e view obj) with Earlier.Guarded -> None)
+                | Some _ -> (try Some (earlier_node view c obj) with Earlier.Guarded -> None)
                 | None | exception Earlier.Guarded -> Some (bodyless ())))
       permitted
   in

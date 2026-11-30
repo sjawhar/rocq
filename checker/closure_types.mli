@@ -43,10 +43,14 @@ type state = {
      indexed ([body_fields]), and the modules the terms read there were
      typed inside ([typed_inside]), which only the state that has an
      [earlier] state fills, as [resolutions] *)
-  mutable through : bool ModPath.Map.t;
-  (* [through_application]'s answer for each module path it was asked about
-     so far, which only the state that has an [earlier] state fills, as
+  mutable applications : ModPath.t option ModPath.Map.t;
+  (* [application_of]'s answer for each module path it was asked about so
+     far, which only the state that has an [earlier] state fills, as
      [resolutions] *)
+  mutable declared : Mod_impl.declared ModPath.Map.t;
+  (* [Mod_impl.declared]'s answer for each module path [typed_inside] asked
+     about so far, which only the state that has an [earlier] state fills,
+     as [resolutions] *)
   mutable public_nodes : node GlobRef.Map_env.t;
   mutable implementation_nodes : node GlobRef.Map_env.t;
   (* each object reached so far, keyed by its constant or by the first

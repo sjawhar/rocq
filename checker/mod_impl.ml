@@ -408,7 +408,12 @@ let outermost_enclosing = function
    [app]'s implementation: its path is mapped to [app]'s as well, and the
    paths at which its structures are declared are those of [ctx]. Its terms
    were typed inside [app], the module that encloses the functor's
-   declaration, and the modules [ctx] was typed inside ([inside]). The
+   declaration, and the modules [ctx] was typed inside ([inside]), and, for
+   a module that an application reaches, that module itself, as the
+   environment names it where it is declared: the closure reads such a
+   module's fields by strengthening its type into [app], which keeps the
+   names its terms give the module's own objects, such as [M0.f0] for
+   [M2 := Id2 M1.Sub1] with [M1 := F1 M0]. The
    terms are read under the substitution, and the enclosing module is
    mapped by it too, a second guard beside the modules [ctx] was typed
    inside: a module the substitution renames, such as [Ms] to [Mi] for
@@ -424,7 +429,11 @@ let application_context app site ctx sign args =
       in
       let declared_path = Mod_subst.subst_mp ctx.declared ctx.raw in
       let enclosing = Option.map (Mod_subst.subst_mp subst) (outermost_enclosing declared_path) in
-      let inside = app :: Option.List.cons enclosing ctx.inside in
+      let reached = match sign, declared_path with
+        | NoFunctor _, (MPdot _ as reached) -> [reached]
+        | NoFunctor _, (MPfile _ | MPbound _) | MoreFunctor _, _ -> []
+      in
+      let inside = app :: reached @ Option.List.cons enclosing ctx.inside in
       { raw = ctx.raw; subst; declared; depth = site.depth + 1; inside })
     (bind ctx.subst sign args)
 
@@ -765,16 +774,36 @@ let resolve env mp =
    ([unread]), with its substitution. Beside it, at every depth, the
    modules whose implementation the terms of what it reads were typed
    inside: inside an application, [inside]; outside every application,
-   where it reads an implementation, the outermost module below the root
-   that is or encloses the module declaring that structure, [raw], which
-   is where the walk finds it declared through aliases, not the path it
-   was asked about; none where it reads no implementation. *)
+   where it reads an implementation, the module declaring that structure,
+   [raw], which is where the walk finds it declared through aliases, not
+   the path it was asked about, and the outermost module below the root
+   that is or encloses it, or neither where [raw] is a root; none where it
+   reads no implementation. *)
 let implementation env mp =
   let fields = fields_in_implementation (fresh_walk env) mp in
   let ctx = fields.ctx in
   if ctx.depth > 0 then (Some (fields.struc, ctx.subst), ctx.inside)
-  else if fields.implemented then (None, Option.List.cons (outermost ctx.raw) [])
+  else if fields.implemented then
+    (None, match ctx.raw with
+      | MPdot _ as raw -> raw :: Option.List.cons (outermost raw) []
+      | MPfile _ | MPbound _ -> [])
   else (None, [])
+
+type declared = Structure | Sealed | Alias of ModPath.t | Expression | Absent
+
+(* How the implementation that declares the module at [mp] declares it,
+   as the walk finds it ([module_at]). *)
+let declared env mp =
+  match module_at (fresh_walk env) mp with
+  | None -> Absent
+  | Some (mb, ctx) ->
+    (match mod_type mb, mod_expr mb with
+     | NoFunctor _, (FullStruct | Abstract) -> Structure
+     | NoFunctor _, Struct _ -> Sealed
+     | NoFunctor _, Algebraic (MENoFunctor (MEident target)) ->
+       Alias (Mod_subst.subst_mp ctx.subst target)
+     | NoFunctor _, Algebraic _ | MoreFunctor _, _ -> Expression)
+  | exception Stop _ -> Absent
 
 (* The -o summary's walk, kept for the last environment it asked about. *)
 let summary = ref None

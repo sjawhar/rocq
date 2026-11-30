@@ -144,14 +144,40 @@ val implementation :
     application, the outermost module below the root (a library or a
     functor parameter), if any, that encloses the declaration of the
     functor whose body or type it is, or of the module the application
-    reaches, and those the structure declaring that functor or module was
-    typed inside; outside every application, the outermost module below
-    the root that is or encloses the module declaring the structure, such
-    as [Ms] for the submodule [Ms.Sub] that [R.Sub := X] reaches in
-    [R := F Ms.Sub]; none where the walk reads no implementation there. It
+    reaches, that module itself, under the name the environment gives it
+    where it is declared, and those the structure declaring that functor or
+    module was typed inside; outside every application, the module declaring the
+    structure and the outermost module below the root that is or encloses
+    it, such as [Ms.Sub] and [Ms] for the submodule [Ms.Sub] that
+    [R.Sub := X] reaches in [R := F Ms.Sub]; none where the walk reads no
+    implementation there. It
     reads with a walk of its own, as [resolve] does, so its answer depends
     on the environment and the path alone. Raises [Stop] where the walk
     stops. *)
+
+(** How an implementation declares a module. *)
+type declared =
+  | Structure
+  (** a structure with no type of its own, [Module K. ... End K.], or a
+      module declared with no implementation, whose type is all the walk
+      reads of it *)
+  | Sealed
+  (** a structure under a type of its own, [Module K : KT. ... End K.] *)
+  | Alias of Names.ModPath.t
+  (** [Module K := N] or [Module K : KT := N]: the path [N] denotes where
+      the alias is read *)
+  | Expression
+  (** an application, or a functor *)
+  | Absent
+  (** no implementation the walk reads declares it, or the walk stops on
+      the way *)
+
+val declared : Environ.env -> Names.ModPath.t -> declared
+(** How the implementation that declares the module at this path declares
+    it, as the walk finds it, from the path's root down, each module the
+    one its enclosing implementation declares (an application read in its
+    functor's body, an alias where it leads). It reads with a walk of its
+    own, as [resolve] does. *)
 
 val debug_counts : Environ.env -> unit
 (** With [-d checker-summary], print how many steps the walk took for this
