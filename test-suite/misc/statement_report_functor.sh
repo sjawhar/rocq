@@ -16,7 +16,7 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F151, U3 to U9, E1
+#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F154, U3 to U9, E1
 #       rocqchk -silent -statement-report on the statement alone, at -j 1
 #       and at -j 2, each run under timeout 60.
 #       A row passes when, at both widths, the run exits 0 and prints
@@ -219,7 +219,13 @@
 #       an application whose sealing type gives it a type that names an axiom:
 #       the report names the axiom, as Print Assumptions does. F141 is DeclAlias.v of
 #       misc/rocqchk_application_bound_summary.sh, whose -o refuses at the
-#       depth bound. For U6 (an alias of a
+#       depth bound. F152 to F154 (AppIn.v) read, from a plain sealed module
+#       whose type shows the application R := F A that the module declares,
+#       a constant that R's sealing type defines from an axiom and F's body
+#       without it: from the module itself (F152), from its submodule N
+#       (F153), or through the alias Sub := R in the module (F154). The term
+#       was typed against R's public declaration, not against F's body, so
+#       the report names the axiom, as Print Assumptions does. For U6 (an alias of a
 #       submodule of a declared module) and U8 (an identity functor applied
 #       to that submodule), Print Assumptions names the sealed parameter
 #       of the alias or of the application, T.Al.C6.x and T.Al.E.x, while
@@ -298,11 +304,11 @@
 #       three runs. On each S library the -compare verdict is pass, and with
 #       no permitted axiom it is fail, naming that parameter as not
 #       permitted.
-#   C1 to C30, C30b, C33, C34, C36, C40 to C50, C9b, C9c, P59, P59b
+#   C1 to C30, C30b, C33, C34, C36, C40 to C54, C9b, C9c, P59, P59b
 #       misc/compare.sh functor-local, functor-prechecked, functor-chain
 #       (C33), functor-bound (C40, C42), functor-reimpl (C41),
 #       functor-public-stop (C48), functor-reentry-deep (C49),
-#       functor-enclosing-guard (C50), functor-reentry (P59) and
+#       functor-enclosing-guard (C50 to C54), functor-reentry (P59) and
 #       functor-reentry-top (P59b); a row passes
 #       when compare.sh prints the ok line of its run, and for the theorems
 #       of an honest answer, when the case's expected.json and config name
@@ -331,7 +337,14 @@
 #       its theorem through F121's shape, a term that rests on a fixpoint
 #       whose guard check is bypassed, which the config does not tolerate:
 #       the theorem fails on that flag (bad-c50/A.v says why it does not
-#       prove False).
+#       prove False). The bad answers of C51 to C53 prove the same theorem
+#       through the shapes of F149, F150 and F151, with nothing permitted:
+#       C51 and C52 through a proof of False that rests on a fixpoint whose
+#       guard check is bypassed, which a sealing type proves with an opaque
+#       lemma, and fail on that flag; C53 through a match on a constructor
+#       whose type the application's type gives from an axiom, and fails on
+#       that axiom. C54's bad answer proves it through F152's shape, with
+#       nothing permitted, and fails on the axiom of R's sealing type.
 #   C31, C32, C35, C37 to C39  rocqchk -compare at -j 1 on B5's and B4's
 #       libraries and on those generated below, each its own challenge and
 #       pre-checked, its statement the theorem, with one sealed parameter
@@ -377,24 +390,24 @@ F75 F76 F77 F78 F79 F80 F81 F82 F83 F84 F85 F86 F87 F88 F89 F90 F91 F92 F93 F94 
 F97 F98 F99 F100 F101 F102 F103 F104 F105 F106 F107 F108 F109 F110
 F111 F112 F113 F114 F115 F116 F117 F118
 F119 F120 F121 F122 F123 F124 F125 F126 F127 F128 F129 F130 F131 F132 F133 F134 F135 F136
-F137 F138 F139 F140 F142 F143 F144 F145 F146 F147 F148 F148b F149 F150 F151
+F137 F138 F139 F140 F142 F143 F144 F145 F146 F147 F148 F148b F149 F150 F151 F152 F153 F154
 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 B1 B2 B3 B4 B5 B6
 E1 E2 E3 X1 D1
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
 C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42 C43 C44 C45 C46 C47
-C48 C49 C50
+C48 C49 C50 C51 C52 C53 C54
 P59 P59b'
 
 # Each id's decision path, a row group of the plan's decision table. U1 and
 # U2 are statement_report_view.sh's rows of outcome-1 (alias_module and
 # fun_alias): the map names them, and this script does not run or count them.
 paths='not-algebraic: U3
-outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 F147 F148 F148b F150 U4 U5 U6 U7 U8 U9
-outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 F101 F104 F111 F112 F115 F118 F122 F123 F130 F131 F132 F139 F149 F151 B1 B2 B4 B5 E1 E2 X1
+outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 F147 F148 F148b F150 F154 U4 U5 U6 U7 U8 U9
+outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 F101 F104 F111 F112 F115 F118 F122 F123 F130 F131 F132 F139 F149 F151 F152 F153 B1 B2 B4 B5 E1 E2 X1
 no-body: F17 F34 F35 F79 F80 F86 F87 F88 F89 F90 F91 F92 F93 F94 F95 F96 F97 F98 F99 F100 F102 F103 F105 F106 F113 F114 F119 F120 F124 F125 F133 F137 F138 F140 F142 F143 F144 F145 F146
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 B3 B6
 compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45 C48 C49 P59 P59b
-compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 E3
+compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 E3
 fresh-walk: D1'
 view_rows='U1 U2'
 
@@ -578,6 +591,9 @@ row F148b PTie5 T.PTie5.s5b outcome-1 T.PTie5.M4c.R1.p1 -
 row F149 Fal T.Fal.f149 outcome-2 - indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.Fal.O1.f
 row F150 FalArg T.FalArg.f150 outcome-1 - indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.FalArg.Ms.f
 row F151 FalInd T.FalInd.f151 outcome-2 T.FalInd.ax_sig -
+row F152 AppIn T.AppIn.f152 outcome-2 T.AppIn.ax -
+row F153 AppIn T.AppIn.f153 outcome-2 T.AppIn.ax -
+row F154 AppIn T.AppIn.f154 outcome-1 T.AppIn.ax -
 row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
 row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
 row U5 Al T.Al.u5 outcome-1 - -
@@ -662,6 +678,10 @@ row C47 functor-local thm47 compare-walk - -
 row C48 functor-public-stop bad-c48 compare-stop - -
 row C49 functor-reentry-deep bad-c49 compare-stop - -
 row C50 functor-enclosing-guard bad-c50 compare-walk - -
+row C51 functor-enclosing-guard bad-c51 compare-walk - -
+row C52 functor-enclosing-guard bad-c52 compare-walk - -
+row C53 functor-enclosing-guard bad-c53 compare-walk - -
+row C54 functor-enclosing-guard bad-c54 compare-walk - -
 row P59 functor-reentry bad-p59 compare-stop - -
 row P59b functor-reentry-top bad-p59b compare-stop - -
 EOF
@@ -687,7 +707,7 @@ F=misc/statement_report_functor
 
 # The libraries of the F rows and of U4 to U9, each compiled from $F/<name>.v,
 # in this order: T.Use requires T.Lib, and T.Hide requires T.Sib.
-flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide HidInd DeclFun Below DeclApp DeclMod X1_0000061 X1_0000121 X2_0000241 X2_0008993 PArgs PLocal PSelf PWrap PBody PMani S2_0017667 S4_23277468 AlSrc ArgInd HidDecl EnclFix S4_17535850 S4_29218047 M3_0027682 PAlFun EnclIn DeclLev PIn PAlOut POpq PInd PSelfD PAlU PHid2 Once DeclLevApp PFull EnclIn3 PFr PEnv PDL2 PDLm PTie4 PTie5 Fal FalArg FalInd'
+flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide HidInd DeclFun Below DeclApp DeclMod X1_0000061 X1_0000121 X2_0000241 X2_0008993 PArgs PLocal PSelf PWrap PBody PMani S2_0017667 S4_23277468 AlSrc ArgInd HidDecl EnclFix S4_17535850 S4_29218047 M3_0027682 PAlFun EnclIn DeclLev PIn PAlOut POpq PInd PSelfD PAlU PHid2 Once DeclLevApp PFull EnclIn3 PFr PEnv PDL2 PDLm PTie4 PTie5 Fal FalArg FalInd AppIn'
 
 # shellcheck source=misc/rocqchk_summary_common.bash
 . misc/rocqchk_summary_common.bash
