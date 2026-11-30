@@ -16,9 +16,9 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, F37 to F140, F142 to F148, F148b, U3 to U9, E1  rocqchk -silent
-#       -statement-report on the statement alone, at -j 1 and at -j 2, each
-#       run under timeout 60.
+#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F151, U3 to U9, E1
+#       rocqchk -silent -statement-report on the statement alone, at -j 1
+#       and at -j 2, each run under timeout 60.
 #       A row passes when, at both widths, the run exits 0 and prints
 #       exactly one STATEMENT REPORT line and one END STATEMENT REPORT line,
 #       the statement's line says not-requested and its counts equal its
@@ -210,7 +210,14 @@
 #       F148b (PTie5.v) are F117's shape through two and six sealed aliases:
 #       the report names each declaration once, under its canonical name or
 #       else the first of its names by user order, where Print Assumptions
-#       names every name. F141 is DeclAlias.v of
+#       names every name. F149 (Fal.v) and F150 (FalArg.v) are proofs of
+#       False whose sealing type gives a constant an opaque body that the
+#       implementation defines as a fixpoint whose guard check is bypassed,
+#       and whose proof rests on that implementation by conversion: the report
+#       names the flag, where this tree's Print Assumptions is closed (pinned).
+#       F151 (FalInd.v) matches, from a plain sealed module, on a constructor of
+#       an application whose sealing type gives it a type that names an axiom:
+#       the report names the axiom, as Print Assumptions does. F141 is DeclAlias.v of
 #       misc/rocqchk_application_bound_summary.sh, whose -o refuses at the
 #       depth bound. For U6 (an alias of a
 #       submodule of a declared module) and U8 (an identity functor applied
@@ -370,7 +377,7 @@ F75 F76 F77 F78 F79 F80 F81 F82 F83 F84 F85 F86 F87 F88 F89 F90 F91 F92 F93 F94 
 F97 F98 F99 F100 F101 F102 F103 F104 F105 F106 F107 F108 F109 F110
 F111 F112 F113 F114 F115 F116 F117 F118
 F119 F120 F121 F122 F123 F124 F125 F126 F127 F128 F129 F130 F131 F132 F133 F134 F135 F136
-F137 F138 F139 F140 F142 F143 F144 F145 F146 F147 F148 F148b
+F137 F138 F139 F140 F142 F143 F144 F145 F146 F147 F148 F148b F149 F150 F151
 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 B1 B2 B3 B4 B5 B6
 E1 E2 E3 X1 D1
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
@@ -382,8 +389,8 @@ P59 P59b'
 # U2 are statement_report_view.sh's rows of outcome-1 (alias_module and
 # fun_alias): the map names them, and this script does not run or count them.
 paths='not-algebraic: U3
-outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 F147 F148 F148b U4 U5 U6 U7 U8 U9
-outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 F101 F104 F111 F112 F115 F118 F122 F123 F130 F131 F132 F139 B1 B2 B4 B5 E1 E2 X1
+outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 F147 F148 F148b F150 U4 U5 U6 U7 U8 U9
+outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 F101 F104 F111 F112 F115 F118 F122 F123 F130 F131 F132 F139 F149 F151 B1 B2 B4 B5 E1 E2 X1
 no-body: F17 F34 F35 F79 F80 F86 F87 F88 F89 F90 F91 F92 F93 F94 F95 F96 F97 F98 F99 F100 F102 F103 F105 F106 F113 F114 F119 F120 F124 F125 F133 F137 F138 F140 F142 F143 F144 F145 F146
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 B3 B6
 compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45 C48 C49 P59 P59b
@@ -568,6 +575,9 @@ row F146 PDLm T.PDLm.fm no-body T.PDLm.Md.ax,T.PDLm.Ro.Rd.p -
 row F147 PTie4 T.PTie4.s4 outcome-1 T.PTie4.M4.R1.p1 unsafe-fixpoint:T.PTie4.M2.M0.g0
 row F148 PTie5 T.PTie5.s5 outcome-1 T.PTie5.M4a.R1.p1 -
 row F148b PTie5 T.PTie5.s5b outcome-1 T.PTie5.M4c.R1.p1 -
+row F149 Fal T.Fal.f149 outcome-2 - indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.Fal.O1.f
+row F150 FalArg T.FalArg.f150 outcome-1 - indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.FalArg.Ms.f
+row F151 FalInd T.FalInd.f151 outcome-2 T.FalInd.ax_sig -
 row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
 row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
 row U5 Al T.Al.u5 outcome-1 - -
@@ -677,7 +687,7 @@ F=misc/statement_report_functor
 
 # The libraries of the F rows and of U4 to U9, each compiled from $F/<name>.v,
 # in this order: T.Use requires T.Lib, and T.Hide requires T.Sib.
-flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide HidInd DeclFun Below DeclApp DeclMod X1_0000061 X1_0000121 X2_0000241 X2_0008993 PArgs PLocal PSelf PWrap PBody PMani S2_0017667 S4_23277468 AlSrc ArgInd HidDecl EnclFix S4_17535850 S4_29218047 M3_0027682 PAlFun EnclIn DeclLev PIn PAlOut POpq PInd PSelfD PAlU PHid2 Once DeclLevApp PFull EnclIn3 PFr PEnv PDL2 PDLm PTie4 PTie5'
+flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide HidInd DeclFun Below DeclApp DeclMod X1_0000061 X1_0000121 X2_0000241 X2_0008993 PArgs PLocal PSelf PWrap PBody PMani S2_0017667 S4_23277468 AlSrc ArgInd HidDecl EnclFix S4_17535850 S4_29218047 M3_0027682 PAlFun EnclIn DeclLev PIn PAlOut POpq PInd PSelfD PAlU PHid2 Once DeclLevApp PFull EnclIn3 PFr PEnv PDL2 PDLm PTie4 PTie5 Fal FalArg FalInd'
 
 # shellcheck source=misc/rocqchk_summary_common.bash
 . misc/rocqchk_summary_common.bash
@@ -707,7 +717,7 @@ declare -A pa_pin=([F37]='T.Al.CB.a|-' [F38]='T.Al.EB.a|-'
   [F136]='T.Once.Am.M0.Sub0.x0,T.Once.Am.Sub3.p1|-' [F139]='-|-'
   [F147]='T.PTie4.M4.R1.p1,T.PTie4.M4b.R1.p1|unsafe-fixpoint:T.PTie4.M3.M0.g0,unsafe-fixpoint:T.PTie4.M3b.M0.g0'
   [F148]='T.PTie5.M4a.R1.p1,T.PTie5.M4b.R1.p1,T.PTie5.M4c.R1.p1,T.PTie5.M4d.R1.p1,T.PTie5.M4e.R1.p1,T.PTie5.M4f.R1.p1|-'
-  [F148b]='T.PTie5.M4c.R1.p1,T.PTie5.M4e.R1.p1|-'
+  [F148b]='T.PTie5.M4c.R1.p1,T.PTie5.M4e.R1.p1|-' [F149]='-|-' [F150]='-|-'
   [U3]='T.Rep.M15.a|-' [U4]='T.Al.C.Sub.ax|unsafe-fixpoint:T.Al.C.Sub.loop' [U5]='-|-'
   [U6]='T.Al.C6.x|-' [U7]='-|-' [U8]='T.Al.E.x|-' [U9]='-|-')
 pa_required() { [[ $1 == F* ]] && [ -z "${pa_pin[$1]:-}" ]; }
