@@ -16,7 +16,7 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, F37 to F88, U3 to U9, E1  rocqchk -silent
+#   F1 to F35, F37 to F110, U3 to U9, E1  rocqchk -silent
 #       -statement-report on the statement alone, at -j 1 and at -j 2, each
 #       run under timeout 60.
 #       A row passes when, at both widths, the run exits 0 and prints
@@ -25,16 +25,17 @@
 #       axiom and flag lines, and those sets equal the table's; and the two
 #       widths print the same block, byte for byte, once the lines that
 #       begin "Debug: " are left out. An F row but F37, F38, F44 to F46, F51,
-#       F53, F59, F62, F63, F68, F72, F81, F82, F84 and F85 also needs Print
-#       Assumptions, from the coqc that compiled its fixture (each fixture
-#       with a Print Assumptions command sets Printing Fully Qualified), to
-#       give the table's sets, as "Closed under the global context" when
-#       they are empty. The Print Assumptions line of F37, F38, F44 to F46,
-#       F51, F53, F59, F62, F63, F68, F72, F81, F82, F84, F85 and the U rows
-#       must give the answer pinned for the row (pa_pin below): Print
-#       Assumptions' own answer, which differs from the report's for F37,
+#       F53, F59, F62, F63, F68, F72, F81, F82, F84, F85 and F107 also needs
+#       Print Assumptions, from the coqc that compiled its fixture (each
+#       fixture with a Print Assumptions command sets Printing Fully
+#       Qualified), to give the table's sets, as "Closed under the global
+#       context" when they are empty. The Print Assumptions line of F37,
 #       F38, F44 to F46, F51, F53, F59, F62, F63, F68, F72, F81, F82, F84,
-#       F85, U4, U6, U7 and U8, so that a change in either reading shows.
+#       F85, F107 and the U rows must give the answer pinned for the row
+#       (pa_pin below): Print Assumptions' own answer, which differs from
+#       the report's for F37, F38, F44 to F46, F51, F53, F59, F62, F63, F68,
+#       F72, F81, F82, F84, F85, F107, U4, U6, U7 and U8, so that a change
+#       in either reading shows.
 #       F37 to F49, F51 and U4 to U9 (Al.v) read a module that an alias or
 #       an identity functor names, which the report reads where it is
 #       declared; F39 and F40 do so inside a sealed functor's body, F41 to
@@ -97,7 +98,42 @@
 #       field of a sealed application of a functor declared with Declare
 #       Module: the report names the field, which has no body, and what its
 #       type as the functor gives it rests on, as Print Assumptions does
-#       (F17 is the unsealed application). For U6 (an alias of a
+#       (F17 is the unsealed application). F89 to F92 (DeclMod.v) read the
+#       same where the walk of the implementations does not find the
+#       functor: one that the type of a declared module declares, applied at
+#       top level (F89, and F91 unsealed) or in the body of a sealed functor
+#       through its parameter (F90); and F92 a field that the type of a
+#       functor declared with Declare Module defines, which is read through
+#       that definition. F93 to F96 are shapes of the generated comparison
+#       (gen_shapes.py --extra), each in a library named by its id, as the
+#       generator writes it: F92's defined field in F89's application
+#       (X1_0000061), F90's form (X1_0000121), F89's application unsealed
+#       in a sealed module (X2_0000241), and F89's form whose field's type
+#       rests on the field of an application of a functor declared with
+#       Declare Module (X2_0008993). F97 to F100 read a field of a sealed
+#       application of a functor declared with Declare Module: two
+#       arguments of which the type reads the first (F97, PArgs.v), a
+#       functor declared in a functor's body whose type reads that
+#       functor's parameter (F98, PLocal.v), a type that reads a field of
+#       its own (F99, PSelf.v), and a functor an expression defines over the
+#       declared one (F100, PWrap.v). F101 to F104 read an argument Mm
+#       sealed by a type that gives x a definition, while Mm's
+#       implementation of x rests on an axiom: a term of the functor's body,
+#       or of the declared functor's type, reads Mm.x as its public
+#       declaration gives it, as Print Assumptions does (PBody.v: F101 a
+#       sealed application of a functor with a body, F104 the unsealed one;
+#       PMani.v: F102 an unsealed and F103 a sealed application of a
+#       declared functor). F105 (S2_0017667) and F106 (S4_23277468) are
+#       shapes of the generated comparison, an application of a declared
+#       functor over an identity application of the argument: the report
+#       names the object the field's type rests on once. F107 to F110
+#       (AlSrc.v) read PBody.v's argument through an alias or an identity
+#       application whose source lies under an application: the alias
+#       leads to the argument itself (F107; Print Assumptions names the
+#       argument's implementation under the alias), or the source is a
+#       structure of the functor's body, read through an alias (F108), an
+#       identity application (F109), or an alias of a submodule of a
+#       sealed application (F110). For U6 (an alias of a
 #       submodule of a declared module) and U8 (an identity functor applied
 #       to that submodule), Print Assumptions names the sealed parameter
 #       of the alias or of the application, T.Al.C6.x and T.Al.E.x, while
@@ -176,11 +212,23 @@
 #       three runs. On each S library the -compare verdict is pass, and with
 #       no permitted axiom it is fail, naming that parameter as not
 #       permitted.
-#   C1 to C30, C30b, C33, C34, C36, C40 to C47, C9b, C9c  misc/compare.sh
-#       functor-local, functor-prechecked, functor-chain (C33),
-#       functor-bound (C40, C42) and functor-reimpl (C41); a row passes when
-#       compare.sh prints the ok line of its run, and for the theorems of an
-#       honest answer, when the case's expected.json and config name them.
+#   C1 to C30, C30b, C33, C34, C36, C40 to C47, C9b, C9c, P59, P59b
+#       misc/compare.sh functor-local, functor-prechecked, functor-chain
+#       (C33), functor-bound (C40, C42), functor-reimpl (C41),
+#       functor-reentry (P59) and functor-reentry-top (P59b); a row passes
+#       when compare.sh prints the ok line of its run, and for the theorems
+#       of an honest answer, when the case's expected.json and config name
+#       them. P59 and P59b read F59's shape with -compare: the stop at the
+#       permitted C59.x reads C59.x as the reading before rocqchk read
+#       functor applications does, which binds each functor argument where
+#       the application writes it, as Print Assumptions does with the fix
+#       of dispatch://BET-1707, so thm59 fails on the axiom P.Sub.x rests
+#       on, which the config does not permit to it: Top.A.P.Sub.ax (P59,
+#       the axiom of Gax's body, named under P, which reaches Za as on F37)
+#       or Top.A.ax (P59b, an axiom of the library). P59's thm59c, to which
+#       Za.Sub.ax is permitted too, fails as well (bad-p59/A.v says why it
+#       cannot pass); P59b's control thm59c, to which Top.A.ax is
+#       permitted, passes.
 #   C31, C32, C35, C37 to C39  rocqchk -compare at -j 1 on B5's and B4's
 #       libraries and on those generated below, each its own challenge and
 #       pre-checked, its statement the theorem, with one sealed parameter
@@ -222,21 +270,23 @@ export BIN
 inventory='F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F17 F18
 F19 F20 F21 F22 F23 F24 F25 F26 F27 F28 F29 F30 F31 F32 F33 F34 F35 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46
 F47 F48 F49 F50 F51 F52 F53 F54 F55 F56 F57 F58 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74
-F75 F76 F77 F78 F79 F80 F81 F82 F83 F84 F85 F86 F87 F88
+F75 F76 F77 F78 F79 F80 F81 F82 F83 F84 F85 F86 F87 F88 F89 F90 F91 F92 F93 F94 F95 F96
+F97 F98 F99 F100 F101 F102 F103 F104 F105 F106 F107 F108 F109 F110
 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 B1 B2 B3 B4 B5 B6
 E1 E2 E3 X1 D1
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
-C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42 C43 C44 C45 C46 C47'
+C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42 C43 C44 C45 C46 C47
+P59 P59b'
 
 # Each id's decision path, a row group of the plan's decision table. U1 and
 # U2 are statement_report_view.sh's rows of outcome-1 (alias_module and
 # fun_alias): the map names them, and this script does not run or count them.
 paths='not-algebraic: U3
-outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 U4 U5 U6 U7 U8 U9
-outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 B1 B2 B4 B5 E1 E2 X1
-no-body: F17 F34 F35 F79 F80 F86 F87 F88
+outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 U4 U5 U6 U7 U8 U9
+outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 F101 F104 B1 B2 B4 B5 E1 E2 X1
+no-body: F17 F34 F35 F79 F80 F86 F87 F88 F89 F90 F91 F92 F93 F94 F95 F96 F97 F98 F99 F100 F102 F103 F105 F106
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 B3 B6
-compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45
+compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45 P59 P59b
 compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 E3
 fresh-walk: D1'
 view_rows='U1 U2'
@@ -358,6 +408,28 @@ row F85 Below T.Below.f85 outcome-1 T.Below.Ce.M1.Hid.ax -
 row F86 DeclApp T.DeclApp.f86 no-body T.DeclApp.Ra.p,T.DeclApp.Ma.ax -
 row F87 DeclApp T.DeclApp.f87 no-body T.DeclApp.Rh.p,T.DeclApp.Mh.Hid.ax -
 row F88 DeclApp T.DeclApp.f88 no-body T.DeclApp.Ri.p,T.DeclApp.Mi.Hid.ax -
+row F89 DeclMod T.DeclMod.f89 no-body T.DeclMod.Md.ax,T.DeclMod.Rd.p -
+row F90 DeclMod T.DeclMod.f90 no-body T.DeclMod.Mh.ax,T.DeclMod.Rh.p -
+row F91 DeclMod T.DeclMod.f91 no-body T.DeclMod.Md.ax,T.DeclMod.Ru.p -
+row F92 DeclMod T.DeclMod.f92 no-body T.DeclMod.Mm.ax -
+row F93 X1_0000061 T.X1_0000061.s no-body T.X1_0000061.M0.ax0 -
+row F94 X1_0000121 T.X1_0000121.s no-body T.X1_0000121.M0.ax0,T.X1_0000121.M1.p1 -
+row F95 X2_0000241 T.X2_0000241.s no-body T.X2_0000241.M2.M0.ax0,T.X2_0000241.M2.Sub2.p1 -
+row F96 X2_0008993 T.X2_0008993.s no-body T.X2_0008993.M0.ax0,T.X2_0008993.M1.p1,T.X2_0008993.M2.p2 -
+row F97 PArgs T.PArgs.fa no-body T.PArgs.Ma.ax,T.PArgs.R2.p -
+row F98 PLocal T.PLocal.fo no-body T.PLocal.Ma.ax,T.PLocal.Ro.p -
+row F99 PSelf T.PSelf.fq no-body T.PSelf.Ma.ax,T.PSelf.Rq.p,T.PSelf.Rq.q -
+row F100 PWrap T.PWrap.fw no-body T.PWrap.Ma.ax,T.PWrap.Rw.p -
+row F101 PBody T.PBody.fc outcome-2 - -
+row F102 PMani T.PMani.fu no-body T.PMani.Ru.p -
+row F103 PMani T.PMani.fs no-body T.PMani.Rs.p -
+row F104 PBody T.PBody.fb outcome-2 - -
+row F105 S2_0017667 T.S2_0017667.s no-body T.S2_0017667.M2.p2 unsafe-fixpoint:T.S2_0017667.M0.g0
+row F106 S4_23277468 T.S4_23277468.s no-body T.S4_23277468.M2.ax2,T.S4_23277468.M4.p4 -
+row F107 AlSrc T.AlSrc.f107 outcome-1 - -
+row F108 AlSrc T.AlSrc.f108 outcome-1 - -
+row F109 AlSrc T.AlSrc.f109 outcome-1 - -
+row F110 AlSrc T.AlSrc.f110 outcome-1 - -
 row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
 row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
 row U5 Al T.Al.u5 outcome-1 - -
@@ -438,6 +510,8 @@ row C44 functor-prechecked bad-c44 compare-walk - -
 row C45 functor-prechecked bad-c45 compare-stop - -
 row C46 functor-prechecked bad-c46 compare-walk - -
 row C47 functor-local thm47 compare-walk - -
+row P59 functor-reentry bad-p59 compare-stop - -
+row P59b functor-reentry-top bad-p59b compare-stop - -
 EOF
 )
 
@@ -461,7 +535,7 @@ F=misc/statement_report_functor
 
 # The libraries of the F rows and of U4 to U9, each compiled from $F/<name>.v,
 # in this order: T.Use requires T.Lib, and T.Hide requires T.Sib.
-flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide HidInd DeclFun Below DeclApp'
+flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide HidInd DeclFun Below DeclApp DeclMod X1_0000061 X1_0000121 X2_0000241 X2_0008993 PArgs PLocal PSelf PWrap PBody PMani S2_0017667 S4_23277468 AlSrc'
 
 # shellcheck source=misc/rocqchk_summary_common.bash
 . misc/rocqchk_summary_common.bash
@@ -483,7 +557,7 @@ declare -A pa_pin=([F37]='T.Al.CB.a|-' [F38]='T.Al.EB.a|-'
   [F62]='T.Deep.C62.ax|-' [F63]='-|-' [F68]='T.Hide.Ca.Sub.ax|-'
   [F72]='-|unsafe-fixpoint:T.Hide.Cg.Sub.g' [F81]='T.Below.Ca.Sub3.Sub1.ax|-'
   [F82]='-|unsafe-fixpoint:T.Below.Cg.Sub3.Sub1.g' [F84]='T.Below.Cs.Sub3.Sub1.ax|-'
-  [F85]='T.Below.Ce.Sub3.Hid.ax|-'
+  [F85]='T.Below.Ce.Sub3.Hid.ax|-' [F107]='T.AlSrc.C5.ax|-'
   [U3]='T.Rep.M15.a|-' [U4]='T.Al.C.Sub.ax|unsafe-fixpoint:T.Al.C.Sub.loop' [U5]='-|-'
   [U6]='T.Al.C6.x|-' [U7]='-|-' [U8]='T.Al.E.x|-' [U9]='-|-')
 pa_required() { [[ $1 == F* ]] && [ -z "${pa_pin[$1]:-}" ]; }
@@ -1564,7 +1638,7 @@ d1_row() {
 # The compare cases, each run once. compare.sh prints "ok <case>" when the
 # honest answer and every sub-run of the case passed; the log of a case
 # without that line is shown once.
-for c in functor-local functor-prechecked functor-chain functor-bound functor-reimpl; do
+for c in functor-local functor-prechecked functor-chain functor-bound functor-reimpl functor-reentry functor-reentry-top; do
   COMPARE_KEEP_VERDICTS="$w/verdicts" bash misc/compare.sh "$c" > "$w/compare.$c.log" 2>&1
   if ! grep -qxF "ok $c" "$w/compare.$c.log"; then
     echo "    misc/compare.sh $c:"
@@ -1614,7 +1688,7 @@ for id in "${order[@]}"; do
     X1) x1_row ;;
     D1) d1_row ;;
     C31|C32|C35|C37|C38|C39) cb_row "$id" ;;
-    C*) c_row "$id" ;;
+    C*|P*) c_row "$id" ;;
     *) echo "    the table names $id, which no part of this test runs" ;;
   esac
 done
