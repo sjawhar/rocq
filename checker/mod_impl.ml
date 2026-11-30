@@ -100,7 +100,7 @@ let root_context mp =
    under it, which the walk goes through, and whether each constant has a
    body, which is the answer it is after. [struc] is that structure, in the
    order it declares its fields, and [ctx] where it is read. [implemented] is
-   false for a record with no module and no constant, which stands for a
+   false only for [no_fields] and for [unread]'s record, which stand for a
    module whose fields the walk reads from no implementation: a functor,
    whose fields it reads through its applications, and a module no
    implementation leads to, such as a declared one. For an application of
@@ -109,7 +109,8 @@ let root_context mp =
    to the functor applied, and that of the functor applied where the walk
    finds it, the innermost first. [struc] holds the result type of the
    functor applied, as the walk, the type of a declared module the walk
-   finds ([declared_at]) or else the environment declares it, and [ctx] the
+   finds ([declared_at]) or else the environment declares it, empty where
+   none of these declares one, and [ctx] the
    context in which it is read as the application's
    ([application_context]). That context is the root context of no module,
    at depth 0, where the arguments do not fit that functor, where the
@@ -371,9 +372,11 @@ let body : type a. a reading -> context -> structure_body -> a =
     | Resolution -> Functor_body { structure = struc; subst = ctx.subst }
 
 (* An application of a functor that has no body ([applied]): [struc] is
-   the result type of the functor applied, [ctx] the context it is read in
-   as the application's, and [types] the result types of the functors
-   followed to it, which the -o summary lists. *)
+   the result type of the functor applied, empty where no functor is found
+   at the path applied, [ctx] the context it is read in as the
+   application's, and [types] the result types that the -o summary lists:
+   those of the functors followed to it, and the functor's own where the
+   walk finds it. *)
 let unread : type a. a reading -> context -> structure_body -> structure_body list -> a =
   fun reading ctx struc types -> match reading with
     | Fields -> { no_fields with struc; ctx; types }

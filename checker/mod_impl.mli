@@ -136,8 +136,9 @@ val implementation :
     a functor, is read as one the walk finds is. The list holds the modules
     whose implementation the terms of that structure were typed inside,
     each with the modules below it, as those terms name them: the
-    application, the outermost module below the library root, if any, that
-    encloses the declaration of the functor whose body or type it is, or of
+    application, the outermost module below the root (a library or a
+    functor parameter), if any, that encloses the declaration of the
+    functor whose body or type it is, or of
     the module the application reaches, and those the structure declaring
     that functor or module was typed inside. [None] elsewhere. It reads
     with a walk of its own, as [resolve] does, so its answer depends on the

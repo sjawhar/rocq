@@ -115,7 +115,8 @@ let rec resolution st mp =
      | Mod_impl.Module _ | Mod_impl.Functor_body _ | Mod_impl.No_body -> ());
     r
 
-(* As in vernac/assumptions.ml (#22533): a module whose parent's
+(* As vernac/assumptions.ml does with upstream Rocq's fix of #22533,
+   which this tree's Print Assumptions does not carry: a module whose parent's
    implementation cannot be read is taken from the environment, which holds
    its signature, unless the walk reads that parent inside an application
    ([body_fields]): then it is the module that implementation holds. A
@@ -437,8 +438,9 @@ let refs_to_list (public, implementation) =
    only on the public declaration the kernel checked the argument against.
    The term was typed inside [mp] and the modules [body_inside] gives for
    it, each with the modules below it: the application, the outermost
-   module below the library root that encloses the functor's declaration,
-   whose implementation the functor's body was typed against
+   module below the root (a library or a functor parameter) that encloses
+   the functor's declaration, whose implementation the functor's body was
+   typed against
    (dispatch://BET-1404/comment/acee5f77-fb23-4963-914c-b9f012fb9c13), and
    those the structure declaring the functor was typed inside, so that a
    functor declared in a functor's body, or a module that an identity
@@ -447,7 +449,8 @@ let refs_to_list (public, implementation) =
    Wherever no application is read, a term reached from an implementation
    keeps that view
    (dispatch://BET-1404/comment/dd990b07-7daf-44ea-943c-acb07d8d0245).
-   Each module [body_inside] gives lies below a library root, so a constant
+   Each module [body_inside] gives lies below a library root or a functor
+   parameter, so a constant
    or a block of a library's own structure, outside [mp], is outside them
    all: the walk that [body_inside] takes is taken only for a reference of
    a module, outside [mp], that has a public declaration. *)

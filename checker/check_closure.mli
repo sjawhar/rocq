@@ -64,16 +64,17 @@ END STATEMENT REPORT
     elsewhere: a term of a functor's body was typed against the signatures
     of the functor's parameters, so it cannot rest on an argument's
     implementation. The term was typed inside that module, the application,
-    the outermost module below the library root that encloses the
-    functor's declaration, and the modules the structure declaring the
-    functor was typed inside, each with the modules below it: there, as in
+    the outermost module below the root (a library or a functor parameter)
+    that encloses the functor's declaration, and the modules the structure
+    declaring the functor was typed inside, each with the modules below it:
+    there, as in
     an implementation that no application leads to, a term reached from an
     implementation keeps that view, so that a functor declared in a sealed
     module keeps the implementation of that module's fields, and so does a
     term read further in, in a functor declared in that functor's body or
     in a module an identity application in it reaches. The stop of
-    [axioms_and_flags] and the earlier reading it takes nodes from are read
-    as before. The implementation of a functor application,
+    [axioms_and_flags] and the earlier reading it takes nodes from are not
+    affected by this rule. The implementation of a functor application,
     [Module R := F A] or [Module R : T := F A], is F's body with F's
     parameter bound to A, so
     an axiom of that body is named [R.a], as [Print Assumptions] names it;
@@ -97,8 +98,10 @@ END STATEMENT REPORT
     read; a field that type defines is read through that definition. Where
     such a module is an application of a functor declared with no body
     (directly or through an expression), or an application that reaches a
-    declared module, it is not followed there, and the statement names the
-    sealed parameter, as before. A
+    declared module, it is not followed there: the field is read in the
+    functor's type as the environment holds it, where the environment holds
+    that functor, and the statement names the sealed parameter, as before,
+    where it holds none. A
     functor that such a type declares with a body or an expression, such as
     an alias of a functor, is read in that body, or where that expression
     leads, as [Print Assumptions] reads it. Where

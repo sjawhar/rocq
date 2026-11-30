@@ -849,9 +849,10 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   implementation view. This prevents an independent signature proof from
   hiding a relaxed implementation proof. In a module read through a functor
   application, a constant or an inductive type of a module outside the
-  ones the functor's body was typed inside (the application, the outermost
-  module that encloses the functor's declaration, and those the module
-  declaring the functor was itself typed inside) uses its public
+  ones the functor's body was typed inside (that module, the application,
+  the outermost module that encloses the functor's declaration, and those
+  the module declaring the functor was itself typed inside, each with the
+  modules below it) uses its public
   declaration where that has a body or the environment holds the type,
   since the functor's body was typed against its parameter's signature.
   Integer, float and string literals and arrays also reach their registered
@@ -877,8 +878,10 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   field that type defines is read through that definition. Where such a
   module is an application of a functor declared with no body (directly or
   through an expression), or an application that reaches a declared module,
-  it is not followed there, and the statement lists the sealed parameter,
-  as before. A functor that such a type
+  it is not followed there: the field is read in the functor's type as the
+  environment holds it, where the environment holds that functor, and the
+  statement lists the sealed parameter, as before, where it holds none.
+  A functor that such a type
   declares with a body or an expression, such as ``Module G := F``, is read
   in that body, or where that expression leads. Where an alias
   lies under no application but the module it reaches lies below an

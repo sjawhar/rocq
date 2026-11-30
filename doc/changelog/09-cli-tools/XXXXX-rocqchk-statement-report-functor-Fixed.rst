@@ -60,7 +60,9 @@
   defines is read through that definition. Where such a module is an
   application of a functor declared with no body (directly or through an
   expression), or an application that reaches a declared module, it is not
-  followed there, and the statement lists the sealed parameter, as before.
+  followed there: the field is read in the functor's type as the
+  environment holds it, where the environment holds that functor, and the
+  statement lists the sealed parameter, as before, where it holds none.
   A functor that such a type
   declares with a body or an expression, such as ``Module G := F``, is
   read in that body, or where that expression leads, as
@@ -89,9 +91,10 @@
   module at or under an application keeps that definition, as in
   ``Print Assumptions``. In a module read through an application, a
   constant or an inductive type of a module outside the ones the
-  functor's body was typed inside (the application, the outermost
-  module that encloses the functor's declaration, and those the module
-  declaring the functor was itself typed inside) is read as its public
+  functor's body was typed inside (that module, the application, the
+  outermost module that encloses the functor's declaration, and those the
+  module declaring the functor was itself typed inside, each with the
+  modules below it) is read as its public
   declaration gives it, where that has a body or the environment holds
   the type, as ``Print Assumptions`` reads it: a term of a functor's body
   was typed against its parameter's signature, so for

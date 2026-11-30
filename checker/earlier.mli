@@ -33,9 +33,10 @@ val lookup_constant :
   (Closure_types.view * Declarations.constant_body) option
 (** The declaration of the constant that a term typed in that view uses, and
     the view it is read in: in the public view, the environment's where it
-    has a body, else the implementation's; in the implementation view, the
-    implementation's where one declares it, else the environment's. Raises
-    [Guarded]. *)
+    has a body, else the implementation's where one declares it, else the
+    environment's; in the implementation view, the implementation's where
+    one declares it, else the environment's. [None] where neither declares
+    it. Raises [Guarded]. *)
 
 val lookup_mind :
   Closure_types.state -> Closure_types.view -> Names.MutInd.t ->

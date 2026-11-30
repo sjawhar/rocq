@@ -11,7 +11,7 @@
 (** {6 The reading that does not enter functor applications}
 
     [Earlier] is the module reading the closure had before it read functor
-    applications, kept word for word, with two additions. Its guards
+    applications, kept word for word but for two changes. Its guards
     ([reading_fields], [reading_expression]) end it with [Guarded]: at a
     cycle of modules or of expressions and at an expression that binds more
     parameters than its module's type, shapes that only a crafted library
@@ -34,7 +34,8 @@
     no [earlier] state, which [rocqchk -compare] alone walks, for its stop
     ([axioms_and_flags]), reads with it, through its [lookup_constant] and
     [lookup_mind]. The statement report reads applications through
-    [Mod_impl.resolve] instead, and never with [Earlier]. This tree's Print
+    [Mod_impl.resolve] and [Mod_impl.implementation] instead, and never
+    with [Earlier]. This tree's Print
     Assumptions still walks a functor under the substitution in scope, and
     names nothing at rows F53 and F59 for that reason. *)
 
@@ -88,8 +89,7 @@ let no_reading =
    reading the closure had before it read functor applications, which
    [Earlier] keeps: a flat chain of aliases deep enough to exhaust the
    stack here but not there gets no verdict where that reading gave one,
-   in [rocqchk -compare] with a permitted list. At a 64 MiB stack that
-   takes on the order of 10^5 aliases. *)
+   in [rocqchk -compare] with a permitted list. *)
 let reading_fields st mp f =
   let r = st.reading in
   if ModPath.Set.mem mp r.fields_computed then raise Guarded;
@@ -151,9 +151,10 @@ let rec fields_of_functor f subs mp0 args = function
         Mod_subst.join (Mod_subst.map_mbid mbid mpa (Mod_subst.empty_delta_resolver mpa)) subs in
       fields_of_functor f subs mp0 args e
 
-(* As in vernac/assumptions.ml (#22533): a module whose parent's
-   implementation cannot be read is taken from the environment, which holds
-   its signature. *)
+(* As vernac/assumptions.ml does with upstream Rocq's fix of #22533,
+   which this tree's Print Assumptions does not carry: a module whose
+   parent's implementation cannot be read is taken from the environment,
+   which holds its signature. *)
 let rec lookup_module_in_impl st mp = match mp with
   | MPfile _ | MPbound _ -> Environ.lookup_module mp st.env
   | MPdot (mp', lab) ->
@@ -238,7 +239,9 @@ let in_impl st get kn =
 
 (* A public term uses its final-environment declaration. When that declaration
    has no body, its proof witness is the implementation. A term already
-   reached from an implementation keeps that implementation view. The user
+   reached from an implementation keeps that view where an implementation
+   declares the object, and takes the environment's declaration, in the
+   public view, elsewhere. The user
    name, not its canonical target, selects a transparent Include alias. *)
 let lookup_constant st view kn =
   let impl () = in_impl st find_constant (Constant.user kn) in
