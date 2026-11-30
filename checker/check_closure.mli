@@ -63,12 +63,15 @@ END STATEMENT REPORT
     modules the term was typed inside. They are found from where the term
     is declared, followed through aliases and applications to the module
     that declares it, never from the path the walk took: that module, under
-    the name the walk reads it at, and, for a term read outside every
-    application, the module declaring it and the outermost module below
-    the root that is or encloses it, or, for a term of a functor's body,
-    the application, the outermost module below the root that encloses the
-    functor's declaration, the module an application reaches, and the
-    modules the structure declaring the functor was typed inside; with
+    the name the walk reads it at, the module declaring it, read inside an
+    application both as the term names it and as it is declared (a term of
+    [M2]'s [M0.Sub0] read through [M3 := Id M2] was typed inside [M3.M0]),
+    and, for a term read outside every application, the outermost module
+    below the root that is or encloses the declaring module, or, for a term
+    of a functor's body, the application, the outermost module below the
+    root that encloses the functor's declaration, the module an application
+    reaches, and the modules the structure declaring the functor was typed
+    inside; with
     each of these, the module its aliases and identity applications lead
     to at their end; a library or a functor parameter is none of them. The
     term was typed inside the module [p] of a reference where [p] is one of

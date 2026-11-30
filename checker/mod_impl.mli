@@ -140,16 +140,20 @@ val implementation :
     of the structure the walk reads at this path were typed inside, as
     those terms name them, found where the walk finds that structure
     declared, through aliases and applications, and never from the path it
-    was given: inside an application, the application, the outermost module
-    below the root (a library or a functor parameter), if any, that
-    encloses the declaration of the functor whose body or type it is, or of
-    the module the application reaches, that module itself under the name
-    the environment gives it, and those the structure declaring that
-    functor or module was typed inside; outside every application, the
-    module declaring the structure and the outermost module below the root
-    that is or encloses it, such as [Ms.Sub] and [Ms] for the submodule
-    [Ms.Sub] that [R.Sub := X] reaches in [R := F Ms.Sub]; none where the
-    walk reads no implementation there. The list can hold a library or a
+    was given: the module declaring the structure, where the walk reads an
+    implementation, and, inside an application, that module both as the
+    terms name it and as it is declared, such as [M3.M0.Sub0] and
+    [M2.M0.Sub0] for the module [Sub0] of [M2]'s [M0] that [M3 := Id M2]
+    reaches, the application, the outermost module below the root (a
+    library or a functor parameter), if any, that encloses the declaration
+    of the functor whose body or type it is, or of the module the
+    application reaches, that module itself under the name the environment
+    gives it, and those the structure declaring that functor or module was
+    typed inside; outside every application, the outermost module below
+    the root that is or encloses the declaring module, such as [Ms] for
+    the submodule [Ms.Sub] that [R.Sub := X] reaches in [R := F Ms.Sub];
+    none where the walk reads no implementation there. The list can hold a
+    library or a
     functor parameter, which the rule of check_closure.mli, which this list
     feeds, leaves out. It
     reads with a walk of its own, as [resolve] does, so its answer depends

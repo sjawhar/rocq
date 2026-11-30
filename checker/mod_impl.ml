@@ -769,15 +769,22 @@ let resolve env mp =
    application of a functor that has no body, that functor's result type
    ([unread]), with its substitution. Beside it, at every depth, the
    modules whose implementation the terms of what it reads were typed
-   inside: inside an application, [inside]; outside every application,
-   where it reads an implementation, the module declaring that structure,
-   [raw], where the walk finds it declared through aliases, and the
-   outermost module below the root that is or encloses it; none where it
-   reads no implementation. *)
+   inside: where it reads an implementation, the module declaring that
+   structure, [raw], where the walk finds it declared through aliases, and,
+   inside an application, [inside], with [raw] as denoted where it is read
+   and as declared; outside every application, the outermost module below
+   the root that is or encloses [raw]; none where it reads no
+   implementation. *)
 let implementation env mp =
   let fields = fields_in_implementation (fresh_walk env) mp in
   let ctx = fields.ctx in
-  if ctx.depth > 0 then (Some (fields.struc, ctx.subst), ctx.inside)
+  if ctx.depth > 0 then
+    let declaring =
+      if fields.implemented then
+        [Mod_subst.subst_mp ctx.subst ctx.raw; Mod_subst.subst_mp ctx.declared ctx.raw]
+      else []
+    in
+    (Some (fields.struc, ctx.subst), declaring @ ctx.inside)
   else if fields.implemented then (None, ctx.raw :: Option.List.cons (outermost ctx.raw) [])
   else (None, [])
 
