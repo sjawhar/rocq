@@ -49,8 +49,10 @@
   it, except where the walk stops on the way. A field of a sealed
   application of a functor declared with no body, with ``Declare Module``
   or in the type of a module declared so, even one a sealing type hides,
-  and below a module that type defines or defines as an alias, applied
-  as it is or through a functor's parameter, is read in the
+  and below a module that type defines as a structure, an alias or an
+  application (``Module E. ... End E.``, ``Module E := X``,
+  ``Module E := Mk X``), applied as it is or through a functor's
+  parameter, is read in the
   functor's type bound to the
   arguments, as ``Print Assumptions`` reads it: a field that type leaves
   without a body stays an axiom, and its type is read; a field that type

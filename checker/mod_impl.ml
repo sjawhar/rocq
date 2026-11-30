@@ -307,7 +307,8 @@ let max_steps = 100_000
    raises [Stop]: [at] names where the walk stopped, [why] says why, and
    [steps] is the steps it had taken. Besides the two bounds above, each
    stop is a shape that coqc does not write, which only a crafted .vo holds:
-   an alias whose target the walk is already reading; a module whose
+   an alias whose target the walk is already reading, or, in the type of a
+   declared module, has already followed ([alias_target]); a module whose
    implementation it needs while it reads it; for [resolve], a module that
    an application reaches with no argument left while the walk reads it;
    an application whose arguments do not fit the parameters of its
@@ -317,7 +318,7 @@ let max_steps = 100_000
    The tests misc/rocqchk_walk_stop_summary.sh and
    misc/rocqchk_functor_loop_summary.sh forge one library for each but the
    third, which misc/statement_report_functor.sh forges (rows S10 and
-   S11). *)
+   S11), as it does the alias of a declared module's type (row S13). *)
 exception Stop of { at : Pp.t; why : Pp.t; steps : int }
 
 let refuse w at why = raise (Stop { at; why; steps = w.steps })
@@ -401,11 +402,12 @@ let outermost_enclosing mp =
    paths at which its structures are declared are those of [ctx]. Its terms
    were typed inside [app], the module that encloses the functor's
    declaration, and the modules [ctx] was typed inside ([inside]). The
-   terms are read under the substitution, so the enclosing module is
-   mapped by it too, the side the names they reach are compared on: where
-   it was renamed to an application that reaches it, such as [Ms] for
-   [Mi := Id Ms] and [R := Mi.F A], the functor's body names [Ms]'s
-   fields under [Mi]. [None] where [args] do not fit [sign]. *)
+   terms are read under the substitution, and the enclosing module is
+   mapped by it too, a second guard beside the modules [ctx] was typed
+   inside: a module the substitution renames, such as [Ms] to [Mi] for
+   [Mi := Id Ms] and [R := Mi.F A], was renamed by the application that
+   [ctx.inside] already holds, so that list alone keeps [Mi.f] in [Ms]'s
+   implementation view. [None] where [args] do not fit [sign]. *)
 let application_context app site ctx sign args =
   Option.map (fun subst ->
       let subst = Mod_subst.add_mp ctx.raw app (Mod_subst.empty_delta_resolver app) subst in
@@ -433,11 +435,12 @@ let instantiate w app site ctx sign args =
     | None -> stop (Pp.str "whose arguments do not fit the functor's parameters")
 
 (* The target of the alias [mp], whose expression names [target] where
-   [ctx] says. A target the walk is already reading closes a cycle, a
-   stop. *)
-let alias_target w mp ctx target =
+   [ctx] says. A target in [followed], the paths the walk is already
+   reading, or the targets [declared_below] has followed in the type of a
+   declared module, closes a cycle, a stop. *)
+let alias_target w followed mp ctx target =
   let target = Mod_subst.subst_mp ctx.subst target in
-  if ModPath.Set.mem target w.reading then
+  if ModPath.Set.mem target followed then
     refuse w Pp.(str "the alias " ++ ModPath.print mp ++ str " := " ++ ModPath.print target)
       (Pp.str "whose target it is already reading: the aliases form a cycle")
   else target
@@ -468,7 +471,7 @@ let rec read_module w read ctx mb =
     keep_fields w read no_fields
   | NoFunctor _, Algebraic (MENoFunctor (MEident target)) ->
     (* [Module M := N] and [Module M : T := N]: N is the implementation. *)
-    let target = alias_target w (List.hd read) ctx target in
+    let target = alias_target w w.reading (List.hd read) ctx target in
     (match ModPath.Map.find_opt target w.read with
      | Some fields -> keep_fields w read fields
      | None ->
@@ -576,6 +579,7 @@ and applied : type a. a reading -> walk -> ModPath.t -> context -> context ->
            | None -> Option.map (fun mb -> mb, root_context f) (lookup_module w.env f)
          in
          match Option.map (fun (mb, ctx) -> mod_type mb, mod_expr mb, ctx) declared with
+         (* the type of a functor the walk does not find is read, not listed *)
          | Some ((MoreFunctor _ as sign), Abstract, ctx) -> no_body ctx sign outer
          | Some ((MoreFunctor _ as sign), impl, ctx) -> functor_at ctx sign impl
          | Some (NoFunctor _, _, _) | None -> unread reading no_fields.ctx [] outer)
@@ -601,32 +605,29 @@ and module_at w mp =
    module's type declares at [mp], in the context of that declared module,
    which the walk reads from the implementation that declares it, such as a
    sealed module or a functor's body. Below it, a module that type defines,
-   [Module E. ... End E.], is read as that type is, and one that type
-   defines as an alias, [Module E := X], is read where the alias leads, as
-   [fields_of_mb] in vernac/assumptions.ml reads both: an alias whose
-   target the reading already followed closes a cycle, a stop. *)
+   [Module E. ... End E.], is read as that type is; one that type defines
+   as an alias, [Module E := X], is read where the alias leads, and an alias
+   whose target the reading already followed closes a cycle, a stop; and one
+   that type defines as an application, [Module E := Mk X], is read as the
+   walk reads an application ([applied]), with its bounds and stops, as
+   [fields_of_mb] in vernac/assumptions.ml reads all three. *)
 and declared_at w mp = declared_below w ModPath.Set.empty mp
 
 and declared_below w followed mp =
   match mp with
   | MPfile _ | MPbound _ -> None
   | MPdot (enclosing, lab) ->
-    let at mp = match module_at w mp with
+    let at followed mp = match module_at w mp with
       | Some _ as found -> found
       | None -> declared_below w followed mp
     in
-    Option.bind (at enclosing) (fun (mb, ctx) -> match mod_type mb, mod_expr mb with
+    Option.bind (at followed enclosing) (fun (mb, ctx) -> match mod_type mb, mod_expr mb with
         | NoFunctor struc, (Abstract | FullStruct) -> member (fields_of_structure ctx struc) lab
         | NoFunctor _, Algebraic (MENoFunctor (MEident target)) ->
-          let target = Mod_subst.subst_mp ctx.subst target in
-          if ModPath.Set.mem target followed then
-            refuse w Pp.(str "the alias " ++ ModPath.print enclosing ++ str " := " ++ ModPath.print target)
-              (Pp.str "whose target it is already reading: the aliases form a cycle")
-          else
-            let mp = MPdot (target, lab) in
-            (match module_at w mp with
-             | Some _ as found -> found
-             | None -> declared_below w (ModPath.Set.add target followed) mp)
+          let target = alias_target w followed enclosing ctx target in
+          at (ModPath.Set.add target followed) (MPdot (target, lab))
+        | NoFunctor _, Algebraic (MENoFunctor (MEapply _ as me)) ->
+          member (applied Fields w enclosing ctx ctx [] me []) lab
         | NoFunctor _, (Algebraic _ | Struct _) | MoreFunctor _, _ -> None)
 
 (* The path is walked from its root down, so that its own depth costs no
@@ -691,7 +692,7 @@ let rec reached w mp ctx mb =
   match mod_type mb, mod_expr mb with
   | MoreFunctor _, _ -> No_body
   | NoFunctor _, Algebraic (MENoFunctor (MEident target)) ->
-    let target = alias_target w mp ctx target in
+    let target = alias_target w w.reading mp ctx target in
     (match module_at w target with
      | None -> Module target
      | Some (mb, ctx) ->

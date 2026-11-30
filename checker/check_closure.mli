@@ -88,8 +88,9 @@ END STATEMENT REPORT
     name the term gives it. A field of a sealed application of a functor
     declared with no body, with [Declare Module] or in the type of a module
     declared so, even one a sealing type hides, below a module that type
-    defines or defines as an alias too, applied as it is or through a
-    parameter bound to it, is read in that functor's type, with its
+    defines as a structure, an alias or an application ([Module E. ...
+    End E.], [Module E := X], [Module E := Mk X]) too, applied as it is or
+    through a parameter bound to it, is read in that functor's type, with its
     parameters bound to the arguments, as [Print Assumptions] reads it: a
     field that type leaves without a body stays an axiom, and its type is
     read; a field that type defines is read through that definition. A
@@ -134,7 +135,7 @@ END STATEMENT REPORT
     closure reaches under two names whose canonical names agree, the name
     an alias, an identity application or their strengthening gives it and
     its target's, is named once, under the target's name where one of them
-    is it, where [Print Assumptions] can name it under each name.
+    is it, while [Print Assumptions] can name it under each name.
 
     The names on [axiom] and [flag] lines are printed names, not identities:
     the constant [g] of a module [Q] of the library [R.P] and the constant

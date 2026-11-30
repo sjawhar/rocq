@@ -82,19 +82,23 @@ type resolution =
       [subst] holds the substitution of the structure that declares the
       functor, each parameter of the functor bound to its argument, and the
       path the functor is declared at mapped to the path [resolve] was
-      given. Or, for a module that is not implemented by an expression and
-      that the walk finds declared at the path [resolve] was given, inside
-      the body of an application it read on the way, such as a submodule
-      of a sealed identity application of an application: [structure] is
-      that module's implementation as the body declares it, and [subst]
-      the substitution of that body. *)
+      given. A functor that the type of a declared module defines,
+      [Module G (X : T). ... End G.] in that type, has its type for a body,
+      which is read so: there [structure] is that type's structure. Or,
+      for a module that is not implemented by an expression and that the
+      walk finds declared at the path [resolve] was given, inside the body
+      of an application it read on the way, such as a submodule of a
+      sealed identity application of an application: [structure] is that
+      module's implementation as the body declares it, and [subst] the
+      substitution of that body. *)
   | No_body
   (** Nothing is read: no implementation leads to the module; it is a
       functor; it is not implemented by an expression and the walk finds it
       declared at the path [resolve] was given, outside every application's
       body; its alias chain ends at a functor; or its application reaches a
-      functor declared without a body ([Declare Module]) or one that no
-      implementation leads to. *)
+      functor declared without a body, with [Declare Module] or in the type
+      of a module declared so, or one that no implementation and no such
+      type leads to. *)
 
 val resolve : Environ.env -> Names.ModPath.t -> resolution * int
 (** What the expression that implements the module at this path reaches,
@@ -120,20 +124,21 @@ val implementation :
     [Declare Module] or in the type of a module declared so, applied as it
     is or through a parameter bound to it, the result type of that functor,
     as the walk finds it declared, or as the type of a declared module the
-    walk finds declares it, even where a sealing type hides that module and
-    below a module that type defines or defines as an alias, or else as the
-    environment holds it, with each of its parameters bound to its argument
-    and its path mapped to the application's; a functor such a type
-    declares with a body or an expression, such as an alias of a functor,
-    is read as one the walk finds is. The list holds the modules whose
-    implementation the terms of that structure were typed inside, each with
-    the modules below it, as those terms name them: the application, the
-    outermost module below the library root, if any, that encloses the
-    declaration of the functor whose body or type it is, or of the module
-    the application reaches, and those the structure declaring that functor
-    or module was typed inside. [None] elsewhere. It reads with a walk of its
-    own, as [resolve] does, so its answer depends on the environment and
-    the path alone. Raises [Stop] where the walk stops. *)
+    walk finds declares it, even where a sealing type hides that module, and
+    below a module that type defines as a structure ([Module E. ... End E.]),
+    as an alias ([Module E := X]) or as an application ([Module E := Mk X]),
+    or else as the environment holds it, with each of its parameters bound
+    to its argument and its path mapped to the application's; a functor
+    such a type declares with a body or an expression, such as an alias of
+    a functor, is read as one the walk finds is. The list holds the modules
+    whose implementation the terms of that structure were typed inside,
+    each with the modules below it, as those terms name them: the
+    application, the outermost module below the library root, if any, that
+    encloses the declaration of the functor whose body or type it is, or of
+    the module the application reaches, and those the structure declaring
+    that functor or module was typed inside. [None] elsewhere. It reads
+    with a walk of its own, as [resolve] does, so its answer depends on the
+    environment and the path alone. Raises [Stop] where the walk stops. *)
 
 val debug_counts : Environ.env -> unit
 (** With [-d checker-summary], print how many steps the walk took for this
