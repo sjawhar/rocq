@@ -11,7 +11,8 @@
 (** {6 The reading that does not enter functor applications}
 
     [Earlier] is the module reading the closure had before it read functor
-    applications, kept word for word but for two changes. Its guards
+    applications, its code kept word for word but for two changes, and two
+    of its comments corrected. Its guards
     ([reading_fields], [reading_expression]) end it with [Guarded]: at a
     cycle of modules or of expressions and at an expression that binds more
     parameters than its module's type, shapes that only a crafted library

@@ -108,9 +108,11 @@ let root_context mp =
    types that the -o summary lists: that of each functor the walk followed
    to the functor applied, and that of the functor applied where the walk
    finds it, the innermost first. [struc] holds the result type of the
-   functor applied, as the walk, the type of a declared module the walk
-   finds ([declared_at]) or else the environment declares it, empty where
-   none of these declares one, and [ctx] the
+   module applied, as the walk, the type of a declared module the walk
+   finds ([declared_at]) or else the environment declares it: a functor's,
+   or the own type of a module that is no functor where the walk finds it
+   declared with no body; it is empty where the walk does not find that
+   module and neither of the others declares it as a functor. [ctx] holds the
    context in which it is read as the application's
    ([application_context]). That context is the root context of no module,
    at depth 0, where the arguments do not fit that functor, where the
@@ -372,11 +374,10 @@ let body : type a. a reading -> context -> structure_body -> a =
     | Resolution -> Functor_body { structure = struc; subst = ctx.subst }
 
 (* An application of a functor that has no body ([applied]): [struc] is
-   the result type of the functor applied, empty where no functor is found
-   at the path applied, [ctx] the context it is read in as the
-   application's, and [types] the result types that the -o summary lists:
-   those of the functors followed to it, and the functor's own where the
-   walk finds it. *)
+   the result type of the module applied, as the comment of [fields] says,
+   [ctx] the context it is read in as the application's, and [types] the
+   result types that the -o summary lists: those of the functors followed
+   to it, and the functor's own where the walk finds it. *)
 let unread : type a. a reading -> context -> structure_body -> structure_body list -> a =
   fun reading ctx struc types -> match reading with
     | Fields -> { no_fields with struc; ctx; types }

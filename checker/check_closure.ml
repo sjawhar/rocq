@@ -452,8 +452,8 @@ let refs_to_list (public, implementation) =
    Each module [body_inside] gives lies below a library root or a functor
    parameter, so a constant
    or a block of a library's own structure, outside [mp], is outside them
-   all: the walk that [body_inside] takes is taken only for a reference of
-   a module, outside [mp], that has a public declaration. *)
+   all: [outside_public] takes the walk that [body_inside] takes only for
+   a reference of a module, outside [mp], that has a public declaration. *)
 let outside_public st declaration_view mp refs =
   let modpath = function
     | GlobRef.ConstRef c -> Some (Constant.modpath c)
