@@ -32,9 +32,10 @@
 #       the F rows pa_pin names and of the U rows must give the answer
 #       pinned for the row: Print Assumptions' own answer, which differs
 #       from the report's for each F row pa_pin names and for U4, U6, U7
-#       and U8, so that a change in either reading shows. F140 also needs
-#       the walk line (-d statement-report-walk) of the module walk_pin
-#       gives it to give the answer and the step count pinned there.
+#       and U8, so that a change in either reading shows. A row walk_pin
+#       names also needs the walk line (-d statement-report-walk) of the
+#       module walk_pin gives it to give the answer and the step count
+#       pinned there.
 #       F37 to F49, F51 and U4 to U9 (Al.v) read a module that an alias or
 #       an identity functor names, which the report reads where it is
 #       declared; F39 and F40 do so inside a sealed functor's body, F41 to
@@ -1009,7 +1010,7 @@ fi
 # <statement> <the parameter the walk stops at>. S1 to S8 and S12 are copies
 # of Stops.v, in which the empty functor G0 gets one sealed field with a body,
 # so that RG has a field to state, and the statements below; S9 is a copy of
-# Loop.v, in which the empty functor G gets the same; S10 and S11 are
+# Loop.v, in which the empty functor G gets the same; S10, S11 and S13 are
 # copies of this test's Cyc.v, forged by its forge.ml. The -o refusal of
 # each forged copy must be its shape's stop, as in
 # rocqchk_walk_stop_summary.sh and rocqchk_functor_loop_summary.sh, so that

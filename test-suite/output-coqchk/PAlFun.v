@@ -5,8 +5,9 @@
    walk of the implementations does not find G, and reads the application
    through the alias, in the body of the functor it names, as Print
    Assumptions does: the summary lists Ra.hax and Rs.hax, and not the
-   sealed parameters Ra.p and Rs.p (misc/statement_report_functor.sh reads
-   the same shape, rows F119 and F120). *)
+   sealed parameters Ra.p and Rs.p (misc/statement_report_functor/PAlFun.v
+   reads the same shape, rows F119, F120 and F140 of
+   misc/statement_report_functor.sh). *)
 Module Type T0. Parameter x : nat. End T0.
 Module Type T1. Parameter p : nat. End T1.
 Module Fh (X : T0). Axiom hax : nat. Definition p := hax. End Fh.

@@ -609,8 +609,12 @@ and module_at w mp =
    as an alias, [Module E := X], is read where the alias leads, and an alias
    whose target the reading already followed closes a cycle, a stop; and one
    that type defines as an application, [Module E := Mk X], is read as the
-   walk reads an application ([applied]), with its bounds and stops, as
-   [fields_of_mb] in vernac/assumptions.ml reads all three. *)
+   walk reads an application ([applied]), with its bounds and stops: it is
+   followed where the application's functor has a body or an expression, and
+   not where it applies a functor declared with no body (directly or through
+   an expression) or reaches a declared module ([applied Fields] then
+   returns [unread], whose [modules] map is empty, whereas [fields_of_mb] in
+   vernac/assumptions.ml also reads the declared type there). *)
 and declared_at w mp = declared_below w ModPath.Set.empty mp
 
 and declared_below w followed mp =

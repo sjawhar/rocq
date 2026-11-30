@@ -127,27 +127,21 @@ for lib in Deep Short Declared DeclAlias Wide Inner Apply; do
 done
 
 n64=$(printf '.N%.0s' $(seq 64))
-expected="the walk of the module implementations stopped at the application Bound.Deep.R$n64 := Bound.Deep.F0 Bound.Deep.A, which is read inside 64 nested applications, the most it reads."
-got=$(refusal "$d/deep.log" -bytecode-compiler yes -Q "$d" Bound -norec Bound.Deep)
-if [ "$got" != "$expected" ]; then
-  echo "rocqchk -o refused Deep with another error"
-  cat "$d/deep.log"
-  exit 1
-fi
+for lib in Deep DeclAlias; do
+  expected="the walk of the module implementations stopped at the application Bound.$lib.R$n64 := Bound.$lib.F0 Bound.$lib.A, which is read inside 64 nested applications, the most it reads."
+  got=$(refusal "$d/$lib-o.log" -bytecode-compiler yes -Q "$d" Bound -norec "Bound.$lib")
+  if [ "$got" != "$expected" ]; then
+    echo "rocqchk -o refused $lib with another error"
+    cat "$d/$lib-o.log"
+    exit 1
+  fi
+done
 
 lists "$d/short.log" "Bound.Short.R$(printf '.N%.0s' $(seq 63)).hidden" \
   -bytecode-compiler yes -Q "$d" Bound -norec Bound.Short
 
 lists "$d/declared.log" "Bound.Declared.R$n64.hidden" \
   -bytecode-compiler yes -Q "$d" Bound -norec Bound.Declared
-
-expected="the walk of the module implementations stopped at the application Bound.DeclAlias.R$n64 := Bound.DeclAlias.F0 Bound.DeclAlias.A, which is read inside 64 nested applications, the most it reads."
-got=$(refusal "$d/declalias.log" -bytecode-compiler yes -Q "$d" Bound -norec Bound.DeclAlias)
-if [ "$got" != "$expected" ]; then
-  echo "rocqchk -o refused DeclAlias with another error"
-  cat "$d/declalias.log"
-  exit 1
-fi
 
 got=$(refusal "$d/wide.log" -bytecode-compiler yes -Q "$d" Bound -norec Bound.Wide)
 if ! printf '%s\n' "$got" | grep -q -x -E 'the walk of the module implementations stopped at the application Bound\.Wide\.R(\.N[0-9])+ := Bound\.Wide\.F[0-4] Bound\.Wide\.A, which would take it past 100000 steps, the most it takes for one summary\.'; then
