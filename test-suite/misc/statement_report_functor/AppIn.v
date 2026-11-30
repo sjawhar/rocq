@@ -7,8 +7,10 @@
    the module (F154) was typed against R's public declaration, not against
    F's body, although it lies inside the module that declares R: the report
    reads that declaration and names T.AppIn.ax, as Print Assumptions does.
-   Where the module's type hides R, the environment holds no R.c: the report
-   reads F's body and is closed, as Print Assumptions is. *)
+   Where the module's type hides R, the environment holds no R.c, and the
+   term was still typed against R's declaration in scope, FT: the report
+   names the axiom, while Print Assumptions reads F's body and is closed
+   (row F199, HidApp.v). *)
 Set Printing Fully Qualified.
 Axiom ax : nat.
 Module Type T0. End T0.
