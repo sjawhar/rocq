@@ -12,9 +12,10 @@ Require Import Corelib.Numbers.Cyclic.Int63.PrimInt63.
 Unset Elimination Schemes.
 
 (* T types the functor parameters and the modules X, Y, D0 and M.DX; FT is
-   the functor module type of F's declared functor DF (module table: a
-   functor against a functor; a hidden module's signature,
-   bad-declared-functor). *)
+   the functor module type of F's declared functor DF and of SD's declared
+   functor GD (module table: a functor against a functor; a hidden module's
+   signature, bad-declared-functor; a functor in the signature of a module
+   that is not hidden, bad-declared-signature-functor). *)
 Module Type T.
   Parameter x : nat.
 End T.
@@ -30,6 +31,17 @@ End TP.
 Module Extra.
   Definition e : nat := 0.
 End Extra.
+
+(* A functor in a functor, each with a parameter named X. This answer makes
+   TP, a functor module type, before FS, so that FS's parameter here has the
+   identity that G's parameter has in the challenge: g, which names G's X,
+   compares equal only when each renaming applies once (module table: a
+   functor against a functor, the parameter renaming). *)
+Module FS (X : T).
+  Module G (X : T).
+    Definition g : nat := X.x.
+  End G.
+End FS.
 
 (* The argument of F in N1 and N2 (module table: Struct against Struct). *)
 Module X : T.
@@ -86,10 +98,10 @@ Module M : S.
      bad-open-to-symbol). *)
   Parameter k : nat.
   (* The case of dispatch://BET-1924/comment/06050cc1-86ce-4a81-b8ae-32c4d0a1bebb:
-     f is 2 * n, so f_spec is false and stays admitted, and f_double holds
-     and the answer proves it (field table: transparent definition with an
-     equal term; no body, its type a proposition, against a body; another
-     term, bad-p3c). *)
+     this tree's f is n + n + 1 where the challenge's is 2 * n, so f_spec
+     holds by computation and this answer proves it, and f_double, which no
+     longer holds, stays admitted (field table: transparent definition
+     against another term, bad-p3c). *)
   Definition f (n : nat) : nat := n + n + 1.
   Definition helper : nat := 7.
   Lemma f_spec : forall n : nat, f n = n + n + 1.
@@ -123,12 +135,17 @@ Module M : S.
   Definition pid (A : Type) (a : A) : A := a.
   (* An inductive block, a primitive, two symbols and rewrite rules (field
      table: each against its equal; bad-inductive-constructor,
-     bad-primitive-other, bad-symbol-not-symbol, bad-rules-other). *)
+     bad-primitive-other, bad-symbol-not-symbol, bad-rules-other), and lr,
+     whose type is well typed only through the hidden rule rr, which the
+     answer proves (field table: no body, its type a proposition, against a
+     body). *)
   Inductive color : Set := Red | Green.
   Primitive padd := #int63_add.
   Symbol sy : nat.
   Symbol sy2 : nat.
   Rewrite Rule rr := sy => 0.
+  Lemma lr : @eq (0 = 0) (@eq_refl nat 0) (@eq_refl nat sy).
+  Proof. reflexivity. Qed.
   (* The label sub for an object and for a module, an unsealed module in a
      sealed implementation (field table: a label used once for a module and
      once for an object; module table: FullStruct, hidden,
@@ -154,18 +171,24 @@ Module M : S.
      bad-hidden-declared-module). *)
   Declare Module DX : T.
   (* Module types in a sealed implementation: MT uses the label w for an
-     object and for a module; FT2 has a parameter, before which the answer
-     declares Pre (field table: module type, bad-hidden-modtype; a label
-     used once for a module and once for an object; the parameter
-     renaming). *)
+     object and for a module, and t_refl names MT's own field t; FT2 has a
+     parameter, before which the answer declares Pre, and r2 names it; the
+     answer proves t_refl and r2 (field table: module type,
+     bad-hidden-modtype; a label used once for a module and once for an
+     object; the parameter renaming; no body, its type a proposition that
+     names a field of the module type or its parameter, against a body). *)
   Module Type MT.
     Parameter w : nat.
     Declare Module w : T.
+    Parameter t : Type.
+    Lemma t_refl : forall x : t, x = x.
+    Proof. intros x; reflexivity. Qed.
   End MT.
   Module Type Pre (B : T).
   End Pre.
   Module Type FT2 (B : T).
-    Parameter r2 : nat.
+    Lemma r2 : B.x = B.x.
+    Proof. reflexivity. Qed.
   End FT2.
   (* The levels a and b of D appear only in max(a,b), so the walk sets D
      aside until Xa and Yb, later fields, map them (verdict table: a field
@@ -252,6 +275,16 @@ End G2.
 (* A declared module (module table: Abstract, not hidden, against Abstract;
    Abstract against Struct, bad-implements-declared). *)
 Declare Module D0 : T.
+
+(* A declared module whose signature declares a functor, GD, which the
+   tables do not hold, so the walk compares GD's signature (module table: a
+   functor in the signature of a module that is not hidden,
+   bad-declared-signature-functor). *)
+Module Type SD.
+  Declare Module GD : FT.
+End SD.
+
+Declare Module DD : SD.
 
 (* The theorem; the answer proves it from the permitted M.f_spec. *)
 Theorem main : forall n : nat, M.f n = n + n + 1.
