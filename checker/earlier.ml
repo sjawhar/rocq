@@ -11,8 +11,13 @@
 (** {6 The reading that does not enter functor applications}
 
     [Earlier] is the module reading the closure had before it read functor
-    applications, its code kept word for word but for two changes, and two
-    of its comments corrected. Its guards
+    applications, its code kept word for word but for three changes, and two
+    of its comments corrected. The third change is the arm that
+    [lookup_constant] and [lookup_mind] give the view [Scope], which the
+    type of views now has: the earlier reading never meets that view, since
+    only the later state makes one, and the stop of [axioms_and_flags] asks
+    the earlier state in the implementation view where the later closure
+    reached a constant in it. Its guards
     ([reading_fields], [reading_expression]) end it with [Guarded]: at a
     cycle of modules or of expressions and at an expression that binds more
     parameters than its module's type, shapes that only a crafted library
@@ -255,7 +260,9 @@ let lookup_constant st view kn =
         | Some cb -> Some (Implementation, cb)
         | None -> Some (Public, cb)
     else Option.map (fun cb -> (Implementation, cb)) (impl ())
-  | Implementation ->
+  (* The earlier reading never meets [Scope], which only the later state
+     makes; the arm is there because the type of views has it. *)
+  | Implementation | Scope _ ->
     match impl () with
     | Some cb -> Some (Implementation, cb)
     | None ->
@@ -268,7 +275,8 @@ let lookup_mind st view mind =
   | Public ->
     if Environ.mem_mind mind st.env then Some (Public, Environ.lookup_mind mind st.env)
     else Option.map (fun mib -> (Implementation, mib)) (impl ())
-  | Implementation ->
+  (* As in [lookup_constant]: the earlier reading never meets [Scope]. *)
+  | Implementation | Scope _ ->
     match impl () with
     | Some mib -> Some (Implementation, mib)
     | None ->

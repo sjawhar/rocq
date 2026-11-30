@@ -21,7 +21,9 @@ val lookup_constant :
     the view it is read in: in the public view, the environment's where it
     has a body, else the implementation's where one declares it, else the
     environment's; in the implementation view, the implementation's where
-    one declares it, else the environment's. [None] where neither declares
+    one declares it, else the environment's; in a view [Scope m], the
+    declaration that was in scope where the terms of [m] were typed, or the
+    implementation's where that has no body. [None] where none declares
     it. A state with no [earlier] state reads as [Earlier] does, and raises
     [Earlier.Guarded] where that reading does. *)
 
@@ -33,12 +35,14 @@ val lookup_mind :
 
 val reference_views :
   Closure_types.state -> Closure_types.view -> Names.ModPath.t ->
-  Names.GlobRef.Set_env.t * Names.GlobRef.Set_env.t ->
-  Names.GlobRef.Set_env.t * Names.GlobRef.Set_env.t
-(** [reference_views st declaration_view mp (public, implementation)]: the
-    references of the declaration of an object of the module at [mp],
-    selected in [declaration_view], split by the view each is read in, as
-    the rule of check_closure.mli gives it. Only a reference in the
-    implementation view of a declaration read in that view, in a state with
-    an [earlier] state, can move to the public view; the pair given is
-    returned itself where none moves. *)
+  Names.GlobRef.Set_env.t -> Closure_types.vref list
+(** [reference_views st declaration_view mp refs]: the references of the
+    declaration of an object of the module at [mp], selected in
+    [declaration_view], each with the view it is read in, as the rule of
+    check_closure.mli gives it: the public ones first, then those in the
+    implementation view, then those in a view [Scope _], each part in the
+    order of [GlobRef.Set_env]. A reference read in two views, where the
+    rule cannot place the declaration in scope, is in both parts. Only a
+    reference of a declaration in the implementation view or in a view
+    [Scope _], in a state with an [earlier] state, can take a view other
+    than the declaration's. *)

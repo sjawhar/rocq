@@ -368,11 +368,36 @@ let declared st q =
     st.declared <- ModPath.Map.add q d st.declared;
     d
 
-(* Whether a term of the module at [mp] was typed inside the module at [p],
-   so that a reference to an object of [p] keeps the implementation view:
-   the one place that decides it, by the rule check_closure.mli states. Two
+(* The module that the links ([link]) of the module at [m] lead to at
+   their end, through its aliases and identity applications, or [m]; a
+   link back to a module already followed, which only a crafted library
+   holds, ends there. *)
+let link_end st m =
+  let rec last seen m =
+    if ModPath.Set.mem m seen then m
+    else match link st m with
+      | Source s -> last (ModPath.Set.add m seen) s
+      | Application | No_link -> m
+  in
+  last ModPath.Set.empty m
+
+(* The modules a term of the module at [mp] was typed inside: [mp], those
+   [Mod_impl.implementation] finds, and the module each one's links lead
+   to at their end ([link_end]); a library or a functor parameter is none
+   of them. A module above one of them encloses the term too
+   ([encloses]). *)
+let typing_modules st mp =
+  List.concat_map (fun m -> [m; link_end st m]) (mp :: snd (implementation st mp))
+  |> List.filter (function MPdot _ -> true | MPfile _ | MPbound _ -> false)
+
+let encloses typing q = List.exists (ModPath.subpath q) typing
+
+(* Whether a term typed inside the modules [typing] ([typing_modules]) was
+   typed inside the module at [p], so that a reference to an object of [p]
+   keeps the implementation view, by the rule check_closure.mli states. Two
    readings meet here, and the code cannot show why each is the one it is.
-   [renamed] and [last] read the names the closure itself uses ([link],
+   [renamed], and [link_end] in [typing_modules], read the names the
+   closure itself uses ([link],
    through [lookup_module_in_impl], which sees the aliases that
    strengthening creates), so that a reference the closure names through
    the route that reached the term is recognized as the object of the
@@ -386,21 +411,8 @@ let declared st q =
    holds. What ends [down] below a module the term was typed inside is a
    seal, or an application that [Mod_impl.resolve] answers with a functor
    body or none, a stop of [Mod_impl.resolve]'s walk included. *)
-let typed_inside st mp p =
-  (* the modules the term was typed inside: [mp], those
-     [Mod_impl.implementation] finds, and the module each one's links lead
-     to at their end; a library or a functor parameter is none of them *)
-  let typing =
-    let rec last seen m =
-      if ModPath.Set.mem m seen then m
-      else match link st m with
-        | Source s -> last (ModPath.Set.add m seen) s
-        | Application | No_link -> m
-    in
-    List.concat_map (fun m -> [m; last ModPath.Set.empty m]) (mp :: snd (implementation st mp))
-    |> List.filter (function MPdot _ -> true | MPfile _ | MPbound _ -> false)
-  in
-  let encloses q = List.exists (ModPath.subpath q) typing in
+let typed_inside st typing p =
+  let encloses = encloses typing in
   (* [p] read through the first module on its path, from the root down,
      whose link leads to another module, and that module *)
   let renamed seen p =
@@ -449,6 +461,111 @@ let typed_inside st mp p =
   in
   typed ModPath.Set.empty p
 
+(* The innermost module that is [p] or lies above it and encloses a term
+   typed inside the modules [typing]: one of them or a module above one.
+   [None] where no module on [p]'s path encloses the term. *)
+let anchor typing p =
+  let rec up = function
+    | MPdot (enclosing, _) as q -> if encloses typing q then Some q else up enclosing
+    | MPfile _ | MPbound _ -> None
+  in
+  up p
+
+(* The declaration in scope, for a term typed inside the modules [typing],
+   of the module at [q], which the structure above it gives as [mb]: its
+   fields, and whether they are again an implementation ([implemented]
+   says it of the structure above: the implementation of a module that
+   encloses the term, or a structure in one). A structure with no type of
+   its own ([Module E. ... End E.], whose type is its implementation) is
+   read as it is; a sealed structure, a declared module and an alias as
+   their type gives them, an alias's type being its target's declaration
+   in scope where the kernel typed it, strengthened; an application as its
+   type, the functor's result: its body, or its declared result type. An
+   identity application, or another application that [Mod_impl.resolve]
+   answers with a module, is read as that module's own declaration
+   ([scope_module]), strengthened as an alias's. Below a type, each module
+   is read as that type gives it. [None] for a functor, and where the
+   module an application reaches cannot be placed or leads back to one
+   already followed ([followed]). *)
+let rec scope_declaration st typing followed implemented q mb =
+  match mod_type mb, mod_expr mb with
+  | MoreFunctor _, _ -> None
+  | NoFunctor struc, FullStruct -> Some (index_fields struc, implemented)
+  | NoFunctor struc, Algebraic (MENoFunctor (MEapply _)) when implemented ->
+    (match resolution st q with
+     | Mod_impl.Module s ->
+       if ModPath.Set.mem s followed then None
+       else
+         Option.bind (scope_module st typing (ModPath.Set.add s followed) s) (fun mb ->
+             match mod_type (Modops.strengthen_and_subst_module_body s mb q false) with
+             | NoFunctor struc -> Some (index_fields struc, false)
+             | MoreFunctor _ -> None)
+     | Mod_impl.Functor_body _ | Mod_impl.No_body -> Some (index_fields struc, false))
+  | NoFunctor struc, (Struct _ | Abstract | Algebraic _) -> Some (index_fields struc, false)
+
+(* The module at [s] as its own declaration gives it in scope: as the
+   module above it declares it in scope ([scope_walk]), where a module on
+   that path encloses the term, else as the environment holds it. *)
+and scope_module st typing followed s =
+  let in_scope = match s with
+    | MPdot (parent, lab) ->
+      Option.map (fun e ->
+          Option.bind (scope_walk st typing followed e parent) (fun (fields, _) ->
+              find_module fields lab))
+        (anchor typing parent)
+    | MPfile _ | MPbound _ -> None
+  in
+  match in_scope with
+  | Some found -> found
+  | None ->
+    match Environ.lookup_module s st.env with
+    | mb -> Some mb
+    | exception Not_found -> None
+
+(* The declaration in scope of the module at [p], below the module [e] on
+   its path that encloses the term: [e]'s implementation, the structure the
+   term was typed inside, as the walk of [Mod_impl.implementation] reads it
+   under [e]'s name inside an application ([body_fields]), through the
+   aliases and identity applications that lead to it, and else as
+   [fields_of_mp] reads it; and below it each module as
+   [scope_declaration] gives it. The fields that [fields_of_mp] gives an
+   alias or an identity application are its type, which can be a seal
+   that encloses the term. *)
+and scope_walk st typing followed e p =
+  let rec down (fields, implemented) q = function
+    | [] -> Some (fields, implemented)
+    | lab :: labs ->
+      let q = MPdot (q, lab) in
+      Option.bind (find_module fields lab) (fun mb ->
+          Option.bind (scope_declaration st typing followed implemented q mb)
+            (fun read -> down read q labs))
+  in
+  let implementation = match body_fields st e with
+    | Some fields -> Some fields
+    | None -> (try Some (fields_of_mp st e) with Not_found -> None)
+  in
+  match implementation, labels_below e p with
+  | Some fields, Some labs -> down (fields, true) e labs
+  | None, _ | _, None -> None
+
+(* The fields of the module at [p] as they were in scope where a term of
+   the module at [m] was typed, below the innermost module on [p]'s path
+   that encloses that term ([anchor], [scope_walk]), cached for the state.
+   [None] where no module on the path encloses the term, and where the
+   walk cannot place [p]. *)
+let scoped st m p =
+  let at_m = Option.default ModPath.Map.empty (ModPath.Map.find_opt m st.scopes) in
+  match ModPath.Map.find_opt p at_m with
+  | Some found -> found
+  | None ->
+    let typing = typing_modules st m in
+    let found =
+      Option.bind (anchor typing p) (fun e ->
+          Option.map fst (scope_walk st typing ModPath.Set.empty e p))
+    in
+    st.scopes <- ModPath.Map.add m (ModPath.Map.add p found at_m) st.scopes;
+    found
+
 (* [get]'s answer for [kn] in the fields of its module ([fields_of_mp]), or,
    where those do not hold it, in the implementation the walk reads that
    module in, inside an application ([body_fields]): a field that the
@@ -468,12 +585,17 @@ let in_impl st get kn =
    has no body, its proof witness is the implementation. A term already
    reached from an implementation keeps that implementation view where an
    implementation declares the object, and takes the environment's
-   declaration, in the public view, elsewhere; which references of a
-   declaration read in the implementation view are read in the public view
-   instead is [reference_views]'s decision alone. The user name, not its
-   canonical target, selects a transparent Include alias. A state with no
-   [earlier] state reads as [Earlier] does. *)
-let lookup_constant st view kn =
+   declaration, in the public view, elsewhere. A term read in a view
+   [Scope m] takes the declaration that was in scope where the terms of [m]
+   were typed ([scoped]), and, where that declaration has no body, the
+   implementation's as its proof witness. Which view a reference of a
+   declaration is read in is [reference_views]'s decision alone, which
+   gives [Scope m] only where [scoped] places the reference: a reference
+   read in that view that it does not place is read as one in the
+   implementation view. The user name, not its canonical target, selects a
+   transparent Include alias. A state with no [earlier] state reads as
+   [Earlier] does. *)
+let rec lookup_constant st view kn =
   let impl () = in_impl st find_constant (Constant.user kn) in
   match st.earlier, view with
   | None, _ -> Earlier.lookup_constant st view kn
@@ -486,12 +608,21 @@ let lookup_constant st view kn =
         | None -> Some (Public, cb)
     else Option.map (fun cb -> (Implementation, cb)) (impl ())
   | Some _, Implementation ->
-    match impl () with
-    | Some cb -> Some (Implementation, cb)
-    | None -> Option.map (fun cb -> (Public, cb)) (Environ.lookup_constant_opt kn st.env)
+    (match impl () with
+     | Some cb -> Some (Implementation, cb)
+     | None -> Option.map (fun cb -> (Public, cb)) (Environ.lookup_constant_opt kn st.env))
+  | Some _, Scope m ->
+    let mp, lab = KerName.repr (Constant.user kn) in
+    match Option.bind (scoped st m mp) (fun fields -> find_constant fields lab) with
+    | Some cb when Declareops.constant_has_body cb -> Some (view, cb)
+    | Some cb ->
+      (match impl () with
+       | Some cb -> Some (Implementation, cb)
+       | None -> Some (view, cb))
+    | None -> lookup_constant st Implementation kn
 
 (* As [lookup_constant], for an inductive block. *)
-let lookup_mind st view mind =
+let rec lookup_mind st view mind =
   let impl () = in_impl st find_mind (MutInd.user mind) in
   match st.earlier, view with
   | None, _ -> Earlier.lookup_mind st view mind
@@ -499,41 +630,119 @@ let lookup_mind st view mind =
     if Environ.mem_mind mind st.env then Some (Public, Environ.lookup_mind mind st.env)
     else Option.map (fun mib -> (Implementation, mib)) (impl ())
   | Some _, Implementation ->
-    match impl () with
-    | Some mib -> Some (Implementation, mib)
-    | None ->
-      if Environ.mem_mind mind st.env then Some (Public, Environ.lookup_mind mind st.env)
-      else None
+    (match impl () with
+     | Some mib -> Some (Implementation, mib)
+     | None ->
+       if Environ.mem_mind mind st.env then Some (Public, Environ.lookup_mind mind st.env)
+       else None)
+  | Some _, Scope m ->
+    let mp, lab = KerName.repr (MutInd.user mind) in
+    match Option.bind (scoped st m mp) (fun fields -> find_mind fields lab) with
+    | Some mib -> Some (view, mib)
+    | None -> lookup_mind st Implementation mind
 
-(* The view each reference [refs] of the declaration of an object of the
-   module at [mp], selected in [declaration_view], is read in, by the rule
+(* The views the references [refs] of the declaration of an object of the
+   module at [mp], selected in [declaration_view], are read in, by the rule
    check_closure.mli states
-   (dispatch://BET-1404/comment/53ca9bf1-75d2-4d15-b7e6-639062222f43):
-   [lookup_constant] and [lookup_mind] then read each reference in the view
-   this gives it. Only a reference whose public declaration has a body
-   ([public_module]) can move, since one with none keeps the implementation
-   view either way; it is asked whether an application is read, at [mp] or
-   at its own module ([through_application]), and only then whether the
-   term was typed inside its module ([typed_inside]). *)
+   (dispatch://BET-1404/comment/53ca9bf1-75d2-4d15-b7e6-639062222f43 and
+   dispatch://BET-1404/comment/41166c5d-a03a-4e91-a972-d16601cc18a4):
+   [lookup_constant] and [lookup_mind] then read each reference in the
+   view this gives it. A reference of a declaration read in the
+   implementation view keeps that view unless an application is read, at
+   [mp] or at the reference's own module ([through_application]). Then,
+   where a module above it encloses the term ([anchor]), it keeps it where
+   the term was typed inside the reference's module ([typed_inside]) and
+   the implementation reading ([in_impl]) declares it; where that reading
+   does not, and the implementation view would take the environment's
+   declaration, which can be a seal that encloses the term, or where the
+   term was not typed inside that module, it takes the declaration in
+   scope ([Scope mp]) where [scoped] places it, or the implementation view
+   where that declaration has no body and the implementation reading
+   declares it, which is the proof witness the view [Scope mp] would read
+   too; and else it keeps the implementation view where the term was typed
+   inside the module, and takes both the environment's declaration and the
+   implementation's where it was not. Where no module above it encloses
+   the term, it takes the
+   environment's declaration where that has a body, unless the term was
+   typed inside its module. A declaration read in a view [Scope m] is one
+   the terms of [m] were typed against, read where an application was:
+   each of its references is read as one of a term of [m], with no
+   application asked about. *)
 let reference_views st declaration_view mp refs =
-  let public_module = function
-    | GlobRef.ConstRef c ->
-      (match Environ.lookup_constant_opt c st.env with
-       | Some cb when Declareops.constant_has_body cb -> Some (Constant.modpath c)
-       | Some _ | None -> None)
-    | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) ->
-      if Environ.mem_mind mind st.env then Some (MutInd.modpath mind) else None
-    | GlobRef.VarRef _ -> None
-  in
+  let keep view = List.map (fun obj -> view, obj) (GlobRef.Set_env.elements refs) in
   match st.earlier, declaration_view with
-  | None, _ | Some _, Public -> refs
-  | Some _, Implementation ->
-    let declaration_read = lazy (through_application st mp) in
-    let moved = GlobRef.Set_env.filter (fun obj -> match public_module obj with
-        | Some p ->
-          (Lazy.force declaration_read || through_application st p)
-          && not (typed_inside st mp p)
-        | None -> false)
-        (snd refs) in
-    if GlobRef.Set_env.is_empty moved then refs
-    else (GlobRef.Set_env.union moved (fst refs), GlobRef.Set_env.diff (snd refs) moved)
+  | None, view | Some _, (Public as view) -> keep view
+  | Some _, ((Implementation | Scope _) as view) ->
+    let m, asked = match view with
+      | Scope m -> m, false
+      | Public | Implementation -> mp, true
+    in
+    let typing = lazy (typing_modules st m) in
+    let declaration_read = lazy (through_application st m) in
+    let public_body = function
+      | GlobRef.ConstRef c ->
+        (match Environ.lookup_constant_opt c st.env with
+         | Some cb -> Declareops.constant_has_body cb
+         | None -> false)
+      | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) ->
+        Environ.mem_mind mind st.env
+      | GlobRef.VarRef _ -> false
+    in
+    (* whether the declaration in scope declares [obj], and whether it has a
+       body: a bodyless one is read as its proof witness, the
+       implementation, as [lookup_constant] reads it in a view [Scope _] *)
+    let in_scope = function
+      | GlobRef.ConstRef c ->
+        let p, lab = KerName.repr (Constant.user c) in
+        Option.map Declareops.constant_has_body
+          (Option.bind (scoped st m p) (fun fields -> find_constant fields lab))
+      | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) ->
+        let p, lab = KerName.repr (MutInd.user mind) in
+        Option.map (fun _ -> true)
+          (Option.bind (scoped st m p) (fun fields -> find_mind fields lab))
+      | GlobRef.VarRef _ -> None
+    in
+    (* whether the implementation reading declares [obj] *)
+    let implemented = function
+      | GlobRef.ConstRef c -> Option.has_some (in_impl st find_constant (Constant.user c))
+      | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) ->
+        Option.has_some (in_impl st find_mind (MutInd.user mind))
+      | GlobRef.VarRef _ -> false
+    in
+    let module_of = function
+      | GlobRef.ConstRef c -> Some (Constant.modpath c)
+      | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) ->
+        Some (MutInd.modpath mind)
+      | GlobRef.VarRef _ -> None
+    in
+    let views obj = match module_of obj with
+      | None -> [view]
+      | Some p when asked && not (Lazy.force declaration_read || through_application st p) ->
+        [view]
+      | Some p ->
+        let typing = Lazy.force typing in
+        match anchor typing p with
+        | Some _ ->
+          let inside = typed_inside st typing p in
+          let implemented = lazy (implemented obj) in
+          if inside && Lazy.force implemented then [Implementation]
+          else (match in_scope obj with
+              | Some true -> [Scope m]
+              | Some false -> if Lazy.force implemented then [Implementation] else [Scope m]
+              | None -> if inside then [Implementation] else [Public; Implementation])
+        | None ->
+          if public_body obj && not (typed_inside st typing p) then [Public] else [Implementation]
+    in
+    let public, implementation, scope =
+      GlobRef.Set_env.fold (fun obj sets ->
+          List.fold_left (fun (public, implementation, scope) view ->
+              match view with
+              | Public -> GlobRef.Set_env.add obj public, implementation, scope
+              | Implementation -> public, GlobRef.Set_env.add obj implementation, scope
+              | Scope _ -> public, implementation, GlobRef.Set_env.add obj scope)
+            sets (views obj))
+        refs GlobRef.Set_env.(empty, empty, empty)
+    in
+    List.map (fun obj -> Public, obj) (GlobRef.Set_env.elements public)
+    @ List.map (fun obj -> Implementation, obj) (GlobRef.Set_env.elements implementation)
+    @ List.map (fun obj -> Scope m, obj) (GlobRef.Set_env.elements scope)

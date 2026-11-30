@@ -98,26 +98,57 @@ END STATEMENT REPORT
     [Ms]'s. So a functor declared in a sealed module keeps the
     implementation of that module's fields, and so does a term read further
     in, in a functor declared in that functor's body or in a module an
-    identity application in it reaches. A constant or an inductive block of
-    any other module uses its public declaration where the environment
-    gives the constant a body, transparent or opaque, or holds the block,
-    as [Print Assumptions] does, and its implementation only elsewhere: a
-    term of a functor's body was typed against the signatures of the
-    functor's parameters, so it cannot rest on an argument's
-    implementation; a term outside an application was typed against the
-    application's public declaration, not against the functor's body, even
-    a term of the module [M] that declares the application [M.R := F A], of
-    a module below [M], or one that names [M.R] through an alias in [M];
-    and a term outside a sealed module [K : KT] was typed against [KT], as
-    [KT]'s [g] for a term of a functor's body that names [K.g], [K] sealed
-    in that body. Where no application is read, a term reached from an
-    implementation keeps that view. The stop of [axioms_and_flags] takes a
-    node of the earlier reading, which this rule does not reach: the
-    closure reads each implementation-view reference of that node in the
-    view this rule gives it, the module of the node's constant standing for
-    the term's (rows C55 and C56). The node the stop builds from a
-    declaration with no body keeps the view of each reference its
-    declaration gives (row C48).
+    identity application in it reaches. Any other reference takes the
+    declaration that was in scope where the term was typed, never the
+    final environment's where they differ
+    (dispatch://BET-1404/comment/41166c5d-a03a-4e91-a972-d16601cc18a4); a
+    seal that encloses the term's own declaration is not in scope for it.
+    For a reference into a module that encloses the term (one of the
+    modules above, or a module above one), that declaration is read below
+    the innermost such module on the reference's path. That module is read
+    in the implementation its aliases and identity applications lead to,
+    which the term was typed inside, where the closure names it through
+    them: never in the alias's type, which can be a seal that encloses the
+    term. A reference that the rule above finds the term was typed inside
+    is read so too where the implementation reading of its module does not
+    declare it, and the environment's declaration would stand for it. Each
+    module below it is read as the structure above it declares it: a
+    structure with no type of its own as it is; an alias as the type the
+    kernel gave it, its target's declaration strengthened; an identity
+    application, or another application that reaches a module, as that
+    module's own declaration, strengthened, which a module above it gives
+    as here, or the environment where no module on its path encloses the
+    term; any other application as its type, the functor's result: its
+    body, or its declared result type; a sealed structure ([Module K : KT.
+    ... End K.]), a declared module and a functor parameter as their type
+    gives them. Below a type, each module is read as that type gives it. So
+    [Ms.I.f], for [I := Impl A] in a sealed [Ms], is the [f] of [Impl]'s
+    body, whatever [Ms]'s type says of [I]; [K.g], for [K : KT] sealed in
+    a functor's body, is [KT]'s [g]; and [C.x], for [C := RG.A] with
+    [RG := G A] and [G] sealed by [SG], is [SG]'s [A.x]. Where that
+    declaration has no body, its proof witness, the implementation, is
+    read; each reference it makes is read as one of the term's. Where the
+    walk cannot place it (the structure above does not declare a module of
+    the path, or the path crosses a functor, or links lead back to a
+    module already followed), the reference is read in
+    both the environment's declaration and the implementation, and the
+    report names what each rests on, which fails closed. A reference into
+    no module that encloses the term uses its public declaration where the
+    environment gives the constant a body, transparent or opaque, or holds
+    the block, as [Print Assumptions] does, and its implementation only
+    elsewhere: a term of a functor's body was typed against the
+    signatures of the functor's parameters, so it cannot rest on an
+    argument's implementation. Where no application is read, a term
+    reached from an implementation keeps that view. The stop of
+    [axioms_and_flags] takes a node of the earlier reading, which this
+    rule does not reach, and asks it in the implementation view where the
+    closure reached the constant through the declaration in scope, since
+    the closure before this rule read every reference of an implementation
+    declaration in that view: the closure reads each implementation-view
+    reference of that node in the view this rule gives it, the module of
+    the node's constant standing for the term's (rows C55 and C56). The
+    node the stop builds from a declaration with no body keeps the view of
+    each reference its declaration gives (row C48).
 
     The implementation of a functor application,
     [Module R := F A] or [Module R : T := F A], is F's body with F's
@@ -258,9 +289,10 @@ val axioms_and_flags :
     functor applications (rows C40 and C41). From that node's references
     on, as everywhere else, the verdict follows what this closure names.
     Where it reads differently from the earlier reading (an application, an
-    alias whose source lies under one, or the public declaration the rule
-    above gives a constant or an inductive block of a module outside those
-    a term was typed inside, as [Print Assumptions] reads them), a
+    alias whose source lies under one, or the declaration the rule above
+    gives a constant or an inductive block of a module outside those a
+    term was typed inside: the one in scope where the term was typed, or
+    the public one, as [Print Assumptions] reads it), a
     verdict can go either way: from pass to fail where this closure names
     an axiom or a flag that the earlier reading did not reach, in a term or
     in the declared type of a permitted constant (rows C30b and C46); from

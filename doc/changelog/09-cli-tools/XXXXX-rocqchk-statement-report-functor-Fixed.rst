@@ -32,10 +32,9 @@
   re-implement one. From that node's references on, as everywhere else,
   the verdict follows what the
   new closure names. Where it reads differently from before (an
-  application, an alias whose source lies under one, or the public
-  declaration that the rule below gives a constant or an inductive type of
-  a module outside those a term was typed inside, as
-  ``Print Assumptions`` reads them), a verdict can go either way: from
+  application, an alias whose source lies under one, or the declaration
+  that the rule below gives a constant or an inductive type of a module
+  outside those a term was typed inside), a verdict can go either way: from
   pass to fail where it names an axiom or a flag that the earlier closure
   did not reach, in a term or in the declared type of a permitted
   constant; from fail to pass where the earlier closure named an axiom or
@@ -91,17 +90,22 @@
   identity functor's, is replaced by the module the walk says it
   reaches, and the module is read at the path that gives.
   Where a term, or the object it names, is read through an application,
-  each object it names is read as the term was typed against it: in its
-  implementation where the term was typed inside the object's module (a
-  proof in a functor's body that rests by conversion on the body's own
-  definition of a constant, which the sealing type proves with an opaque
-  lemma, lists what that definition rests on, as does a proof of a module
-  read through an application on the way to it), and as its public
-  declaration gives it elsewhere, where that has a body or the
-  environment holds the type, as ``Print Assumptions`` reads it: an
-  argument of a functor, an application seen from outside, even from the
-  module that declares it, and a module sealed inside the term's own
-  module or functor body (``Module K : KT. ... End K.``). So for
+  each object it names is read in the declaration that was in scope where
+  the term was typed: in its implementation where the term was typed
+  inside the object's module (a proof in a functor's body that rests by
+  conversion on the body's own definition of a constant, which the
+  sealing type proves with an opaque lemma, lists what that definition
+  rests on, as does a proof of a module read through an application on
+  the way to it); below such a module, as the modules on the way declare
+  it, a sealed or declared module through its type, an alias or an
+  identity application through its target, and an application through
+  the functor's body or declared result type, never through a seal that
+  encloses the term (so ``I := Impl A`` in a sealed ``Ms`` is read in
+  ``Impl``'s body, whatever ``Ms``'s type says of ``I``); and elsewhere as
+  its public declaration gives it, where that has a body or the
+  environment holds the type, as ``Print Assumptions`` reads it, as for an
+  argument of a functor. Where that declaration cannot be placed, both the
+  public one and the implementation are read. So for
   ``Rc : T1 := F Mm``, with ``p := A.x`` in ``F`` and ``Mm : TM`` where
   ``TM`` defines ``x``, ``Rc.p`` no longer lists an axiom that only
   ``Mm``'s implementation of ``x`` reaches, and a match on a constructor

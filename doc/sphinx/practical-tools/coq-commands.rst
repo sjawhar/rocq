@@ -850,15 +850,18 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   hiding a relaxed implementation proof. Where a term, or the object it
   names, is read through a functor application (in its body, through an
   alias whose source lies under one, or below such an alias), each object
-  it names is read as the term was typed against it: in its implementation
-  where the term was typed inside the object's module (the term's own
-  module and the modules enclosing its declaration, found through the
-  aliases and applications that reach it, but not a module sealed or
-  applied inside them that the term lies outside of), and else through
-  its public declaration where that has a body or the environment holds
-  the type: a functor's body was typed against its parameter's signature,
-  a term outside an application against the application's type, and a
-  term outside ``Module K : KT. ... End K.`` against ``KT``.
+  it names is read in the declaration that was in scope where the term was
+  typed: in its implementation where the term was typed inside the
+  object's module (the term's own module and the modules enclosing its
+  declaration, found through the aliases and applications that reach it);
+  for an object below such a module, as the modules on the way declare it
+  (a sealed module or a declared module through its type, an alias or an
+  identity application through its target, an application through the
+  functor's body or declared result type), never through a seal that
+  encloses the term; and else through its public declaration where that
+  has a body or the environment holds the type, since a functor's body was
+  typed against its parameter's signature. Where that declaration cannot
+  be placed, both the public one and the implementation are read.
   Integer, float and string literals and arrays also reach their registered
   primitive type. A declaration reached under an alias's name and under its
   target's is listed once, under the target's.

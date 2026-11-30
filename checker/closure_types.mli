@@ -23,7 +23,15 @@ open Field_index
     This prevents an independent signature proof from replacing a proof
     witness that depends on a relaxed kernel check. *)
 
-type view = Public | Implementation
+type view =
+  | Public
+  | Implementation
+  | Scope of ModPath.t
+  (** [Scope m]: the declaration that was in scope where a term of the
+      module at [m] was typed, for a reference into a module that encloses
+      that term, read below the innermost such module
+      ([Module_reading.reference_views] gives it; check_closure.mli states
+      the rule) *)
 
 type vref = view * GlobRef.t
 
@@ -51,10 +59,17 @@ type state = {
   (* [Mod_impl.declared]'s answer for each module path [typed_inside] asked
      about so far, which only the state that has an [earlier] state fills,
      as [resolutions] *)
+  mutable scopes : field_index option ModPath.Map.t ModPath.Map.t;
+  (* for each module [m] and each module path [p] asked about so far, the
+     fields of [p] as they were in scope where a term of [m] was typed, or
+     [None] where they cannot be placed ([Module_reading.scoped]), which
+     only the state that has an [earlier] state fills, as [resolutions] *)
   mutable public_nodes : node GlobRef.Map_env.t;
   mutable implementation_nodes : node GlobRef.Map_env.t;
+  mutable scope_nodes : node GlobRef.Map_env.t ModPath.Map.t;
   (* each object reached so far, keyed by its constant or by the first
-     inductive of its block, in the declaration view that typed its use *)
+     inductive of its block, in the declaration view that typed its use;
+     those of a view [Scope m] under [m] *)
   earlier : state option;
   (* the state of the reading that does not enter functor applications
      ([Earlier]), whose fields are those that reading gives and whose nodes
@@ -101,7 +116,8 @@ and shared = {
   mutable warned_implementation : Cset_env.t;
   (* the constants whose node, in the public and in the implementation
      view, has warned that their opaque body cannot be read
-     ([declaration_node]) *)
+     ([declaration_node]); a node in a view [Scope _] counts as one in the
+     implementation view *)
   entry_budget : int;
   mutable entry_left : int;
   (* the frames and reads that take no arguments one entry into [Earlier]

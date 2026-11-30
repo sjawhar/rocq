@@ -57,55 +57,45 @@ let seen st gen c =
     false
   end
 
-let empty_refs = GlobRef.Set_env.empty, GlobRef.Set_env.empty
-
-let add_ref view obj (public, implementation) = match view with
-  | Public -> GlobRef.Set_env.add obj public, implementation
-  | Implementation -> public, GlobRef.Set_env.add obj implementation
-
-let add_mind view mind refs = add_ref view (GlobRef.IndRef (mind, 0)) refs
-
 (* The primitive type a literal has, which the kernel looks up to type it. *)
-let add_prim view prim refs = match prim with
-  | Some c -> add_ref view (GlobRef.ConstRef c) refs
+let add_prim prim refs = match prim with
+  | Some c -> GlobRef.Set_env.add (GlobRef.ConstRef c) refs
   | None -> refs
 
-let refs_to_list (public, implementation) =
-  List.map (fun obj -> Public, obj) (GlobRef.Set_env.elements public)
-  @ List.map (fun obj -> Implementation, obj) (GlobRef.Set_env.elements implementation)
+let add_mind mind refs = GlobRef.Set_env.add (GlobRef.IndRef (mind, 0)) refs
 
-(* The walk keeps its own list of terms to visit, so its depth does not depend
-   on the depth of the terms. A term retains the declaration view that typed
-   it. The inductive of a [match] and of a projection, and the primitive type
-   of a literal or an array, are objects the term relies on even though no
-   subterm names them. *)
+(* The objects the terms [todo] of one declaration mention. The walk keeps
+   its own list of terms to visit, so its depth does not depend on the depth
+   of the terms. The inductive of a [match] and of a projection, and the
+   primitive type of a literal or an array, are objects the term relies on
+   even though no subterm names them. *)
 let rec walk st gen refs = function
   | [] -> refs
-  | (view, c) :: todo ->
+  | c :: todo ->
     let open Constr in
     let retro = Environ.retroknowledge st.env in
     match kind c with
     | Rel _ | Var _ | Sort _ | Meta _ | Evar _ -> walk st gen refs todo
-    | Int _ -> walk st gen (add_prim view retro.Retroknowledge.retro_int63 refs) todo
-    | Float _ -> walk st gen (add_prim view retro.Retroknowledge.retro_float64 refs) todo
-    | String _ -> walk st gen (add_prim view retro.Retroknowledge.retro_string refs) todo
-    | Const (kn, _) -> walk st gen (add_ref view (GlobRef.ConstRef kn) refs) todo
+    | Int _ -> walk st gen (add_prim retro.Retroknowledge.retro_int63 refs) todo
+    | Float _ -> walk st gen (add_prim retro.Retroknowledge.retro_float64 refs) todo
+    | String _ -> walk st gen (add_prim retro.Retroknowledge.retro_string refs) todo
+    | Const (kn, _) -> walk st gen (GlobRef.Set_env.add (GlobRef.ConstRef kn) refs) todo
     | Ind ((mind, _), _) | Construct (((mind, _), _), _) ->
-      walk st gen (add_mind view mind refs) todo
+      walk st gen (add_mind mind refs) todo
     | Cast _ | Prod _ | Lambda _ | LetIn _ | App _ | Proj _ | Case _ | Fix _ | CoFix _ | Array _ ->
       if seen st gen c then walk st gen refs todo
       else
         let refs = match kind c with
-          | Case (ci, _, _, _, _, _, _) -> add_mind view (fst ci.ci_ind) refs
-          | Proj (p, _, _) -> add_mind view (Projection.mind p) refs
-          | Array _ -> add_prim view retro.Retroknowledge.retro_array refs
+          | Case (ci, _, _, _, _, _, _) -> add_mind (fst ci.ci_ind) refs
+          | Proj (p, _, _) -> add_mind (Projection.mind p) refs
+          | Array _ -> add_prim retro.Retroknowledge.retro_array refs
           | _ -> refs
         in
-        walk st gen refs (fold (fun todo c -> (view, c) :: todo) todo c)
+        walk st gen refs (fold (fun todo c -> c :: todo) todo c)
 
-let push_context view ctx todo =
+let push_context ctx todo =
   List.fold_left (fun todo d ->
-      Context.Rel.Declaration.fold_constr (fun c todo -> (view, c) :: todo) d todo)
+      Context.Rel.Declaration.fold_constr (fun c todo -> c :: todo) d todo)
     todo ctx
 
 let unresolved = { refs = []; axiom = true; flags = [] }
@@ -123,18 +113,19 @@ let test_unreadable_opaque kn =
 
 (* Whether this is the first node, in [st] or in the state it shares
    [shared] with, to find that the opaque body of [kn], reached in [view],
-   cannot be read; records that it is. *)
+   cannot be read; records that it is. A view [Scope _] counts as the
+   implementation view. *)
 let first_unreadable st view kn =
   let s = st.shared in
   let warned = match view with
     | Public -> s.warned_public
-    | Implementation -> s.warned_implementation
+    | Implementation | Scope _ -> s.warned_implementation
   in
   not (Cset_env.mem kn warned)
   && begin
     (match view with
      | Public -> s.warned_public <- Cset_env.add kn warned
-     | Implementation -> s.warned_implementation <- Cset_env.add kn warned);
+     | Implementation | Scope _ -> s.warned_implementation <- Cset_env.add kn warned);
     true
   end
 
@@ -158,10 +149,10 @@ let declaration_node ?(at_stop = false) st view kn declaration_view cb =
      warning, which names the constant. It is given once for each view and
      constant, across a state and its [earlier] state. *)
   let body, axiom = match cb.const_body with
-    | Def c -> [declaration_view, c], false
+    | Def c -> [c], false
     | OpaqueDef o ->
       (match (test_unreadable_opaque kn; st.access o) with
-       | c, _ -> [declaration_view, c], false
+       | c, _ -> [c], false
        | exception e when CErrors.noncritical e ->
          if first_unreadable st view kn then
            Feedback.msg_warning
@@ -170,11 +161,12 @@ let declaration_node ?(at_stop = false) st view kn declaration_view cb =
          [], true)
     | Undef _ | Primitive _ | Symbol _ -> [], true
   in
-  let refs = walk st (fresh_gen st) empty_refs ((declaration_view, cb.const_type) :: body) in
+  let refs = walk st (fresh_gen st) GlobRef.Set_env.empty (cb.const_type :: body) in
   let refs =
-    if at_stop then refs
+    if at_stop then
+      List.map (fun obj -> declaration_view, obj) (GlobRef.Set_env.elements refs)
     else Module_reading.reference_views st declaration_view (Constant.modpath kn) refs in
-  { refs = refs_to_list refs; axiom; flags = Relaxed_flags.of_constant kn cb }
+  { refs; axiom; flags = Relaxed_flags.of_constant kn cb }
 
 let constant_node st view kn =
   match Module_reading.lookup_constant st view kn with
@@ -187,11 +179,11 @@ let mind_node st view mind =
   | Some (declaration_view, mib) ->
     let todo =
       Array.fold_left (fun todo mip ->
-          push_context declaration_view mip.mind_arity_ctxt
-            (Array.fold_left (fun todo c -> (declaration_view, c) :: todo) todo mip.mind_user_lc))
-        (push_context declaration_view mib.mind_params_ctxt []) mib.mind_packets
+          push_context mip.mind_arity_ctxt
+            (Array.fold_left (fun todo c -> c :: todo) todo mip.mind_user_lc))
+        (push_context mib.mind_params_ctxt []) mib.mind_packets
     in
-    let refs = walk st (fresh_gen st) empty_refs todo in
+    let refs = walk st (fresh_gen st) GlobRef.Set_env.empty todo in
     let refs = Module_reading.reference_views st declaration_view (MutInd.modpath mind) refs in
     Array.iter (fun mip ->
         if not (CheckNames.valid_id mip.mind_typename) then
@@ -200,12 +192,13 @@ let mind_node st view mind =
                      CheckNames.quote (Id.to_string mip.mind_typename) ^
                      ", which is not an identifier.")))
       mib.mind_packets;
-    { refs = refs_to_list refs; axiom = false; flags = Relaxed_flags.of_mind mind mib }
+    { refs; axiom = false; flags = Relaxed_flags.of_mind mind mib }
 
 let node st view obj =
   let nodes = match view with
     | Public -> st.public_nodes
     | Implementation -> st.implementation_nodes
+    | Scope m -> Option.default GlobRef.Map_env.empty (ModPath.Map.find_opt m st.scope_nodes)
   in
   match GlobRef.Map_env.find_opt obj nodes with
   | Some n -> n
@@ -218,8 +211,32 @@ let node st view obj =
     begin match view with
     | Public -> st.public_nodes <- GlobRef.Map_env.add obj n st.public_nodes
     | Implementation -> st.implementation_nodes <- GlobRef.Map_env.add obj n st.implementation_nodes
+    | Scope m ->
+      let at_m = Option.default GlobRef.Map_env.empty (ModPath.Map.find_opt m st.scope_nodes) in
+      st.scope_nodes <- ModPath.Map.add m (GlobRef.Map_env.add obj n at_m) st.scope_nodes
     end;
     n
+
+(* The objects a walk has seen in each view, those of a view [Scope m]
+   under [m]. *)
+type seen_views = {
+  seen_public : GlobRef.Set_env.t;
+  seen_implementation : GlobRef.Set_env.t;
+  seen_scope : GlobRef.Set_env.t ModPath.Map.t;
+}
+
+let seen_in seen = function
+  | Public -> seen.seen_public
+  | Implementation -> seen.seen_implementation
+  | Scope m -> Option.default GlobRef.Set_env.empty (ModPath.Map.find_opt m seen.seen_scope)
+
+let add_seen seen view obj = match view with
+  | Public -> { seen with seen_public = GlobRef.Set_env.add obj seen.seen_public }
+  | Implementation ->
+    { seen with seen_implementation = GlobRef.Set_env.add obj seen.seen_implementation }
+  | Scope m ->
+    let at_m = GlobRef.Set_env.add obj (seen_in seen view) in
+    { seen with seen_scope = ModPath.Map.add m at_m seen.seen_scope }
 
 (** The axioms and flags of every object reachable from [root]. The axioms
     are the objects themselves, not their printed names: two objects can
@@ -240,14 +257,10 @@ let closure ?stop st root =
     | GlobRef.ConstRef _, None
     | (GlobRef.IndRef _ | GlobRef.ConstructRef _ | GlobRef.VarRef _), _ -> node st view obj
   in
-  let rec loop public_seen implementation_seen axioms flags = function
+  let rec loop seen axioms flags = function
     | [] -> axioms, flags
     | (view, obj) :: todo ->
-      let seen = match view with
-        | Public -> GlobRef.Set_env.mem obj public_seen
-        | Implementation -> GlobRef.Set_env.mem obj implementation_seen
-      in
-      if seen then loop public_seen implementation_seen axioms flags todo
+      if GlobRef.Set_env.mem obj (seen_in seen view) then loop seen axioms flags todo
       else
         let n =
           try node_of view obj with Earlier.Guarded -> { refs = []; axiom = false; flags = [] } in
@@ -255,14 +268,13 @@ let closure ?stop st root =
         let axioms = if n.axiom then GlobRef.Set_env.add obj axioms else axioms in
         let flags =
           List.fold_left (fun flags f -> Printed_names.FlagSet.add f flags) flags n.flags in
-        let public_seen, implementation_seen = match view with
-          | Public -> GlobRef.Set_env.add obj public_seen, implementation_seen
-          | Implementation -> public_seen, GlobRef.Set_env.add obj implementation_seen
-        in
-        loop public_seen implementation_seen axioms flags (List.rev_append n.refs todo)
+        loop (add_seen seen view obj) axioms flags (List.rev_append n.refs todo)
   in
-  loop GlobRef.Set_env.empty GlobRef.Set_env.empty GlobRef.Set_env.empty Printed_names.FlagSet.empty
-    [Public, root]
+  let seen = {
+    seen_public = GlobRef.Set_env.empty; seen_implementation = GlobRef.Set_env.empty;
+    seen_scope = ModPath.Map.empty;
+  } in
+  loop seen GlobRef.Set_env.empty Printed_names.FlagSet.empty [Public, root]
 
 (* The axioms and flags of [closure], each declaration named once. Two
    objects whose canonical names agree are one declaration, reached under
@@ -392,7 +404,9 @@ let closure_state env access =
   let empty earlier = {
     env; access; fields = ModPath.Map.empty; resolutions = ModPath.Map.empty;
     bodies = ModPath.Map.empty; applications = ModPath.Map.empty; declared = ModPath.Map.empty;
+    scopes = ModPath.Map.empty;
     public_nodes = GlobRef.Map_env.empty; implementation_nodes = GlobRef.Map_env.empty;
+    scope_nodes = ModPath.Map.empty;
     earlier;
     reading = Earlier.no_reading;
     shared;
@@ -454,20 +468,39 @@ let axioms_and_flags st ?permitted kn =
          state gives them back unchanged. *)
       let earlier_node view c obj =
         let n = node e view obj in
-        let refs = List.fold_left (fun refs (v, o) -> add_ref v o refs) empty_refs n.refs in
-        let views = Module_reading.reference_views st Implementation (Constant.modpath c) refs in
-        if views == refs then n else { n with refs = refs_to_list views }
+        let implementation = List.fold_left (fun refs (v, o) -> match v with
+            | Implementation -> GlobRef.Set_env.add o refs
+            | Public | Scope _ -> refs) GlobRef.Set_env.empty n.refs
+        in
+        if GlobRef.Set_env.is_empty implementation then n
+        else
+          let others = List.filter (fun (v, _) -> match v with
+              | Implementation -> false
+              | Public | Scope _ -> true) n.refs
+          in
+          { n with
+            refs = others
+                   @ Module_reading.reference_views st Implementation (Constant.modpath c)
+                     implementation }
       in
       fun view c ->
+        (* A view [Scope _], which only this closure makes, is asked of the
+           earlier state as the implementation view: the closure before
+           this one read every reference of an implementation declaration in
+           that view. *)
+        let earlier_view = match view with
+          | Scope _ -> Implementation
+          | Public | Implementation -> view
+        in
         let obj = GlobRef.ConstRef c in
         if not (permitted obj) then None
         else match Environ.lookup_constant_opt c st.env with
           | Some cb when Declareops.constant_has_body cb ->
             if not (GlobRef.Set_env.mem obj earlier_axioms) then None
-            else (try Some (earlier_node view c obj) with Earlier.Guarded -> None)
+            else (try Some (earlier_node earlier_view c obj) with Earlier.Guarded -> None)
           | Some cb ->
-            (try Some (earlier_node view c obj)
-             with Earlier.Guarded -> Some (declaration_node e view c Public cb))
+            (try Some (earlier_node earlier_view c obj)
+             with Earlier.Guarded -> Some (declaration_node e earlier_view c Public cb))
           | None ->
             (* [c]'s declaration without its body, where the earlier reading
                reads no declaration of [c] or gives up. Where the earlier node
@@ -486,9 +519,10 @@ let axioms_and_flags st ?permitted kn =
               | None -> unresolved
             in
             if GlobRef.Set_env.mem obj earlier_axioms then
-              Some (try earlier_node view c obj with Earlier.Guarded -> bodyless ())
-            else (match Module_reading.lookup_constant e view c with
-                | Some _ -> (try Some (earlier_node view c obj) with Earlier.Guarded -> None)
+              Some (try earlier_node earlier_view c obj with Earlier.Guarded -> bodyless ())
+            else (match Module_reading.lookup_constant e earlier_view c with
+                | Some _ ->
+                  (try Some (earlier_node earlier_view c obj) with Earlier.Guarded -> None)
                 | None | exception Earlier.Guarded -> Some (bodyless ())))
       permitted
   in
