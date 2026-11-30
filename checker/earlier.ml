@@ -63,6 +63,16 @@ let spend st =
   if s.entry_left <= 0 then raise Guarded;
   s.entry_left <- s.entry_left - 1
 
+(* The budget of one entry ([reading_fields]): [Mod_impl.max_steps] for each
+   module [env] holds, and one more. *)
+let entry_budget env =
+  let modules = (Environ.Internal.View.view env).Environ.Internal.View.env_modules in
+  Mod_impl.max_steps * (1 + ModPath.Map.cardinal modules)
+
+(* The reading before any entry: no fields computed, no expression read. *)
+let no_reading =
+  { fields_computed = ModPath.Set.empty; expressions_read = ModPath.Map.empty; run_steps = 0 }
+
 (* [f ()] while the fields of the module at [mp] are being computed, and
    [Guarded] where they already are, a cycle of modules, which only a
    crafted library holds. A frame with no other below it begins an entry

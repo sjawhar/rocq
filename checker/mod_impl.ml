@@ -77,10 +77,13 @@ open Mod_declarations
    as denoted where it is read. [depth] counts the applications it is read
    inside of. [inside] lists, for a structure read inside an application,
    the modules whose implementation its terms were typed inside, each with
-   the modules below it: the application, which stands for the functor's
-   body or for the module the application reaches, and the outermost module
-   below the root that encloses the declaration of that functor or module
-   ([outermost_enclosing]); outside every application it is empty. *)
+   the modules below it, as denoted where it is read: the application,
+   which stands for the functor's body or for the module the application
+   reaches, the outermost module below the root that encloses the
+   declaration of that functor or module ([outermost_enclosing]), and
+   those of the structure that declares it, read where it is, since its
+   terms were typed inside those too; outside every application it is
+   empty. *)
 type context = {
   raw : ModPath.t;
   subst : Mod_subst.substitution;
@@ -396,9 +399,13 @@ let outermost_enclosing mp =
    module that an application reaches with no argument left, read as
    [app]'s implementation: its path is mapped to [app]'s as well, and the
    paths at which its structures are declared are those of [ctx]. Its terms
-   were typed inside [app] and the module that encloses the functor's
-   declaration, as denoted where it is read ([inside]). [None] where [args]
-   do not fit [sign]. *)
+   were typed inside [app], the module that encloses the functor's
+   declaration, and the modules [ctx] was typed inside ([inside]). The
+   terms are read under the substitution, so the enclosing module is
+   mapped by it too, the side the names they reach are compared on: where
+   it was renamed to an application that reaches it, such as [Ms] for
+   [Mi := Id Ms] and [R := Mi.F A], the functor's body names [Ms]'s
+   fields under [Mi]. [None] where [args] do not fit [sign]. *)
 let application_context app site ctx sign args =
   Option.map (fun subst ->
       let subst = Mod_subst.add_mp ctx.raw app (Mod_subst.empty_delta_resolver app) subst in
@@ -407,7 +414,8 @@ let application_context app site ctx sign args =
         | MoreFunctor _ -> subst
       in
       let declared_path = Mod_subst.subst_mp ctx.declared ctx.raw in
-      let inside = app :: Option.List.cons (outermost_enclosing declared_path) [] in
+      let enclosing = Option.map (Mod_subst.subst_mp subst) (outermost_enclosing declared_path) in
+      let inside = app :: Option.List.cons enclosing ctx.inside in
       { raw = ctx.raw; subst; declared; depth = site.depth + 1; inside })
     (bind ctx.subst sign args)
 
@@ -501,10 +509,15 @@ let rec read_module w read ctx mb =
    gives the functor, in that module's context ([declared_at]), even where
    a sealing type hides the module; else the type the environment holds for
    it, as [fields_of_mb] in vernac/assumptions.ml reads a declared module
-   from its type. [outer] holds the result type of each functor followed so
-   far, the innermost first; for a functor with no body, the -o summary's
-   record carries them, for the listing, with the functor's own result type
-   where the walk finds the functor.
+   from its type. A functor that such a type, or the environment, declares
+   with a body or an expression, such as [Module G := F] in a declared
+   module's type, is read as one the walk finds is ([functor_at]): its
+   body, or the functor its expression names, followed in turn, as
+   [fields_of_mb] in vernac/assumptions.ml reads it, with the walk's
+   bounds and stops. [outer] holds the result type of each functor followed
+   so far, the innermost first; for a functor with no body, the -o
+   summary's record carries them, for the listing, with the functor's own
+   result type where the walk finds the functor.
    [resolve] stops at the first module that is not a functor that the
    expression names with no argument left for it, such as the argument of
    an identity functor, and answers that module, whether an implementation
@@ -537,6 +550,22 @@ and applied : type a. a reading -> walk -> ModPath.t -> context -> context ->
       in
       unread reading ctx (functor_result sign) types
     in
+    (* [f], of type [sign], declared where [ctx] says as [impl] gives it. *)
+    let functor_at ctx sign = function
+      | Struct (_, struc) -> body reading (instantiate w app site ctx sign args) struc
+      | FullStruct -> body reading (instantiate w app site ctx sign args) (functor_result sign)
+      | Abstract -> no_body ctx sign (functor_result sign :: outer)
+      | Algebraic fe ->
+        (* [bind_expression] gives [MENoFunctor me] back as [me], with
+           [ctx]'s substitution and [args] unchanged. *)
+        match bind_expression ctx.subst sign fe args with
+        | None ->
+          refuse w (pr_application app f args)
+            (Pp.str "whose arguments do not fit the parameters that the \
+                     expression defining its functor binds")
+        | Some (subst, me, args) ->
+          applied reading w app site { ctx with subst } (functor_result sign :: outer) me args
+    in
     match module_at w f with
     | None ->
       (match reading, args with
@@ -548,25 +577,12 @@ and applied : type a. a reading -> walk -> ModPath.t -> context -> context ->
          in
          match Option.map (fun (mb, ctx) -> mod_type mb, mod_expr mb, ctx) declared with
          | Some ((MoreFunctor _ as sign), Abstract, ctx) -> no_body ctx sign outer
-         | Some _ | None -> unread reading no_fields.ctx [] outer)
+         | Some ((MoreFunctor _ as sign), impl, ctx) -> functor_at ctx sign impl
+         | Some (NoFunctor _, _, _) | None -> unread reading no_fields.ctx [] outer)
     | Some (mb, ctx) ->
-      let sign = mod_type mb in
-      match reading, sign, args, mod_expr mb with
-      | Resolution, NoFunctor _, [], _ -> Module f
-      | _, _, _, Struct (_, struc) -> body reading (instantiate w app site ctx sign args) struc
-      | _, _, _, FullStruct ->
-        body reading (instantiate w app site ctx sign args) (functor_result sign)
-      | _, _, _, Abstract -> no_body ctx sign (functor_result sign :: outer)
-      | _, _, _, Algebraic fe ->
-        (* [bind_expression] gives [MENoFunctor me] back as [me], with
-           [ctx]'s substitution and [args] unchanged. *)
-        match bind_expression ctx.subst sign fe args with
-        | None ->
-          refuse w (pr_application app f args)
-            (Pp.str "whose arguments do not fit the parameters that the \
-                     expression defining its functor binds")
-        | Some (subst, me, args) ->
-          applied reading w app site { ctx with subst } (functor_result sign :: outer) me args
+      match reading, mod_type mb, args with
+      | Resolution, NoFunctor _, [] -> Module f
+      | _, sign, _ -> functor_at ctx sign (mod_expr mb)
 
 (* A path's own root is the only module read from the environment. Under it,
    each module is the one its enclosing implementation declares, and a label
@@ -584,23 +600,34 @@ and module_at w mp =
    with no implementation that the walk finds: the module that declared
    module's type declares at [mp], in the context of that declared module,
    which the walk reads from the implementation that declares it, such as a
-   sealed module or a functor's body. *)
-and declared_at w mp =
+   sealed module or a functor's body. Below it, a module that type defines,
+   [Module E. ... End E.], is read as that type is, and one that type
+   defines as an alias, [Module E := X], is read where the alias leads, as
+   [fields_of_mb] in vernac/assumptions.ml reads both: an alias whose
+   target the reading already followed closes a cycle, a stop. *)
+and declared_at w mp = declared_below w ModPath.Set.empty mp
+
+and declared_below w followed mp =
   match mp with
   | MPfile _ | MPbound _ -> None
   | MPdot (enclosing, lab) ->
-    let declared = match module_at w enclosing with
+    let at mp = match module_at w mp with
       | Some _ as found -> found
-      | None -> declared_at w enclosing
+      | None -> declared_below w followed mp
     in
-    Option.bind declared (fun (mb, ctx) -> match mod_type mb, mod_expr mb with
-        | NoFunctor struc, Abstract ->
-          List.find_map (fun (l, field) -> match field with
-              | SFBmodule mb when Id.equal l lab ->
-                Some (mb, { ctx with raw = MPdot (ctx.raw, lab) })
-              | SFBmodule _ | SFBconst _ | SFBmind _ | SFBrules _ | SFBmodtype _ -> None)
-            struc
-        | NoFunctor _, (Algebraic _ | Struct _ | FullStruct) | MoreFunctor _, _ -> None)
+    Option.bind (at enclosing) (fun (mb, ctx) -> match mod_type mb, mod_expr mb with
+        | NoFunctor struc, (Abstract | FullStruct) -> member (fields_of_structure ctx struc) lab
+        | NoFunctor _, Algebraic (MENoFunctor (MEident target)) ->
+          let target = Mod_subst.subst_mp ctx.subst target in
+          if ModPath.Set.mem target followed then
+            refuse w Pp.(str "the alias " ++ ModPath.print enclosing ++ str " := " ++ ModPath.print target)
+              (Pp.str "whose target it is already reading: the aliases form a cycle")
+          else
+            let mp = MPdot (target, lab) in
+            (match module_at w mp with
+             | Some _ as found -> found
+             | None -> declared_below w (ModPath.Set.add target followed) mp)
+        | NoFunctor _, (Algebraic _ | Struct _) | MoreFunctor _, _ -> None)
 
 (* The path is walked from its root down, so that its own depth costs no
    stack. *)

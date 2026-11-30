@@ -96,6 +96,6 @@ and shared = {
   entry_budget : int;
   mutable entry_left : int;
   (* the frames and reads that take no arguments one entry into [Earlier]
-     may make, [Mod_impl.max_steps] for each module the environment holds
-     and one more, and those the current entry has left ([reading_fields]) *)
+     may make ([Earlier.entry_budget]), and those the current entry has left
+     ([reading_fields]) *)
 }

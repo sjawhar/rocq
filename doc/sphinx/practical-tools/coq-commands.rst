@@ -849,8 +849,9 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   implementation view. This prevents an independent signature proof from
   hiding a relaxed implementation proof. In a module read through a functor
   application, a constant or an inductive type of a module outside the
-  ones the functor's body was typed inside (the application, and the
-  outermost module that encloses the functor's declaration) uses its public
+  ones the functor's body was typed inside (the application, the outermost
+  module that encloses the functor's declaration, and those the module
+  declaring the functor was itself typed inside) uses its public
   declaration where that has a body or the environment holds the type,
   since the functor's body was typed against its parameter's signature.
   Integer, float and string literals and arrays also reach their registered
@@ -867,11 +868,14 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   that implementation, as ``Print Assumptions`` reads it, and so is each
   module below it on a path. A field of a sealed application of a functor
   declared with no body, with ``Declare Module`` or in the type of a module
-  declared so, even one a sealing type hides, applied as it is or through a
+  declared so, even one a sealing type hides, and below a module that type
+  defines or defines as an alias, applied as it is or through a
   functor's parameter, is read
   in the functor's type bound to the arguments: a field that type leaves
   without a body is listed, and so is what its type rests on; a field that
-  type defines is read through that definition. Where an alias
+  type defines is read through that definition. A functor that such a type
+  declares with a body or an expression, such as ``Module G := F``, is read
+  in that body, or where that expression leads. Where an alias
   lies under no application but the module it reaches lies below an
   application whose functor's body the walk reads, or cannot read, or below
   a module of such a body, the module is the one the environment declares,

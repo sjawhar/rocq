@@ -436,10 +436,14 @@ let refs_to_list (public, implementation) =
    functor's parameters, so it cannot rest on an argument's implementation,
    only on the public declaration the kernel checked the argument against.
    The term was typed inside [mp] and the modules [body_inside] gives for
-   it, each with the modules below it: the application, and the outermost
+   it, each with the modules below it: the application, the outermost
    module below the library root that encloses the functor's declaration,
    whose implementation the functor's body was typed against
-   (dispatch://BET-1404/comment/acee5f77-fb23-4963-914c-b9f012fb9c13).
+   (dispatch://BET-1404/comment/acee5f77-fb23-4963-914c-b9f012fb9c13), and
+   those the structure declaring the functor was typed inside, so that a
+   functor declared in a functor's body, or a module that an identity
+   application in that body reaches, keeps them too; each as the term's
+   references name it, under the substitution it is read with.
    Wherever no application is read, a term reached from an implementation
    keeps that view
    (dispatch://BET-1404/comment/dd990b07-7daf-44ea-943c-acb07d8d0245).
@@ -673,11 +677,12 @@ let closure ?stop st root =
    objects whose canonical names agree are one declaration, reached under
    the name an alias, an identity application or the strengthening of
    either gives it and under its target's, as where a field's type is read
-   under the alias's name and its body leads to the target's; Print
-   Assumptions names it once. The name kept is the one that is its
-   canonical name, the target's, where one of them is, as on F37, and else
-   the first by user name. -compare's stop asks the earlier closure as
-   [closure] gives it ([axioms_and_flags]). *)
+   under the alias's name and its body leads to the target's; the report
+   names it once, where Print Assumptions can name it under each name. The
+   name kept is the one that is its canonical name, the target's, where
+   one of them is, as on F37, and else the first by user name. -compare's
+   stop asks the earlier closure as [closure] gives it
+   ([axioms_and_flags]). *)
 let named_once (axioms, flags) =
   let canonical_named = function
     | GlobRef.ConstRef c -> KerName.equal (Constant.user c) (Constant.canonical c)
@@ -685,27 +690,30 @@ let named_once (axioms, flags) =
       KerName.equal (MutInd.user mind) (MutInd.canonical mind)
     | GlobRef.VarRef _ -> true
   in
-  (* [xs] in user order, one for each class of [same] *)
-  let once same obj xs =
-    List.fold_left (fun kept x ->
-        match List.find_opt (same x) kept with
-        | None -> x :: kept
-        | Some k when canonical_named (obj x) && not (canonical_named (obj k)) ->
-          x :: List.filter (fun y -> y != k) kept
-        | Some _ -> kept)
-      [] xs
+  (* [kept] with [x], whose object is [obj], keyed by [obj]'s canonical name
+     ([GlobRef.Map]): of the names of one declaration, the first in user
+     order, unless a later one is its canonical name *)
+  let keep obj x kept =
+    GlobRef.Map.update obj (function
+        | Some (k, kobj) when not (canonical_named obj) || canonical_named kobj -> Some (k, kobj)
+        | Some _ | None -> Some (x, obj))
+      kept
   in
+  let kept_values add kept init = GlobRef.Map.fold (fun _ (x, _) acc -> add x acc) kept init in
   let axioms =
-    List.sort GlobRef.UserOrd.compare (GlobRef.Set_env.elements axioms)
-    |> once GlobRef.CanOrd.equal Fun.id
-    |> List.fold_left (fun s x -> GlobRef.Set_env.add x s) GlobRef.Set_env.empty
+    List.fold_left (fun kept x -> keep x x kept) GlobRef.Map.empty
+      (List.sort GlobRef.UserOrd.compare (GlobRef.Set_env.elements axioms))
   in
+  (* the flags of each kind as the axioms *)
   let flags =
-    Printed_names.FlagSet.elements flags
-    |> once (fun (k1, o1) (k2, o2) -> String.equal k1 k2 && GlobRef.CanOrd.equal o1 o2) snd
-    |> Printed_names.FlagSet.of_list
+    List.fold_left (fun kept ((kind, obj) as x) ->
+        CString.Map.update kind
+          (fun m -> Some (keep obj x (Option.default GlobRef.Map.empty m))) kept)
+      CString.Map.empty (Printed_names.FlagSet.elements flags)
   in
-  axioms, flags
+  kept_values GlobRef.Set_env.add axioms GlobRef.Set_env.empty,
+  CString.Map.fold (fun _ m acc -> kept_values Printed_names.FlagSet.add m acc)
+    flags Printed_names.FlagSet.empty
 
 (** {6 The type match} *)
 
@@ -783,11 +791,10 @@ let test_fault () =
 (* A state with every cache empty, and its [earlier] state, which shares
    its environment, its opaque accessor and [shared]. *)
 let closure_state env access =
-  let modules = (Environ.Internal.View.view env).Environ.Internal.View.env_modules in
   let shared = {
     gen = 0; keys = Array.make cache_size Constr.mkProp; gens = Array.make cache_size (-1);
     warned_public = Cset_env.empty; warned_implementation = Cset_env.empty;
-    entry_budget = Mod_impl.max_steps * (1 + ModPath.Map.cardinal modules);
+    entry_budget = Earlier.entry_budget env;
     entry_left = 0;
   }
   in
@@ -796,9 +803,7 @@ let closure_state env access =
     bodies = ModPath.Map.empty;
     public_nodes = GlobRef.Map_env.empty; implementation_nodes = GlobRef.Map_env.empty;
     earlier;
-    reading = {
-      fields_computed = ModPath.Set.empty; expressions_read = ModPath.Map.empty; run_steps = 0;
-    };
+    reading = Earlier.no_reading;
     shared;
   }
   in

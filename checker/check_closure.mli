@@ -64,11 +64,14 @@ END STATEMENT REPORT
     elsewhere: a term of a functor's body was typed against the signatures
     of the functor's parameters, so it cannot rest on an argument's
     implementation. The term was typed inside that module, the application,
-    and the outermost module below the library root that encloses the
-    functor's declaration, each with the modules below it: there, as in an
-    implementation that no application leads to, a term reached from an
+    the outermost module below the library root that encloses the
+    functor's declaration, and the modules the structure declaring the
+    functor was typed inside, each with the modules below it: there, as in
+    an implementation that no application leads to, a term reached from an
     implementation keeps that view, so that a functor declared in a sealed
-    module keeps the implementation of that module's fields. The stop of
+    module keeps the implementation of that module's fields, and so does a
+    term read further in, in a functor declared in that functor's body or
+    in a module an identity application in it reaches. The stop of
     [axioms_and_flags] and the earlier reading it takes nodes from are read
     as before. The implementation of a functor application,
     [Module R := F A] or [Module R : T := F A], is F's body with F's
@@ -84,11 +87,15 @@ END STATEMENT REPORT
     path; where the walk stops on the way, it stays an axiom, under the
     name the term gives it. A field of a sealed application of a functor
     declared with no body, with [Declare Module] or in the type of a module
-    declared so, even one a sealing type hides, applied as it is or through
-    a parameter bound to it, is read in that functor's type, with its
+    declared so, even one a sealing type hides, below a module that type
+    defines or defines as an alias too, applied as it is or through a
+    parameter bound to it, is read in that functor's type, with its
     parameters bound to the arguments, as [Print Assumptions] reads it: a
     field that type leaves without a body stays an axiom, and its type is
-    read; a field that type defines is read through that definition. Where
+    read; a field that type defines is read through that definition. A
+    functor that such a type declares with a body or an expression, such as
+    an alias of a functor, is read in that body, or where that expression
+    leads, as [Print Assumptions] reads it. Where
     the alias or the identity application lies in the body of an
     application, that module is read in that body, as [Print Assumptions]
     reads it. Where it lies under no
@@ -127,7 +134,7 @@ END STATEMENT REPORT
     closure reaches under two names whose canonical names agree, the name
     an alias, an identity application or their strengthening gives it and
     its target's, is named once, under the target's name where one of them
-    is it, as [Print Assumptions] names it once (under the alias's name).
+    is it, where [Print Assumptions] can name it under each name.
 
     The names on [axiom] and [flag] lines are printed names, not identities:
     the constant [g] of a module [Q] of the library [R.P] and the constant
@@ -153,11 +160,15 @@ val axioms_and_flags :
     or a flag's object is the object itself: two objects that print the
     same name are two entries ([R.P.Q.g] can be the constant [g] of the
     library [R.P.Q] or the constant [g] of a module [Q] of the library
-    [R.P]). A flag of an inductive block names its first inductive. The
-    closure is the one the statement report walks: through a sealed
-    module's implementation, with a bodyless constant, a primitive and a
-    symbol each counting as an axiom. With [permitted], the closure that
-    does not enter functor applications, the one the closure had before it
+    [R.P]). Each declaration is named once, as the report names it: two
+    objects whose canonical names agree, the names an alias or an identity
+    application gives it and its target's, are one entry, under the
+    target's name where one of them is it. A flag of an inductive block
+    names its first inductive. The closure is the one the statement report
+    walks: through a sealed module's implementation, with a bodyless
+    constant, a primitive and a symbol each counting as an axiom. With
+    [permitted], the closure that does not enter functor applications, the
+    one the closure had before it
     read them, with each functor argument bound where its application
     writes it, as [Print Assumptions] binds it with the fix of
     dispatch://BET-1707 (row P59), is walked first, in a state of its own,

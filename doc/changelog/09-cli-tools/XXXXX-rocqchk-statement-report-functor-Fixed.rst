@@ -49,11 +49,15 @@
   it, except where the walk stops on the way. A field of a sealed
   application of a functor declared with no body, with ``Declare Module``
   or in the type of a module declared so, even one a sealing type hides,
-  applied as it is or through a functor's parameter, is read in the
+  and below a module that type defines or defines as an alias, applied
+  as it is or through a functor's parameter, is read in the
   functor's type bound to the
   arguments, as ``Print Assumptions`` reads it: a field that type leaves
   without a body stays an axiom, and its type is read; a field that type
-  defines is read through that definition. A
+  defines is read through that definition. A functor that such a type
+  declares with a body or an expression, such as ``Module G := F``, is
+  read in that body, or where that expression leads, as
+  ``Print Assumptions`` reads it, in ``rocqchk -o`` too. A
   module that an
   alias or an identity application reaches is read in the body of the
   application that holds the alias, where one does, as
@@ -78,8 +82,9 @@
   module at or under an application keeps that definition, as in
   ``Print Assumptions``. In a module read through an application, a
   constant or an inductive type of a module outside the ones the
-  functor's body was typed inside (the application, and the outermost
-  module that encloses the functor's declaration) is read as its public
+  functor's body was typed inside (the application, the outermost
+  module that encloses the functor's declaration, and those the module
+  declaring the functor was itself typed inside) is read as its public
   declaration gives it, where that has a body or the environment holds
   the type, as ``Print Assumptions`` reads it: a term of a functor's body
   was typed against its parameter's signature, so for

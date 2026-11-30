@@ -120,14 +120,18 @@ val implementation :
     [Declare Module] or in the type of a module declared so, applied as it
     is or through a parameter bound to it, the result type of that functor,
     as the walk finds it declared, or as the type of a declared module the
-    walk finds declares it, even where a sealing type hides that module, or
-    else as the environment holds it, with each of its parameters bound to
-    its argument and its path mapped to the application's. The list holds
-    the modules whose implementation the terms of that structure were typed
-    inside, each with the modules below it: the application, and the
+    walk finds declares it, even where a sealing type hides that module and
+    below a module that type defines or defines as an alias, or else as the
+    environment holds it, with each of its parameters bound to its argument
+    and its path mapped to the application's; a functor such a type
+    declares with a body or an expression, such as an alias of a functor,
+    is read as one the walk finds is. The list holds the modules whose
+    implementation the terms of that structure were typed inside, each with
+    the modules below it, as those terms name them: the application, the
     outermost module below the library root, if any, that encloses the
     declaration of the functor whose body or type it is, or of the module
-    the application reaches. [None] elsewhere. It reads with a walk of its
+    the application reaches, and those the structure declaring that functor
+    or module was typed inside. [None] elsewhere. It reads with a walk of its
     own, as [resolve] does, so its answer depends on the environment and
     the path alone. Raises [Stop] where the walk stops. *)
 

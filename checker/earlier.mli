@@ -20,6 +20,14 @@ exception Guarded
     the budget of one entry spent. No handler here catches it, and no cache
     keeps a reading it ends. *)
 
+val entry_budget : Environ.env -> int
+(** The budget of one entry into this reading, frames and reads that take no
+    arguments: [Mod_impl.max_steps] for each module the environment holds,
+    and one more (earlier.ml's [reading_fields] says why the reading ends). *)
+
+val no_reading : Closure_types.reading
+(** The reading before any entry: nothing read. *)
+
 val lookup_constant :
   Closure_types.state -> Closure_types.view -> Names.Constant.t ->
   (Closure_types.view * Declarations.constant_body) option
