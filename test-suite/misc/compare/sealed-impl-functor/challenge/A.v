@@ -1,12 +1,13 @@
 (* A sealed functor F, the module M that seals its application to X, and
    M2, its application with no seal of its own. F's body defines f as
-   2 * n, so f_spec is false and stays Admitted; the config permits
-   M.f_spec and M2.f_spec. Inside F, base and base_spec are hidden, and the
-   type of base_spec names both the hidden base and the parameter A. G is a
-   functor nothing applies, and TB, which nothing here uses, is the
-   parameter type a bad answer gives it. The comparison must reach the
-   functor's body, the argument of each application and the type of each
-   parameter (dispatch://BET-2000). *)
+   2 * n, so f_spec is false and stays Admitted. The config permits f and
+   f_spec of M and of M2: the axiom closure of 07e45e36 does not read a
+   functor application's implementation, and names both as axioms. Inside
+   F, base and base_spec are hidden, and the type of base_spec names both
+   the hidden base and the parameter A. G is a functor nothing applies,
+   and TB, which nothing here uses, is the parameter type a bad answer
+   gives it. The comparison must reach the functor's body, the argument of
+   each application and the type of each parameter (dispatch://BET-2000). *)
 
 Module Type T.
   Parameter x : nat.

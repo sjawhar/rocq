@@ -1,6 +1,6 @@
 (* A module declared with Declare Module: it has the signature S and no
    implementation, so f and f_spec are assumptions, and the config permits
-   f_spec. An answer that implements D chooses what f is, behind the same
+   both. An answer that implements D chooses what f is, behind the same
    signature, which is all the environment holds of D
    (dispatch://BET-2000). *)
 
