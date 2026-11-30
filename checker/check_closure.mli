@@ -108,10 +108,14 @@ END STATEMENT REPORT
     the innermost such module on the reference's path. That module is read
     in the implementation its aliases and identity applications lead to,
     which the term was typed inside, where the closure names it through
-    them: never in the alias's type, which can be a seal that encloses the
-    term. A reference that the rule above finds the term was typed inside
-    is read so too where the implementation reading of its module does not
-    declare it, and the environment's declaration would stand for it. Each
+    them and that implementation can be read; where it cannot, the module
+    is read as the environment holds it, which can be the alias's type, a
+    seal that encloses the term, and the reference is then read in the
+    implementation as well wherever the rule above finds the term was
+    typed inside it. A reference that the rule above finds the term was
+    typed inside is read so too where the implementation reading of its
+    module does not declare it, and the environment's declaration would
+    stand for it. Each
     module below it is read as the structure above it declares it: a
     structure with no type of its own as it is; an alias as the type the
     kernel gave it, its target's declaration strengthened; an identity

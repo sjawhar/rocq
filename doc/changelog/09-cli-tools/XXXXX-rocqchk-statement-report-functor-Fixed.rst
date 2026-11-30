@@ -97,9 +97,11 @@
   sealing type proves with an opaque lemma, lists what that definition
   rests on, as does a proof of a module read through an application on
   the way to it); below such a module, as the modules on the way declare
-  it, a sealed or declared module through its type, an alias or an
-  identity application through its target, and an application through
-  the functor's body or declared result type, never through a seal that
+  it, a sealed or declared module through its type, an alias through its
+  target's declaration strengthened, an identity application through its
+  target's declaration, an application through the functor's body or
+  declared result type, and a module below a type as that type gives it,
+  never through a seal that
   encloses the term (so ``I := Impl A`` in a sealed ``Ms`` is read in
   ``Impl``'s body, whatever ``Ms``'s type says of ``I``); and elsewhere as
   its public declaration gives it, where that has a body or the
