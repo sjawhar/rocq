@@ -854,6 +854,18 @@ let map_annot a1 a2 =
     [Cast] is a type ascription the kernel has already used, so it is
     stripped on both sides. *)
 
+(* A difference between two names, "<what> <name1> against <name2>", each
+   name as it prints, or as [debug_to_string] prints it when the two print
+   alike: [MBId.to_string] leaves out the counter that tells two functor
+   parameters of one name apart (kernel/names.ml), and a constant's printed
+   name is its user part, not the canonical one that the comparison reads,
+   so two different names can print the same. *)
+let diff_names what to_string debug_to_string n1 n2 =
+  let s1 = to_string n1 and s2 = to_string n2 in
+  if String.equal s1 s2 then
+    diff "%s %s against %s" what (debug_to_string n1) (debug_to_string n2)
+  else diff "%s %s against %s" what s1 s2
+
 let rec eq_constr m c1 c2 =
   let open Constr in
   match kind c1, kind c2 with
@@ -875,15 +887,15 @@ let rec eq_constr m c1 c2 =
     Array.fold_left2 eq_constr (eq_constr m f1 f2) a1 a2
   | Const (c1, u1), Const (c2, u2) ->
     if not (Constant.CanOrd.equal c1 c2) then
-      diff "constant %s against %s" (Constant.to_string c1) (Constant.to_string c2);
+      diff_names "constant" Constant.to_string Constant.debug_to_string c1 c2;
     map_instance m u1 u2
   | Ind ((i1, n1), u1), Ind ((i2, n2), u2) ->
     if not (MutInd.CanOrd.equal i1 i2 && Int.equal n1 n2) then
-      diff "inductive %s against %s" (MutInd.to_string i1) (MutInd.to_string i2);
+      diff_names "inductive" MutInd.to_string MutInd.debug_to_string i1 i2;
     map_instance m u1 u2
   | Construct (((i1, n1), k1), u1), Construct (((i2, n2), k2), u2) ->
     if not (MutInd.CanOrd.equal i1 i2 && Int.equal n1 n2 && Int.equal k1 k2) then
-      diff "constructor of %s against %s" (MutInd.to_string i1) (MutInd.to_string i2);
+      diff_names "constructor of" MutInd.to_string MutInd.debug_to_string i1 i2;
     map_instance m u1 u2
   | Case (ci1, u1, pms1, p1, iv1, s1, br1), Case (ci2, u2, pms2, p2, iv2, s2, br2) ->
     let (m1, n1) = ci1.ci_ind and (m2, n2) = ci2.ci_ind in
@@ -919,7 +931,8 @@ let rec eq_constr m c1 c2 =
     eq_recdecl m (nas1, tl1, bl1) (nas2, tl2, bl2)
   | Proj (p1, r1, c1), Proj (p2, r2, c2) ->
     if not (Projection.CanOrd.equal p1 p2) then
-      diff "projection %s against %s" (Projection.to_string p1) (Projection.to_string p2);
+      diff_names "projection" Projection.to_string Projection.debug_to_string
+        p1 p2;
     map_relevance r1 r2;
     eq_constr m c1 c2
   | Int i, Int j -> if not (Uint63.equal i j) then diff "integer literal"; m
@@ -974,7 +987,9 @@ let eq_universes m u1 u2 = match u1, u2 with
    proving it is the whole point. A constant whose type is data -- an
    [open definition], which the spec lists as a non-goal -- must stay
    without a body, or the answer could choose the function the statements
-   are about. A theorem the config names is a proof whatever its sort.
+   are about. A theorem the config names is a proof whatever its sort: the
+   constant of the kernel name that [run] resolves the configured name to,
+   never a constant that only prints like it.
 
    The sort is the one the answer environment gives the answer's own type,
    which R2 has already found equal to the challenge's. A type the answer
@@ -1174,7 +1189,11 @@ let indmerge_agree ~side ~block mine theirs =
 
 (* The compare side: a challenge block and the answer's block of the same
    name, or the two blocks of one field of a module type or of a structure
-   that the environment does not hold. *)
+   that the environment does not hold. The walk over the environment's
+   blocks checks each once, before its [step]. [eq_object] checks a block
+   where it compares it, inside a [step]'s closure, so such a block is
+   checked again on each retry: that changes no verdict, and logs the pair
+   again. *)
 let indmerge_cross_check ~block env mib1 mib2 =
   if indmerge_cross_check_on then
     let mine = eq_mib empty_umap mib1 mib2 in
@@ -1203,7 +1222,8 @@ let () =
     class ([find_field]), the renaming of functor parameters
     ([rename_parameter]), that typing environment ([add_fields],
     [enter_parameter]), the comparison of two fields that are not both
-    modules ([eq_object]) and that of two module types ([eq_modtype]). *)
+    modules ([eq_object]), that of two module types ([eq_modtype]) and the
+    prefix put in front of a reason ([prefixed]). *)
 
 (* A structure can hold one label twice, once for an object (a constant, an
    inductive block, rewrite rules) and once for a module or a module type
@@ -1278,11 +1298,14 @@ let subst_rules subst r =
    [subst] into the challenge's names. A name is built on the answer's side
    and renamed after, never built on the challenge's side: a challenge's
    parameter can have the identity of an answer's one, which [subst]
-   renames ([rename_parameter]). A field already there, one that a
-   signature exports, is replaced. A block of rules comes after its
-   symbols, so it is added after them, as [Modops.add_structure] adds it:
-   a type that is well typed only through a rule is typed with it. Module
-   types are left out: a type names none. *)
+   renames ([rename_parameter]). A constant or inductive block already
+   there, one that a signature exports, is replaced; a block of rules is
+   added to its symbols' rules ([Environ.add_rewrite_rules] adds and never
+   replaces), again when they hold it already, and a symbol added again
+   starts with no rules. A block of rules comes after its symbols, so it is
+   added after them, as [Modops.add_structure] adds it: a type that is well
+   typed only through a rule is typed with it. Module types are left out:
+   a type names none. *)
 let rec add_fields ~subst env mp2 reso2 struc =
   List.fold_left (fun env (l, field) ->
       match field with
@@ -1321,13 +1344,13 @@ let enter_parameter ~env ~subst p1 t1 p2 t2 =
   in
   subst, env
 
-(* The reasons of [eq_object] for two fields of other kinds and for two
-   blocks of rewrite rules that rewrite other symbols. They name no field:
-   [eq_structure] says which field instead, and the walk over the
-   implementations puts the module path in front. *)
-let another_kind = "of another kind in the answer"
-
-let other_symbols = "it rewrites other symbols in the answer"
+(* [f m], with [pre] in front of its reason: a refusal's and an undecided
+   comparison's alike, so that one tried again keeps it. *)
+let prefixed pre f m =
+  match f m with
+  | m' -> m'
+  | exception Diff d -> raise (Diff (pre ^ d))
+  | exception Undecided d -> raise (Undecided (pre ^ d))
 
 (* Two signatures, the answer's at the path [mp2] with the resolver
    [reso2], [subst] applied to the answer's. Each pair of parameters is
@@ -1347,8 +1370,8 @@ let rec eq_signature ~env ~subst ~mp2 ~reso2 m s1 s2 =
    class ([find_field]), renamed by [subst], in [env] with the fields of
    the answer's structure at [mp2] added ([add_fields]). A field only the
    answer has is not compared. Two modules are compared by their
-   signatures, any other pair by [eq_object], whose two reasons that name
-   no field say which field here. *)
+   signatures, any other pair by [eq_object], its reason after the field's
+   label ([prefixed]). *)
 and eq_structure ~env ~subst ~mp2 ~reso2 m b1 b2 =
   let env = add_fields ~subst env mp2 reso2 b2 in
   let index = field_index b2 in
@@ -1364,21 +1387,20 @@ and eq_structure ~env ~subst ~mp2 ~reso2 m b1 b2 =
         let label = Id.to_string l in
         (* A field of a module type is never a config-named theorem: the
            config names a constant of the environment. *)
-        match
-          eq_object ~env ~subst ~mp2 ~is_theorem:false ~block:label m l f1 f2
-        with
-        | m -> m
-        | exception Diff d when String.equal d another_kind ->
-          diff "the field %s is of another kind in the answer" label
-        | exception Diff d when String.equal d other_symbols ->
-          diff "the field %s rewrites other symbols in the answer" label)
+        prefixed ("the field " ^ label ^ ": ")
+          (fun m ->
+             eq_object ~env ~subst ~mp2 ~is_theorem:false ~block:label
+               m l f1 f2)
+          m)
     m b1
 
 (* The challenge's field [f1] and the answer's field [f2] of the label [l]
    and of one class, in the structure at the answer's path [mp2], that are
    not both modules, [subst] applied to the answer's. [is_theorem] says
    whether the config names the constant as a theorem, and [block] names an
-   inductive block for the cross-check. Two modules are the caller's:
+   inductive block for the cross-check, which runs each time the comparison
+   does, so again on a retry ([indmerge_cross_check]). The reasons name no
+   field: the caller says which. Two modules are the caller's:
    [eq_structure] compares their signatures, and the walk over the
    implementations their implementations. *)
 and eq_object ~env ~subst ~mp2 ~is_theorem ~block m l f1 f2 =
@@ -1390,12 +1412,13 @@ and eq_object ~env ~subst ~mp2 ~is_theorem ~block m l f1 f2 =
     indmerge_cross_check ~block env i1 i2;
     eq_mib_body m i1 i2
   | SFBrules r1, SFBrules r2 ->
-    if not (same_rewritten ~subst r1 r2) then raise (Diff other_symbols);
+    if not (same_rewritten ~subst r1 r2) then
+      diff "it rewrites other symbols in the answer";
     m
   | SFBmodtype t1, SFBmodtype t2 ->
     eq_modtype ~env ~subst ~mp2:(ModPath.MPdot (mp2, l)) m t1 t2
   | (SFBconst _ | SFBmind _ | SFBrules _ | SFBmodule _ | SFBmodtype _), _ ->
-    raise (Diff another_kind)
+    diff "of another kind in the answer"
 
 (* Two module types, the answer's [t2] at the path [mp2]. *)
 and eq_modtype ~env ~subst ~mp2 m t1 t2 =
@@ -1461,6 +1484,10 @@ and eq_modtype ~env ~subst ~mp2 m t1 t2 =
     answer's parameter, and the walk needs them renamed to the challenge's
     parameter, under the resolver of its module type.
 
+    A field is a theorem the config names when its kernel name is that of
+    the constant [run] resolves the configured name to ([theorem_kns]): a
+    hidden field that only prints like a configured theorem is no theorem.
+
     Each refusal names the field or the module, with a reason that starts
     "in the implementation of <module path>: ". Each module and each field
     is a [step] of [compare_declarations] of its own, so that a refusal
@@ -1490,9 +1517,9 @@ let implementation_form = function
 (* The start of every reason of the walk. *)
 let implementation_prefix name = "in the implementation of " ^ name ^ ": "
 
-(* What follows [implementation_prefix] in each reason about a field of a
-   hidden module's signature, and about every module nested in that
-   signature, at any depth. *)
+(* What follows [implementation_prefix] in each reason about a module's
+   signature (every field of a hidden module's signature, the modules of a
+   visible one's) and about every module nested in it, at any depth. *)
 let signature_part = "the signature: "
 
 let is_full_struct = function
@@ -1502,8 +1529,7 @@ let is_full_struct = function
 let eq_module_path ~subst p1 p2 =
   let p2 = Mod_subst.subst_mp subst p2 in
   if not (ModPath.equal p1 p2) then
-    diff "the module %s against %s"
-      (ModPath.to_string p1) (ModPath.to_string p2)
+    diff_names "the module" ModPath.to_string ModPath.debug_to_string p1 p2
 
 let rec eq_alg_expr ~subst e1 e2 = match e1, e2 with
   | MEident p1, MEident p2 -> eq_module_path ~subst p1 p2
@@ -1527,16 +1553,9 @@ let rec eq_expression ~subst e1 e2 = match e1, e2 with
    [compare_declarations]: each refusal is a record of its own, and an
    undecided comparison is set aside and tried again with the others. *)
 let compare_implementations
-    ~challenge_env ~answer_env ~theorems ~step ~fail libs =
-  (* [f] as a step of [name], its reason after [pre]: a refusal's and an
-     undecided comparison's alike, so that one tried again keeps it. *)
-  let step name pre f =
-    step name (fun m ->
-        match f m with
-        | m' -> m'
-        | exception Diff d -> raise (Diff (pre ^ d))
-        | exception Undecided d -> raise (Undecided (pre ^ d)))
-  in
+    ~challenge_env ~answer_env ~theorem_kns ~step ~fail libs =
+  (* [f] as a step of [name], its reason after [pre]. *)
+  let step name pre f = step name (prefixed pre f) in
   (* A refusal of [name], its reason after [pre]. *)
   let fail name pre reason = fail name (pre ^ reason) in
   (* Parameter [i] of the module [name] and the ones after it; returns the
@@ -1558,8 +1577,9 @@ let compare_implementations
                   sides of " ^ name ^ ", and then found another number."))
   in
   (* The module [mp]. [part] follows [implementation_prefix] in each of its
-     reasons: empty, or [signature_part] inside a hidden module's
-     signature. *)
+     reasons: [signature_part] when [mp] lies in a signature that the walk
+     compares (every field of a hidden module's signature, the modules of a
+     visible one's), at any depth, and empty otherwise. *)
   let rec modul ~subst ~env ~hidden ~part mp mb1 mb2 =
     let name = ModPath.to_string mp in
     let pre = implementation_prefix name ^ part in
@@ -1601,7 +1621,8 @@ let compare_implementations
      structure that is not hidden is that of a module the environment holds
      on both sides, whose constants, inductive blocks and module types the
      walks of [compare_declarations] over the environment compare, so only
-     its modules are visited. *)
+     its modules are visited. A constant is a configured theorem when its
+     kernel name is in [theorem_kns]. *)
   and structure ~part ~subst ~env ~hidden mp b1 reso2 b2 =
     let holder = ModPath.to_string mp in
     let pre = implementation_prefix holder ^ part in
@@ -1617,7 +1638,7 @@ let compare_implementations
           modul ~subst ~env ~hidden ~part (ModPath.MPdot (mp, l)) mb1 mb2
         | _, Some f2 ->
           let name = field l in
-          let is_theorem = CString.Set.mem name theorems in
+          let is_theorem = KerName.Set.mem (KerName.make mp l) theorem_kns in
           step name pre (fun m ->
               eq_object ~env ~subst ~mp2:mp ~is_theorem ~block:name m l f1 f2))
       b1
@@ -2060,7 +2081,7 @@ let check_constraints t ~challenge_env ~answer_env m =
    and last the comparisons set aside as undecided. A declaration the
    answer does not hold is a failure; a declaration only the answer holds
    is not visited. *)
-let compare_declarations t ~challenge_env ~answer_env ~libs ~theorems =
+let compare_declarations t ~challenge_env ~answer_env ~libs ~theorem_kns =
   let m = ref (seed_umap t ~challenge_env ~answer_env) in
   let failures = ref [] in
   let fail name reason = failures := { f_name = name; f_reason = reason } :: !failures in
@@ -2078,7 +2099,8 @@ let compare_declarations t ~challenge_env ~answer_env ~libs ~theorems =
         | None -> fail name "missing"
         | Some cb' ->
           step name (fun m ->
-              eq_const_body ~env:answer_env ~is_theorem:(CString.Set.mem name theorems)
+              eq_const_body ~env:answer_env
+                ~is_theorem:(KerName.Set.mem (Constant.user c) theorem_kns)
                 m cb cb'))
     challenge_env ();
   Environ.fold_inductives (fun i mib () ->
@@ -2087,7 +2109,9 @@ let compare_declarations t ~challenge_env ~answer_env ~libs ~theorems =
         if not (Environ.mem_mind i answer_env) then fail name "missing"
         else
           let mib' = Environ.lookup_mind i answer_env in
-          (* Once, before [step], which runs its closure again on a retry. *)
+          (* Once, before [step], which runs its closure again on a retry.
+             A block that [eq_object] compares is checked again on each
+             retry instead ([indmerge_cross_check]). *)
           indmerge_cross_check ~block:name answer_env mib mib';
           step name (fun m -> eq_mib_body m mib mib'))
     challenge_env ();
@@ -2102,7 +2126,8 @@ let compare_declarations t ~challenge_env ~answer_env ~libs ~theorems =
               eq_modtype ~env:answer_env ~subst:Mod_subst.empty_subst ~mp2:mp
                 m mt mt'))
     (Environ.Internal.View.view challenge_env).Environ.Internal.View.env_modtypes;
-  compare_implementations ~challenge_env ~answer_env ~theorems ~step ~fail libs;
+  compare_implementations ~challenge_env ~answer_env ~theorem_kns ~step ~fail
+    libs;
   (* The declarations set aside as undecided, again, until a pass decides
      none of them. Each pending entry keeps the reason of its last
      comparison, so what is still undecided fails with that reason; no
@@ -2309,13 +2334,18 @@ let run t env access senv0 ~answer_deps =
         Pp.(str ("The config names the theorem " ^ th.th_name ^
                  ", a name that two constants of the challenge print."))
   in
-  List.iter (fun th -> ignore (ch_theorem th)) t.cfg.cfg_theorems;
-  let theorems =
-    List.fold_left (fun acc th -> CString.Set.add th.th_name acc) CString.Set.empty
-      t.cfg.cfg_theorems
+  (* The configured theorems, by the kernel name of the constant each name
+     resolves to ([ch_theorem], which refuses a name that is a config
+     error): the declaration comparison matches a field by kernel name, so
+     that a hidden field that only prints like a configured theorem is no
+     theorem. *)
+  let theorem_kns =
+    List.fold_left (fun acc th ->
+        KerName.Set.add (Constant.user (ch_theorem th)) acc)
+      KerName.Set.empty t.cfg.cfg_theorems
   in
   let failures, universes, skipped_answer_constraints =
-    compare_declarations t ~challenge_env ~answer_env:env ~libs ~theorems
+    compare_declarations t ~challenge_env ~answer_env:env ~libs ~theorem_kns
   in
   let failed_decl =
     List.fold_left (fun acc f -> CString.Map.add f.f_name f.f_reason acc) CString.Map.empty failures
