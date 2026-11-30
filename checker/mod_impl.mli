@@ -137,20 +137,21 @@ val implementation :
     such a type declares with a body or an expression, such as an alias of
     a functor, is read as one the walk finds is. [None] elsewhere.
     Beside it, at every depth, the modules whose implementation the terms
-    of the structure the walk reads at this path were typed inside, each
-    with the modules below it, as those terms name them, found where the
-    walk finds that structure declared, through aliases and applications,
-    and never from the path it was given: inside an application, the
-    application, the outermost module below the root (a library or a
-    functor parameter), if any, that encloses the declaration of the
-    functor whose body or type it is, or of the module the application
-    reaches, that module itself, under the name the environment gives it
-    where it is declared, and those the structure declaring that functor or
-    module was typed inside; outside every application, the module declaring the
-    structure and the outermost module below the root that is or encloses
-    it, such as [Ms.Sub] and [Ms] for the submodule [Ms.Sub] that
-    [R.Sub := X] reaches in [R := F Ms.Sub]; none where the walk reads no
-    implementation there. It
+    of the structure the walk reads at this path were typed inside, as
+    those terms name them, found where the walk finds that structure
+    declared, through aliases and applications, and never from the path it
+    was given: inside an application, the application, the outermost module
+    below the root (a library or a functor parameter), if any, that
+    encloses the declaration of the functor whose body or type it is, or of
+    the module the application reaches, that module itself under the name
+    the environment gives it, and those the structure declaring that
+    functor or module was typed inside; outside every application, the
+    module declaring the structure and the outermost module below the root
+    that is or encloses it, such as [Ms.Sub] and [Ms] for the submodule
+    [Ms.Sub] that [R.Sub := X] reaches in [R := F Ms.Sub]; none where the
+    walk reads no implementation there. The list can hold a library or a
+    functor parameter, which the rule of check_closure.mli, which this list
+    feeds, leaves out. It
     reads with a walk of its own, as [resolve] does, so its answer depends
     on the environment and the path alone. Raises [Stop] where the walk
     stops. *)

@@ -54,7 +54,7 @@
     rocqchk -o prints no summary: a summary that could leave out an axiom
     of the implementation not read is never printed.
 
-    The statement report and rocqchk -compare (checker/check_closure.ml)
+    The statement report and rocqchk -compare (checker/module_reading.ml)
     read module implementations with the same walk, through [resolve]: what
     the expression that implements a module reaches, a module that is not a
     functor or the body of the functor an application applies, with the
@@ -408,18 +408,14 @@ let outermost_enclosing = function
    [app]'s implementation: its path is mapped to [app]'s as well, and the
    paths at which its structures are declared are those of [ctx]. Its terms
    were typed inside [app], the module that encloses the functor's
-   declaration, and the modules [ctx] was typed inside ([inside]), and, for
-   a module that an application reaches, that module itself, as the
-   environment names it where it is declared: the closure reads such a
-   module's fields by strengthening its type into [app], which keeps the
-   names its terms give the module's own objects, such as [M0.f0] for
-   [M2 := Id2 M1.Sub1] with [M1 := F1 M0]. The
-   terms are read under the substitution, and the enclosing module is
-   mapped by it too, a second guard beside the modules [ctx] was typed
-   inside: a module the substitution renames, such as [Ms] to [Mi] for
-   [Mi := Id Ms] and [R := Mi.F A], was renamed by the application that
-   [ctx.inside] already holds, so that list alone keeps [Mi.f] in [Ms]'s
-   implementation view. [None] where [args] do not fit [sign]. *)
+   declaration, the modules [ctx] was typed inside ([inside]), and, for a
+   module that an application reaches, that module itself as the
+   environment names it, which the closure keeps for that module's own
+   objects (check_closure.mli states the rule these feed). The enclosing
+   module is mapped by the substitution, as the terms are: a module it
+   renames, such as [Ms] to [Mi] for [Mi := Id Ms] and [R := Mi.F A], was
+   renamed by an application [ctx.inside] already holds. [None] where
+   [args] do not fit [sign]. *)
 let application_context app site ctx sign args =
   Option.map (fun subst ->
       let subst = Mod_subst.add_mp ctx.raw app (Mod_subst.empty_delta_resolver app) subst in
@@ -429,9 +425,9 @@ let application_context app site ctx sign args =
       in
       let declared_path = Mod_subst.subst_mp ctx.declared ctx.raw in
       let enclosing = Option.map (Mod_subst.subst_mp subst) (outermost_enclosing declared_path) in
-      let reached = match sign, declared_path with
-        | NoFunctor _, (MPdot _ as reached) -> [reached]
-        | NoFunctor _, (MPfile _ | MPbound _) | MoreFunctor _, _ -> []
+      let reached = match sign with
+        | NoFunctor _ -> [declared_path]
+        | MoreFunctor _ -> []
       in
       let inside = app :: reached @ Option.List.cons enclosing ctx.inside in
       { raw = ctx.raw; subst; declared; depth = site.depth + 1; inside })
@@ -775,18 +771,14 @@ let resolve env mp =
    modules whose implementation the terms of what it reads were typed
    inside: inside an application, [inside]; outside every application,
    where it reads an implementation, the module declaring that structure,
-   [raw], which is where the walk finds it declared through aliases, not
-   the path it was asked about, and the outermost module below the root
-   that is or encloses it, or neither where [raw] is a root; none where it
+   [raw], where the walk finds it declared through aliases, and the
+   outermost module below the root that is or encloses it; none where it
    reads no implementation. *)
 let implementation env mp =
   let fields = fields_in_implementation (fresh_walk env) mp in
   let ctx = fields.ctx in
   if ctx.depth > 0 then (Some (fields.struc, ctx.subst), ctx.inside)
-  else if fields.implemented then
-    (None, match ctx.raw with
-      | MPdot _ as raw -> raw :: Option.List.cons (outermost raw) []
-      | MPfile _ | MPbound _ -> [])
+  else if fields.implemented then (None, ctx.raw :: Option.List.cons (outermost ctx.raw) [])
   else (None, [])
 
 type declared = Structure | Sealed | Alias of ModPath.t | Expression | Absent
