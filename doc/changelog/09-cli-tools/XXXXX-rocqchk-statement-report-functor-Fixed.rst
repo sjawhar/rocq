@@ -99,7 +99,7 @@
   the way to it); below such a module, as the modules on the way declare
   it, a sealed or declared module through its type, an alias through its
   target's declaration strengthened, an identity application through its
-  target's declaration, an application through the functor's body or
+  target's declaration strengthened, an application through the functor's body or
   declared result type, and a module below a type as that type gives it,
   never through a seal that
   encloses the term (so ``I := Impl A`` in a sealed ``Ms`` is read in

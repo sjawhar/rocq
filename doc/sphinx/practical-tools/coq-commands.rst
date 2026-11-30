@@ -858,7 +858,7 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   (a sealed module or a declared module through its type, an alias
   through the type the kernel gave it, its target's declaration
   strengthened, an identity application through its target's
-  declaration, an application through the functor's body or declared
+  declaration strengthened, an application through the functor's body or declared
   result type, and each module below a type as that type gives it),
   never through a seal that
   encloses the term; and else through its public declaration where that
