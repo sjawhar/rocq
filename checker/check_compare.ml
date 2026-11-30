@@ -1571,18 +1571,15 @@ let seed_umap t ~challenge_env ~answer_env =
    challenge's own levels against one of the image's, dispatch://BET-1997
    for two of the image's).
 
-   An order the image itself holds is in both graphs ([load_challenge]), so
-   it passes. A pre-checked library is never a shared one: the admit list
-   puts it in the answer's environment whether the challenge's files
-   Require it or not. When they do not, its levels are not in the map, and
-   an order it adds between two of the image's levels, directly or through
-   those levels, is in the answer's graph alone: it fails like one the
+   An order the image itself holds is in both graphs ([load_challenge])
+   and passes. One a pre-checked library adds is in both only when the
+   challenge's load reaches that library, through its files' closure or
+   a shared library's dependencies; otherwise it fails like one the
    answer's own files add. An honest proof that instantiates the image's
    definitions can add an order between two of the image's levels, and
-   then fails unless the challenge holds that order or the config tolerates
-   [answer-universe-constraints]. The real task's key and its untouched
-   control each failed on one such order, every theorem of both runs
-   failing on it (dispatch://BET-901).
+   it then fails unless the challenge holds that order: the real task's
+   key and its untouched control each failed on one, every theorem of
+   both runs failing on it (dispatch://BET-901).
 
    A config that tolerates [answer-universe-constraints] skips this
    direction alone, and only once the challenge-to-answer direction has

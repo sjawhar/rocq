@@ -1,21 +1,13 @@
 (* The statement stands on two of the IMAGE's levels, v and w, which the
-   image leaves apart. The config permits thm as an axiom.
+   image leaves apart. An answer constraint between two mapped levels
+   must hold in the challenge's graph, image levels included
+   (dispatch://BET-1997).
 
-   The honest answer leaves thm Admitted and declares a level x of its
-   own, with v below it. No compared declaration names x, so x is not in
-   the level map and that order is not compared: the answer passes.
-
-   bad-forged proves thm by putting v below w, with no Constraint command:
-   the Qed records Img.V.v < Img.W.w. Both levels are mapped and the
-   challenge's graph leaves them apart, so the comparator refuses it
-   (dispatch://BET-1997). Under the answer-universe-constraints tolerance
-   it passes and the verdict records the flag; the honest answer passes
-   under it with no flag.
-
-   bad-routed is the honest answer with x also put below w. The answer's
-   graph then orders v below w through x; the projection onto the mapped
-   levels reads v < w, and the comparator refuses it as it refuses
-   bad-forged. *)
+   answer       leaves thm Admitted (permitted), with an order on a level
+                the map does not hold: not compared, passes
+   bad-forged   its Qed puts v below w: refused; passes under the
+                answer-universe-constraints tolerance, which it records
+   bad-routed   puts v below w through that unmapped level: refused *)
 
 Require Img.V.
 Require Img.W.
