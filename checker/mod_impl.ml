@@ -95,7 +95,8 @@ let root_context mp =
    through its applications, and a module no implementation leads to, such
    as a declared one. For an application of a functor that has no body,
    [types] then holds the result type of each functor the walk followed to
-   it, the innermost first. *)
+   it, the innermost first, and [ctx] the context in which the innermost
+   is read ([declared_context]). *)
 type fields = {
   modules : module_body Id.Map.t;
   constants : bool Id.Map.t;
@@ -350,10 +351,11 @@ let body : type a. a reading -> context -> structure_body -> a =
     | Resolution -> Functor_body { structure = struc; subst = ctx.subst }
 
 (* An application of a functor that has no body; [types] are the result
-   types of the functors followed to it, the innermost first. *)
-let unread : type a. a reading -> structure_body list -> a =
-  fun reading types -> match reading with
-    | Fields -> { no_fields with types }
+   types of the functors followed to it, the innermost first, and [ctx] the
+   context the innermost is read in ([declared_context]). *)
+let unread : type a. a reading -> context -> structure_body list -> a =
+  fun reading ctx types -> match reading with
+    | Fields -> { no_fields with types; ctx }
     | Resolution -> No_body
 
 (* The context in which the body of the functor of type [sign] declared
@@ -380,6 +382,17 @@ let instantiate w app site ctx sign args =
         | MoreFunctor _ -> subst
       in
       { raw = ctx.raw; subst; declared; depth = site.depth + 1 }
+
+(* The context in which the result type [sign] of a functor that has no
+   body is read as [app]'s, bound to [args], as [instantiate] gives it, but
+   with no stop: where [args] do not fit [sign], or [sign] is not a
+   functor, the root context of no module, at depth 0. *)
+let declared_context app site ctx sign args =
+  match sign, bind ctx.subst sign args with
+  | MoreFunctor _, Some subst ->
+    let subst = Mod_subst.add_mp ctx.raw app (Mod_subst.empty_delta_resolver app) subst in
+    { raw = ctx.raw; subst; declared = subst; depth = site.depth + 1 }
+  | NoFunctor _, _ | MoreFunctor _, None -> no_fields.ctx
 
 (* The target of the alias [mp], whose expression names [target] where
    [ctx] says. A target the walk is already reading closes a cycle, a
@@ -480,7 +493,7 @@ and applied : type a. a reading -> walk -> ModPath.t -> context -> context ->
     | None ->
       (match reading, args with
        | Resolution, [] -> Module f
-       | _, _ -> unread reading outer)
+       | _, _ -> unread reading no_fields.ctx outer)
     | Some (mb, ctx) ->
       let sign = mod_type mb in
       match reading, sign, args, mod_expr mb with
@@ -488,7 +501,8 @@ and applied : type a. a reading -> walk -> ModPath.t -> context -> context ->
       | _, _, _, Struct (_, struc) -> body reading (instantiate w app site ctx sign args) struc
       | _, _, _, FullStruct ->
         body reading (instantiate w app site ctx sign args) (functor_result sign)
-      | _, _, _, Abstract -> unread reading (functor_result sign :: outer)
+      | _, _, _, Abstract ->
+        unread reading (declared_context app site ctx sign args) (functor_result sign :: outer)
       | _, _, _, Algebraic fe ->
         (* [bind_expression] gives [MENoFunctor me] back as [me], with
            [ctx]'s substitution and [args] unchanged. *)
@@ -628,11 +642,16 @@ let resolve env mp =
   answer, w.steps
 
 (* What [fields_in_implementation] reads at [mp], where it reads that
-   inside an application ([depth]). *)
+   inside an application ([depth]): the structure it reads, or, for an
+   application of a functor that has no body, that functor's result type
+   ([unread]). *)
 let implementation env mp =
   let fields = fields_in_implementation (fresh_walk env) mp in
-  if fields.implemented && fields.ctx.depth > 0 then Some (fields.struc, fields.ctx.subst)
-  else None
+  match fields.implemented, fields.types with
+  | _, _ when fields.ctx.depth = 0 -> None
+  | true, _ -> Some (fields.struc, fields.ctx.subst)
+  | false, struc :: _ -> Some (struc, fields.ctx.subst)
+  | false, [] -> None
 
 (* The -o summary's walk, kept for the last environment it asked about. *)
 let summary = ref None

@@ -366,6 +366,24 @@ let fields_of_signature = function
    are the same either way. *)
 let walk_debug_flag, _ = CDebug.create_full ~name:"statement-report-walk" ()
 
+(* The fields of the structure the walk reads as the implementation of the
+   module at [mp], where it reads it inside an application, or of the
+   result type of a functor declared with no body that [mp] applies
+   ([Mod_impl.implementation]), substituted as [fields_of_mp] substitutes a
+   functor body; [None] elsewhere and where the walk stops. *)
+let body_fields st mp =
+  match ModPath.Map.find_opt mp st.bodies with
+  | Some fields -> fields
+  | None ->
+    let fields = match Mod_impl.implementation st.env mp with
+      | Some (structure, subst) ->
+        Some (index_fields
+                (Mod_declarations.subst_structure Mod_declarations.subst_dom_codom subst mp structure))
+      | None | exception Mod_impl.Stop _ -> None
+    in
+    st.bodies <- ModPath.Map.add mp fields st.bodies;
+    fields
+
 (* [Mod_impl.resolve]'s answer for the module at [mp]. Where its walk
    stops, the answer is [No_body]: nothing is read, and the closure keeps
    the public declaration. Each path is resolved once for a state, and the
@@ -399,7 +417,8 @@ let rec resolution st mp =
 
 (* As in vernac/assumptions.ml (#22533): a module whose parent's
    implementation cannot be read is taken from the environment, which holds
-   its signature. *)
+   its signature, unless the walk reads that parent inside an application
+   ([body_fields]): then it is the module that implementation holds. *)
 and lookup_module_in_impl st mp = match mp with
   | MPfile _ | MPbound _ -> Environ.lookup_module mp st.env
   | MPdot (mp', lab) ->
@@ -408,7 +427,10 @@ and lookup_module_in_impl st mp = match mp with
       (match find_module fields lab with
        | Some mb -> mb
        | None -> Environ.lookup_module mp st.env)
-    | exception Not_found -> Environ.lookup_module mp st.env
+    | exception Not_found ->
+      match Option.bind (body_fields st mp') (fun fields -> find_module fields lab) with
+      | Some mb -> mb
+      | None -> Environ.lookup_module mp st.env
 
 (* The fields of the implementation of the module at [mp]. A module
    implemented by an expression is read by [Mod_impl.resolve], whose walk
@@ -570,27 +592,12 @@ and declared_under_application st source =
   in
   read (ModPath.Set.singleton source) source
 
-(* The fields of the structure the walk reads as the implementation of the
-   module at [mp], where it reads it inside an application
-   ([Mod_impl.implementation]), substituted as [fields_of_mp] substitutes a
-   functor body; [None] elsewhere and where the walk stops. *)
-let body_fields st mp =
-  match ModPath.Map.find_opt mp st.bodies with
-  | Some fields -> fields
-  | None ->
-    let fields = match Mod_impl.implementation st.env mp with
-      | Some (structure, subst) ->
-        Some (index_fields
-                (Mod_declarations.subst_structure Mod_declarations.subst_dom_codom subst mp structure))
-      | None | exception Mod_impl.Stop _ -> None
-    in
-    st.bodies <- ModPath.Map.add mp fields st.bodies;
-    fields
-
 (* [get]'s answer for [kn] in the fields of its module ([fields_of_mp]), or,
    where those do not hold it, in the implementation the walk reads that
    module in, inside an application ([body_fields]): a field that the
-   sealing type hides, such as a sibling of the module that names it. *)
+   sealing type hides, such as a sibling of the module that names it, or a
+   field of a sealed application of a functor declared with no body, with
+   the type that functor gives it. *)
 let in_impl st get kn =
   let mp, lab = KerName.repr kn in
   let found = match fields_of_mp st mp with

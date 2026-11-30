@@ -41,8 +41,12 @@
   it. A module or a field that a term read in an application's
   implementation names, and that the sealing type hides, such as a
   sibling of the module that names it, is read in that implementation, as
-  ``Print Assumptions`` reads it, and no longer listed as an axiom under
-  the name the term gives it, except where the walk stops on the way. A
+  ``Print Assumptions`` reads it, and so is each module below it on a
+  path; it is no longer listed as an axiom under the name the term gives
+  it, except where the walk stops on the way. A field of a sealed
+  application of a functor declared with ``Declare Module`` stays an
+  axiom, and its type is read as the functor's type bound to the
+  arguments, as ``Print Assumptions`` reads it. A
   module that an
   alias or an identity application reaches is read in the body of the
   application that holds the alias, where one does, as

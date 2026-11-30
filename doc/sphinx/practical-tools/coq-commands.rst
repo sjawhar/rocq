@@ -857,7 +857,10 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   through that module, its submodules included. A module or a field that a
   term read in an application's implementation names, and that the sealing
   type hides, such as a sibling of the module that names it, is read in
-  that implementation, as ``Print Assumptions`` reads it. Where an alias
+  that implementation, as ``Print Assumptions`` reads it, and so is each
+  module below it on a path. A field of a sealed application of a functor
+  declared with ``Declare Module`` is listed, and so is what its type, the
+  functor's type bound to the arguments, rests on. Where an alias
   lies under no application but the module it reaches lies below an
   application whose functor's body the walk reads, or cannot read, or below
   a module of such a body, the module is the one the environment declares,

@@ -63,8 +63,13 @@ END STATEMENT REPORT
     or in a sealed module an identity application reaches), and that the
     sealing type hides, such as a sibling of the module that names it, is
     read in that implementation as the walk below reads it, as [Print
-    Assumptions] reads it; where the walk stops on the way, it stays an
-    axiom, under the name the term gives it. Where the alias or the identity
+    Assumptions] reads it, and so is each module below such a module on a
+    path; where the walk stops on the way, it stays an axiom, under the
+    name the term gives it. A field of a sealed application of a functor
+    declared with no body ([Declare Module]) has no body, so it stays an
+    axiom, but its type is read as that implementation gives it, the
+    functor's type with its parameters bound to the arguments, as [Print
+    Assumptions] reads it. Where the alias or the identity
     application lies in the body of an application, that module is read
     in that body, as [Print Assumptions] reads it. Where it lies under no
     application but the module lies below a module whose fields the walk
