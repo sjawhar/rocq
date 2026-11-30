@@ -54,8 +54,21 @@ END STATEMENT REPORT
     replaced by an independent signature proof. A constant to which the
     environment gives a body, in a module at or under a functor
     application, uses that body in either view, as [Print Assumptions]
-    does. The implementation of a functor application, [Module R := F A]
-    or [Module R : T := F A], is F's body with F's parameter bound to A, so
+    does. In the implementation of a module read through a functor
+    application, one at or under an application, or an alias or an
+    identity application, or a chain of them, whose source lies at or
+    under one, a constant outside that module, whose module path is
+    neither the module's path nor below it, uses its public declaration
+    where that has a body, transparent or opaque, as [Print Assumptions]
+    does, and its implementation only where that has none: a term of a
+    functor's body was typed against the signatures of the functor's
+    parameters, so it cannot rest on an argument's implementation. Inside
+    that module, and in an implementation that no application leads to, a
+    term reached from an implementation keeps that view; the stop of
+    [axioms_and_flags] and the earlier reading it takes nodes from are read
+    as before. The implementation of a functor application,
+    [Module R := F A] or [Module R : T := F A], is F's body with F's
+    parameter bound to A, so
     an axiom of that body is named [R.a], as [Print Assumptions] names it;
     an alias, or an identity functor applied to a module, is read through
     that module, its submodules included. A module or a field that a term
@@ -66,10 +79,12 @@ END STATEMENT REPORT
     Assumptions] reads it, and so is each module below such a module on a
     path; where the walk stops on the way, it stays an axiom, under the
     name the term gives it. A field of a sealed application of a functor
-    declared with no body ([Declare Module]) has no body, so it stays an
-    axiom, but its type is read as that implementation gives it, the
-    functor's type with its parameters bound to the arguments, as [Print
-    Assumptions] reads it. Where the alias or the identity
+    declared with no body, with [Declare Module] or in the type of a module
+    declared so, applied as it is or through a parameter bound to it, is
+    read in that functor's type, with its parameters bound to the
+    arguments, as [Print Assumptions] reads it: a field that type leaves
+    without a body stays an axiom, and its type is read; a field that type
+    defines is read through that definition. Where the alias or the identity
     application lies in the body of an application, that module is read
     in that body, as [Print Assumptions] reads it. Where it lies under no
     application but the module lies below a module whose fields the walk
@@ -93,9 +108,8 @@ END STATEMENT REPORT
     anew for each module path: where it stops, at an application read
     inside [Mod_impl.max_depth] nested applications, past
     [Mod_impl.max_steps] steps, or at a shape that only a crafted library
-    holds, the statement names the sealed parameter, as
-    it does for an application of a functor declared with no body, and the
-    other statements are not affected. With [-d statement-report-walk],
+    holds, the statement names the sealed parameter, and the other
+    statements are not affected. With [-d statement-report-walk],
     each module path resolved this way prints one debug line,
     [[statement-report-walk] walk <path>: <answer>, <n> steps], and a path
     whose answer is a module implemented by an expression has that module
@@ -135,8 +149,11 @@ val axioms_and_flags :
     module's implementation, with a bodyless constant, a primitive and a
     symbol each counting as an axiom. With [permitted], the closure that
     does not enter functor applications, the one the closure had before it
-    read them, is walked first, in a state of its own, a node whose reading
-    gives up (see above) counting as none: no axiom, no flag, no reference.
+    read them, with each functor argument bound where its application
+    writes it, as [Print Assumptions] binds it with the fix of
+    dispatch://BET-1707 (row P59), is walked first, in a state of its own,
+    a node whose reading gives up (see above) counting as none: no axiom,
+    no flag, no reference.
     Then the closure stops at each constant [c] it reaches, in the view [v]
     that reaches it, where [permitted c] holds and either that earlier walk
     names [c] as an axiom, or the environment declares [c] without a body,

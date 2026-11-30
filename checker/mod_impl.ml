@@ -90,13 +90,21 @@ let root_context mp =
    under it, which the walk goes through, and whether each constant has a
    body, which is the answer it is after. [struc] is that structure, in the
    order it declares its fields, and [ctx] where it is read. [implemented] is
-   false for the empty record, which stands for a module whose fields the
-   walk reads from no implementation: a functor, whose fields it reads
-   through its applications, and a module no implementation leads to, such
-   as a declared one. For an application of a functor that has no body,
-   [types] then holds the result type of each functor the walk followed to
-   it, the innermost first, and [ctx] the context in which the innermost
-   is read ([declared_context]). *)
+   false for a record with no module and no constant, which stands for a
+   module whose fields the walk reads from no implementation: a functor,
+   whose fields it reads through its applications, and a module no
+   implementation leads to, such as a declared one. For an application of
+   a functor that has no body ([applied]), [types] then holds the result
+   types that the -o summary lists: that of each functor the walk followed
+   to the functor applied, and that of the functor applied where the walk
+   finds it, the innermost first. [struc] holds the result type of the
+   functor applied, as the walk or else the environment declares it, and
+   [ctx] the context in which it is read as the application's
+   ([application_context]). That context is the root context of no module,
+   at depth 0, where the arguments do not fit that functor, where the
+   module applied is not a functor, and where neither the walk nor the
+   environment declares a functor with no body at the path applied;
+   [implementation] reads depth 0 as no answer. *)
 type fields = {
   modules : module_body Id.Map.t;
   constants : bool Id.Map.t;
@@ -350,12 +358,13 @@ let body : type a. a reading -> context -> structure_body -> a =
     | Fields -> fields_of_structure ctx struc
     | Resolution -> Functor_body { structure = struc; subst = ctx.subst }
 
-(* An application of a functor that has no body; [types] are the result
-   types of the functors followed to it, the innermost first, and [ctx] the
-   context the innermost is read in ([declared_context]). *)
-let unread : type a. a reading -> context -> structure_body list -> a =
-  fun reading ctx types -> match reading with
-    | Fields -> { no_fields with types; ctx }
+(* An application of a functor that has no body ([applied]): [struc] is
+   the result type of the functor applied, [ctx] the context it is read in
+   as the application's, and [types] the result types of the functors
+   followed to it, which the -o summary lists. *)
+let unread : type a. a reading -> context -> structure_body -> structure_body list -> a =
+  fun reading ctx struc types -> match reading with
+    | Fields -> { no_fields with struc; ctx; types }
     | Resolution -> No_body
 
 (* The context in which the body of the functor of type [sign] declared
@@ -364,35 +373,30 @@ let unread : type a. a reading -> context -> structure_body list -> a =
    of its parameters to its argument. A [sign] that is not a functor is a
    module that an application reaches with no argument left, read as
    [app]'s implementation: its path is mapped to [app]'s as well, and the
-   paths at which its structures are declared are those of [ctx]. At the
-   depth bound above, or where [args] do not fit [sign], the walk stops.
-   The stop names the functor by the path it has where it is read. *)
+   paths at which its structures are declared are those of [ctx]. [None]
+   where [args] do not fit [sign]. *)
+let application_context app site ctx sign args =
+  Option.map (fun subst ->
+      let subst = Mod_subst.add_mp ctx.raw app (Mod_subst.empty_delta_resolver app) subst in
+      let declared = match sign with
+        | NoFunctor _ -> ctx.declared
+        | MoreFunctor _ -> subst
+      in
+      { raw = ctx.raw; subst; declared; depth = site.depth + 1 })
+    (bind ctx.subst sign args)
+
+(* [application_context], where the walk stops at the depth bound above and
+   where [args] do not fit [sign]. The stop names the functor by the path
+   it has where it is read. *)
 let instantiate w app site ctx sign args =
   let stop why = refuse w (pr_application app (Mod_subst.subst_mp ctx.subst ctx.raw) args) why in
   if site.depth >= max_depth then
     stop Pp.(str "which is read inside " ++ int max_depth
              ++ str " nested applications, the most it reads")
   else
-    match bind ctx.subst sign args with
+    match application_context app site ctx sign args with
+    | Some ctx -> ctx
     | None -> stop (Pp.str "whose arguments do not fit the functor's parameters")
-    | Some subst ->
-      let subst = Mod_subst.add_mp ctx.raw app (Mod_subst.empty_delta_resolver app) subst in
-      let declared = match sign with
-        | NoFunctor _ -> ctx.declared
-        | MoreFunctor _ -> subst
-      in
-      { raw = ctx.raw; subst; declared; depth = site.depth + 1 }
-
-(* The context in which the result type [sign] of a functor that has no
-   body is read as [app]'s, bound to [args], as [instantiate] gives it, but
-   with no stop: where [args] do not fit [sign], or [sign] is not a
-   functor, the root context of no module, at depth 0. *)
-let declared_context app site ctx sign args =
-  match sign, bind ctx.subst sign args with
-  | MoreFunctor _, Some subst ->
-    let subst = Mod_subst.add_mp ctx.raw app (Mod_subst.empty_delta_resolver app) subst in
-    { raw = ctx.raw; subst; declared = subst; depth = site.depth + 1 }
-  | NoFunctor _, _ | MoreFunctor _, None -> no_fields.ctx
 
 (* The target of the alias [mp], whose expression names [target] where
    [ctx] says. A target the walk is already reading closes a cycle, a
@@ -462,10 +466,16 @@ let rec read_module w read ctx mb =
    [fields_of_expr] and [fields_of_expression] in vernac/assumptions.ml
    follow them. Each functor resolved costs the steps [max_steps] says. A
    functor declared with [Declare Module] has no body to read, and neither
-   has one no implementation leads to, such as a functor a declared
-   module's type declares ([unread]). [outer] holds the result type of each
-   functor followed so far, the innermost first; for a functor with no
-   body, the -o summary's empty record carries them, for the listing.
+   has one no implementation leads to, such as a functor that a declared
+   module's type declares, applied as it is or through a parameter bound
+   to it ([unread]). Such an application is read as that functor's result
+   type, bound to the arguments as its body would be ([no_body]): the type
+   declared where the walk finds the functor, or else the type the
+   environment holds for it, as [fields_of_mb] in vernac/assumptions.ml
+   reads a declared module from its type. [outer] holds the result type of
+   each functor followed so far, the innermost first; for a functor with no
+   body, the -o summary's record carries them, for the listing, with the
+   functor's own result type where the walk finds the functor.
    [resolve] stops at the first module that is not a functor that the
    expression names with no argument left for it, such as the argument of
    an identity functor, and answers that module, whether an implementation
@@ -489,11 +499,23 @@ and applied : type a. a reading -> walk -> ModPath.t -> context -> context ->
             ++ str " steps, the most it takes for one summary")
     else
     let () = w.steps <- w.steps + cost in
+    (* [f], of type [sign] and declared where [ctx] says, has no body. *)
+    let no_body ctx sign types =
+      let ctx = match sign with
+        | MoreFunctor _ ->
+          Option.default no_fields.ctx (application_context app site ctx sign args)
+        | NoFunctor _ -> no_fields.ctx
+      in
+      unread reading ctx (functor_result sign) types
+    in
     match module_at w f with
     | None ->
       (match reading, args with
        | Resolution, [] -> Module f
-       | _, _ -> unread reading no_fields.ctx outer)
+       | _, _ ->
+         match Option.map (fun mb -> mod_type mb, mod_expr mb) (lookup_module w.env f) with
+         | Some ((MoreFunctor _ as sign), Abstract) -> no_body (root_context f) sign outer
+         | Some _ | None -> unread reading no_fields.ctx [] outer)
     | Some (mb, ctx) ->
       let sign = mod_type mb in
       match reading, sign, args, mod_expr mb with
@@ -501,8 +523,7 @@ and applied : type a. a reading -> walk -> ModPath.t -> context -> context ->
       | _, _, _, Struct (_, struc) -> body reading (instantiate w app site ctx sign args) struc
       | _, _, _, FullStruct ->
         body reading (instantiate w app site ctx sign args) (functor_result sign)
-      | _, _, _, Abstract ->
-        unread reading (declared_context app site ctx sign args) (functor_result sign :: outer)
+      | _, _, _, Abstract -> no_body ctx sign (functor_result sign :: outer)
       | _, _, _, Algebraic fe ->
         (* [bind_expression] gives [MENoFunctor me] back as [me], with
            [ctx]'s substitution and [args] unchanged. *)
@@ -647,11 +668,7 @@ let resolve env mp =
    ([unread]). *)
 let implementation env mp =
   let fields = fields_in_implementation (fresh_walk env) mp in
-  match fields.implemented, fields.types with
-  | _, _ when fields.ctx.depth = 0 -> None
-  | true, _ -> Some (fields.struc, fields.ctx.subst)
-  | false, struc :: _ -> Some (struc, fields.ctx.subst)
-  | false, [] -> None
+  if fields.ctx.depth > 0 then Some (fields.struc, fields.ctx.subst) else None
 
 (* The -o summary's walk, kept for the last environment it asked about. *)
 let summary = ref None

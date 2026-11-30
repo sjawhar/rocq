@@ -847,7 +847,10 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   A public declaration uses the environment; a bodyless public declaration
   uses its module implementation and then follows references in that
   implementation view. This prevents an independent signature proof from
-  hiding a relaxed implementation proof. Integer, float and string literals
+  hiding a relaxed implementation proof. In a module read through a functor
+  application, a constant of a module outside it uses its public
+  declaration where that has a body, since the functor's body was typed
+  against its parameter's signature. Integer, float and string literals
   and arrays also reach their registered primitive type.
   The implementation of a functor application, ``Module R := F A`` or
   ``Module R : T := F A``, is the body of ``F`` with its parameter bound to
@@ -859,8 +862,11 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   type hides, such as a sibling of the module that names it, is read in
   that implementation, as ``Print Assumptions`` reads it, and so is each
   module below it on a path. A field of a sealed application of a functor
-  declared with ``Declare Module`` is listed, and so is what its type, the
-  functor's type bound to the arguments, rests on. Where an alias
+  declared with no body, with ``Declare Module`` or in the type of a module
+  declared so, applied as it is or through a functor's parameter, is read
+  in the functor's type bound to the arguments: a field that type leaves
+  without a body is listed, and so is what its type rests on; a field that
+  type defines is read through that definition. Where an alias
   lies under no application but the module it reaches lies below an
   application whose functor's body the walk reads, or cannot read, or below
   a module of such a body, the module is the one the environment declares,
@@ -877,8 +883,7 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   application read inside 64 nested applications, or a walk that would take
   more than 100000 steps, stops it, as does a shape that only a crafted
   ``.vo`` holds, such as an alias cycle. Where the walk stops, the statement
-  lists the sealed parameter it could not read the implementation of, as it
-  does for an application of a functor declared with ``Declare Module``, and
+  lists the sealed parameter it could not read the implementation of, and
   the other statements are not affected. Each path is read within these
   bounds, but a library can still give one closure exponentially many
   distinct applications (each functor of a chain applying the one before it

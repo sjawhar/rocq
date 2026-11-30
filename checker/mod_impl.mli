@@ -115,12 +115,14 @@ val implementation :
     in the body of the functor an application reaches, or in the
     implementation of the module that is not a functor that an application
     reaches, such as the argument of an identity functor, or in a module of
-    either. For an application of a functor declared with no body
-    ([Declare Module]), the result type of that functor, with each of its
-    parameters bound to its argument and its path mapped to the
-    application's. [None] elsewhere. It reads with a walk of its own, as
-    [resolve] does, so its answer depends on the environment and the path
-    alone. Raises [Stop] where the walk stops. *)
+    either. For an application of a functor declared with no body, with
+    [Declare Module] or in the type of a module declared so, applied as it
+    is or through a parameter bound to it, the result type of that functor,
+    as the walk finds it declared or else as the environment holds it,
+    with each of its parameters bound to its argument and its path mapped
+    to the application's. [None] elsewhere. It reads with a walk of its
+    own, as [resolve] does, so its answer depends on the environment and
+    the path alone. Raises [Stop] where the walk stops. *)
 
 val debug_counts : Environ.env -> unit
 (** With [-d checker-summary], print how many steps the walk took for this
