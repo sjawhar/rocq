@@ -59,6 +59,8 @@ type coqargs_config = {
   rcfile      : string option;
   coqlib      : string option;
   enable_VM   : bool;
+  merge_inductives : bool;
+  merge_inductives_verbose : bool;
   native_compiler : native_compiler;
   native_output_dir : CUnix.physical_path;
   native_include_dirs : CUnix.physical_path list;
@@ -70,6 +72,7 @@ type coqargs_config = {
   test_mode : bool;
   profile : string option;
   print_emacs : bool;
+  skip_qed_typecheck : bool;
 }
 
 type vo_path = {
@@ -122,6 +125,8 @@ let default_config = {
   rcfile       = None;
   coqlib       = None;
   enable_VM    = true;
+  merge_inductives = false;
+  merge_inductives_verbose = false;
   native_compiler = default_native;
   native_output_dir = ".coq-native";
   native_include_dirs = [];
@@ -133,6 +138,7 @@ let default_config = {
   test_mode = false;
   profile = None;
   print_emacs  = false;
+  skip_qed_typecheck = false;
 
   (* Quiet / verbosity options should be here *)
 }
@@ -390,6 +396,12 @@ let parse_args ~init arglist : t * string list =
     |"-diffs" ->
       add_set_option oval ["Diffs"] @@ OptionSet (Some (next ()))
     |"-emacs" -> set_emacs oval
+    |"-merge-inductives" ->
+      { oval with config = { oval.config with merge_inductives = true } }
+    |"-merge-inductives-verbose" ->
+      { oval with config = { oval.config with
+                             merge_inductives = true;
+                             merge_inductives_verbose = true } }
     |"-impredicative-set" ->
       set_logic (fun o -> { o with impredicative_set = true }) oval
     |"-allow-sprop" ->
@@ -408,6 +420,7 @@ let parse_args ~init arglist : t * string list =
     |"-time" -> { oval with config = { oval.config with time = Some ToFeedback }}
     |"-time-file" -> { oval with config = { oval.config with time = Some (ToFile (next())) }}
     | "-profile" -> { oval with config = { oval.config with profile = Some (next()) } }
+    |"-skip-qed-typecheck" -> { oval with config = { oval.config with skip_qed_typecheck = true } }
     |"-type-in-type" -> set_logic (fun o -> { o with type_in_type = true }) oval
     |"-unicode" -> add_vo_require oval "Utf8_core" None (Some Import)
     |"-where" -> set_query oval PrintWhere

@@ -154,8 +154,7 @@ let library_full_filename dir =
   with Not_found -> "<unavailable filename>"
 
 let library_is_loaded dir =
-  try let _ = find_library dir in true
-  with Not_found -> false
+  Option.has_some (find_library dir)
 
   (* If a library is loaded several time, then the first occurrence must
      be performed first, thus the libraries_loaded_list ... *)
@@ -290,8 +289,11 @@ let access_opaque_table o =
   let (sub, ci, _, _) = Opaqueproof.repr o in
   match stored_opaque o with
   | None -> None
-  | Some (c, ctx) ->
-    let (c, ctx) = Discharge.cook_opaque_proofterm ci (c, ctx) in
+  | Some ((c, ctx), _) ->
+    (* The cooked term keeps the sharing of the stored one: cooking costs
+       about the stored term's size, not its tree unfolding, and a caller that
+       walks it, such as Print Assumptions, visits each shared subterm once. *)
+    let (c, ctx) = Discharge.cook_opaque_proofterm_shared ci (c, ctx) in
     let c = Mod_subst.subst_mps_list sub c in
     Some (c, ctx)
 
@@ -332,7 +334,7 @@ let uncooked_opaque_table o =
     None
   else match stored_opaque o with
   | None -> None
-  | Some (c, _) ->
+  | Some ((c, _), _) ->
     let subst = Mod_subst.subst_mps_list sub in
     let caches = List.map Cooking.create_cache ci in
     let fold (info, cache) (bound, ctx) =
@@ -352,9 +354,15 @@ let uncooked_opaque_table o =
            Global.uncooked_context = context;
            Global.uncooked_expand = expand }
 
+let access_opaque_unchecked o =
+  match stored_opaque o with
+  | None -> false
+  | Some (_, unchecked) -> unchecked
+
 let indirect_accessor = {
   Global.access_proof = access_opaque_table;
   Global.access_uncooked_proof = uncooked_opaque_table;
+  Global.access_unchecked = access_opaque_unchecked;
 }
 
 (************************************************************************)
@@ -840,6 +848,13 @@ let save_library_to todo_proofs ~output_native_objects dir f =
     Safe_typing.is_joined_environment (Global.safe_env ()))
   in
   let sd, md, vmlib, ast = save_library_struct ~output_native_objects dir in
+  (* The structure is unmerged inside [Safe_typing.export]; the opaque table
+     is written separately, so undo the merge here too. *)
+  let opaque_table =
+    if Indmerge.unmerging ()
+    then Opaques.map_disk Indmerge.unmerge_constr opaque_table
+    else opaque_table
+  in
   (* Writing vo payload *)
   save_library_base f sd md opaque_table vmlib;
   (* Writing native code files *)

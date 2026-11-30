@@ -455,6 +455,32 @@ and ``rocq repl``, unless stated otherwise:
   when interpreting :cmd:`Require` commands.
 :-vok: Indicate Rocq to check a file completely, to load ``.vos`` files instead
   of ``.vo`` files when interpreting :cmd:`Require` commands. No ``.vo`` file is written.
+:-record-timeouts: *Rocq compile only*. Write ``file.timeouts.json`` beside the
+  output file, holding
+  ``{"format":2,"armed":A,"fired":F,"object_sha256":H}``, where ``A`` counts
+  the timeouts this compilation armed (:tacn:`timeout`, :cmd:`Timeout`,
+  :opt:`Default Timeout` and the Ltac2 ``Control.timeout`` and
+  ``Control.timeoutf``), ``F`` counts those that expired, and ``H`` is the
+  SHA-256 of the bytes of the output file, as 64 lowercase hexadecimal
+  characters in a string, or ``null`` when this compilation wrote no output
+  file. A failing compilation therefore records ``null`` even where the
+  output file of an earlier compilation is still at that path: it did not
+  write those bytes, so its counts do not describe them.
+  The hash binds the record to the object, so a reader can refuse a
+  record that sits beside another object. A record of an
+  earlier compilation is removed before the compilation starts, and the new one
+  is written at exit, after the output file on success and after the error
+  message on failure, so a compilation killed by a signal Rocq does not catch,
+  such as ``SIGKILL``, leaves no record. A tactic worker of the ``par:``
+  selector sends back what it armed and what fired, and a task whose answer is
+  lost counts as one armed timeout that fired, so a compilation that lost one
+  never reports zero; the
+  option refuses ``-async-proofs`` and ``-vos``, whose delegated proofs send
+  nothing back. The record is named after the base name of the output file, so
+  a ``.vo`` and a ``.vok`` compilation of one file share it, and a ``-vok``
+  compilation, which writes no output file, records ``null`` over whatever the
+  ``.vo`` compilation recorded. Without the
+  option nothing is removed or written.
 :-w (all|none|w₁,…,wₙ): Configure the display of warnings. This
   option expects all, none or a comma-separated list of warning names or
   categories (see Section :ref:`controlling-display`).
@@ -481,6 +507,23 @@ and ``rocq repl``, unless stated otherwise:
 :-type-in-type: Collapse the universe hierarchy of Rocq.
 
   .. warning:: This makes the logic inconsistent.
+:-skip-qed-typecheck: Do not let the kernel typecheck the proof of an opaque
+  constant (one closed with :cmd:`Qed`) when it is declared, as if the
+  :flag:`Skip Qed Typecheck` flag were on for every proof of the file:
+  ``Unset Skip Qed Typecheck`` does not turn this option off. The proof term,
+  its universe constraints and its section variables are computed and stored
+  exactly as without this option, so libraries that depend on this one see
+  the same library; only the table of opaque proofs records which proofs were
+  not typechecked. This is meant for builds
+  whose :file:`.vo` files are all checked afterwards by ``rocqchk``, which
+  typechecks every opaque proof regardless of this option.
+  :cmd:`Print Assumptions` reports each constant whose proof was not
+  typechecked. Subproofs declared by :tacn:`abstract` are still typechecked
+  when the tactic runs.
+
+  .. warning:: A library compiled with this option can contain an ill-typed
+     proof, for instance one built with ``exact_no_check``, until ``rocqchk``
+     has checked it.
 :-mangle-names *ident*: *Experimental.* Do not depend on this option. Replace
   Rocq's auto-generated name scheme with names of the form *ident0*, *ident1*,
   etc. Within Rocq, the :flag:`Mangle Names` flag turns this behavior on,
@@ -709,6 +752,13 @@ It excludes for instance anything related to the concrete syntax of
 objects (customized syntax rules, association between short and long
 names), implicit arguments, etc.
 
+``rocqchk`` refuses a library that holds a name it may print, such as the
+name of the library, of a constant, of an inductive type, of a constructor or
+of a functor parameter, when that name is not made of identifiers, for
+instance when it holds a blank or a line break. Rocq's own commands never
+write such a name: only a plugin, or a modified ``.vo`` file, can. Printed,
+such a name could forge a line of the checker's output.
+
 This tool can be used for several purposes. One is to check that a
 compiled library provided by a third-party has not been forged and
 that loading it cannot introduce inconsistencies [#]_. Another point is
@@ -726,7 +776,18 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
 :-admit *module*: Do not check *module* and any of its dependencies,
   unless explicitly required.
 :-o: At exit, print a summary about the context. List the names of all
-  assumptions and variables (constants without a :term:`body`).
+  assumptions and variables (constants without a :term:`body`). The axioms
+  of a functor application are read in the functor's body, under the
+  application's name. That reading stops at an application read inside 64
+  nested applications, and where it would take more than 100000 steps:
+  each functor it resolves, through aliases, partial applications and
+  functors defined by expressions, costs one step, and one more for each
+  name in its path after the library or functor parameter it starts from
+  (``Lib.F`` costs two steps, ``Lib.M.F`` three).
+  A library can reach these two bounds; every other stop needs a crafted
+  ``.vo``, such as one that holds an alias cycle. Where the reading stops,
+  no summary is printed and ``rocqchk`` ends with an error (exit code 1),
+  even on a library it otherwise accepts.
 :-silent: Do not write progress information to the standard output.
 :-j *n*: Check opaque proofs in parallel, using up to *n* processes at the
   same time (the default is 1). The bodies of opaque constants are checked by
@@ -745,6 +806,66 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   plus the time of its last proof. Workers share the memory of the main process
   and copy more of it the longer they live, so a smaller budget bounds the
   memory they use. ``0`` makes a worker check a single proof.
+:-cost-hints *file*: With ``-j``, the expected cost of each library's checks,
+  one ``library seconds`` pair per line, the library by its full name; a later
+  line for a library replaces an earlier one. The queued proofs of costlier
+  libraries are given to workers first, and a worker checks them first in its
+  batch, so a long proof does not wait behind cheaper ones. The costs only
+  decide that order: the same libraries are accepted and rejected with or
+  without them, but when several proofs are wrong, which one is reported, and
+  so the exit code, can differ, as it can between two runs with ``-j``. Lines
+  that are not such a pair are skipped; anything but a regular file of at most
+  16 MiB that can be read to its end is ignored with a warning.
+:-statement-report *file*: After checking, print a report on named
+  constants, before the summary of ``-o``. Each line of *file* is a
+  request ``name model trusted``, its tokens separated by single spaces:
+  *name* is a label printed back as given, and *model* and *trusted* are
+  fully qualified constant names as ``rocqchk`` prints them. *trusted* may
+  be ``-`` or left out. Blank lines and lines starting with ``#`` are skipped;
+  any other line, and any line with a tab or a carriage return, is an error,
+  reported before any library is loaded. For each request, the report says
+  whether ``Definition f := model`` (``Polymorphic`` when *trusted* is) is
+  accepted in a module sealed by a signature that declares *trusted*'s type:
+  ``match`` when the type of *model* is cumulative to the type of *trusted*
+  under universe constraints consistent with the environment (a polymorphic
+  *model* is taken at fresh universes against a monomorphic *trusted*, and
+  against a polymorphic *trusted* its universe context must be *trusted*'s);
+  ``mismatch`` when the types are not convertible; ``universes-differ`` when
+  they need universe constraints that the environment or *trusted* refuses,
+  when the universe contexts differ, and for every polymorphic *model* whose
+  universe context has sort variables or constraints, because elaborating
+  the definition can minimize those and the check does not replay it;
+  ``not-requested`` with no *trusted*;
+  ``model-missing`` or ``trusted-missing`` when a name is not in the
+  environment. The verdict is about the two constants as the kernel stores
+  them. Implicit arguments are elaboration data that the kernel never sees,
+  so a *model* declared with maximal implicit arguments reads ``match``
+  when its type is *trusted*'s; whether a bare alias ``Definition f :=
+  model`` then elaborates depends on the context it is written in, which
+  ``rocqchk`` does not see. It also lists the
+  axioms and relaxed typing conditions that its selected proof witness reaches.
+  A public declaration uses the environment; a bodyless public declaration
+  uses its module implementation and then follows references in that
+  implementation view. This prevents an independent signature proof from
+  hiding a relaxed implementation proof. Integer, float and string literals
+  and arrays also reach their registered primitive type.
+  The report is printed between the lines ``STATEMENT REPORT`` and
+  ``END STATEMENT REPORT``, one line per statement, axiom and condition:
+
+  .. code-block:: text
+
+     STATEMENT REPORT
+     statement <name> <model> <trusted|-> <verdict> <axiom-count> <condition-count>
+     axiom <name> <constant>
+     flag <name> <condition> <object>
+     END STATEMENT REPORT
+
+  It does not change the exit status. If the report stops after its start
+  line, it has no ``END STATEMENT REPORT`` line and the checker emits a
+  warning. A program that reads the report must treat such a stream as no
+  report, not as partial evidence. The report stops this way at a name it
+  would print that is not made of identifiers, for instance the name of a
+  constant that a term of an admitted library names but no library declares.
 
 Environment variable ``$ROCQLIB`` can be set to override the location of
 the standard library.

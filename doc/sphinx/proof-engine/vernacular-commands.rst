@@ -442,6 +442,11 @@ Requests to the environment
    The message "Closed under the global context" indicates that all the theorems and
    definitions have no dependencies.
 
+   An opaque constant whose proof was not typechecked by the kernel, because
+   :flag:`Skip Qed Typecheck` was on when it was declared or its library was
+   compiled with ``-skip-qed-typecheck``, is reported under
+   "Axioms" as :n:`@qualid has an opaque proof not checked by the kernel.`
+
 .. flag:: Printing All Assumptions
 
    Turn this :term:`flag` on to make :cmd:`Print Assumptions` report
@@ -767,6 +772,15 @@ file is a particular case of a module called a *library file*.
       A plain :cmd:`Require` was used on a library that had already been loaded
       with :cmd:`Require (safe)`.  Loading only the kernel content and then
       replaying the full library object is not supported.
+
+   .. exn:: Cannot use @qualid__1 in a module expression because library @qualid__2 was loaded with Require (safe).
+
+      A module expression, as in :cmd:`Module`, :cmd:`Module Type`,
+      :cmd:`Declare Module` or :cmd:`Include`, is built on a safe-loaded
+      library or on a module or module type inside one. It would need the
+      library's objects, and none were replayed. A functor applied to a module
+      of such a library, and a ``<:`` check against one of its module types,
+      are accepted.
 
 .. cmd:: Print Libraries
 
