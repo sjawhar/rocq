@@ -57,14 +57,18 @@ END STATEMENT REPORT
     does. In the implementation of a module read through a functor
     application, one at or under an application, or an alias or an
     identity application, or a chain of them, whose source lies at or
-    under one, a constant outside that module, whose module path is
-    neither the module's path nor below it, uses its public declaration
-    where that has a body, transparent or opaque, as [Print Assumptions]
-    does, and its implementation only where that has none: a term of a
-    functor's body was typed against the signatures of the functor's
-    parameters, so it cannot rest on an argument's implementation. Inside
-    that module, and in an implementation that no application leads to, a
-    term reached from an implementation keeps that view; the stop of
+    under one, a constant or an inductive block outside the modules the
+    term was typed inside uses its public declaration where the
+    environment gives the constant a body, transparent or opaque, or holds
+    the block, as [Print Assumptions] does, and its implementation only
+    elsewhere: a term of a functor's body was typed against the signatures
+    of the functor's parameters, so it cannot rest on an argument's
+    implementation. The term was typed inside that module, the application,
+    and the outermost module below the library root that encloses the
+    functor's declaration, each with the modules below it: there, as in an
+    implementation that no application leads to, a term reached from an
+    implementation keeps that view, so that a functor declared in a sealed
+    module keeps the implementation of that module's fields. The stop of
     [axioms_and_flags] and the earlier reading it takes nodes from are read
     as before. The implementation of a functor application,
     [Module R := F A] or [Module R : T := F A], is F's body with F's
@@ -80,13 +84,14 @@ END STATEMENT REPORT
     path; where the walk stops on the way, it stays an axiom, under the
     name the term gives it. A field of a sealed application of a functor
     declared with no body, with [Declare Module] or in the type of a module
-    declared so, applied as it is or through a parameter bound to it, is
-    read in that functor's type, with its parameters bound to the
-    arguments, as [Print Assumptions] reads it: a field that type leaves
-    without a body stays an axiom, and its type is read; a field that type
-    defines is read through that definition. Where the alias or the identity
-    application lies in the body of an application, that module is read
-    in that body, as [Print Assumptions] reads it. Where it lies under no
+    declared so, even one a sealing type hides, applied as it is or through
+    a parameter bound to it, is read in that functor's type, with its
+    parameters bound to the arguments, as [Print Assumptions] reads it: a
+    field that type leaves without a body stays an axiom, and its type is
+    read; a field that type defines is read through that definition. Where
+    the alias or the identity application lies in the body of an
+    application, that module is read in that body, as [Print Assumptions]
+    reads it. Where it lies under no
     application but the module lies below a module whose fields the walk
     below reads from a functor's body, or cannot read (an application, or a
     module in an application's body), the module is the one the environment
@@ -118,7 +123,11 @@ END STATEMENT REPORT
     primitive type. The flags are the relaxed typing conditions of what
     they reach: [type-in-type], [unsafe-fixpoint], [unchecked-eliminations],
     [assumed-positive], [uip] and [indices-not-mattering]. Statements keep
-    request order; axioms and flags are sorted.
+    request order; axioms and flags are sorted. A declaration that the
+    closure reaches under two names whose canonical names agree, the name
+    an alias, an identity application or their strengthening gives it and
+    its target's, is named once, under the target's name where one of them
+    is it, as [Print Assumptions] names it once (under the alias's name).
 
     The names on [axiom] and [flag] lines are printed names, not identities:
     the constant [g] of a module [Q] of the library [R.P] and the constant

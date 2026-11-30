@@ -48,8 +48,9 @@
   path; it is no longer listed as an axiom under the name the term gives
   it, except where the walk stops on the way. A field of a sealed
   application of a functor declared with no body, with ``Declare Module``
-  or in the type of a module declared so, applied as it is or through a
-  functor's parameter, is read in the functor's type bound to the
+  or in the type of a module declared so, even one a sealing type hides,
+  applied as it is or through a functor's parameter, is read in the
+  functor's type bound to the
   arguments, as ``Print Assumptions`` reads it: a field that type leaves
   without a body stays an axiom, and its type is read; a field that type
   defines is read through that definition. A
@@ -76,12 +77,18 @@
   A constant that the environment defines in a
   module at or under an application keeps that definition, as in
   ``Print Assumptions``. In a module read through an application, a
-  constant of a module outside it is read as its public declaration
-  gives it, where that has a body, as ``Print Assumptions`` reads it: a
-  term of a functor's body was typed against its parameter's signature,
-  so for ``Rc : T1 := F Mm``, with ``p := A.x`` in ``F`` and
-  ``Mm : TM`` where ``TM`` defines ``x``, ``Rc.p`` no longer lists an
-  axiom that only ``Mm``'s implementation of ``x`` reaches.
+  constant or an inductive type of a module outside the ones the
+  functor's body was typed inside (the application, and the outermost
+  module that encloses the functor's declaration) is read as its public
+  declaration gives it, where that has a body or the environment holds
+  the type, as ``Print Assumptions`` reads it: a term of a functor's body
+  was typed against its parameter's signature, so for
+  ``Rc : T1 := F Mm``, with ``p := A.x`` in ``F`` and ``Mm : TM`` where
+  ``TM`` defines ``x``, ``Rc.p`` no longer lists an axiom that only
+  ``Mm``'s implementation of ``x`` reaches, while a functor declared in a
+  sealed module keeps that module's implementation. A declaration reached
+  under an alias's name and under its target's is listed once, under the
+  target's.
   With ``-d statement-report-walk``, each module path read this way prints
   what the walk found and the steps it took, and a path that leads to a
   module implemented by an expression has that module read too, with a

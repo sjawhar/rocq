@@ -108,7 +108,8 @@ val resolve : Environ.env -> Names.ModPath.t -> resolution * int
     where the walk stops. *)
 
 val implementation :
-  Environ.env -> Names.ModPath.t -> (Mod_declarations.structure_body * Mod_subst.substitution) option
+  Environ.env -> Names.ModPath.t ->
+  (Mod_declarations.structure_body * Mod_subst.substitution * Names.ModPath.t list) option
 (** The structure the walk reads as the implementation of the module at
     this path, with the substitution it reads it under, as [Functor_body]
     gives them, where the walk reads that structure inside an application:
@@ -118,9 +119,15 @@ val implementation :
     either. For an application of a functor declared with no body, with
     [Declare Module] or in the type of a module declared so, applied as it
     is or through a parameter bound to it, the result type of that functor,
-    as the walk finds it declared or else as the environment holds it,
-    with each of its parameters bound to its argument and its path mapped
-    to the application's. [None] elsewhere. It reads with a walk of its
+    as the walk finds it declared, or as the type of a declared module the
+    walk finds declares it, even where a sealing type hides that module, or
+    else as the environment holds it, with each of its parameters bound to
+    its argument and its path mapped to the application's. The list holds
+    the modules whose implementation the terms of that structure were typed
+    inside, each with the modules below it: the application, and the
+    outermost module below the library root, if any, that encloses the
+    declaration of the functor whose body or type it is, or of the module
+    the application reaches. [None] elsewhere. It reads with a walk of its
     own, as [resolve] does, so its answer depends on the environment and
     the path alone. Raises [Stop] where the walk stops. *)
 

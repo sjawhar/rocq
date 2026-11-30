@@ -1,0 +1,101 @@
+(************************************************************************)
+(*         *      The Rocq Prover / The Rocq Development Team           *)
+(*  v      *         Copyright INRIA, CNRS and contributors             *)
+(* <O___,, * (see version control and CREDITS file for authors & dates) *)
+(*   \VV/  **************************************************************)
+(*    //   *    This file is distributed under the terms of the         *)
+(*         *     GNU Lesser General Public License Version 2.1          *)
+(*         *     (see LICENSE file for the text of the license)         *)
+(************************************************************************)
+
+(** The state of the closure that [Check_closure] walks, which the reading
+    that does not enter functor applications ([Earlier]) reads and fills as
+    well. *)
+
+open Names
+open Field_index
+
+(** {6 Implementations hidden by module signatures}
+
+    The report resolves a term in the declaration view that typed it. A public
+    declaration uses its environment view; a bodyless public declaration falls
+    back to its implementation and then follows that implementation's fields.
+    This prevents an independent signature proof from replacing a proof
+    witness that depends on a relaxed kernel check. *)
+
+type view = Public | Implementation
+
+type vref = view * GlobRef.t
+
+type state = {
+  env : Environ.env;
+  access : Opaqueproof.opaque -> Opaqueproof.opaque_proofterm;
+  mutable fields : field_index ModPath.Map.t;
+  (* the indexed fields of the implementation of each module looked up so far *)
+  mutable resolutions : Mod_impl.resolution ModPath.Map.t;
+  (* [Mod_impl.resolve]'s answer for each module path resolved so far, a
+     stop of its walk kept as [No_body] ([resolution]); only the state that
+     has an [earlier] state fills it, since the earlier state reads with
+     [Earlier] alone *)
+  mutable bodies : (field_index * ModPath.t list) option ModPath.Map.t;
+  (* [Mod_impl.implementation]'s answer for each module path it was asked
+     about so far, its structure indexed ([body_fields]) and with the
+     modules its terms were typed inside ([body_inside]), which only the
+     state that has an [earlier] state fills, as [resolutions] *)
+  mutable public_nodes : node GlobRef.Map_env.t;
+  mutable implementation_nodes : node GlobRef.Map_env.t;
+  (* each object reached so far, keyed by its constant or by the first
+     inductive of its block, in the declaration view that typed its use *)
+  earlier : state option;
+  (* the state of the reading that does not enter functor applications
+     ([Earlier]), whose fields are those that reading gives and whose nodes
+     those of the closure before it read functor applications; [None] for
+     that state itself *)
+  mutable reading : reading;
+  (* what [Earlier] is reading, for its guards; it changes only in the
+     earlier state, the one [Earlier] reads with *)
+  shared : shared;
+  (* what a state shares with its [earlier] state *)
+}
+
+and node = {
+  refs : vref list;
+  (* the objects the selected declaration mentions, with the view that
+     typed each reference *)
+  axiom : bool;
+  (* no body: a constant without one, an opaque constant whose body cannot be
+     read, or an object neither the environment nor an implementation
+     resolves, which is reported rather than left out *)
+  flags : (string * GlobRef.t) list;
+  (* the relaxed typing conditions the selected object relies on,
+     (kind, object); an inductive block's object is its first inductive *)
+}
+
+and reading = {
+  fields_computed : ModPath.Set.t;
+  (* the modules whose fields [Earlier.fields_of_mp] is computing *)
+  expressions_read : ModPath.t list ModPath.Map.t;
+  (* the modules whose expression [Earlier.fields_of_mb] is reading, each
+     with the arguments of its innermost read, resolved where their
+     application writes them *)
+  run_steps : int;
+  (* the steps ([Mod_impl.step_cost]) of those reads that take arguments,
+     one inside the other, since the innermost read that takes none *)
+}
+
+and shared = {
+  mutable gen : int;
+  keys : Constr.t array;
+  gens : int array;
+  (* the cache of [seen] *)
+  mutable warned_public : Cset_env.t;
+  mutable warned_implementation : Cset_env.t;
+  (* the constants whose node, in the public and in the implementation
+     view, has warned that their opaque body cannot be read
+     ([declaration_node]) *)
+  entry_budget : int;
+  mutable entry_left : int;
+  (* the frames and reads that take no arguments one entry into [Earlier]
+     may make, [Mod_impl.max_steps] for each module the environment holds
+     and one more, and those the current entry has left ([reading_fields]) *)
+}

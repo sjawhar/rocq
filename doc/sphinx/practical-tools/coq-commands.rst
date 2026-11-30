@@ -848,10 +848,14 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   uses its module implementation and then follows references in that
   implementation view. This prevents an independent signature proof from
   hiding a relaxed implementation proof. In a module read through a functor
-  application, a constant of a module outside it uses its public
-  declaration where that has a body, since the functor's body was typed
-  against its parameter's signature. Integer, float and string literals
-  and arrays also reach their registered primitive type.
+  application, a constant or an inductive type of a module outside the
+  ones the functor's body was typed inside (the application, and the
+  outermost module that encloses the functor's declaration) uses its public
+  declaration where that has a body or the environment holds the type,
+  since the functor's body was typed against its parameter's signature.
+  Integer, float and string literals and arrays also reach their registered
+  primitive type. A declaration reached under an alias's name and under its
+  target's is listed once, under the target's.
   The implementation of a functor application, ``Module R := F A`` or
   ``Module R : T := F A``, is the body of ``F`` with its parameter bound to
   ``A``, so an axiom of that body is listed as ``R.a``, the name ``Print
@@ -863,7 +867,8 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   that implementation, as ``Print Assumptions`` reads it, and so is each
   module below it on a path. A field of a sealed application of a functor
   declared with no body, with ``Declare Module`` or in the type of a module
-  declared so, applied as it is or through a functor's parameter, is read
+  declared so, even one a sealing type hides, applied as it is or through a
+  functor's parameter, is read
   in the functor's type bound to the arguments: a field that type leaves
   without a body is listed, and so is what its type rests on; a field that
   type defines is read through that definition. Where an alias
