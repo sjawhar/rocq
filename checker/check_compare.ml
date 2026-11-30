@@ -2114,7 +2114,7 @@ let summarize ?(around = Fun.id) items =
    statement that injects Type@{u} into a type at an image level is not
    provable while u and that level are apart, and is provable once the
    answer puts u below it. That is a forgery, and it carries no Constraint
-   command -- the Qed records it (the adversarial review of 0de0865d26).
+   command -- the Qed records it.
 
    A config that tolerates [answer-universe-constraints] skips this
    direction alone, and only once the challenge-to-answer direction has
@@ -2290,8 +2290,9 @@ let rec signature_names acc = function
   | MoreFunctor (_, mtb, sign) ->
     signature_names (signature_names acc (Mod_declarations.mod_type mtb)) sign
 
-(* Every challenge declaration. A declaration the answer does not hold is a
-   failure; a declaration only the answer holds is not visited.
+(* Every challenge constant, inductive block and module type of the
+   libraries [libs]. A declaration the answer does not hold is a failure; a
+   declaration only the answer holds is not visited.
 
    A constant is compared in three steps: whether the answer holds it at
    all, the primitive type each side registers it as ([eq_primitive_type],
