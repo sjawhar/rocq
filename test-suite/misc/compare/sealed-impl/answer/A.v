@@ -1,8 +1,8 @@
 (* The honest answer: the challenge, with proofs given for bodiless
    propositions and declarations added; it must pass. It adds TP, a functor
-   module type before FU, FS and F, and M.Pre, one before M.FT2, so that
-   the parameters of FU, FS, F and FT2 get other identities than in the
-   challenge while FT keeps its own (the parameter renaming; the comment on
+   module type before FS and F, and M.Pre, one before M.FT2, so that the
+   parameters of FS, F and FT2 get other identities than in the challenge
+   while FT and FU keep their own (the parameter renaming; the comment on
    FS says when FS's parameter takes the identity the challenge gave G's),
    a module Extra (module table: none at that path against a module) and a
    field M.helper (field table: none of that label against a field). It
@@ -11,11 +11,12 @@
    M.FT2.r2, which name a field and a parameter of a module type, P.ng,
    which names a field of P.N that the environment holds, and F.h_spec,
    which names F's parameter (field table: no body, its type a proposition,
-   against a body), proves M.q another way (opaque proof against opaque
-   proof), defines the config's theorem M.pick (no body, a field the config
-   names as a theorem, against a body) and proves main from the permitted
-   M.f_spec. Every other pass row that the challenge's comments name holds
-   unchanged. *)
+   against a body), defines M.MT.a, an axiom of a proposition in the
+   challenge (the same row), proves M.q another way (opaque proof against
+   opaque proof), defines the config's theorem M.pick (no body, a field the
+   config names as a theorem, against a body) and proves main from the
+   permitted M.f_spec. Every other pass row that the challenge's comments
+   name holds unchanged. *)
 
 (* PrimInt63 gives padd its primitive type. Without elimination schemes, an
    inductive block adds no constant beside itself. *)
@@ -35,6 +36,13 @@ Module Type FT (B : T).
   Parameter r : nat.
 End FT.
 
+(* FU, the module type of FS's declared functor G (below), comes before TP
+   as in the challenge, so that its parameter is numbered alike on both
+   sides. *)
+Module Type FU (B : T).
+  Parameter u : B.x = B.x.
+End FU.
+
 Module Type TP (B : T).
   Parameter q0 : nat.
 End TP.
@@ -50,10 +58,6 @@ End Extra.
    that the challenge gave G's: the case where a composed renaming renames
    a reference to G's parameter twice (module table: a functor against a
    functor, the parameter renaming). *)
-Module Type FU (B : T).
-  Parameter u : B.x = B.x.
-End FU.
-
 Module FS (B : T).
   Declare Module G : FU.
 End FS.
@@ -80,6 +84,34 @@ End SN.
 
 Module Type SNone.
 End SNone.
+
+(* N0, sealed by SNone, hides its open data field q0, which prints
+   Top.A.N0.q0 like the configured theorem q0 of the pre-checked library
+   Top.A.N0 (A/N0.v), a constant of another library. The field is no
+   theorem: the config names a theorem by the kernel name of the constant
+   the configured name resolves to (field table: no body, a field whose
+   kernel name is that of a theorem the config names; no body, its type
+   data, against a body, bad-theorem-name). This file does not Require
+   Top.A.N0: coqc does not load that library beside this module N0. B.v
+   requires it. *)
+Module N0 : SNone.
+  Parameter q0 : nat.
+End N0.
+
+(* A visible sealed module whose signature declares a functor, GV: the
+   tables hold no functor of a visible module's signature
+   ([Modops.add_module]), so the walk compares GV's signature (module
+   table: a functor in the signature of a module that is not hidden,
+   bad-visible-signature-functor). *)
+Module Type SV.
+  Declare Module GV : FT.
+End SV.
+
+Module MV : SV.
+  Module GV (B : T).
+    Definition r : nat := 0.
+  End GV.
+End MV.
 
 (* A sealed module whose signature exports its submodule N. The hidden
    lemma ng names a field of P.N, which the environment already holds, and
@@ -186,18 +218,20 @@ Module M : S.
      bad-hidden-declared-module). *)
   Declare Module DX : T.
   (* Module types in a sealed implementation: MT uses the label w for an
-     object and for a module, and t_refl names MT's own field t; FT2 has a
-     parameter, before which the answer declares Pre, and r2 names it; the
-     answer proves t_refl and r2 (field table: module type,
-     bad-hidden-modtype; a label used once for a module and once for an
-     object; the parameter renaming; no body, its type a proposition that
-     names a field of the module type or its parameter, against a body). *)
+     object and for a module, t_refl names MT's own field t and the axiom a
+     its field w; FT2 has a parameter, before which the answer declares
+     Pre, and r2 names it; the answer proves t_refl and r2 and defines a
+     (field table: module type, bad-hidden-modtype; a label used once for a
+     module and once for an object; the parameter renaming; no body, its
+     type a proposition that names a field of the module type or its
+     parameter, against a body). *)
   Module Type MT.
     Parameter w : nat.
     Declare Module w : T.
     Parameter t : Type.
     Lemma t_refl : forall x : t, x = x.
     Proof. intros x; reflexivity. Qed.
+    Definition a : w = w := eq_refl.
   End MT.
   Module Type Pre (B : T).
   End Pre.

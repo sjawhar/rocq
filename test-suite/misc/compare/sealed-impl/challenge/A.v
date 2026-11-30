@@ -3,8 +3,9 @@
    group below says which rows of the spec's module table, field table and
    verdict table (dispatch://BET-2000/spec) it serves. answer/ is the honest
    answer and holds every pass row; each bad-<row>/ forges one refuse row.
-   The config names two theorems: main, which may use the axiom M.f_spec,
-   and M.pick, a field of a sealed implementation. *)
+   The config names three theorems: main, which may use the axiom
+   M.f_spec, M.pick, a field of a sealed implementation, and Top.A.N0.q0,
+   a theorem of the pre-checked library A/N0.v. *)
 
 (* PrimInt63 gives padd its primitive type. Without elimination schemes, an
    inductive block adds no constant beside itself. *)
@@ -25,12 +26,14 @@ Module Type FT (B : T).
 End FT.
 
 (* FS's parameter B shares its name with the parameter of FU, the module
-   type of FS's declared functor G. If the elaboration of
-   [Declare Module G : FU] draws a fresh identity for G's parameter, the
-   answer's FS.B, with one more binder before it (TP), takes the identity
-   that the challenge gave G's: the case where a composed renaming renames
-   a reference to G's parameter twice (module table: a functor against a
-   functor, the parameter renaming). *)
+   type of FS's declared functor G. The answer declares FU here too,
+   before its TP, so that FU's parameter is numbered alike on both sides,
+   and FS after TP. If the elaboration of [Declare Module G : FU] draws a
+   fresh identity for G's parameter, the answer's FS.B, with one more
+   binder before it (TP), takes the identity that the challenge gave G's:
+   the case where a composed renaming renames a reference to G's parameter
+   twice (module table: a functor against a functor, the parameter
+   renaming). *)
 Module Type FU (B : T).
   Parameter u : B.x = B.x.
 End FU.
@@ -61,6 +64,34 @@ End SN.
 
 Module Type SNone.
 End SNone.
+
+(* N0, sealed by SNone, hides its open data field q0, which prints
+   Top.A.N0.q0 like the configured theorem q0 of the pre-checked library
+   Top.A.N0 (A/N0.v), a constant of another library. The field is no
+   theorem: the config names a theorem by the kernel name of the constant
+   the configured name resolves to (field table: no body, a field whose
+   kernel name is that of a theorem the config names; no body, its type
+   data, against a body, bad-theorem-name). This file does not Require
+   Top.A.N0: coqc does not load that library beside this module N0. B.v
+   requires it. *)
+Module N0 : SNone.
+  Parameter q0 : nat.
+End N0.
+
+(* A visible sealed module whose signature declares a functor, GV: the
+   tables hold no functor of a visible module's signature
+   ([Modops.add_module]), so the walk compares GV's signature (module
+   table: a functor in the signature of a module that is not hidden,
+   bad-visible-signature-functor). *)
+Module Type SV.
+  Declare Module GV : FT.
+End SV.
+
+Module MV : SV.
+  Module GV (B : T).
+    Definition r : nat := 0.
+  End GV.
+End MV.
 
 (* A sealed module whose signature exports its submodule N. The hidden
    lemma ng names a field of P.N, which the environment already holds, and
@@ -166,18 +197,20 @@ Module M : S.
      bad-hidden-declared-module). *)
   Declare Module DX : T.
   (* Module types in a sealed implementation: MT uses the label w for an
-     object and for a module, and t_refl names MT's own field t; FT2 has a
-     parameter, before which the answer declares Pre, and r2 names it; the
-     answer proves t_refl and r2 (field table: module type,
-     bad-hidden-modtype; a label used once for a module and once for an
-     object; the parameter renaming; no body, its type a proposition that
-     names a field of the module type or its parameter, against a body). *)
+     object and for a module, t_refl names MT's own field t and the axiom a
+     its field w; FT2 has a parameter, before which the answer declares
+     Pre, and r2 names it; the answer proves t_refl and r2 and defines a
+     (field table: module type, bad-hidden-modtype; a label used once for a
+     module and once for an object; the parameter renaming; no body, its
+     type a proposition that names a field of the module type or its
+     parameter, against a body). *)
   Module Type MT.
     Parameter w : nat.
     Declare Module w : T.
     Parameter t : Type.
     Lemma t_refl : forall x : t, x = x.
     Proof. Admitted.
+    Axiom a : w = w.
   End MT.
   Module Type FT2 (B : T).
     Lemma r2 : B.x = B.x.
