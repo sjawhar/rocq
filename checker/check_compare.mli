@@ -133,7 +133,11 @@ val prechecked_libraries : config -> string list
     and the challenge environment takes it only through its own files'
     Require closure. A config pins bytes; it cannot add a library to the
     challenge's universe graph and so decide what the challenge stands
-    on. *)
+    on. The universe constraints that the file of each pre-checked library
+    records still count when the answer's constraints are checked: the
+    answer-to-challenge direction checks the answer's constraints against
+    the challenge's graph together with those constraints
+    (dispatch://BET-1997). *)
 
 type t
 

@@ -1053,6 +1053,8 @@ let import_challenge senv needed =
 
 let library_file dir = snd (try_locate_absolute_library dir)
 
+let library_univs dir = snd (Safe_typing.univs_of_library (find_library dir).library_compiled)
+
 (* The dependency digests every library interned so far records. *)
 let interned_deps () = LibraryMap.bindings !depgraph
 
