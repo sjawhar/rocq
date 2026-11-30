@@ -31,9 +31,9 @@
    the axiom of B's functor body, T.Al.B.a, where Print Assumptions names
    it under CB and EB; F44 and F45 name the unguarded fixpoint of RG's
    body, T.Al.O44.RG.A.g and T.Al.O45.RG.A.g, where Print Assumptions
-   names it under C44 and under O45.C; F46 names it under the alias,
-   T.Al.O46.C.g, where Print Assumptions names it under RG,
-   T.Al.O46.RG.A.g; F47 and F48 name the unguarded fixpoint under the
+   names it under C44 and under O45.C; F46 is closed, where Print
+   Assumptions names that fixpoint under RG, T.Al.O46.RG.A.g; F47 and F48
+   name the unguarded fixpoint under the
    alias, T.Al.C47.g and T.Al.R48.C.g, as Print Assumptions does; F49, F50
    and F52 are closed, as Print Assumptions says; F51 is closed, where
    Print Assumptions names the axiom of the application's body. *)
@@ -197,9 +197,11 @@ Print Assumptions f45.
 
 (* F46: an alias, in a sealed module O46 whose type hides RG, of the
    module A of an application RG. RG's own type, SG44, defines A.x as 0;
-   RG's body defines it from a fixpoint whose guard check is bypassed. The
-   environment holds no RG.A, so C is read from RG's body, and C.x reaches
-   its fixpoint, which RG's own type would hide. *)
+   RG's body defines it from a fixpoint whose guard check is bypassed. y
+   was typed against C's declaration in scope, its target RG.A as the
+   application's type SG44 declares it, which gives x the body 0: the
+   report is closed, where Print Assumptions reads RG's body and names its
+   fixpoint. *)
 Module O46 : OS. Module RG := G44 A5.Sub. Module C := RG.A. Definition y := C.x. End O46.
 Definition f46 := O46.y.
 Print Assumptions f46.

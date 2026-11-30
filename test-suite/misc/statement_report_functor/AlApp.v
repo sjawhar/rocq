@@ -2,8 +2,10 @@
    T.AlApp: a plain sealed module M declares R := F A, whose result type FT0
    gives c the body 0, and the alias Sub := R; M's type shows Sub with FTA's
    c := (fun _ => 0) ax. y names R's c through the alias, so it was typed
-   against Sub's public declaration: the report names T.AlApp.ax, as Print
-   Assumptions does. *)
+   against Sub's declaration in scope in M's implementation, R's type FT0:
+   the report is closed, where Print Assumptions names T.AlApp.ax
+   (pinned). M's type is a seal that encloses y, which is not in scope for
+   it (dispatch://BET-1404/comment/41166c5d-a03a-4e91-a972-d16601cc18a4). *)
 Set Printing Fully Qualified.
 Axiom ax : nat.
 Module Type T0. End T0.

@@ -6,8 +6,9 @@
    enter functor applications, whose reference to M.R.c is in M's
    implementation view; the closure reads that reference on in the view
    the rule of the statement report gives it: y was typed against R's
-   public declaration, so the closure reads FT's c and thm1 fails on the
-   axiom ax, which the config does not permit, as it does with nothing
+   declaration in scope, its type FT, so the closure reads FT's c and thm1
+   fails on the axiom ax, which the config does not permit, as it does with
+   nothing
    permitted (C54) and as it did before rocqchk read functor applications.
    A stop that reads that reference in F's body names no axiom and passes.
    thm6 is the challenge's, and passes. *)
