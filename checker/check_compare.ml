@@ -1988,9 +1988,9 @@ let check_same_files t libs =
    they do. A shared library carries universe constraints, and some of them
    relate levels of OTHER shared libraries, which both sides do know; loading
    one more of the image is not something the answer asserted, so the
-   challenge environment loads the same shared libraries the answer did
-   (dispatch://BET-901). What is left for the constraint check to catch is a
-   constraint the answer's OWN libraries add, which is the answer's doing.
+   challenge environment loads the same shared libraries the answer did.
+   What is left for the constraint check to catch is a constraint the
+   answer's OWN libraries add, which is the answer's doing.
 
    Only the challenge files' closure is compared declaration by declaration.
 
@@ -2105,7 +2105,7 @@ let summarize ?(around = Fun.id) items =
    LinuxProcessSemantics.LinuxProcessSem.Fs.33 <= Stdlib.Logic.Classical_Pred_Type.21
    and the untouched control on Fs.33 < Corelib.Init.Logic.22, each between
    two of the image's levels, every theorem of both runs failing on that
-   one line (dispatch://BET-901).
+   one line.
 
    Every other pair is compared, the challenge's own levels to each other
    AND to the image's. An answer that relates one of the challenge's own
@@ -2290,9 +2290,8 @@ let rec signature_names acc = function
   | MoreFunctor (_, mtb, sign) ->
     signature_names (signature_names acc (Mod_declarations.mod_type mtb)) sign
 
-(* Every challenge declaration, in the order the name sorts. A declaration the
-   answer does not hold is a failure; a declaration only the answer holds is
-   not visited.
+(* Every challenge declaration. A declaration the answer does not hold is a
+   failure; a declaration only the answer holds is not visited.
 
    A constant is compared in three steps: whether the answer holds it at
    all, the primitive type each side registers it as ([eq_primitive_type],
@@ -2410,7 +2409,6 @@ let constant_index env =
         (fun l -> Some (c :: Option.default [] l)) acc)
     env CString.Map.empty
 
-(* Every constant of [env] under its user kernel name. *)
 let kernel_index env =
   Environ.fold_constants (fun c _ acc -> KerName.Map.add (Constant.user c) c acc) env KerName.Map.empty
 
@@ -2475,11 +2473,11 @@ let answer_rewrite_rule env libs =
     libs
 
 (* A permitted axiom is a declaration the task hands the agent, so it is
-   matched by its user kernel name, not by the name it prints: a module
-   path and a library path can print alike, and the constant [g] of a
-   module [Q] of the library [R.P] prints [R.P.Q.g], the name of the
-   constant [g] of the library [R.P.Q]. An axiom constant the answer's
-   proof reaches is the task's declaration when either
+   matched by the name it prints and by its user kernel name, not by the
+   name it prints alone: a module path and a library path can print alike,
+   and the constant [g] of a module [Q] of the library [R.P] prints
+   [R.P.Q.g], the name of the constant [g] of the library [R.P.Q]. An axiom
+   constant the answer's proof reaches is the task's declaration when either
    - its module path, followed through every [MPdot] to its [MPfile], is
      rooted at a library that is one file for both sides ([one_file]): a
      pre-checked library, whose bytes the config pins by their sha256, or a

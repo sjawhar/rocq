@@ -57,8 +57,7 @@
     that file has the pinned sha256 ([run]). A library that passes is shared
     by where its file is, not by who wrote it. What is left -- the
     environment the grader hands the process, and so who can write a
-    trusted directory -- is the grader's to get right, and
-    dispatch://BET-894's R5 and R1 are where it is written down.
+    trusted directory -- is the grader's to get right.
 
     The test suite stands in for the image with [ROCQPATH], because a test
     must not write into the installation it runs against. *)
