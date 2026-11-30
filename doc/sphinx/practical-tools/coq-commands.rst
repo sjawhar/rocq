@@ -871,9 +871,10 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   declared with no body, with ``Declare Module`` or in the type of a module
   declared so, even one a sealing type hides, and below a module that type
   defines as an unsealed structure, an alias, or an application of a
-  functor with a body or an expression (``Module E. ... End E.``, ``Module E := X``,
-  ``Module E := Mk X``), applied as it is or through a functor's parameter,
-  is read in the functor's type bound to the arguments: a field that type
+  functor with a body or an expression (``Module E. ... End E.``,
+  ``Module E := X``, ``Module E := Mk X``), applied as it is or through a
+  functor's parameter, is read in the functor's type bound to the
+  arguments: a field that type
   leaves without a body is listed, and so is what its type rests on; a
   field that type defines is read through that definition. Where such a
   module is a sealed structure (``Module E : ET. ... End E.``), an

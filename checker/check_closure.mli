@@ -90,10 +90,10 @@ END STATEMENT REPORT
     declared with no body, with [Declare Module] or in the type of a module
     declared so, even one a sealing type hides, below a module that type
     defines as an unsealed structure, an alias, or an application of a
-    functor with a body or an expression ([Module E. ... End E.], [Module E := X],
-    [Module E := Mk X]) too, applied as it is or through a parameter bound
-    to it, is read in that functor's type, with its parameters bound to the
-    arguments, as [Print Assumptions] reads it: a
+    functor with a body or an expression ([Module E. ... End E.],
+    [Module E := X], [Module E := Mk X]) too, applied as it is or through
+    a parameter bound to it, is read in that functor's type, with its
+    parameters bound to the arguments, as [Print Assumptions] reads it: a
     field that type leaves without a body stays an axiom, and its type is
     read; a field that type defines is read through that definition. Where
     such a module is a sealed structure ([Module E : ET. ... End E.]), an
