@@ -12,3 +12,7 @@ Theorem thm : forall R : Prop,
 Proof.
   intros R k. apply (k Type@{Img.V.v} (fun X => X)). intros A B H. exact H.
 Qed.
+
+Theorem thm2 : True.
+Proof.
+Admitted.

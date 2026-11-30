@@ -19,3 +19,7 @@ Theorem thm : forall R : Prop,
             forall P : Type@{Img.V.v} -> Prop, P A -> P B) -> R) -> R.
 Proof.
 Admitted.
+
+Theorem thm2 : True.
+Proof.
+Admitted.
