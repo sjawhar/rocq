@@ -68,11 +68,10 @@ let rec lookup_module_in_impl mp =
     | MPfile _ -> Global.lookup_module mp
     | MPbound _ -> Global.lookup_module mp
     | MPdot (mp',lab') ->
-       if ModPath.equal mp' (Global.current_modpath ()) then
-         Global.lookup_module mp
-       else
-         let fields = memoize_fields_of_mp mp' in
-         search_mod_label lab' fields
+      match memoize_fields_of_mp mp' with
+      | fields ->
+        search_mod_label lab' fields
+      | exception Not_found -> Global.lookup_module mp
 
 and memoize_fields_of_mp mp =
   try ModPath.Map.find mp !modcache
@@ -119,13 +118,17 @@ and fields_of_expr subs mp0 args = function
     (* [subs] binds the parameters of the module expression being walked.
        [args] holds the arguments of this application: the ones written in
        it, and the ones the caller passed on, which the caller resolved.
-       Resolve the functor and each argument under [subs], then walk the
-       functor under a substitution of its own: its body names only its own
-       parameters and paths already resolved. Under [subs], a functor
-       entered again would bind its parameters anew, and an argument that
-       names one of them would resolve through that new binding, not through
-       the caller's. A resolved path names no parameter that [subs] binds,
-       so resolving it again changes nothing. *)
+       Resolve the functor and each argument under [subs] here: a functor
+       entered again binds its parameters anew, and an argument left
+       unresolved that names one of them would resolve through that new
+       binding, not through the caller's. A resolved path names no parameter
+       that [subs] binds, so resolving it again changes nothing. Then walk
+       the functor under a substitution of its own: its body names only its
+       own parameters and paths already resolved. Walked under [subs], a
+       functor entered again would bind keys that [subs] already binds, and
+       once [Mod_subst.join] flattens the composition past 64 leaves, the
+       caller's binding of such a key wins (output test
+       PrintAssumptionsFunctorWalk_P9). *)
     let mp = Mod_subst.subst_mp subs mp in
     let args = List.map (Mod_subst.subst_mp subs) args in
     let mb = lookup_module_in_impl mp in
