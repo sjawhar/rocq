@@ -120,18 +120,20 @@
 # suite shows every run that fails. A run here is one that prints one ok
 # line of a case (its honest answer, a bad answer, a tolerance of one, a
 # refused config, fail-config or utf8-refusal), or a named case, whatever
-# ok lines it prints. A failed run prints its FAILURE line as it does
-# without the variable, and the next run starts. A case's other runs go on
-# after its honest answer fails; a bad answer that fails skips its
-# tolerances; a case whose challenge or config cannot be made fails as its
-# honest answer, <case>, and the next case starts. At the end the runner
-# prints one line on standard error for each failed run, named as its ok
-# line names it,
+# ok lines it prints. Each run is isolated in a subshell of its own, with
+# the variable or without it, so that what a run sets ends with it. A
+# failed run prints its FAILURE line as it does without the variable, and
+# the next run starts. A case's other runs go on after its honest answer
+# fails, and one that reads the honest answer's tree fails when that tree
+# was not built; a bad answer that fails skips its tolerances; a case whose
+# challenge or config cannot be made fails as its honest answer, <case>,
+# and the next case starts. At the end the runner prints one line on
+# standard error for each failed run, named as its ok line names it,
 #
 #   compare.sh: failed: <run>
 #
 # and exits 1, without the count line or its check. Without the variable
-# the runner stops at its first failure.
+# the runner stops at its first failure, with that run's exit code.
 #
 # The challenge and the answer are compiled from the SAME source layout, at
 # the same paths and under the same logical root (Top), which is what the
@@ -148,8 +150,8 @@ cases_dir="$here/compare"
 fail() { >&2 echo "FAILURE: $*"; exit 1; }
 
 # The count (see above): the runs that printed an ok line, and the runs
-# skipped. Each is kept in a file that main makes, so that a run in a
-# subshell (COMPARE_KEEP_GOING=1) adds to it too.
+# skipped. Each is kept in a file that main makes, so that a run, which
+# runs in a subshell (run_unit), adds to it too.
 ok_log=""
 skip_log=""
 passed() { # <ok line>
@@ -161,21 +163,24 @@ skip_runs() { # <runs> <line that says why>
   printf '%s\n' "$1" >> "$skip_log"
 }
 
+# The directory that main makes and its EXIT trap removes. Every work
+# directory of a run is made in it, so that a run that fails before its own
+# rm -rf leaves none behind.
+scratch=""
+
 # One run (see COMPARE_KEEP_GOING above), named <run>: <function> with its
-# arguments. Without COMPARE_KEEP_GOING=1 it is a plain call, and a failure
-# ends the runner. With it, <function> runs in a subshell, under set -eu as
-# everywhere else. A failure there writes <run> to the file of failed runs
-# that main makes and sets last_run_failed, and the runner goes on.
+# arguments, in a subshell under set -eu as everywhere else, with
+# COMPARE_KEEP_GOING=1 or without it, so that each run is isolated from the
+# runs after it. A failure without COMPARE_KEEP_GOING=1 ends the runner at
+# once, with the run's exit code. With it, a failure writes <run> to the
+# file of failed runs that main makes and sets last_run_failed, and the
+# runner goes on.
 failed_log=""
 last_run_failed=""
 run_unit() { # <run> <function> [<argument>...]
   local run=$1
   shift
   last_run_failed=""
-  if [ "${COMPARE_KEEP_GOING:-}" != 1 ]; then
-    "$@"
-    return
-  fi
   # A subshell that is the condition of an if, a || or a && runs with
   # set -e off, so this one runs as a command of its own.
   local code
@@ -184,6 +189,7 @@ run_unit() { # <run> <function> [<argument>...]
   code=$?
   set -e
   if [ "$code" != 0 ]; then
+    [ "${COMPARE_KEEP_GOING:-}" = 1 ] || exit "$code"
     printf '%s\n' "$run" >> "$failed_log"
     last_run_failed=1
   fi
@@ -250,7 +256,7 @@ seed_stale_verdict() {
 # sha256sum on every challenge file it builds (see run_case).
 case_sha256() {
   local d
-  d=$(mktemp -d)
+  d=$(mktemp -d "$scratch/work.XXXXXX")
   local n=0
   check_vector() { # <content-producer> <expected>
     n=$((n + 1))
@@ -477,6 +483,15 @@ match_reasons() { # <patterns> <file> <run> <what is matched>
 # bash scopes a local dynamically, so a function that run_case calls sees
 # them, in a subshell as well.
 
+# A run that reads the honest answer's tree, which honest_run builds as
+# $work/answer, fails first when that tree is not there: under
+# COMPARE_KEEP_GOING=1 the honest answer's run may have failed before it
+# built it, and a refusal of a missing tree would pass for the refusal
+# that the run expects.
+need_answer_tree() { # <run>
+  [ -d "$work/answer" ] || fail "$1: the honest answer's tree was not built"
+}
+
 # the honest answer
 honest_run() {
   local order_a code
@@ -599,6 +614,7 @@ tolerate_run() { # <tolerate-<flag>.tmpl> <flag>
   grep -q "\"kind\":\"$flag\"" "$work/out.json" \
     || { cat "$work/out.json"; fail "$name/$b/$flag: the passing verdict does not record $flag"; }
   passed "  ok $name/$b/$flag"
+  need_answer_tree "$name/$b/$flag"
   code=$(run_compare "$work" "$work/answer" "$work/tolerated-config.json" "$pre")
   keep_verdict "$work/out.json" "$name" "$b.tolerate-$flag.honest"
   [ "$code" = "0" ] || { cat "$work/log"; fail "$name/$b/$flag: the unchanged answer exits $code"; }
@@ -620,6 +636,8 @@ refuse_run() { # <refuse-<name> directory>
     rorder=$(file_order "$ref/answer" "$c")
     rtree="$work/$r"
     build_tree "$ref/answer" "$rtree" "$pre" "$rorder"
+  else
+    need_answer_tree "$name/$r"
   fi
   seed_stale_verdict "$work/out.json"
   if [ -f "$ref/config.tmpl" ]; then
@@ -642,6 +660,7 @@ refuse_run() { # <refuse-<name> directory>
 # A config under which the honest answer must fail, rather than one the
 # comparator refuses.
 fail_config_run() {
+  need_answer_tree "$name/fail-config"
   local fc="$c/fail-config" code
   make_config "$fc/config.tmpl" "$work/challenge" "$work/fail-config.json" "$pre"
   code=$(run_compare "$work" "$work/answer" "$work/fail-config.json" "$pre")
@@ -658,6 +677,7 @@ fail_config_run() {
 # A config whose bytes are not UTF-8. It is written here rather than kept
 # as a file, because a repository's text files are UTF-8.
 utf8_refusal_run() {
+  need_answer_tree "$name/refuse-invalid-utf8"
   local code
   seed_stale_verdict "$work/out.json"
   printf '{"theorems": [{"name": "Top.A.\xff"}], "challenge_files": [{"path": "A.vo", "sha256": "%s"}]}\n' \
@@ -674,7 +694,7 @@ run_case() {
   local c="$cases_dir/$name"
   [ -d "$c" ] || fail "no case $name"
   local work
-  work=$(mktemp -d)
+  work=$(mktemp -d "$scratch/work.XXXXXX")
 
   # The elimination-flag plugin, when the case's trees load it.
   elim_plugin=""
@@ -753,7 +773,7 @@ run_case() {
 # that no other check uses.
 case_vos() {
   local work
-  work=$(mktemp -d)
+  work=$(mktemp -d "$scratch/work.XXXXXX")
   mkdir -p "$work/challenge" "$work/answer"
   printf '%s\n' 'Definition two := 2.' 'Theorem thm : two = 2.' 'Proof.' 'Admitted.' \
     > "$work/challenge/A.v"
@@ -790,7 +810,7 @@ case_vos() {
 # reaches an environment.
 case_digest() {
   local work
-  work=$(mktemp -d)
+  work=$(mktemp -d "$scratch/work.XXXXXX")
   mkdir -p "$work/pre" "$work/pre2" "$work/challenge" "$work/answer"
   printf '%s\n' 'Definition shared_two : nat := 2.' > "$work/pre/Shared.v"
   printf '%s\n' 'Definition shared_two : nat := 2.' 'Definition extra : nat := 3.' \
@@ -831,7 +851,7 @@ case_digest() {
 # honest answer cannot be graded at all.
 case_sibling() {
   local work
-  work=$(mktemp -d)
+  work=$(mktemp -d "$scratch/work.XXXXXX")
   mkdir -p "$work/shared" "$work/challenge" "$work/answer"
   printf '%s\n' 'Definition shared_two : nat := 2.' > "$work/shared/Lib.v"
   (cd "$work/shared" && coqc -R . Top Lib.v)
@@ -885,7 +905,7 @@ norec_forms=(norec positional)
 
 case_norec() {
   local work
-  work=$(mktemp -d)
+  work=$(mktemp -d "$scratch/work.XXXXXX")
   local side
   for side in challenge answer bad; do
     mkdir -p "$work/$side/SubA" "$work/$side/SubB"
@@ -989,7 +1009,7 @@ case_forgeries() {
     local src="$COMPARE_FORGERIES/$f/plain/Lib"
     [ -d "$src" ] || fail "forgeries: no $src"
     local work
-    work=$(mktemp -d)
+    work=$(mktemp -d "$scratch/work.XXXXXX")
     mkdir -p "$work/challenge" "$work/answer"
     local side
     for side in challenge answer; do
@@ -1121,7 +1141,8 @@ main() {
   ok_log=$(mktemp)
   skip_log=$(mktemp)
   failed_log=$(mktemp)
-  trap 'rm -f "$ok_log" "$skip_log" "$failed_log"' EXIT
+  scratch=$(mktemp -d)
+  trap 'rm -f "$ok_log" "$skip_log" "$failed_log"; rm -rf "$scratch"' EXIT
   compare_provenance
   local held
   if [ $# -gt 0 ]; then

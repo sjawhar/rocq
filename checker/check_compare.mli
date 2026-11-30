@@ -136,8 +136,9 @@ val prechecked_libraries : config -> string list
     on. The universe constraints that the file of each pre-checked library
     records still count when the answer's constraints are checked: the
     answer-to-challenge direction checks the answer's constraints against
-    the challenge's graph together with those constraints
-    (dispatch://BET-1997). *)
+    the challenge's graph together with those constraints, where a level of
+    those constraints counts as a challenge level only where the level map
+    sends the answer's level to itself (dispatch://BET-1997). *)
 
 type t
 

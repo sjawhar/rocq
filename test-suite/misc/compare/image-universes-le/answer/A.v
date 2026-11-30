@@ -1,9 +1,11 @@
 (* The same statement as image-universes, where the image's Le, which the
    challenge Requires, puts v at or below w. An answer constraint between
-   two mapped levels must hold in the challenge's graph, image levels
-   included (dispatch://BET-1997), and v <= w does not give v < w. thm2
-   stands on no level: each refused answer fails every theorem, thm2 as
-   well as thm.
+   two mapped levels must hold in the challenge's graph together with the
+   constraints of the run's pre-checked libraries, image levels included
+   (dispatch://BET-1997); the config pre-checks Corelib.Init.Prelude
+   alone, which orders neither v nor w, and v <= w does not give v < w.
+   thm2 stands on no level: each refused answer fails every theorem, thm2
+   as well as thm.
 
    answer       the challenge's file, thm and thm2 Admitted (permitted):
                 passes
