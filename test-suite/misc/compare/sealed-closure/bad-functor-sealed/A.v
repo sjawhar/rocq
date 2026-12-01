@@ -64,5 +64,5 @@ Qed.
 
 Theorem thm2 : forall n : nat, 0 + n = n.
 Proof.
-  intros n. reflexivity.
+  exact ((fun (_ : Img.Lib.LC.h = 1) (n : nat) => eq_refl n) Img.Lib.LC.u).
 Qed.

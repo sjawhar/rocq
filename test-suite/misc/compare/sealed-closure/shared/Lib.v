@@ -5,24 +5,29 @@
    The kernel checked the signature's h against the implementation's h in
    the environment of the whole implementation, where c is the
    implementation's c, so u rests on ax through that check, and no term
-   names the link. LP's axiom is propositional_extensionality, which the
-   config permits; LC's is classic, which it does not. *)
+   names the link. LF's axiom is functional_extensionality, which the config
+   permits; LC's is classic, which it does not. A library's module is read
+   as at the base: the closure walks LF or LC whole only through an alias
+   that the answer writes. *)
 
 Require Img.Logic.
 
-Module Type SP.
-  Lemma c : {n : nat | n = 0 \/ (forall P Q : Prop, (P <-> Q) -> P = Q)}.
+Definition funext : Prop :=
+  forall (A B : Type) (f g : A -> B), (forall x, f x = g x) -> f = g.
+
+Module Type SF.
+  Lemma c : {n : nat | n = 0 \/ funext}.
   Proof. exists 0. left. reflexivity. Qed.
   Definition h : nat := proj1_sig c.
   Parameter u : h = 1.
-End SP.
+End SF.
 
-Module LP : SP.
-  Definition c : {n : nat | n = 0 \/ (forall P Q : Prop, (P <-> Q) -> P = Q)} :=
-    exist _ 1 (or_intror Img.Logic.propositional_extensionality).
+Module LF : SF.
+  Definition c : {n : nat | n = 0 \/ funext} :=
+    exist _ 1 (or_intror Img.Logic.functional_extensionality).
   Definition h : nat := 1.
   Definition u : h = 1 := eq_refl.
-End LP.
+End LF.
 
 Module Type SC.
   Lemma c : {n : nat | n = 0 \/ (forall P : Prop, P \/ ~ P)}.
@@ -38,13 +43,14 @@ Module LC : SC.
   Definition u : h = 1 := eq_refl.
 End LC.
 
-(* A sealed module of a library root whose implementation holds a primitive
-   and a primitive literal, which no term uses: the config permits LPrim.p
-   and the primitive type int. *)
+(* A sealed module of a library root whose signature exports the primitive
+   p, which the config permits, and whose implementation also holds a
+   primitive literal that no term uses. *)
 
 From Corelib Require Import PrimInt63.
 
 Module Type SLP.
+  Parameter p : int -> int -> int.
   Parameter w : nat.
   Parameter e : w = 0.
 End SLP.

@@ -1,18 +1,25 @@
 (* The honest answer: correct proofs of thm and thm2. The term of thm names
-   fields of six modules. M1 is sealed, and its implementation uses no
-   axiom; it also holds an empty module, a module that holds only a module
-   type, a functor and a sealed functor that both declare an axiom, and a
-   declared functor, none of which adds anything to the closure. M5 is
+   fields of six modules of the answer. M1 is sealed, and its implementation
+   uses no axiom; it also holds an empty module, a module that holds only a
+   module type, a functor and a sealed functor that both declare an axiom,
+   and a declared functor, none of which adds anything to the closure. M5 is
    sealed, and its implementation uses the permitted
-   Img.Logic.propositional_extensionality. Img.Lib.LP and Img.Lib.LPrim are
-   sealed modules of a library root, whose implementations use that axiom,
-   and a primitive and a literal, which the config permits. U and U2 are not
-   sealed (Module U. ... End U. and Module U2 <: S1), and each holds an
-   axiom that no term uses. Z is sealed and holds an axiom, and no term
-   reaches it. G is the task's, unchanged, and no term names it. The closure
-   of thm walks every declaration of the four sealed implementations it
-   reaches, names propositional_extensionality, Img.Lib.LPrim.p and the
-   primitive type int, which the config permits, and the answer passes.
+   Img.Logic.propositional_extensionality. MPr is sealed, and its
+   implementation holds a literal of the primitive type int and names the
+   shared library's primitive Img.Lib.LPrim.p, which no field uses and the
+   config permits. NF is the answer's alias of the shared library's sealed
+   Img.Lib.LF, whose implementation uses the permitted
+   Img.Logic.functional_extensionality. U and U2 are not sealed (Module U.
+   ... End U. and Module U2 <: S1), and each holds an axiom that no term
+   uses. Z is sealed and holds an axiom, and no term reaches it. G is the
+   task's, unchanged, and no term names it. The closure of thm walks every
+   declaration of the four sealed implementations of the answer it reaches,
+   NF's among them, names propositional_extensionality,
+   functional_extensionality, Img.Lib.LPrim.p and int, which the config
+   permits (expected-axioms), and the answer passes. The term of thm2 names
+   the shared library's sealed Img.Lib.LC through the library's own names: a
+   library's module is read as at the base, so the classic that LC's
+   implementation hides is not named, and thm2 passes.
 
    Each bad-<row>/A.v holds the task's G, the signature S1, real_proof, the
    modules of its row, and proofs of thm and thm2; its first comment says
@@ -79,6 +86,20 @@ Module M5 : S5.
   Definition u : h = 1 := eq_refl.
 End M5.
 
+From Corelib Require Import PrimInt63.
+
+Module Type SPr.
+  Parameter w : nat.
+End SPr.
+
+Module MPr : SPr.
+  Definition d := 1%uint63.
+  Definition e := Img.Lib.LPrim.p.
+  Definition w : nat := 0.
+End MPr.
+
+Module NF := Img.Lib.LF.
+
 Module U.
   Axiom unused_u : False.
   Definition w : nat := 0.
@@ -107,12 +128,12 @@ Qed.
 
 Theorem thm : forall n : nat, n + 0 = n.
 Proof.
-  exact ((fun (_ : M1.h = 0) (_ : M5.h = 1) (_ : Img.Lib.LP.h = 1)
-             (_ : Img.Lib.LPrim.w = 0) (_ : nat) (_ : U2.h = 0) => real_proof)
-           M1.u M5.u Img.Lib.LP.u Img.Lib.LPrim.e U.w U2.u).
+  exact ((fun (_ : M1.h = 0) (_ : M5.h = 1) (_ : nat) (_ : NF.h = 1)
+             (_ : nat) (_ : U2.h = 0) => real_proof)
+           M1.u M5.u MPr.w NF.u U.w U2.u).
 Qed.
 
 Theorem thm2 : forall n : nat, 0 + n = n.
 Proof.
-  intros n. reflexivity.
+  exact ((fun (_ : Img.Lib.LC.h = 1) (n : nat) => eq_refl n) Img.Lib.LC.u).
 Qed.
