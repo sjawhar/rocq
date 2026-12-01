@@ -106,13 +106,14 @@
   ``Impl``'s body, whatever ``Ms``'s type says of ``I``); through a
   functor's parameter, as the argument's own public declaration gives it,
   as the argument is declared where the application names it (its seal, its
-  target's declaration, its functor's result, its type, or its own body),
   not the parameter's type, even where the argument lies in the module that
-  holds the application or a seal hides it; and elsewhere as
-  its public declaration gives it, where that has a body or the
-  environment holds the type, as ``Print Assumptions`` reads it, as for an
-  argument of a functor. Where that declaration cannot be placed, both the
-  public one and the implementation are read. So for
+  holds the application, or a seal around it, which does not enclose the
+  functor's term, redeclares it; where the in-scope reading declares the
+  reference without a body, as its public declaration gives it, where that
+  has a body or the environment holds the type, as ``Print Assumptions``
+  reads it, as for an argument of a functor. Where the walk cannot classify
+  the argument's declaration, or the in-scope reading does not declare the
+  reference, both that declaration and the environment's are read. So for
   ``Rc : T1 := F Mm``, with ``p := A.x`` in ``F`` and ``Mm : TM`` where
   ``TM`` defines ``x``, ``Rc.p`` no longer lists an axiom that only
   ``Mm``'s implementation of ``x`` reaches, and a match on a constructor

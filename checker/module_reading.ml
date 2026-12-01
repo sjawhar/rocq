@@ -728,15 +728,17 @@ let rec lookup_mind st view mind =
    term makes through a parameter of a functor whose body or result type
    it was typed in ([parameter_fields]) takes the argument's own
    declaration ([Scope mp]), read where the application names the argument
-   ([scoped]), where that declaration gives it a body and the kernel sealed
-   the argument against a signature ([parameter_argument] is sealed,
-   aliased, an application or a declared module, not a plain structure),
-   and else is read as one outside every module that encloses the term: a
-   field the argument's declaration leaves without a body or does not
-   declare, or the field of a plain-structure argument (its own transparent
-   body, which the term rests on), takes the environment's declaration of
-   the argument's field where that has a body, its implementation
-   elsewhere. Any other reference below a module that
+   ([scoped]): its own body for a plain structure, its seal for a sealed
+   module, its target for an alias, its functor's result for an
+   application, its type for a declared module. Where the walk cannot
+   classify the argument's declaration ([declared st arg] is [Absent]) or
+   the declaration in scope does not declare the reference ([in_scope obj]
+   is [None]), it reads both that declaration and the environment's, and
+   names both (fail closed). Where that declaration declares the reference
+   without a body ([in_scope obj] is [Some false]), it is read as one
+   outside every module that encloses the term: the environment's
+   declaration of the argument's field where that has a body, its
+   implementation elsewhere. Any other reference below a module that
    encloses the term, where the implementation reading does not declare it
    (the implementation view would then take the environment's declaration,
    which can be a seal that encloses the term) or where the term was not
@@ -815,18 +817,20 @@ let reference_views st declaration_view mp refs =
         if anchored && Lazy.force inside && Lazy.force implemented then [Implementation]
         else match parameter_argument st m p with
           | Some arg ->
-            (* the argument's own declaration ([scoped]) stands for its field
-               only where the kernel sealed the argument against a signature
-               (it is sealed, aliased, an application or a declared module): a
-               plain structure's field is its own transparent body, which the
-               term rests on and the report names, as [Print Assumptions] does *)
-            let sealed = match declared st arg with
-              | Mod_impl.Structure -> false
-              | Mod_impl.Sealed | Mod_impl.Alias _ | Mod_impl.Expression | Mod_impl.Absent -> true
-            in
-            (match in_scope obj with
-             | Some true when sealed -> [Scope m]
-             | Some true | Some false | None -> outside ())
+            (* the argument's own declaration in scope ([Scope m]) stands for
+               its field: its own body for a plain structure, its seal for a
+               sealed module, its target for an alias, its functor's result
+               for an application. Where the walk cannot classify the
+               argument's declaration ([declared st arg] is [Absent]) or the
+               declaration in scope does not declare [obj] ([in_scope obj] is
+               [None]), it reads both that declaration and the environment's,
+               and names both (fail closed) *)
+            let read_both = Scope m :: outside () in
+            (match declared st arg, in_scope obj with
+             | Mod_impl.Absent, _ | _, None -> read_both
+             | (Mod_impl.Structure | Mod_impl.Sealed | Mod_impl.Alias _
+               | Mod_impl.Expression), Some has_body ->
+               if has_body then [Scope m] else outside ())
           | None ->
             if not anchored then outside ()
             else (match in_scope obj with

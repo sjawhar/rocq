@@ -113,10 +113,13 @@ END STATEMENT REPORT
     its seal or ascription for a sealed module, its target's declaration for
     an alias or an identity application, its functor's result for an
     application, its type for a declared module, and its own body for a
-    plain structure, never the parameter's type. Where the argument lies in
-    a module that encloses the term or a seal hides it, that declaration is
-    the in-scope reading of the argument; where it lies outside, its public
-    declaration where that has a body, else its implementation. The kernel
+    plain structure, never the parameter's type. That declaration is the
+    in-scope reading of the argument, read where the application names it, so
+    a seal around the argument that redeclares it, which does not enclose the
+    functor's term, is not in scope for it. Where the walk cannot classify
+    the argument's declaration, or the in-scope reading does not declare the
+    reference, it reads both that declaration and the environment's, and
+    names both (fail closed). The kernel
     checked the argument against the parameter's type, so reading the
     argument's own declaration never names less than the term rests on;
     where the parameter's type gives a field no body and the argument a

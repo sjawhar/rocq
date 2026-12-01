@@ -865,13 +865,15 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   public declaration gives it, as the argument is declared where the
   application names it (its seal, its target's declaration, its functor's
   result, its type, or its own body), not the parameter's type, even where
-  the argument lies in the module that holds the application or a seal
-  hides it; and else through its public
-  declaration where that has a body or the environment holds the type;
-  the kernel checked the argument against its parameter's signature, so
-  reading its own declaration never names less than the term rests on.
-  Where that declaration cannot
-  be placed, both the public one and the implementation are read.
+  the argument lies in the module that holds the application, or a seal
+  around it, which does not enclose the functor's term, redeclares it;
+  where the in-scope reading declares the reference without a body, through
+  its public declaration where that has a body or the environment holds the
+  type; the kernel checked the argument against its parameter's signature,
+  so reading its own declaration never names less than the term rests on.
+  Where the walk cannot classify the argument's declaration, or the
+  in-scope reading does not declare the reference, both that declaration
+  and the environment's are read.
   Integer, float and string literals and arrays also reach their registered
   primitive type. A declaration reached under an alias's name and under its
   target's is listed once, under the target's.
