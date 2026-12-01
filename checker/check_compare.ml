@@ -1570,9 +1570,9 @@ let seed_umap t ~challenge_env ~answer_env =
    pushes a library's when it loads that file
    ([Environ.push_context_set ~strict:true]), with every level its
    constraints name added to its levels: a library a listed one rests on,
-   which the list need not name, can declare a level that the challenge's
-   graph does not hold, and a graph declares a point before a constraint
-   names it. *)
+   which the list names later or not at all, can declare a level that the
+   challenge's graph does not hold, and a graph declares a point before a
+   constraint names it. *)
 let reference_graph ~challenge_env ~bwd prechecked_univs =
   let apart = Id.of_string_soft "pre-checked level" in
   let apart_node l = match Univ.Level.name l with
