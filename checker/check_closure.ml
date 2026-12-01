@@ -209,8 +209,9 @@ and fields_of_mp st mp =
             Mod_subst.add_mp inner_mp mp (mod_delta mb) subs
           else Mod_subst.add_mp inner_mp mp (Mod_subst.empty_delta_resolver mp) subs
         in
-        (* The implementation's own resolver: a sealed module's [mod_delta] is
-           its signature's. *)
+        (* A [Struct] keeps its implementation's resolver apart: its
+           [mod_delta] is its signature's. [FullStruct] and [Abstract] have
+           one resolver; an [Algebraic] module takes the alias branch above. *)
         let delta = match mod_expr mb with
           | Struct (reso, _) -> reso
           | Algebraic _ | Abstract | FullStruct -> mod_delta mb
@@ -588,10 +589,9 @@ let seals st obj =
 
 (* Every declaration of the implementation of [mp] and of each module inside
    it, in the implementation view: each constant and each inductive block,
-   under the canonical name the module's resolver gives it, and the objects
-   each rewrite rule rewrites to. A field of an alias [Module N := P] or one
-   that [Include P] adds keeps [P]'s canonical name, so the closure reads the
-   seals of [P]'s path too. A module declared inside it
+   under the canonical name [field_index.delta] gives it, so that the closure
+   also reads the seals of that name's path ([seals]), and the objects each
+   rewrite rule rewrites to. A module declared inside the implementation
    ([Declare Module N : T]) gives the fields of [T], whose constants without
    a body are axioms. A module type gives nothing: its fields declare and
    define nothing of the implementation, and a module of that type is a

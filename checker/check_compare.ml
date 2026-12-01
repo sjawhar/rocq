@@ -2324,7 +2324,10 @@ let task_declares t ~challenge_env ~answer_env = function
     || (Environ.mem_mind mind challenge_env && Environ.mem_mind mind answer_env)
   | GlobRef.VarRef _ -> false
 
-(* Why [task_declares] refused [obj], for the refusal's text. *)
+(* Why [obj] is not the task's declaration, for the refusal's text:
+   [task_declares] refused it, or, for an inductive that both environments
+   declare, which [task_declares] would accept, [run] refused it as an axiom
+   ([forged_axioms]). *)
 let why_not_task ~challenge_env ~answer_env obj =
   let ch, an = match obj with
     | GlobRef.ConstRef c -> Environ.mem_constant c challenge_env, Environ.mem_constant c answer_env
@@ -2335,6 +2338,8 @@ let why_not_task ~challenge_env ~answer_env obj =
   let why =
     match obj with
     | GlobRef.VarRef _ -> "a section variable is no declaration of the task's"
+    (* Both environments resolve it, so the closure made no axiom of it for a
+       missing declaration: only a module it cannot read did. *)
     | GlobRef.IndRef _ | GlobRef.ConstructRef _ when ch && an ->
       "an inductive is an axiom here only because it lies under a module of a sealed \
        implementation that the checker cannot read, and such an inductive is never the \
