@@ -467,11 +467,11 @@
 #       three runs. On each S library the -compare verdict is pass, and with
 #       no permitted axiom it is fail, naming that parameter as not
 #       permitted.
-#   C1 to C30, C30b, C33, C34, C36, C40 to C76, C9b, C9c, P59, P59b
+#   C1 to C30, C30b, C33, C34, C36, C40 to C85, C9b, C9c, P59, P59b
 #       misc/compare.sh functor-local, functor-prechecked, functor-chain
 #       (C33), functor-bound (C40, C42), functor-reimpl (C41),
 #       functor-public-stop (C48), functor-reentry-deep (C49),
-#       functor-enclosing-guard (C50 to C54, C57 to C59, C61 to C76),
+#       functor-enclosing-guard (C50 to C54, C57 to C59, C61 to C85),
 #       functor-stop-public
 #       (C55, C56), functor-stop-scope (C60), functor-reentry (P59) and
 #       functor-reentry-top (P59b); a row passes
@@ -526,7 +526,16 @@
 #       nothing permitted, each reading the argument's own declaration (a
 #       plain structure's body, C61 to C72; a declared module's type PT, C73
 #       to C76) and failing on the flag (the Fix rows) or the axiom (the Ax
-#       rows). C60
+#       rows). C77 to C85 are the tester's cases of round 6 (06b98ceb),
+#       each with nothing permitted and failing on any axiom or flag (the
+#       base names the sealed parameter): C77 to C81 prove the theorem from
+#       BET-1907's proofs of False Z2, Z6, Z8, Z9 and Z10 (G12's signature,
+#       read through an alias or an application;
+#       dispatch://BET-1907/artifact/bet1907-break-false-report-txt), and
+#       C82 to C85 rest on an axiom, a bypassed fixpoint or a declared
+#       module's field of an argument whose own declaration gives the field
+#       no body, where the seal around it gives that field an opaque lemma.
+#       C60
 #       permits Ms.N.x, an axiom of N's implementation, where the type NT
 #       that seals N in Ms proves x with an opaque lemma that rests on ax2,
 #       and the honest answer reaches Ms.N.x both from Ms and from the body
@@ -588,7 +597,7 @@ U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 B1 B2 B3 B4 B5 B
 E1 E2 E3 X1 D1
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
 C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42 C43 C44 C45 C46 C47
-C48 C49 C50 C51 C52 C53 C54 C55 C56 C57 C58 C59 C60 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76
+C48 C49 C50 C51 C52 C53 C54 C55 C56 C57 C58 C59 C60 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85
 P59 P59b'
 
 # Each id's decision path, a row group of the plan's decision table. U1 and
@@ -600,7 +609,7 @@ outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 
 no-body: F17 F34 F35 F79 F80 F86 F87 F88 F89 F90 F91 F92 F93 F94 F95 F96 F97 F98 F99 F100 F102 F103 F105 F106 F113 F114 F119 F120 F124 F125 F133 F137 F138 F140 F142 F143 F144 F145 F146 F200
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 B3 B6
 compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45 C48 C49 C55 C56 C60 P59 P59b
-compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 E3
+compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 E3
 fresh-walk: D1'
 view_rows='U1 U2'
 
@@ -971,6 +980,15 @@ row C73 functor-enclosing-guard bad-c73 compare-walk - -
 row C74 functor-enclosing-guard bad-c74 compare-walk - -
 row C75 functor-enclosing-guard bad-c75 compare-walk - -
 row C76 functor-enclosing-guard bad-c76 compare-walk - -
+row C77 functor-enclosing-guard bad-c77 compare-walk - -
+row C78 functor-enclosing-guard bad-c78 compare-walk - -
+row C79 functor-enclosing-guard bad-c79 compare-walk - -
+row C80 functor-enclosing-guard bad-c80 compare-walk - -
+row C81 functor-enclosing-guard bad-c81 compare-walk - -
+row C82 functor-enclosing-guard bad-c82 compare-walk - -
+row C83 functor-enclosing-guard bad-c83 compare-walk - -
+row C84 functor-enclosing-guard bad-c84 compare-walk - -
+row C85 functor-enclosing-guard bad-c85 compare-walk - -
 row C60 functor-stop-scope thm compare-stop - -
 row P59 functor-reentry bad-p59 compare-stop - -
 row P59b functor-reentry-top bad-p59b compare-stop - -

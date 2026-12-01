@@ -1,0 +1,22 @@
+(* C85: an answer whose proof of thm rests on the field f of the declared
+   module A, an assumption, with nothing permitted. F (X : PT0), PT0 :=
+   Parameter f : nat, reads X.f; the argument A's own declaration gives f
+   no body, and Ms's type TS declares A again with KT2, which gives f an
+   opaque lemma with a closed proof. R := F A in Ms; thm is proved with
+   the witness Ms.R.q. thm must fail on an axiom or a flag: the base names
+   the sealed parameter Ms.R.q. A reading that takes KT2's lemma for
+   Ms.A.f names nothing and passes. *)
+
+Module Type T0. End T0.
+Module A0. End A0.
+Module Type S1. Parameter q : nat. End S1.
+Module Type PT0. Parameter f : nat. End PT0.
+Module Type KT2. Lemma f : nat. Proof. exact 0. Qed. End KT2.
+Module F (X : PT0) : S1. Definition q : nat := X.f + 0. End F.
+Module Type TS. Declare Module A : KT2. Declare Module R : S1. End TS.
+Module Ms : TS.
+Declare Module A : PT0.
+Module R := F A.
+End Ms.
+Theorem thm : exists n : nat, n = n.
+Proof. exists Ms.R.q. reflexivity. Qed.
