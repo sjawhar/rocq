@@ -1,8 +1,10 @@
-(* The honest answer: the challenge with MTT.w_refl, FTT.r and thm proved,
-   and Pre0, a functor module type right before FTT, so that FTT's
-   parameter is numbered otherwise than in the challenge. It must pass:
+(* The honest answer: the challenge with MTT.w_refl, FTT.r, FTT2.r2 and thm
+   proved, and Pre0 and Pre2, functor module types right before FTT and
+   FTT2, so that their parameters are numbered otherwise than in the
+   challenge. It must pass:
    w_refl is a proposition only in an environment that holds MTT's field
-   w, and r's type is the challenge's only after the parameter renaming.
+   w, and the types of r and r2 are the challenge's only after the
+   parameter renaming, r2's at the second place.
    These are honest rows of the environment walk over module types that
    07e45e36 refuses or stops on, so this case is red there and green at
    the head; they live apart from sealed-impl so that sealed-impl's honest
@@ -29,6 +31,16 @@ Module Type FTT (B : T).
   Lemma r : B.x = B.x.
   Proof. reflexivity. Qed.
 End FTT.
+
+Module Type Pre2 (B : T) (C : T) (D : T).
+End Pre2.
+
+(* A top-level functor module type of two parameters whose lemma, admitted
+   in the challenge, names its second parameter C. *)
+Module Type FTT2 (B : T) (C : T).
+  Lemma r2 : C.x = C.x.
+  Proof. reflexivity. Qed.
+End FTT2.
 
 Theorem thm : True.
 Proof. exact I. Qed.
