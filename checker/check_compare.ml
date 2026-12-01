@@ -866,7 +866,9 @@ let rec describe_path = function
    the library R.P". *)
 let describe_label l mp = Id.to_string l ^ " of " ^ describe_path mp
 
-let describe_constant c = describe_label (Constant.label c) (Constant.modpath c)
+let describe_kn kn = describe_label (KerName.label kn) (KerName.modpath kn)
+
+let describe_constant c = describe_kn (Constant.user c)
 
 let describe_mind i = describe_label (MutInd.label i) (MutInd.modpath i)
 
@@ -2004,8 +2006,9 @@ let load_challenge t senv0 ~answer_deps =
 (** {6 Comparing the two environments} *)
 
 (* A record of the verdict's [declarations]. [f_kn] is the kernel name of a
-   constant's declaration, for the record of the theorem it is, and [None]
-   for every other failure. *)
+   constant's declaration, and [None] for every other failure. It serves a
+   theorem's record, which reads its own failure by it, and the naming of a
+   failure that prints like another constant ([failed_declaration]). *)
 type failure = { f_name : string; f_kn : KerName.t option; f_reason : string }
 
 (* The identity seed: a level of a library that is one file for both sides.
@@ -2135,11 +2138,10 @@ let compare_declarations t ~challenge_env ~answer_env ~libs ~theorem_kns =
   in
   let deferred = ref [] in
   let step kn name f =
-    let refuse = fail kn name in
     match f !m with
     | m' -> m := m'
-    | exception Diff d -> refuse d
-    | exception Undecided d -> deferred := (refuse, f, d) :: !deferred
+    | exception Diff d -> fail kn name d
+    | exception Undecided d -> deferred := (fail kn name, f, d) :: !deferred
   in
   Environ.fold_constants (fun c cb () ->
       if in_libs libs (Constant.modpath c) then
@@ -2223,6 +2225,20 @@ let describe_object obj =
   | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) ->
     "the inductive block " ^ describe_mind mind
   | GlobRef.VarRef id -> "the section variable " ^ Id.to_string id
+
+(* How a refusal names the declaration of the failure [f]: as it prints,
+   unless it is a constant's declaration ([f_kn]) and a challenge constant
+   of another kernel name prints the same name ([ch_index], made by
+   [constant_index]): then by its path. A failure of another kind carries
+   no kernel name and is named as it prints. *)
+let failed_declaration ch_index f =
+  match f.f_kn with
+  | Some kn ->
+    let other c = not (KerName.equal (Constant.user c) kn) in
+    (match CString.Map.find_opt f.f_name ch_index with
+     | Some cs when List.exists other cs -> describe_kn kn
+     | Some _ | None -> f.f_name)
+  | None -> f.f_name
 
 
 (* The first rewrite rule a module declares, as the symbol it rewrites. The
@@ -2501,18 +2517,9 @@ let run t env access senv0 ~answer_deps =
               | None ->
                 match failures with
                 | f :: _ ->
-                  (* The first failure is named as it prints, unless it
-                     prints the theorem's own name: a failure of the
-                     theorem's constant was found above by its kernel name,
-                     so this one is another declaration's, which is said by
-                     its path. *)
-                  let declaration = match f.f_kn with
-                    | Some kn when String.equal f.f_name th.th_name ->
-                      describe_label (KerName.label kn) (KerName.modpath kn)
-                    | Some _ | None -> f.f_name
-                  in
-                  Some ("the challenge declaration " ^ declaration ^
-                        " differs: " ^ f.f_reason)
+                  Some ("the challenge declaration " ^
+                        failed_declaration ch_index f ^ " differs: " ^
+                        f.f_reason)
                 | [] ->
                   match universes with
                   | Some u -> Some u
