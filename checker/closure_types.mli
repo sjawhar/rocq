@@ -61,11 +61,13 @@ type state = {
   (* [Mod_impl.declared]'s answer for each module path [typed_inside] asked
      about so far, which only the state that has an [earlier] state fills,
      as [resolutions] *)
-  mutable scopes : field_index option ModPath.Map.t ModPath.Map.t;
+  mutable scopes : (field_index * bool) option ModPath.Map.t ModPath.Map.t;
   (* for each module [m] and each module path [p] asked about so far, the
-     fields of [p] as they were in scope where a term of [m] was typed, or
-     [None] where they cannot be placed ([Module_reading.scoped]), which
-     only the state that has an [earlier] state fills, as [resolutions] *)
+     fields of [p] as they were in scope where a term of [m] was typed and
+     whether that declaration is [p]'s own implementation (a plain structure
+     all the way down), or [None] where they cannot be placed
+     ([Module_reading.scoped]), which only the state that has an [earlier]
+     state fills, as [resolutions] *)
   mutable public_nodes : node GlobRef.Map_env.t;
   mutable implementation_nodes : node GlobRef.Map_env.t;
   mutable scope_nodes : node GlobRef.Map_env.t ModPath.Map.t;

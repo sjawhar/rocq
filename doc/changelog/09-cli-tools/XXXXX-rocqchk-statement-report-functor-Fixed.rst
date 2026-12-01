@@ -114,10 +114,22 @@
   has a body or the environment holds the type, as ``Print Assumptions``
   reads it, as for an argument of a functor. Where the walk cannot classify
   the argument's declaration, or the in-scope reading does not declare the
-  reference, both that declaration and the environment's are read. So for
-  ``Rc : T1 := F Mm``, with ``p := A.x`` in ``F`` and ``Mm : TM`` where
-  ``TM`` defines ``x``, ``Rc.p`` no longer lists an axiom that only
-  ``Mm``'s implementation of ``x`` reaches, and a match on a constructor
+  reference, both that declaration and the environment's are read. Wherever
+  a reading entered through a functor application reads a declaration in
+  place of an object's implementation, a seal that redeclares it, the
+  declaration in scope, or the environment's declaration an out-of-scope
+  reference reads, the implementation is read with it, whatever the
+  declaration's body, and both are listed, since a manifest or a
+  transparent body can reach, through a conversion, a ``let``, a
+  beta-redex, an eta-expansion or a match, an axiom or a flag the
+  declaration alone does not name; so a proof of ``False`` that a sealing
+  type's field hid, opaque or manifest, is no longer passed. Only a
+  declaration that is itself the object's implementation, a plain
+  structure's own field read where the term was typed inside it, is read
+  alone. So for ``Rc : T1 := F Mm``, with ``p := A.x`` in ``F`` and
+  ``Mm : TM`` where ``TM`` defines ``x`` while ``Mm``'s implementation of
+  ``x`` rests on an axiom, ``Rc.p`` lists both what ``TM`` gives ``x`` and
+  that axiom, and a match on a constructor
   of an application lists what the application's type gives the
   constructor. A declaration reached
   under an alias's name and under its target's is listed once, under the

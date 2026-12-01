@@ -113,17 +113,17 @@ END STATEMENT REPORT
     its seal or ascription for a sealed module, its target's declaration for
     an alias or an identity application, its functor's result for an
     application, its type for a declared module, and its own body for a
-    plain structure, never the parameter's type. That declaration is the
+    plain structure, never the parameter's type; and, unless the argument is
+    a plain structure, whose own body is its implementation, the
+    implementation is read with that declaration, so the report names what
+    each reaches (the implementation rule below). That declaration is the
     in-scope reading of the argument, read where the application names it, so
     a seal around the argument that redeclares it, which does not enclose the
-    functor's term, is not in scope for it. Where the walk cannot classify
+    functor's term, is not in scope for it, and is read with the
+    implementation. Where the walk cannot classify
     the argument's declaration, or the in-scope reading does not declare the
-    reference, it reads both that declaration and the environment's, and
-    names both (fail closed). The kernel
-    checked the argument against the parameter's type, so reading the
-    argument's own declaration never names less than the term rests on;
-    where the parameter's type gives a field no body and the argument a
-    closed one, it names less than the type would, and that is right. A
+    reference, it reads that declaration, the environment's and the
+    implementation, and names each (fail closed). A
     plain structure's field is its own
     transparent body, which the term rests on, named once, as [Print
     Assumptions] names it.
@@ -177,6 +177,24 @@ END STATEMENT REPORT
     the node's constant standing for the term's (rows C55 and C56). The
     node the stop builds from a declaration with no body keeps the view of
     each reference its declaration gives (row C48).
+
+    Wherever a reading the walk enters through a functor application (or an
+    alias or identity application whose source lies under one) reads a
+    declaration in place of an object's implementation -- a seal's
+    redeclaration, the declaration in scope, or the final-environment
+    declaration an out-of-scope reference reads -- the implementation is
+    read with it, whatever the declaration's body, and the report names
+    what each reaches. A sealing check compares a field by its type, and a
+    manifest or a transparent body can reach, through a conversion, a
+    let, a beta-redex, an eta-expansion or a match, an axiom or a flag
+    that the implementation rests on and the declaration alone does not
+    name; so the declaration read is doubled with the implementation
+    whether its body is opaque, transparent or absent. Only a declaration
+    that is itself the object's implementation -- a plain structure's own
+    field, read where the term was typed inside it -- is read alone, and a
+    reference outside every module that encloses the term keeps its public
+    declaration, since the term cannot rest on its implementation. Where no
+    application is read, the base's reading stays.
 
     The implementation of a functor application,
     [Module R := F A] or [Module R : T := F A], is F's body with F's
@@ -245,7 +263,19 @@ END STATEMENT REPORT
     primitive type. The flags are the relaxed typing conditions of what
     they reach: [type-in-type], [unsafe-fixpoint], [unchecked-eliminations],
     [assumed-positive], [uip] and [indices-not-mattering]. Statements keep
-    request order; axioms and flags are sorted. A declaration that the
+    request order; axioms and flags are sorted.
+    The report never names fewer real assumptions than the base. It names the
+    union of what the reading above reaches and every axiom, assumption and
+    flag the base's reading names, except a sealed parameter whose
+    implementation the head's reading resolves: that is the false axiom this
+    issue removes, and the head names what its implementation reaches in its
+    place. The base's reading is the earlier closure [rocqchk -compare] walks,
+    the base's code with only the cycle guard and the step bound; a constant
+    the base names is dropped only when the head does not name it and its
+    implementation reading gives it a body, and a flag, never a sealed
+    parameter, is always kept. Where the base's reading gives up it names the
+    sealed parameter, which the union keeps (fail closed). A
+    declaration that the
     closure reaches under two names that name it once the aliases and
     identity applications on their module paths are resolved to the module
     each names, of any number of links, is named once, under the target's

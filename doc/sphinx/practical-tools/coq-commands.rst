@@ -869,11 +869,22 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   around it, which does not enclose the functor's term, redeclares it;
   where the in-scope reading declares the reference without a body, through
   its public declaration where that has a body or the environment holds the
-  type; the kernel checked the argument against its parameter's signature,
-  so reading its own declaration never names less than the term rests on.
+  type; the implementation is read with that declaration unless the argument
+  is a plain structure, whose own body is its implementation.
   Where the walk cannot classify the argument's declaration, or the
   in-scope reading does not declare the reference, both that declaration
   and the environment's are read.
+  Wherever a reading entered through a functor application reads a
+  declaration in place of the object's implementation -- a seal that
+  redeclares it, the declaration in scope, or the environment's declaration
+  an out-of-scope reference reads -- the implementation is read with it,
+  whatever the declaration's body, and both are listed, since a manifest or
+  a transparent body can reach, through a conversion, an axiom or a flag the
+  declaration alone does not name. Only a declaration that is itself the
+  object's implementation, a plain structure's own field read where the
+  term was typed inside it, is read alone; a reference outside every module
+  that encloses the term keeps its public declaration. Where no application
+  is read, the reading is unchanged.
   Integer, float and string literals and arrays also reach their registered
   primitive type. A declaration reached under an alias's name and under its
   target's is listed once, under the target's.

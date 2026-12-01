@@ -162,6 +162,14 @@ let declaration_node ?(at_stop = false) st view kn declaration_view cb =
     | Undef _ | Primitive _ | Symbol _ -> [], true
   in
   let refs = walk st (fresh_gen st) GlobRef.Set_env.empty (cb.const_type :: body) in
+  (* [reference_views] gives the views each reference is read in. In a
+     reading entered through a functor application, a reference whose
+     declaration stands in place of its implementation is returned in both
+     that declaration's view and the implementation view, whatever the
+     declaration's body, so the walk builds a node for each and the report
+     names what each reaches (check_closure.mli, the read-implementation
+     rule); [Module_reading] decides it, so this node is built the same way
+     either way. *)
   let refs =
     if at_stop then
       List.map (fun obj -> declaration_view, obj) (GlobRef.Set_env.elements refs)
@@ -275,6 +283,41 @@ let closure ?stop st root =
     seen_scope = ModPath.Map.empty;
   } in
   loop seen GlobRef.Set_env.empty Printed_names.FlagSet.empty [Public, root]
+
+(* The union guard (dispatch://BET-1404/comment/8b35637d-7da0-4ddc-9fc9-5188178d4332):
+   the axioms and flags of [closure] together with every axiom, assumption and
+   flag the base's reading names, except a sealed parameter whose
+   implementation the head's reading resolves. The base's reading is the
+   earlier closure that -compare already walks ([st.earlier], the base's code
+   with the cycle guard and the step bound); it is walked once per statement
+   and shares [st.earlier]'s caches across a run. A base-named constant is
+   dropped only when the head does not name it and its implementation reading
+   gives it a body ([lookup_constant] reads the implementation view and finds
+   one): that is the false axiom this issue removes, and the head names what
+   the implementation reaches in its place. A real assumption the base reaches
+   has no implementation body ([Undef] there), so it is kept, whether the
+   base reached it directly or through an implementation the head read a
+   declaration in place of (the same class as the rule above fixes); and the
+   report never names fewer real assumptions than the base. A flag is never a
+   sealed parameter, so every flag the base names is kept. Where the base's
+   reading gives up it names the sealed parameter, which the union keeps (fail
+   closed). The cost is at most the base's plus the head's. *)
+let union_closure ?stop st root =
+  let head_axioms, head_flags = closure ?stop st root in
+  match st.earlier with
+  | None -> head_axioms, head_flags
+  | Some e ->
+    let base_axioms, base_flags = closure e root in
+    let kept = function
+      | GlobRef.ConstRef c as b ->
+        GlobRef.Set_env.mem b head_axioms
+        || (match Module_reading.lookup_constant st Implementation c with
+            | Some (Implementation, cb) -> not (Declareops.constant_has_body cb)
+            | Some ((Public | Scope _), _) | None -> true)
+      | GlobRef.IndRef _ | GlobRef.ConstructRef _ | GlobRef.VarRef _ -> true
+    in
+    GlobRef.Set_env.union head_axioms (GlobRef.Set_env.filter kept base_axioms),
+    Printed_names.FlagSet.union head_flags base_flags
 
 (* The axioms and flags of [closure], each declaration named once. Two
    objects are one declaration where their names, with every alias and
@@ -452,7 +495,7 @@ let print env access requests =
       match CString.Map.find_opt req_model index with
       | None -> line "statement %s %s %s model-missing 0 0" req_name req_model trusted
       | Some model ->
-        let axioms, flags = named_once st (closure st (GlobRef.ConstRef model)) in
+        let axioms, flags = named_once st (union_closure st (GlobRef.ConstRef model)) in
         let axioms = Printed_names.axiom_names axioms and flags = Printed_names.flag_names flags in
         let verdict = match req_trusted with
           | None -> "not-requested"
@@ -549,7 +592,7 @@ let axioms_and_flags st ?permitted kn =
                 | None | exception Earlier.Guarded -> Some (bodyless ())))
       permitted
   in
-  let axioms, flags = named_once st (closure ?stop st root) in
+  let axioms, flags = named_once st (union_closure st ?stop root) in
   let axioms =
     List.map (fun obj -> Printed_names.name_of obj, obj) (GlobRef.Set_env.elements axioms) in
   let flags =
