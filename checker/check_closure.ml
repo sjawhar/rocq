@@ -116,8 +116,10 @@ let find_mind fields label = Id.Map.find_opt label fields.minds
 (* What the modules on a module path, outermost first, are, as their parents'
    implementations hold them ([seal_of_path]): [root], the outermost sealed
    one, whose walk covers every module inside it; and [unread], whether a
-   sealed module on the path has an implementation that [fields_of_mp] cannot
-   read (a functor application), so that nothing of it can be walked. *)
+   module on the path, from [root] inward, has an implementation that
+   [fields_of_mp] cannot read (a functor application), so that what the
+   kernel's check of [root]'s signature may have unfolded under it cannot
+   be walked. *)
 type seal = { root : ModPath.t option; unread : bool }
 
 type state = {
@@ -542,16 +544,19 @@ let seal_of_path st mp =
       | MPdot (parent, _) as mp -> modules (mp :: acc) parent
       | MPfile _ | MPbound _ -> acc
     in
-    let sealed =
-      List.filter (fun mp ->
-          match lookup_module_in_impl st mp with
-          | mb -> is_sealed st mb
-          | exception Not_found -> false)
-        (modules [] mp)
+    let sealed mp =
+      match lookup_module_in_impl st mp with
+      | mb -> is_sealed st mb
+      | exception Not_found -> false
     in
+    let rec from_root = function
+      | [] -> []
+      | mp :: rest as path -> if sealed mp then path else from_root rest
+    in
+    let inner = from_root (modules [] mp) in
     let unread mp = match fields_of_mp st mp with _ -> false | exception Not_found -> true in
-    let root = match sealed with [] -> None | mp :: _ -> Some mp in
-    let seal = { root; unread = List.exists unread sealed } in
+    let root = match inner with [] -> None | mp :: _ -> Some mp in
+    let seal = { root; unread = List.exists unread inner } in
     st.seals <- ModPath.Map.add mp seal st.seals;
     seal
 
@@ -575,9 +580,9 @@ let seals st obj =
    define nothing of the implementation, and a module of that type is a
    module of its own. A functor gives nothing either ([fields_of_mp] reads no
    field of an unapplied functor): no term uses its body but through an
-   application, which is a module of its own, as is an application inside
-   the implementation; what the closure reaches under such a module is read
-   as [seal_of_path] says. *)
+   application. An application inside the implementation gives nothing,
+   since [fields_of_mp] cannot read it, so each object the closure reaches
+   under it is an axiom ([seal_of_path]). *)
 let rec implementation_members st mp acc =
   match fields_of_mp st mp with
   | exception Not_found -> acc
@@ -604,9 +609,10 @@ let sealed_members st root =
 
 (** The axioms and flags of every object reachable from [root], and of every
     declaration of the implementation of each sealed module on the path of
-    an object reached ([seal_of_path]). An object reached under a sealed
-    module whose implementation cannot be read counts as an axiom: nothing
-    of what the signature may rest on can be walked. The axioms are the
+    an object reached ([seal_of_path]). An object reached under a module
+    whose implementation cannot be read, where that module is sealed or lies
+    in a sealed one, counts as an axiom: what the signature may rest on
+    there cannot be walked. The axioms are the
     objects themselves, not their printed names: two objects can print the
     same name (a constant [Q.g] of a module [Q] of the library [R.P] prints
     as the constant [g] of the library [R.P.Q]), and the comparator must

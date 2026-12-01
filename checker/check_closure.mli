@@ -71,9 +71,10 @@ END STATEMENT REPORT
     outermost such module's implementation is reached too, and of each
     module inside it but functors: the kernel checked the signature in the
     environment of the whole implementation, so the signature can rest on a
-    declaration that no term names. An object reached under a sealed module
-    whose implementation the checker cannot read (a functor application) is
-    an axiom itself. The flags are the relaxed
+    declaration that no term names. An object reached under a module whose
+    implementation the checker cannot read (a functor application), where
+    that module is sealed or lies in a sealed one, is an axiom itself. The
+    flags are the relaxed
     typing conditions of what they reach:
     [type-in-type], [unsafe-fixpoint], [unchecked-eliminations],
     [assumed-positive], [uip] and [indices-not-mattering]. Statements keep

@@ -11,7 +11,8 @@
   ``proj1_sig c`` and ``u : h = 1`` no body, and an implementation whose
   ``c`` uses ``Axiom ax : False``, a proof of ``0 = 1`` from ``M.c`` and
   ``M.u`` was found to rest on no axiom; it now rests on ``M.ax``. A
-  declaration the walk reaches under a sealed module whose implementation
-  it cannot read (a functor application) is now an axiom itself
+  declaration the walk reaches under a module whose implementation it
+  cannot read (a functor application), where that module is sealed or lies
+  in a sealed one, is now an axiom itself
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).

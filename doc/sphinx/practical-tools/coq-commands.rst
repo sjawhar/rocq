@@ -855,8 +855,9 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   outermost such module, and of each module inside it but functors, reaches:
   the kernel checks the signature in the environment of the whole
   implementation, so the signature can rest on a declaration that no term
-  names. A declaration it reaches under a sealed module whose implementation
-  ``rocqchk`` cannot read (a functor application) is listed as an axiom.
+  names. A declaration it reaches under a module whose implementation
+  ``rocqchk`` cannot read (a functor application), where that module is
+  sealed or lies in a sealed one, is listed as an axiom.
   The report is printed between the lines ``STATEMENT REPORT`` and
   ``END STATEMENT REPORT``, one line per statement, axiom and condition:
 
