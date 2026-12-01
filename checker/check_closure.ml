@@ -89,12 +89,15 @@ type vref = view * GlobRef.t
 type field_index = {
   structure : structure_body;
   (* every field, in the order of the implementation *)
+  delta : Mod_subst.delta_resolver;
+  (* the canonical names of the fields: a field of an alias [Module N := P]
+     or one that [Include P] adds has the canonical name of [P]'s field *)
   constants : constant_body Id.Map.t;
   minds : mutual_inductive_body Id.Map.t;
   modules : module_body Id.Map.t;
 }
 
-let index_fields fields =
+let index_fields delta fields =
   let add_mind label mib index =
     let minds = Id.Map.add label mib index.minds in
     let minds = Array.fold_left (fun minds mip ->
@@ -106,7 +109,8 @@ let index_fields fields =
       | SFBmind mib -> add_mind label mib index
       | SFBmodule mb -> { index with modules = Id.Map.add label mb index.modules }
       | SFBmodtype _ | SFBrules _ -> index)
-    { structure = fields; constants = Id.Map.empty; minds = Id.Map.empty; modules = Id.Map.empty }
+    { structure = fields; delta; constants = Id.Map.empty; minds = Id.Map.empty;
+      modules = Id.Map.empty }
     fields
 
 let find_module fields label = Id.Map.find_opt label fields.modules
@@ -185,7 +189,7 @@ and fields_of_mp st mp =
   | None ->
     let mb = lookup_module_in_impl st mp in
     let raw_fields, inner_mp, subs = fields_of_mb st Mod_subst.empty_subst mp mb [] in
-    let fields =
+    let delta, fields =
       match mod_expr mb, ModPath.equal inner_mp mp with
       | (Algebraic _, false) ->
         let mp_from = inner_mp in
@@ -197,7 +201,7 @@ and fields_of_mp st mp =
           if ModPath.equal inner_mp mp then subs
           else Mod_subst.add_mp inner_mp mp (Mod_subst.empty_delta_resolver mp) subs
         in
-        Modops.subst_structure subs mp fields
+        mod_delta alias, Modops.subst_structure subs mp fields
       | _ ->
         let subs =
           if ModPath.equal inner_mp mp then subs
@@ -205,9 +209,15 @@ and fields_of_mp st mp =
             Mod_subst.add_mp inner_mp mp (mod_delta mb) subs
           else Mod_subst.add_mp inner_mp mp (Mod_subst.empty_delta_resolver mp) subs
         in
-        Modops.subst_structure subs mp raw_fields
+        (* The implementation's own resolver: a sealed module's [mod_delta] is
+           its signature's. *)
+        let delta = match mod_expr mb with
+          | Struct (reso, _) -> reso
+          | Algebraic _ | Abstract | FullStruct -> mod_delta mb
+        in
+        delta, Modops.subst_structure subs mp raw_fields
     in
-    let fields = index_fields fields in
+    let fields = index_fields delta fields in
     st.fields <- ModPath.Map.add mp fields st.fields;
     fields
 
@@ -578,7 +588,10 @@ let seals st obj =
 
 (* Every declaration of the implementation of [mp] and of each module inside
    it, in the implementation view: each constant and each inductive block,
-   and the objects each rewrite rule rewrites to. A module declared inside it
+   under the canonical name the module's resolver gives it, and the objects
+   each rewrite rule rewrites to. A field of an alias [Module N := P] or one
+   that [Include P] adds keeps [P]'s canonical name, so the closure reads the
+   seals of [P]'s path too. A module declared inside it
    ([Declare Module N : T]) gives the fields of [T], whose constants without
    a body are axioms. A module type gives nothing: its fields declare and
    define nothing of the implementation, and a module of that type is a
@@ -593,8 +606,12 @@ let rec implementation_members st mp acc =
   | fields ->
     List.fold_left (fun acc (label, field) ->
         match field with
-        | SFBconst _ -> (Implementation, GlobRef.ConstRef (Constant.make2 mp label)) :: acc
-        | SFBmind _ -> (Implementation, GlobRef.IndRef (MutInd.make2 mp label, 0)) :: acc
+        | SFBconst _ ->
+          let c = Mod_subst.constant_of_delta_kn fields.delta (KerName.make mp label) in
+          (Implementation, GlobRef.ConstRef c) :: acc
+        | SFBmind _ ->
+          let mind = Mod_subst.mind_of_delta_kn fields.delta (KerName.make mp label) in
+          (Implementation, GlobRef.IndRef (mind, 0)) :: acc
         | SFBmodule _ -> implementation_members st (MPdot (mp, label)) acc
         | SFBrules rules ->
           let rhs = List.map (fun (_, rule) -> Implementation, rule.rhs) rules.rewrules_rules in
