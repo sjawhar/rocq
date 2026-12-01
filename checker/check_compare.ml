@@ -1038,15 +1038,15 @@ let eq_universes m u1 u2 = match u1, u2 with
    which R2 has already found equal to the challenge's. An error that
    [Typeops.infer_type] raises and [CErrors.noncritical] accepts, such as a
    type error, makes the type data: the kernel check of the answer would
-   have refused such a type. A name the environment does not hold raises an
-   anomaly ([Environ.lookup_constant_key] and [Environ.lookup_mind_key] in
-   kernel/environ.ml), which [CErrors.noncritical] does not accept
-   (lib/cErrors.ml), so it is not caught: the run stops with a non-zero
-   exit and writes no verdict, which fails closed, as at 07e45e36. No
-   answer that rocqchk checked reaches it: a constant of the answer's
-   environment is typed in that environment, and a field that the walk
-   compares is typed in an environment that holds every name such a field
-   can name ([add_fields], [enter_parameter]). *)
+   have refused such a type. A constant or an inductive block that the
+   environment does not hold raises an anomaly ([Environ.lookup_constant_key]
+   and [Environ.lookup_mind_key] in kernel/environ.ml), which
+   [CErrors.noncritical] does not accept (lib/cErrors.ml), so it is not
+   caught: the run stops with a non-zero exit and writes no verdict, which
+   fails closed. No answer that rocqchk checked reaches it: a constant of
+   the answer's environment is typed in that environment, and a field that
+   the walk compares is typed in an environment that holds every name such
+   a field can name ([add_fields], [enter_parameter]). *)
 let is_proposition env (cb : constant_body) =
   let env = match cb.const_universes with
     | Monomorphic -> env
@@ -1657,12 +1657,6 @@ let compare_implementations
     let holder = ModPath.to_string mp in
     let pre = implementation_prefix holder ^ part in
     let index = field_index b2 in
-    (* [kn], the field's kernel name, for a constant field, as in
-       [failure]. *)
-    let constant_kn kn = function
-      | SFBconst _ -> Some kn
-      | SFBmind _ | SFBrules _ | SFBmodule _ | SFBmodtype _ -> None
-    in
     let env = if hidden then add_fields ~subst env mp reso2 b2 else env in
     List.iter (fun (l, f1) ->
         match f1, find_field index l f1 with
@@ -1673,7 +1667,12 @@ let compare_implementations
         | _, found ->
           let kn = KerName.make mp l in
           let name = KerName.to_string kn in
-          let ckn = constant_kn kn f1 in
+          (* The field's kernel name for a constant field, as in
+             [failure]. *)
+          let ckn = match f1 with
+            | SFBconst _ -> Some kn
+            | SFBmind _ | SFBrules _ | SFBmodule _ | SFBmodtype _ -> None
+          in
           match found with
           | None -> fail ?kn:ckn name pre "missing in the answer"
           | Some f2 ->
@@ -2385,15 +2384,17 @@ let run t env access senv0 ~answer_deps =
         Pp.(str ("The config names the theorem " ^ th.th_name ^
                  ", a name that two constants of the challenge print."))
   in
-  (* The configured theorems, by the kernel name of the constant each name
-     resolves to ([ch_theorem], which refuses a name that is a config
-     error): the declaration comparison matches a field by kernel name, so
-     that a hidden field that only prints like a configured theorem is no
-     theorem. *)
+  (* The configured theorems, in the config's order, each with the kernel
+     name of the constant its name resolves to ([ch_theorem], which refuses
+     a name that is a config error). The declaration comparison matches a
+     field by kernel name ([theorem_kns]), so that a hidden field that only
+     prints like a configured theorem is no theorem. *)
+  let theorems =
+    List.map (fun th -> th, Constant.user (ch_theorem th)) t.cfg.cfg_theorems
+  in
   let theorem_kns =
-    List.fold_left (fun acc th ->
-        KerName.Set.add (Constant.user (ch_theorem th)) acc)
-      KerName.Set.empty t.cfg.cfg_theorems
+    List.fold_left (fun acc (_, kn) -> KerName.Set.add kn acc)
+      KerName.Set.empty theorems
   in
   let failures, universes, skipped_answer_constraints =
     compare_declarations t ~challenge_env ~answer_env:env ~libs ~theorem_kns
@@ -2434,8 +2435,7 @@ let run t env access senv0 ~answer_deps =
   in
   let st = Check_closure.closure_state env access in
   let records =
-    List.map (fun th ->
-        let th_kn = Constant.user (ch_theorem th) in
+    List.map (fun (th, th_kn) ->
         let permitted = match th.th_axioms with
           | Some l -> l
           | None -> t.cfg.cfg_axioms
@@ -2556,7 +2556,7 @@ let run t env access senv0 ~answer_deps =
           "flags", Json.List (List.map (fun (k, o) -> Json.Obj ["kind", Json.Str k;
                                                                 "object", Json.Str o]) flags);
         ])
-      t.cfg.cfg_theorems
+      theorems
   in
   let decls =
     List.map (fun f -> Json.Obj ["name", Json.Str f.f_name; "reason", Json.Str f.f_reason])
