@@ -1534,34 +1534,58 @@ and eq_modtype ~exact ~env ~subst ~mp2 m t1 t2 =
 
     The fields of a structure are that structure, a sealed module's being
     its implementation, and a declared module's are those of its type, each
-    field as the type states it. A module expression that is not sealed,
-    and that names a module that is no functor or applies or names a
-    functor whose implementation is its type ([FullStruct]), has the fields
-    of the module's type, which the kernel made from what the expression
-    names: from the module, as its copy, each field whose body is not a
-    transparent definition defined as that module's field
-    ([Modops.strengthen_and_subst_module_body]); from the functor, as its
-    signature, each parameter the expression applies replaced by its
-    argument. A sealed alias of a module that is no functor has the fields
-    of the same copy, computed again as [check_mexpr]
-    (checker/mod_checking.ml) computes it, since its type is its seal: a
-    seal hides an alias's fields from the environment, not from the walk.
-    Every other module expression has no fields. That includes one that
-    applies or names a functor whose implementation is not its type
-    (sealed, declared, a parameter or a module expression), since the
-    signature of a sealed functor gives no body to a field that the
-    functor's body defines, and so hides a definition of what the challenge
-    may leave open; and a sealed one that applies or names a functor, since
-    a module expression does not record the inlining level that the kernel
-    used to compute its fields.
+    field as the type states it. The fields of a module expression are
+    computed again from the expression, sealed or not, as the kernel
+    computed them when it made the module ([Mod_typing.translate_mse]),
+    without its subtyping check: an alias of a module that is no functor
+    has the fields of its copy, each field whose body is not a transparent
+    definition defined as that module's field
+    ([Modops.strengthen_and_subst_module_body], as [check_mexpr] in
+    checker/mod_checking.ml calls it); an alias or an application of a
+    functor whose implementation is its type ([FullStruct]) has the fields
+    of that functor's signature, each parameter it applies replaced by its
+    argument ([Mod_typing.translate_apply]). The expression's own functor
+    layers are the module's parameters, which the walk entered; a functor
+    that it names, or applies to fewer arguments than it takes, keeps its
+    other parameters, renamed to those of the module's type at the same
+    place. Of the module's type only those parameters are read, and
+    whether the module is sealed is not read. That a module is sealed is
+    recorded only in its algebraic type, the seal that a module body keeps
+    beside its expression (kernel/mod_declarations.mli), which rocqchk does
+    not check: it checks only that the expression's fields are a subtype of
+    the module's type. So a file could say that [Module M : S := P] is not
+    sealed, and a walk that believed it would take the fields of the seal
+    [S], which can leave open a field that the copy of [P] defines. No
+    function of the walk reads that field. An application inlines the
+    [Parameter Inline] fields of its functor's parameters at the kernel's
+    default level, 100, since a module expression does not record the level
+    that the kernel used: an expression compiled at another level
+    ([Set Inline Level], or an inlining annotation on the expression) can
+    differ from the other form in such a field, and is then refused, never
+    passed.
 
-    To read a module expression, the walk looks the path at its head up on
-    its own side: in the modules it entered on that side, each functor
+    Every other module expression has no fields: one that applies or names
+    a functor whose implementation is not its type (sealed, declared, a
+    parameter or a module expression), since the signature of a sealed
+    functor gives no body to a field that the functor's body defines, and
+    so hides a definition of what the challenge may leave open; and one of
+    a shape the walk does not read (a [with] constraint, more functor layers
+    than the module has, or a functor applied to more arguments than it
+    takes, or left with another number of parameters than the module's
+    type has after the expression's own).
+
+    To read a module expression, the walk looks each path of it up on its
+    own side: first in the modules it entered on that side, each functor
     parameter and each submodule, at any depth, of each structure
-    ([add_module]), and then in that side's environment. A path found in
-    neither gives no fields, so that the comparator fails closed; no file
-    that the kernel checked has one, since the kernel looks each path of an
-    expression up.
+    ([add_module]), and only then in that side's environment. The order
+    matters where a seal declares a module of the structure it seals: the
+    environment holds that module as the seal shows it, while the kernel
+    computed the expression from the module as the structure holds it. For
+    the same reason the inlining reads the constants of an argument the
+    walk entered as the walk holds them ([apply_functor]). A path found in
+    neither place, or a constant the inlining does not find, gives no
+    fields, so that the comparator fails closed; no file that the kernel
+    checked has one, since the kernel looks each path of an expression up.
 
     [is_proposition] types a hidden field's type in the answer's
     environment extended with the constants, inductive blocks and rewrite
@@ -1669,25 +1693,129 @@ let find_module ~env mods p =
     | mb -> Some mb
     | exception Not_found -> None
 
-(* The path at the head of an expression: the module an alias names, the
-   functor an application applies. [None] for a [with] constraint. *)
-let rec alg_head = function
-  | MEident p -> Some p
-  | MEapply (f, _) -> alg_head f
+(* The module at the head of an alias or of an application, and the
+   arguments it is applied to, in the order the functor's parameters take
+   them, after [args]. [None] for a [with] constraint. *)
+let rec decompose_apply args = function
+  | MEident p -> Some (p, args)
+  | MEapply (f, a) -> decompose_apply (a :: args) f
   | MEwith _ -> None
 
-let rec expression_head = function
-  | MENoFunctor e -> alg_head e
-  | MEMoreFunctor e -> expression_head e
-
-(* Whether [e] is an alias ([MEident]) under as many functor layers as the
-   signature [s] has. *)
-let rec is_alias_under s e =
+(* The signature [s] past as many functor layers as the expression [e] has,
+   and [e] past them. [None] where [s] has fewer. *)
+let rec strip_layers s e =
   match s, e with
-  | MoreFunctor (_, _, s), MEMoreFunctor e -> is_alias_under s e
-  | NoFunctor _, MENoFunctor (MEident _) -> true
-  | NoFunctor _, (MENoFunctor (MEapply _ | MEwith _) | MEMoreFunctor _)
-  | MoreFunctor _, MENoFunctor _ -> false
+  | _, MENoFunctor e -> Some (s, e)
+  | MoreFunctor (_, _, s), MEMoreFunctor e -> strip_layers s e
+  | NoFunctor _, MEMoreFunctor _ -> None
+
+(* The level at which the kernel inlines the [Parameter Inline] fields of a
+   functor's parameter in an application, unless [Set Inline Level] or an
+   annotation of the expression changes it ([default_inline_level] in
+   vernac/declaremods.ml). *)
+let default_inline_level = Some 100
+
+(* The signature [sign] of a functor at the path [mp], with the resolver
+   [reso], applied to [args] as [Mod_typing.translate_apply] applies it,
+   without its subtyping check, [subst] binding the parameters already
+   applied. [None] where an argument is not found, [sign] has fewer
+   parameters than [args], or the inlining fails. An argument is looked up
+   as the head is ([find_module]), and the inlining reads its constants in
+   [env], that side's environment, with the argument's fields added where
+   the walk entered the argument ([add_fields]): the environment may not
+   hold it (a hidden module, a functor parameter), or hold it as a seal
+   shows it. *)
+let rec apply_functor ~env mods mp sign reso subst = function
+  | [] ->
+    if Mod_subst.is_empty_subst subst then Some (sign, reso)
+    else
+      Some (Modops.subst_signature subst mp sign,
+            Mod_subst.subst_codom_delta_resolver subst reso)
+  | a :: args ->
+    match sign, find_module ~env mods a with
+    | NoFunctor _, _ | MoreFunctor _, None -> None
+    | MoreFunctor (farg, farg_b, sign), Some mba ->
+      let farg_b =
+        if Mod_subst.is_empty_subst subst then farg_b
+        else
+          Mod_declarations.(subst_modtype subst_codom) subst
+            (ModPath.MPbound farg) farg_b
+      in
+      let inline () = match Mod_declarations.mod_type mba with
+        | NoFunctor struc ->
+          let delta = Mod_declarations.mod_delta mba in
+          let env =
+            if ModPath.Map.mem a mods then
+              add_fields ~subst:Mod_subst.empty_subst env a delta struc
+            else env
+          in
+          Modops.inline_delta_resolver env default_inline_level a farg farg_b
+            delta
+        | MoreFunctor _ ->
+          Modops.inline_delta_resolver env default_inline_level a farg farg_b
+            (Mod_subst.empty_delta_resolver a)
+      in
+      match inline () with
+      | exception e when CErrors.noncritical e -> None
+      | delta ->
+        apply_functor ~env mods mp sign reso
+          (Mod_subst.join subst (Mod_subst.map_mbid farg a delta)) args
+
+(* [subst] with each functor parameter of [sign] renamed to the parameter
+   of [s] at the same place ([rename_parameter]), and the structure under
+   them. [None] where the two have another number of parameters. *)
+let rec rename_layers subst sign s =
+  match sign, s with
+  | NoFunctor body, NoFunctor _ -> Some (subst, body)
+  | MoreFunctor (p, _, sign), MoreFunctor (q, t, s) ->
+    let subst =
+      if MBId.equal p q then subst else rename_parameter ~subst q t p
+    in
+    rename_layers subst sign s
+  | NoFunctor _, MoreFunctor _ | MoreFunctor _, NoFunctor _ -> None
+
+(* Whether the walk reads the fields of an expression whose head is the
+   module [mbp], applied to [args]: an alias of a module that is no
+   functor, or an alias or an application of a functor whose
+   implementation is its type. *)
+let readable_head mbp args =
+  match Mod_declarations.mod_type mbp, Mod_declarations.mod_expr mbp with
+  | NoFunctor _, _ -> CList.is_empty args
+  | MoreFunctor _, Mod_declarations.FullStruct -> true
+  | MoreFunctor _, Mod_declarations.(Struct _ | Abstract | Algebraic _) -> false
+
+(* The fields of the expression [e] of the module [mp] of one side, whose
+   type is [sign], and their resolver, as the kernel computed them when it
+   made the module ([Mod_typing.translate_mse]), without its subtyping
+   check; [None] where the walk does not read them. The functor layers of
+   [e] are the module's own parameters, which the walk entered; a functor
+   that [e] names or applies to fewer arguments than it takes keeps the
+   parameters of [sign] that remain ([rename_layers]). *)
+let expression_fields ~env mods mp sign e =
+  match strip_layers sign e with
+  | None -> None
+  | Some (rest, e) ->
+    match decompose_apply [] e with
+    | None -> None
+    | Some (p, args) ->
+      match find_module ~env mods p with
+      | Some mbp when readable_head mbp args ->
+        let copy = Modops.strengthen_and_subst_module_body p mbp mp false in
+        begin match
+            apply_functor ~env mods mp (Mod_declarations.mod_type copy)
+              (Mod_declarations.mod_delta copy) Mod_subst.empty_subst args
+        with
+        | None -> None
+        | Some (sign, reso) ->
+          match rename_layers Mod_subst.empty_subst sign rest with
+          | None -> None
+          | Some (subst, body) when Mod_subst.is_empty_subst subst ->
+            Some (body, reso)
+          | Some (subst, body) ->
+            Some (Modops.subst_structure subst mp body,
+                  Mod_subst.subst_codom_delta_resolver subst reso)
+        end
+      | Some _ | None -> None
 
 (* The fields of the implementation of [mb], the module [mp] of one side,
    and their resolver, or [None] where it has none the walk can read (the
@@ -1695,31 +1823,12 @@ let rec is_alias_under s e =
    under the parameters the walk entered, [mods] the modules the walk
    entered on that side and [env] that side's environment. *)
 let implementation_fields ~env mods mp mb b =
-  let of_type () = Some (b, Mod_declarations.mod_delta mb) in
   match Mod_declarations.mod_expr mb with
-  | Mod_declarations.(FullStruct | Abstract) -> of_type ()
+  | Mod_declarations.(FullStruct | Abstract) ->
+    Some (b, Mod_declarations.mod_delta mb)
   | Mod_declarations.Struct (reso, s) -> Some (s, reso)
   | Mod_declarations.Algebraic e ->
-    let sealed = Option.has_some (Mod_declarations.mod_type_alg mb) in
-    match expression_head e with
-    | None -> None
-    | Some p ->
-      match find_module ~env mods p with
-      | None -> None
-      | Some mbp ->
-        match Mod_declarations.mod_type mbp with
-        | NoFunctor _ when not sealed -> of_type ()
-        | NoFunctor _ when is_alias_under (Mod_declarations.mod_type mb) e ->
-          (* The copy of a module that is no functor is no functor. *)
-          let copy = Modops.strengthen_and_subst_module_body p mbp mp false in
-          Some (Modops.destr_nofunctor mp (Mod_declarations.mod_type copy),
-                Mod_declarations.mod_delta copy)
-        | NoFunctor _ -> None
-        | MoreFunctor _ when sealed -> None
-        | MoreFunctor _ ->
-          match Mod_declarations.mod_expr mbp with
-          | Mod_declarations.FullStruct -> of_type ()
-          | Mod_declarations.(Struct _ | Abstract | Algebraic _) -> None
+    expression_fields ~env mods mp (Mod_declarations.mod_type mb) e
 
 (* The walk over the modules of [libs]. [step] and [fail] are those of
    [compare_declarations]: each refusal is a record of its own, and an
@@ -1777,18 +1886,17 @@ let compare_implementations
       let x1 = Mod_declarations.mod_expr mb1 in
       let x2 = Mod_declarations.mod_expr mb2 in
       let reso2 = Mod_declarations.mod_delta mb2 in
-      (* The signature of the body. No table holds a hidden module's
-         signature, so each of its fields is compared; the tables hold the
-         signature of a module that is not hidden, but no functor in it
-         ([Modops.add_module]), so only its modules are visited. *)
-      if signature then
-        structure ~signature ~subst ~env ~mods1 ~mods2 ~hidden mp b1 reso2 b2
-      else begin
-        (* The signature first, unless the implementation compared below
-           is that same structure (both sides [FullStruct]). *)
-        if not (is_full_struct x1 && is_full_struct x2) then
-          structure ~signature:true ~subst ~env ~mods1 ~mods2 ~hidden mp
-            b1 reso2 b2;
+      (* The signature of the body: in a signature, the module's whole
+         comparison; elsewhere, before the implementation, unless that is
+         the same structure (both sides [FullStruct]). No table holds a
+         hidden module's signature, so each of its fields is compared; the
+         tables hold the signature of a module that is not hidden, but no
+         functor in it ([Modops.add_module]), so only its modules are
+         visited. *)
+      if signature || not (is_full_struct x1 && is_full_struct x2) then
+        structure ~signature:true ~subst ~env ~mods1 ~mods2 ~hidden mp
+          b1 reso2 b2;
+      if not signature then
         match x1, x2 with
         | Mod_declarations.FullStruct, Mod_declarations.FullStruct ->
           structure ~signature:false ~subst ~env ~mods1 ~mods2 ~hidden mp
@@ -1798,31 +1906,41 @@ let compare_implementations
         | Mod_declarations.Abstract, Mod_declarations.Abstract -> ()
         | Mod_declarations.(Struct _ | FullStruct | Algebraic _ | Abstract), _ ->
           (* A sealed structure against a structure, or two forms: the
-             fields of each, as in a hidden module. *)
-          match implementation_fields ~env:challenge_env mods1 mp mb1 b1,
-                implementation_fields ~env:answer_env mods2 mp mb2 b2 with
-          | Some (s1, _), Some (s2, reso) ->
+             fields of each, as in a hidden module, the answer's read only
+             where the challenge's are. *)
+          let fields =
+            Option.bind
+              (implementation_fields ~env:challenge_env mods1 mp mb1 b1)
+              (fun (s1, _) ->
+                 Option.map (fun f2 -> s1, f2)
+                   (implementation_fields ~env:answer_env mods2 mp mb2 b2))
+          in
+          match fields with
+          | Some (s1, (s2, reso)) ->
             structure ~signature:false ~subst ~env ~mods1 ~mods2 ~hidden:true
               mp s1 reso s2
-          | None, _ | _, None ->
+          | None ->
             fail name pre (implementation_form x1 ^ " in the challenge, " ^
                            implementation_form x2 ^ " in the answer")
-      end
   (* The fields of the challenge's structure [b1] of the module [mp]
-     against the answer's structure [b2], whose resolver is [reso2], with
-     the submodules of each added to the modules the walk entered on its
-     side ([add_submodules]); [signature] as in [modul], for each module of
-     the structure. A structure that is not hidden is that of a module the
-     environment holds on both sides, whose constants, inductive blocks and
-     module types the walks of [compare_declarations] over the environment
-     compare, so only its modules are visited. *)
+     against the answer's structure [b2], whose resolver is [reso2];
+     [signature] as in [modul], for each module of the structure. Outside a
+     signature, the submodules of each structure are added to the modules
+     the walk entered on its side ([add_submodules]); in a signature no
+     implementation is read, so nothing reads them. A structure that is not
+     hidden is that of a module the environment holds on both sides, whose
+     constants, inductive blocks and module types the walks of
+     [compare_declarations] over the environment compare, so only its
+     modules are visited. *)
   and structure ~signature ~subst ~env ~mods1 ~mods2 ~hidden mp b1 reso2 b2 =
     let holder = ModPath.to_string mp in
     let pre = implementation_prefix holder ^ signature_part signature in
     let index = field_index b2 in
     let env = if hidden then add_fields ~subst env mp reso2 b2 else env in
-    let mods1 = add_submodules mods1 mp b1 in
-    let mods2 = add_submodules mods2 mp b2 in
+    let mods1, mods2 =
+      if signature then mods1, mods2
+      else add_submodules mods1 mp b1, add_submodules mods2 mp b2
+    in
     List.iter (fun (l, f1) ->
         match f1, find_field index l f1 with
         | (SFBconst _ | SFBmind _ | SFBrules _ | SFBmodtype _), _
