@@ -23,7 +23,6 @@ Module Type S1.
   Parameter u : h = 0.
 End S1.
 
-
 Module Type SI0.
   Inductive t : Set := k : t.
 End SI0.

@@ -1,8 +1,8 @@
-(* A sealed module reached through an alias: MA is bad-a18's module, N :=
-   MA, and thm is a correct proof whose term names N.c alone. N is no sealed
-   module, but the canonical name of N.c is MA.c, and MA is: the closure
-   walks every declaration of MA's implementation, names Top.A.MA.ax, and
-   thm fails. *)
+(* A sealed module reached through an alias: MA is bad-signature-check's
+   module, N := MA, and thm is a correct proof whose term names N.c alone. N
+   is no sealed module, but the canonical name of N.c is MA.c, and MA is:
+   the closure walks every declaration of MA's implementation, names
+   Top.A.MA.ax, and thm fails. *)
 
 Require Img.Logic Img.Lib.
 
@@ -21,7 +21,6 @@ Module Type S1.
   Definition h : nat := proj1_sig c.
   Parameter u : h = 0.
 End S1.
-
 
 Module Type SA.
   Lemma c : {n : nat | n = 0 \/ False}.

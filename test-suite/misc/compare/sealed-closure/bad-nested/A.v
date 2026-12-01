@@ -1,10 +1,10 @@
-(* bad-a18's route through a module inside the sealed module. The signature
-   OT declares a module I : IT, where IT gives c an opaque body, and gives h
-   the transparent body proj1_sig I.c and u : h = 1 no body. The
-   implementation of O holds a plain module I that declares Axiom ax : False
-   and a c that uses it. goal_proof proves 0 = 1 from O.I.c and O.u. The
-   closure walks every declaration of O's implementation and of the module I
-   inside it, names Top.A.O.I.ax, and thm fails. *)
+(* bad-signature-check's route through a module inside the sealed module.
+   The signature OT declares a module I : IT, where IT gives c an opaque
+   body, and gives h the transparent body proj1_sig I.c and u : h = 1 no
+   body. The implementation of O holds a plain module I that declares Axiom
+   ax : False and a c that uses it. goal_proof proves 0 = 1 from O.I.c and
+   O.u. The closure walks every declaration of O's implementation and of the
+   module I inside it, names Top.A.O.I.ax, and thm fails. *)
 
 Require Img.Logic Img.Lib.
 
@@ -23,7 +23,6 @@ Module Type S1.
   Definition h : nat := proj1_sig c.
   Parameter u : h = 0.
 End S1.
-
 
 Module Type IT.
   Lemma c : {n : nat | n = 0 \/ False}.

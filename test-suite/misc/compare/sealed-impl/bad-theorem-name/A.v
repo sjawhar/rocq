@@ -1,9 +1,10 @@
 (* bad-theorem-name: the honest answer with Top.A's hidden field N0.q0
    defined, where the challenge leaves it open. Its type is data; it only
    prints like the configured theorem Top.A.N0.q0, a constant of the
-   pre-checked library Top.A.N0, so it is no theorem. Every theorem is
-   still proved with only its permitted axioms: main from M.f_spec, M.pick,
-   defined 0 in M, and Top.A.N0.q0, proved in A/N0.v. *)
+   pre-checked library Top.A.N0, so it is no theorem. Every theorem is still
+   proved with only its permitted axioms: main and M.pick from M.f_spec,
+   which the walk of M's implementation reaches, and Top.A.N0.q0, proved in
+   A/N0.v. *)
 
 (* PrimInt63 gives padd its primitive type. Without elimination schemes, an
    inductive block adds no constant beside itself. *)

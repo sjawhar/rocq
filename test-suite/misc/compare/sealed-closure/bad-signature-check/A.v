@@ -25,7 +25,6 @@ Module Type S1.
   Parameter u : h = 0.
 End S1.
 
-
 Module Type SA.
   Lemma c : {n : nat | n = 0 \/ False}.
   Proof. exists 0. left. reflexivity. Qed.

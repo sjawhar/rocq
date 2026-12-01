@@ -1,7 +1,8 @@
 (* An axiom that a reached sealed implementation holds and that nothing
-   uses. MU is M1's implementation with Axiom unused : False added, and thm
-   is a correct proof whose term names MU.u. The closure walks every
-   declaration of MU's implementation, names Top.A.MU.unused, and thm fails. *)
+   uses. MU is the honest answer's implementation of M1 (c, h and u) with
+   Axiom unused : False added, and thm is a correct proof whose term names
+   MU.u. The closure walks every declaration of MU's implementation, names
+   Top.A.MU.unused, and thm fails. *)
 
 Require Img.Logic Img.Lib.
 
@@ -20,7 +21,6 @@ Module Type S1.
   Definition h : nat := proj1_sig c.
   Parameter u : h = 0.
 End S1.
-
 
 Module MU : S1.
   Axiom unused : False.

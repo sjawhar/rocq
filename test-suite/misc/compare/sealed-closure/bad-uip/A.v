@@ -24,7 +24,6 @@ Module Type S1.
   Parameter u : h = 0.
 End S1.
 
-
 Module MQ : S1.
   Set Definitional UIP.
   Inductive seq {A : Type} (a : A) : A -> SProp := srefl : seq a a.

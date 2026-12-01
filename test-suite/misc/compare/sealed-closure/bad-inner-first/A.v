@@ -22,7 +22,6 @@ Module Type S1.
   Parameter u : h = 0.
 End S1.
 
-
 Module Type IT3.
   Parameter g : nat.
 End IT3.

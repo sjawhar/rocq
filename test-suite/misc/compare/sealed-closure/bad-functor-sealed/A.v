@@ -1,8 +1,8 @@
-(* bad-a18's route through the application of a sealed functor: FA (Z :
-   EMPTY) : SA holds bad-a18's implementation, MFA := FA Empty, and
-   goal_proof proves 0 = 1 from MFA.c and MFA.u. The checker cannot read the
-   implementation of an application, so each declaration the closure reaches
-   under MFA is an axiom, and thm fails. *)
+(* bad-signature-check's route through the application of a sealed functor:
+   FA (Z : EMPTY) : SA holds bad-signature-check's implementation, MFA := FA
+   Empty, and goal_proof proves 0 = 1 from MFA.c and MFA.u. The checker
+   cannot read the implementation of an application, so each declaration the
+   closure reaches under MFA is an axiom, and thm fails. *)
 
 Require Img.Logic Img.Lib.
 
@@ -21,7 +21,6 @@ Module Type S1.
   Definition h : nat := proj1_sig c.
   Parameter u : h = 0.
 End S1.
-
 
 Module Type SA.
   Lemma c : {n : nat | n = 0 \/ False}.

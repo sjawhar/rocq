@@ -23,7 +23,6 @@ Module Type S1.
   Parameter u : h = 0.
 End S1.
 
-
 Module Y.
   Definition g : nat := 0.
 End Y.

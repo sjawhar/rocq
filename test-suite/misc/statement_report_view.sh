@@ -5,8 +5,8 @@
 # must stay in the implementation view while it follows [boom] and [step].
 # [Impl] is sealed, so the closure of anything that lies in it, the public [f]
 # included, also walks every declaration of [Impl]'s implementation (R1 of
-# BET-2156): [public_f] and [public_f_after] carry [Impl]'s flags, as [boom]
-# does.
+# dispatch://BET-2156): [public_f] and [public_f_after] carry [Impl]'s flags,
+# as [boom] does.
 set -eu
 
 D=misc/statement_report_view

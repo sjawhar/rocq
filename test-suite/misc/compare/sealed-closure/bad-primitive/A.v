@@ -1,10 +1,11 @@
 (* A primitive, a symbol and a primitive literal in a reached sealed
-   implementation, used by nothing: MP is M1's implementation with Primitive
-   p := #int63_add, Symbol s : nat and Definition d := 1%uint63 added. thm
-   is a correct proof whose term names MP.u. The closure walks every
-   declaration of MP's implementation and names Top.A.MP.p, Top.A.MP.s and
-   the primitive type int. The config permits int, but MP.p and MP.s are
-   hidden fields of the answer, and thm fails. *)
+   implementation, used by nothing: MP is the honest answer's implementation
+   of M1 (c, h and u) with Primitive p := #int63_add, Symbol s : nat and
+   Definition d := 1%uint63 added. thm is a correct proof whose term names
+   MP.u. The closure walks every declaration of MP's implementation and
+   names Top.A.MP.p, Top.A.MP.s and the primitive type int. The config
+   permits int, but MP.p and MP.s are hidden fields of the answer, and thm
+   fails. *)
 
 Require Img.Logic Img.Lib.
 From Corelib Require Import PrimInt63.
@@ -24,7 +25,6 @@ Module Type S1.
   Definition h : nat := proj1_sig c.
   Parameter u : h = 0.
 End S1.
-
 
 Module MP : S1.
   Primitive p := #int63_add.

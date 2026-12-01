@@ -1,10 +1,10 @@
 (* bad-visible-signature-functor: the honest answer with MV sealed by SV2,
    whose declared functor GV has the module type FTV, which defines r where
    the challenge's FT leaves it open. MV is visible, and the tables hold no
-   functor of its signature, so only the walk compares GV's signature.
-   Every theorem is still proved with only its permitted axioms: main from
-   M.f_spec, and M.pick, defined 0 in M. Top.A.N0.q0 is proved in
-   A/N0.v. *)
+   functor of its signature, so only the walk compares GV's signature. Every
+   theorem is still proved with only its permitted axioms: main and M.pick
+   from M.f_spec, which the walk of M's implementation reaches. Top.A.N0.q0
+   is proved in A/N0.v. *)
 
 (* PrimInt63 gives padd its primitive type. Without elimination schemes, an
    inductive block adds no constant beside itself. *)

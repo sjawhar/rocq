@@ -1,9 +1,10 @@
 (* A relaxed typing flag of an inductive block in a reached sealed
-   implementation: MI is M1's implementation with a non-positive inductive
-   bad, made with the positivity check off, added and used by nothing. thm
-   is a correct proof whose term names MI.u. The closure walks every
-   declaration of MI's implementation, records assumed-positive on
-   Top.A.MI.bad, which the config does not tolerate, and thm fails. *)
+   implementation: MI is the honest answer's implementation of M1 (c, h and
+   u) with a non-positive inductive bad, made with the positivity check off,
+   added and used by nothing. thm is a correct proof whose term names MI.u.
+   The closure walks every declaration of MI's implementation, records
+   assumed-positive on Top.A.MI.bad, which the config does not tolerate, and
+   thm fails. *)
 
 Require Img.Logic Img.Lib.
 
@@ -22,7 +23,6 @@ Module Type S1.
   Definition h : nat := proj1_sig c.
   Parameter u : h = 0.
 End S1.
-
 
 Module MI : S1.
   #[bypass_check(positivity)]

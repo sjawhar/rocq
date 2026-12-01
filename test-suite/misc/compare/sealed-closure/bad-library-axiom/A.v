@@ -1,6 +1,6 @@
-(* bad-a18's route with a library axiom that the config does not permit. The
-   implementation of the sealed module MC gives c the body exist _ 1
-   (or_intror Img.Logic.classic); its h is 1 and its u is eq_refl, which
+(* bad-signature-check's route with a library axiom that the config does not
+   permit. The implementation of the sealed module MC gives c the body exist
+   _ 1 (or_intror Img.Logic.classic); its h is 1 and its u is eq_refl, which
    names neither c nor classic. thm is a correct proof whose term names
    MC.u. The closure walks every declaration of MC's implementation, names
    Img.Logic.classic, and thm fails. *)
@@ -22,7 +22,6 @@ Module Type S1.
   Definition h : nat := proj1_sig c.
   Parameter u : h = 0.
 End S1.
-
 
 Module Type SC.
   Lemma c : {n : nat | n = 0 \/ (forall P : Prop, P \/ ~ P)}.

@@ -24,7 +24,6 @@ Module Type S1.
   Parameter u : h = 0.
 End S1.
 
-
 Lemma real_proof : forall n : nat, n + 0 = n.
 Proof.
   intros n. induction n as [|n IH].

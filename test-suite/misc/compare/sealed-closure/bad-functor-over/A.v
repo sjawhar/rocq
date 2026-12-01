@@ -1,8 +1,9 @@
-(* bad-a18's route through a module sealed over the application of a functor
-   that is not sealed: GA (Z : EMPTY) holds bad-a18's implementation, MGA :
-   SA := GA Empty, and goal_proof proves 0 = 1 from MGA.c and MGA.u. The
-   checker cannot read the implementation of an application, so each
-   declaration the closure reaches under MGA is an axiom, and thm fails. *)
+(* bad-signature-check's route through a module sealed over the application
+   of a functor that is not sealed: GA (Z : EMPTY) holds
+   bad-signature-check's implementation, MGA : SA := GA Empty, and
+   goal_proof proves 0 = 1 from MGA.c and MGA.u. The checker cannot read the
+   implementation of an application, so each declaration the closure reaches
+   under MGA is an axiom, and thm fails. *)
 
 Require Img.Logic Img.Lib.
 
@@ -21,7 +22,6 @@ Module Type S1.
   Definition h : nat := proj1_sig c.
   Parameter u : h = 0.
 End S1.
-
 
 Module Type SA.
   Lemma c : {n : nat | n = 0 \/ False}.

@@ -1,8 +1,8 @@
 (* bad-missing-module: the honest answer without M.PM, a module of the
    challenge's sealed M that its signature hides. Every theorem is still
-   proved with only its permitted axioms: main from M.f_spec, and M.pick,
-   defined 0 in M.
-   Top.A.N0.q0 is proved in A/N0.v. *)
+   proved with only its permitted axioms: main and M.pick from M.f_spec,
+   which the walk of M's implementation reaches. Top.A.N0.q0 is proved in
+   A/N0.v. *)
 
 (* PrimInt63 gives padd its primitive type. Without elimination schemes, an
    inductive block adds no constant beside itself. *)

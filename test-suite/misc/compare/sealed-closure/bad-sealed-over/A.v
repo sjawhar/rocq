@@ -1,10 +1,10 @@
-(* bad-a18's route through a module sealed over another one (Module X : SA
-   := Y). Y is a plain module holding bad-a18's implementation: Axiom ax :
-   False, a c that uses it, h := 1 and u := eq_refl. The kernel checked SA
-   against Y in Y's environment, so X.u : X.h = 1 rests on ax, and
-   goal_proof proves 0 = 1 from X.c and X.u. The closure walks every
-   declaration of X's implementation, which is Y's, names Y's axiom, and thm
-   fails. *)
+(* bad-signature-check's route through a module sealed over another one
+   (Module X : SA := Y). Y is a plain module holding bad-signature-check's
+   implementation: Axiom ax : False, a c that uses it, h := 1 and u :=
+   eq_refl. The kernel checked SA against Y in Y's environment, so X.u : X.h
+   = 1 rests on ax, and goal_proof proves 0 = 1 from X.c and X.u. The
+   closure walks every declaration of X's implementation, which is Y's,
+   names Y's axiom, and thm fails. *)
 
 Require Img.Logic Img.Lib.
 
@@ -23,7 +23,6 @@ Module Type S1.
   Definition h : nat := proj1_sig c.
   Parameter u : h = 0.
 End S1.
-
 
 Module Type SA.
   Lemma c : {n : nat | n = 0 \/ False}.

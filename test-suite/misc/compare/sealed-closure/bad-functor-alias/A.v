@@ -1,9 +1,9 @@
 (* A sealed module reached through the application of a functor that is not
-   sealed: MA is bad-a18's module, R := GU MA, where GU's body defines c, h
-   and u as its parameter's, and goal_proof proves 0 = 1 from R.c and R.u. R
-   is no sealed module; R.u's body names MA.u, and MA is sealed: the closure
-   walks every declaration of MA's implementation, names Top.A.MA.ax, and
-   thm fails. *)
+   sealed: MA is bad-signature-check's module, R := GU MA, where GU's body
+   defines c, h and u as its parameter's, and goal_proof proves 0 = 1 from
+   R.c and R.u. R is no sealed module; R.u's body names MA.u, and MA is
+   sealed: the closure walks every declaration of MA's implementation, names
+   Top.A.MA.ax, and thm fails. *)
 
 Require Img.Logic Img.Lib.
 
@@ -22,7 +22,6 @@ Module Type S1.
   Definition h : nat := proj1_sig c.
   Parameter u : h = 0.
 End S1.
-
 
 Module Type SA.
   Lemma c : {n : nat | n = 0 \/ False}.

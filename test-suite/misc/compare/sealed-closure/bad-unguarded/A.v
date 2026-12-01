@@ -23,7 +23,6 @@ Module Type S1.
   Parameter u : h = 0.
 End S1.
 
-
 Module MF : S1.
   #[bypass_check(guard)]
   Fixpoint loop (n : nat) {struct n} : nat := loop n.

@@ -1,9 +1,9 @@
-(* bad-p3c, the case P3c: the honest answer with another f sealed in M,
-   n + n + 1 where the challenge has 2 * n, so that f_spec holds by
-   computation; f_double, which no longer holds, stays admitted. main is
-   still proved from M.f_spec, now with no axiom at all, M.pick is defined
-   0 in M and Top.A.N0.q0 is proved in A/N0.v, so every theorem is proved
-   with only its permitted axioms. *)
+(* bad-p3c, the case P3c: the honest answer with another f sealed in M, n +
+   n + 1 where the challenge has 2 * n, so that f_spec holds by computation;
+   f_double, which no longer holds, stays admitted. main and M.pick now rest
+   on the admitted M.f_double, which the walk of M's implementation reaches
+   and the config does not permit; the row is refused for f's body all the
+   same, and Top.A.N0.q0 is proved in A/N0.v. *)
 
 (* PrimInt63 gives padd its primitive type. Without elimination schemes, an
    inductive block adds no constant beside itself. *)

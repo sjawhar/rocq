@@ -1,7 +1,7 @@
 (* bad-def-opaque: the honest answer with M.c0 an opaque proof, where the
    challenge's M.c0, hidden by M's signature, is a transparent definition.
-   Every theorem is still proved with only its permitted axioms: main from
-   M.f_spec, and M.pick, defined 0 in M.
+   Every theorem is still proved with only its permitted axioms: main and
+   M.pick from M.f_spec, which the walk of M's implementation reaches.
    Top.A.N0.q0 is proved in A/N0.v. *)
 
 (* PrimInt63 gives padd its primitive type. Without elimination schemes, an

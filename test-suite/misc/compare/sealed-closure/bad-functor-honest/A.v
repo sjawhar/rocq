@@ -1,9 +1,9 @@
 (* The application of a sealed functor whose implementation uses no axiom:
-   FH (Z : EMPTY) : S1 holds M1's implementation, MFH := FH Empty, and thm
-   is a correct proof whose term names MFH.u. The checker cannot read the
-   implementation of an application, so each declaration the closure reaches
-   under MFH is an axiom, and thm fails, as the bodyless MFH.u failed it
-   before. *)
+   FH (Z : EMPTY) : S1 holds the honest answer's implementation of M1 (c, h
+   and u), MFH := FH Empty, and thm is a correct proof whose term names
+   MFH.u. The checker cannot read the implementation of an application, so
+   each declaration the closure reaches under MFH, MFH.u among them, is an
+   axiom, and thm fails. *)
 
 Require Img.Logic Img.Lib.
 
@@ -22,7 +22,6 @@ Module Type S1.
   Definition h : nat := proj1_sig c.
   Parameter u : h = 0.
 End S1.
-
 
 Module Type EMPTY.
 End EMPTY.

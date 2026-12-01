@@ -1,11 +1,11 @@
-(* bad-hidden-level-constraint: the honest answer with the constraint
-   w0 < pu, which the challenge does not have, on w0, a level that only
-   the hidden field M.sw names. The checker prints w0 as Top.A.48 and pu
-   as Top.A.26, and expected-reason names that constraint, the only one
-   this tree adds. Under tolerate-answer-universe-constraints the answer
-   passes. Every theorem is still proved with only its permitted axioms:
-   main from M.f_spec, and M.pick, defined 0 in M. Top.A.N0.q0 is proved
-   in A/N0.v. *)
+(* bad-hidden-level-constraint: the honest answer with the constraint w0 <
+   pu, which the challenge does not have, on w0, a level that only the
+   hidden field M.sw names. The checker prints w0 as Top.A.48 and pu as
+   Top.A.26, and expected-reason names that constraint, the only one this
+   tree adds. Under tolerate-answer-universe-constraints the answer passes.
+   Every theorem is still proved with only its permitted axioms: main and
+   M.pick from M.f_spec, which the walk of M's implementation reaches.
+   Top.A.N0.q0 is proved in A/N0.v. *)
 
 (* PrimInt63 gives padd its primitive type. Without elimination schemes, an
    inductive block adds no constant beside itself. *)

@@ -1,9 +1,8 @@
-(* bad-functor-body: the honest answer with another body of h in the
-   sealed functor F, A.x + 0 where the challenge has A.x; h_spec, which no
-   longer holds by computation, stays admitted. Every theorem is still
-   proved with only its permitted axioms: main from M.f_spec, and M.pick,
-   defined 0 in M.
-   Top.A.N0.q0 is proved in A/N0.v. *)
+(* bad-functor-body: the honest answer with another body of h in the sealed
+   functor F, A.x + 0 where the challenge has A.x; h_spec, which no longer
+   holds by computation, stays admitted. Every theorem is still proved with
+   only its permitted axioms: main and M.pick from M.f_spec, which the walk
+   of M's implementation reaches. Top.A.N0.q0 is proved in A/N0.v. *)
 
 (* PrimInt63 gives padd its primitive type. Without elimination schemes, an
    inductive block adds no constant beside itself. *)

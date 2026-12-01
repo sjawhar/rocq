@@ -1,9 +1,9 @@
 (* bad-declared-signature-functor: the honest answer with DD declared by
    SD2, whose declared functor GD has the module type FTB, which defines r
    where the challenge's FT leaves it open. The tables hold no functor, so
-   only the walk compares GD's signature. Every theorem is still proved
-   with only its permitted axioms: main from M.f_spec, and M.pick, defined
-   0 in M. Top.A.N0.q0 is proved in A/N0.v. *)
+   only the walk compares GD's signature. Every theorem is still proved with
+   only its permitted axioms: main and M.pick from M.f_spec, which the walk
+   of M's implementation reaches. Top.A.N0.q0 is proved in A/N0.v. *)
 
 (* PrimInt63 gives padd its primitive type. Without elimination schemes, an
    inductive block adds no constant beside itself. *)

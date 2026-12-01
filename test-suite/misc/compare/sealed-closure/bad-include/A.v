@@ -1,7 +1,7 @@
-(* A sealed module reached through an Include: MA is bad-a18's module, O
-   includes it, and goal_proof proves 0 = 1 from O.c and O.u. O is no sealed
-   module, but the canonical names of O's fields are MA's, and MA is: the
-   closure walks every declaration of MA's implementation, names
+(* A sealed module reached through an Include: MA is bad-signature-check's
+   module, O includes it, and goal_proof proves 0 = 1 from O.c and O.u. O is
+   no sealed module, but the canonical names of O's fields are MA's, and MA
+   is: the closure walks every declaration of MA's implementation, names
    Top.A.MA.ax, and thm fails. *)
 
 Require Img.Logic Img.Lib.
@@ -21,7 +21,6 @@ Module Type S1.
   Definition h : nat := proj1_sig c.
   Parameter u : h = 0.
 End S1.
-
 
 Module Type SA.
   Lemma c : {n : nat | n = 0 \/ False}.

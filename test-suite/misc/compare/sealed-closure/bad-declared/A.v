@@ -22,7 +22,6 @@ Module Type S1.
   Parameter u : h = 0.
 End S1.
 
-
 Module Type TX.
   Parameter q : False.
 End TX.

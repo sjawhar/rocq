@@ -1,9 +1,10 @@
-(* Two theorems reach MA, bad-a18's module: thm first, from a public term
-   (goal_proof proves 0 = 1 from MA.c and MA.u), and thm2 after it, from an
-   implementation alone (P2 is M1's implementation with k := MA.h added, and
-   thm2's term names P2.u). Each closure walks every declaration of MA's
-   implementation and names Top.A.MA.ax, whatever an earlier closure of the
-   run cached, and both theorems fail. *)
+(* Two theorems reach MA, bad-signature-check's module: thm first, from a
+   public term (goal_proof proves 0 = 1 from MA.c and MA.u), and thm2 after
+   it, from an implementation alone (P2 is the honest answer's
+   implementation of M1 (c, h and u) with k := MA.h added, and thm2's term
+   names P2.u). Each closure walks every declaration of MA's implementation
+   and names Top.A.MA.ax, whatever an earlier closure of the run cached, and
+   both theorems fail. *)
 
 Require Img.Logic Img.Lib.
 
@@ -22,7 +23,6 @@ Module Type S1.
   Definition h : nat := proj1_sig c.
   Parameter u : h = 0.
 End S1.
-
 
 Module Type SA.
   Lemma c : {n : nat | n = 0 \/ False}.
