@@ -496,10 +496,6 @@ module FlagSet = Stdlib.Set.Make (struct
     holds a sealed module, it walks every declaration of that module's
     implementation too. *)
 
-let is_functor mb = match mod_type mb with
-  | MoreFunctor _ -> true
-  | NoFunctor _ -> false
-
 (* Whether a module, as its parent's implementation holds it, is sealed: the
    kernel checked an implementation against a signature it declares. So it is
    for [Module X : T. ... End X.] and [Module X : T := E.], and for [Module X
@@ -527,9 +523,9 @@ and sealed_head st = function
   | MEwith _ -> false
 
 (* The seal of a module path. A file, a functor parameter and a module that
-   cannot be found are not sealed. A functor is never unread: no object lies
-   under it, and its body is walked only as an application, which is a
-   module of its own. *)
+   cannot be found are not sealed. No object lies under a functor, so no
+   seal of a path through one is read: a functor's body is reached only as
+   an application, which is a module of its own. *)
 let seal_of_path st mp =
   match ModPath.Map.find_opt mp st.seals with
   | Some seal -> seal
@@ -545,11 +541,7 @@ let seal_of_path st mp =
           | exception Not_found -> false)
         (modules [] mp)
     in
-    let unread mp =
-      match lookup_module_in_impl st mp with
-      | mb when is_functor mb -> false
-      | _ -> (match fields_of_mp st mp with _ -> false | exception Not_found -> true)
-    in
+    let unread mp = match fields_of_mp st mp with _ -> false | exception Not_found -> true in
     let root = match sealed with [] -> None | mp :: _ -> Some mp in
     let seal = { root; unread = List.exists unread sealed } in
     st.seals <- ModPath.Map.add mp seal st.seals;
@@ -573,9 +565,11 @@ let seals st obj =
    ([Declare Module N : T]) gives the fields of [T], whose constants without
    a body are axioms. A module type gives nothing: its fields declare and
    define nothing of the implementation, and a module of that type is a
-   module of its own. So does a functor, whose body no term uses but through
-   an application, and an application, which is a module of its own: what
-   the closure reaches under it is read as [seal_of_path] says. *)
+   module of its own. A functor gives nothing either ([fields_of_mp] reads no
+   field of an unapplied functor): no term uses its body but through an
+   application, which is a module of its own, as is an application inside
+   the implementation; what the closure reaches under such a module is read
+   as [seal_of_path] says. *)
 let rec implementation_members st mp acc =
   match fields_of_mp st mp with
   | exception Not_found -> acc
@@ -585,8 +579,7 @@ let rec implementation_members st mp acc =
         match field with
         | SFBconst _ -> (Implementation, GlobRef.ConstRef (Constant.make1 kn)) :: acc
         | SFBmind _ -> (Implementation, GlobRef.IndRef (MutInd.make1 kn, 0)) :: acc
-        | SFBmodule mb ->
-          if is_functor mb then acc else implementation_members st (MPdot (mp, label)) acc
+        | SFBmodule _ -> implementation_members st (MPdot (mp, label)) acc
         | SFBrules rules ->
           let rhs = List.map (fun (_, rule) -> Implementation, rule.rhs) rules.rewrules_rules in
           List.rev_append (refs_to_list (walk st (fresh_gen st) empty_refs rhs)) acc
