@@ -232,7 +232,9 @@ module NamedDecl = Context.Named.Declaration
       [statement_in_block] compares each domain of the statement with its
       variable and gives the statement under the named block;
     - [CheckDischargedKeys.find_keys]: if they form a chain, the keys to
-      bind, each with its value and type, within a budget of work;
+      bind, each with its value and type, within a budget of work; on a
+      native cast in the body or the statement under the named block it
+      falls back before the chain gate ([Native_cast]; [prepare] says why);
     - [leaf_gate]: the leaves of the cooked body, of the statement and of
       the inductive declarations that their matches read, within its own
       copy of the budget;
@@ -253,6 +255,7 @@ module NamedDecl = Context.Named.Declaration
 
     When that does not accept, [stock] runs on the cooked body instead, and
     its verdict and error stand: a shape that this check does not expect, a
+    native cast in the body or the statement under the named block, a
     refusal of the rewritten body, and any exception but an interrupt or
     memory exhausted all fall back. So this check refuses nothing itself,
     but the test-only put-back assertion, and the verdicts are the stock
@@ -306,14 +309,20 @@ let attempt f = try Some (f ()) with e when falls_back e -> None
    ([Nativeconv.native_conv]), and a compiled cast of either kind can also
    warn by the compiler raising, since the native one falls back to the VM's
    conversion ([Nativeconv.native_conv_gen], [Vconv.vm_conv_gen]), which no
-   comparison of types decides. For the second,
-   [CheckDischargedKeys.cast_gate] carries the step: it falls back for every
-   compiled cast of either kind that can reach a key, so a cast the try types
-   holds no [c'] once rewritten, and the compiled conversion runs on it as on
-   the cooked one (its comment). For the first, two premises carry it, and
-   neither is injectivity, which gives only that equal images come from equal
-   cooked terms. The first is [prepare]'s and its comment states it; the
-   second is [subst]'s, and so does its own:
+   comparison of types decides. The try types no native cast of the body
+   under the named block: [CheckDischargedKeys.find_keys] falls back on
+   each ([Native_cast]) before the try has typed anything but the named
+   block ([prepare] says why), and on each of the statement under it too,
+   which the try does not type (below). For the compiler raising,
+   [CheckDischargedKeys.cast_gate] carries the step: it falls back, with the
+   VM on, for every VM cast of the body that can reach a key, so a cast the
+   try types holds no [c'] once rewritten, and the compiled conversion runs
+   on it as on the cooked one (its comment). That conversion runs only where
+   [leq_constr_univs] does not accept the two types ([Vconv.vm_conv]), and
+   two premises make the stock check run it only where the try does; neither
+   is injectivity, which gives only that equal images come from equal cooked
+   terms. The first is [prepare]'s and its comment states it; the second is
+   [subst]'s, and so does its own:
    - the type the try infers for a cast's term is the image of the type the
      stock check infers for it, which is what makes the comparison the try
      makes the image of the comparison the stock check makes, one side of it
@@ -326,11 +335,18 @@ let attempt f = try Some (f ()) with e when falls_back e -> None
    - what [subst] leaves alone, which is what makes [leq_constr_univs] accept
      two cooked types wherever it accepts their images.
    A key is a section constant applied to variables of the block, so a key
-   occurrence holds no cast of its own, and each cast of the cooked body is
-   compared by the try: those of the body under the block in the image of
-   that body, and those of the block's own variable types as they stand,
-   under the re-indexing of Rels that [split] makes, which is injective and
-   touches no sort either ([prepare] types the block as a product). The
+   occurrence holds no cast of its own, and the try types the casts of the
+   body under the named block, all of them VM or default casts, in the
+   image of that body. Those of the named block's own variable types it
+   types as they stand, under the re-indexing of Rels that [split] makes,
+   which is injective and touches no sort either ([prepare] types the block
+   as a product), and it compares a native one as the stock check does:
+   each assumption before a named variable is named too ([split]), so the
+   binders that the stock check has above a named variable's type and the
+   try does not are section [Let]s, which in the closure that
+   [Nativeconv.native_conv] makes are let-ins, and conversion reduces those
+   before it compares. So the try warns at those exactly where the stock
+   check does. The
    statement is not typed by the try at all: [statement_in_block] only
    converts it, and the comparison [stock] makes against it is the image of
    the comparison the cooked check makes.
@@ -457,7 +473,9 @@ let cross_check_on = env_flag "ROCQCHK_COOK_CROSS_CHECK"
    for each opaque body, which check decided it: "rocqchk: the rewritten
    check accepted <constant>", or "rocqchk: the stock check ran for
    <constant>", followed by " (the leaf gate)" when a leaf clash
-   ([Leaf_clash]) made it fall back. A variable of its own: the test suite sets
+   ([Leaf_clash]) made it fall back, or by " (a native cast)" when a native
+   cast in the body or the statement under the named block ([Native_cast])
+   did. A variable of its own: the test suite sets
    ROCQCHK_COOK_CROSS_CHECK for every test, and some tests compare
    rocqchk's whole output with a fixed one. Unset, this check prints
    nothing. *)
@@ -487,8 +505,9 @@ let trace_on = env_flag "ROCQCHK_DISCHARGED_TRACE"
      where the try writes one the
      stock check does not: the keys' constants carry no code, so the VM sets
      them as values rather than compiling them
-     ([Vmsymtable.slot_for_getglobal]), and the cast gate drops the try for
-     every compiled cast that can reach a key, so the VM meets the globals
+     ([Vmsymtable.slot_for_getglobal]), [Native_cast] drops the try for
+     every native cast of the roots, and the cast gate, with the VM on, for
+     every VM cast that can reach a key, so the VM meets the globals
      it meets without the try, and a slot one of them compiled is cached for
      the stock check that follows. This exit is that precaution rather than
      a known difference, and it costs the fast path only under a switch no
@@ -919,7 +938,21 @@ type prepared = {
    which puts back the named block's Rels for its variables and [c xs] for
    each [c'], and [unsplit] map each step of the rewritten check to a step
    of the stock check on the cooked body, each check typing its terms as
-   they are (the leaf gate, the header says why). Typing [c'] checks that the
+   they are (the leaf gate, the header says why), but one, which the
+   rewritten check never takes: typing a native cast whose two types
+   [leq_constr_univs] does not accept. [Nativeconv.native_conv] compares
+   those closed over the whole rel context ([Environ.rel_context]), which
+   in the stock check holds the named block too, and conversion compares
+   the bodies of two Lambdas by CONV, so the stock check can compare by
+   CONV two types that the rewritten check compares by CUMUL. [find_keys]
+   falls back on every native cast of the body under the named block
+   ([Native_cast]), and the rewritten check types only the rewritten body,
+   so it types none. [find_keys] falls back on one of the statement under
+   the named block too, by the same rule, which covers every root and which
+   the verdict does not need there: neither check types the statement.
+   [stock] only converts the type of the body with it, and
+   [Mod_checking.check_constant_declaration] types the cooked statement
+   once, whichever check runs. Typing [c'] checks that the
    environment holds its hypotheses ([Typeops.check_hyps_inclusion]), which
    it does: each is a declaration of the named block, which the environment
    holds as it is, so the lookup finds it and its type is compared with
@@ -1118,9 +1151,10 @@ let check env kn sub ci body ty ~stock =
      Otherwise the stock check runs on the cooked body once, unless it
      accepted the rewritten one and the try wrote nothing
      ([accepted_silently]).
-     [gate] records, for the test-only trace,
-     that a leaf clash ([Leaf_clash]) made it fall back. *)
-  let gate = ref false in
+     [why] records, for the test-only trace, the suffix that names a leaf
+     clash ([Leaf_clash]) or a native cast in the body or the statement
+     under the named block ([Native_cast]) when one made it fall back. *)
+  let why = ref "" in
   let shared () =
     (typing_flags env).share_reduction && not (rewrite_rules_allowed env) && n > 0
     && List.is_empty sub && List.is_empty (named_context env)
@@ -1128,7 +1162,8 @@ let check env kn sub ci body ty ~stock =
     | None -> false
     | Some path ->
       match prepare env path ci n body ty with
-      | exception Leaf_clash -> gate := true; false
+      | exception Leaf_clash -> why := " (the leaf gate)"; false
+      | exception Native_cast -> why := " (a native cast)"; false
       | exception e when falls_back e -> false
       | p ->
         let () = if cross_check_on then put_back_check env p in
@@ -1143,7 +1178,6 @@ let check env kn sub ci body ty ~stock =
   end
   else begin
     if trace_on then
-      Printf.eprintf "rocqchk: the stock check ran for %s%s\n%!" (Constant.to_string kn)
-        (if !gate then " (the leaf gate)" else "");
+      Printf.eprintf "rocqchk: the stock check ran for %s%s\n%!" (Constant.to_string kn) !why;
     stock env body ty
   end
