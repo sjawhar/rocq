@@ -532,45 +532,49 @@ and sealed_head st = function
        | _ -> is_sealed st mb)
   | MEwith _ -> false
 
-(* The seal of a module path. A file, a functor parameter and a module that
-   cannot be found are not sealed. No object lies under a functor, so no
-   seal of a path through one is read: a functor's body is reached only as
-   an application, which is a module of its own. *)
-let seal_of_path st mp =
+(* The seal of a module path, from the seal of its parent. A file, a functor
+   parameter and a module that cannot be found are not sealed. No object
+   lies under a functor, so no seal of a path through one is read: a
+   functor's body is reached only as an application, which is a module of
+   its own. *)
+let rec seal_of_path st mp =
   match ModPath.Map.find_opt mp st.seals with
   | Some seal -> seal
   | None ->
-    let rec modules acc = function
-      | MPdot (parent, _) as mp -> modules (mp :: acc) parent
-      | MPfile _ | MPbound _ -> acc
+    let unread () = match fields_of_mp st mp with _ -> false | exception Not_found -> true in
+    let seal = match mp with
+      | MPfile _ | MPbound _ -> { root = None; unread = false }
+      | MPdot (parent, _) ->
+        let parent = seal_of_path st parent in
+        match parent.root with
+        | Some _ -> if parent.unread then parent else { parent with unread = unread () }
+        | None ->
+          let sealed = match lookup_module_in_impl st mp with
+            | mb -> is_sealed st mb
+            | exception Not_found -> false
+          in
+          if sealed then { root = Some mp; unread = unread () } else parent
     in
-    let sealed mp =
-      match lookup_module_in_impl st mp with
-      | mb -> is_sealed st mb
-      | exception Not_found -> false
-    in
-    let rec from_root = function
-      | [] -> []
-      | mp :: rest as path -> if sealed mp then path else from_root rest
-    in
-    let inner = from_root (modules [] mp) in
-    let unread mp = match fields_of_mp st mp with _ -> false | exception Not_found -> true in
-    let root = match inner with [] -> None | mp :: _ -> Some mp in
-    let seal = { root; unread = List.exists unread inner } in
     st.seals <- ModPath.Map.add mp seal st.seals;
     seal
 
-(* The seals of an object's name: on the path of its user name and on the
-   path of its canonical name, which differ for a field of an alias or of an
-   included module. *)
+(* The seals of an object's name: on the path of its user name and, where it
+   differs, on the path of its canonical name, as for a field of an alias or
+   of an included module. *)
 let seals st obj =
-  let names = match obj with
-    | GlobRef.ConstRef kn -> [Constant.user kn; Constant.canonical kn]
-    | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) ->
-      [MutInd.user mind; MutInd.canonical mind]
-    | GlobRef.VarRef _ -> []
+  let paths user canonical =
+    let u = KerName.modpath user and c = KerName.modpath canonical in
+    if ModPath.equal u c then [seal_of_path st u]
+    else
+      let su = seal_of_path st u in
+      let sc = seal_of_path st c in
+      [su; sc]
   in
-  List.map (fun kn -> seal_of_path st (KerName.modpath kn)) names
+  match obj with
+  | GlobRef.ConstRef kn -> paths (Constant.user kn) (Constant.canonical kn)
+  | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) ->
+    paths (MutInd.user mind) (MutInd.canonical mind)
+  | GlobRef.VarRef _ -> []
 
 (* Every declaration of the implementation of [mp] and of each module inside
    it, in the implementation view: each constant and each inductive block,
