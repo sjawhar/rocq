@@ -108,5 +108,7 @@ val axioms_and_flags :
     closure is the one the statement report walks: through a sealed
     module's implementation, and through every declaration of the
     implementation of each sealed module an object reached lies in, with a
-    bodyless constant, a primitive and a symbol each counting as an
-    axiom. *)
+    bodyless constant, a primitive and a symbol each counting as an axiom,
+    and so each object, constant or inductive, under a module whose
+    implementation the checker cannot read, where that module is sealed or
+    lies in a sealed one. *)

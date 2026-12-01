@@ -2312,8 +2312,9 @@ let answer_rewrite_rule env libs =
    challenge declares.
    The same rule, on the inductive block's kernel name, decides whether a
    tolerated flag's object is the task's own. An axiom that is no constant
-   is reached only when no library declares it, so the verdict counts it
-   as no declaration of the task's without asking this rule. *)
+   (an inductive that no library declares, or one that lies under a module
+   of a sealed implementation that the closure cannot read) is counted as
+   no declaration of the task's without asking this rule. *)
 let task_declares t ~challenge_env ~answer_env = function
   | GlobRef.ConstRef c ->
     rooted_one_file t (Constant.modpath c)
