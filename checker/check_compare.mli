@@ -138,7 +138,7 @@ val prechecked_libraries : config -> string list
     answer-to-challenge direction checks the answer's constraints against
     the challenge's graph together with those constraints, where a level of
     those constraints counts as a challenge level only where the level map
-    sends the answer's level to itself (dispatch://BET-1997). *)
+    sends the answer's level to itself. *)
 
 type t
 

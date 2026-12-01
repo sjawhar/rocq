@@ -6,7 +6,7 @@
    each answer constraint between two mapped levels against the
    challenge's graph together with the constraints of the pre-checked
    libraries, and only the listed libraries count, not a library a listed
-   one rests on (dispatch://BET-1997).
+   one rests on.
 
    answer        its Qed puts v below w; the config pre-checks P/Shared and
                  P/Pin, and P/Pin holds that order: passes

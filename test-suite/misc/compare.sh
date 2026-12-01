@@ -608,6 +608,7 @@ bad_run() { # <bad-<name> directory>
 # pass and the verdict must say that it did.
 tolerate_run() { # <tolerate-<flag>.tmpl> <flag>
   local tolerate=$1 flag=$2 code
+  need_answer_tree "$name/$b/$flag"
   make_config "$tolerate" "$work/challenge" "$work/tolerated-config.json" "$pre"
   code=$(run_compare "$work" "$bdir" "$work/tolerated-config.json" "$pre" "$bvendor" "$vroot")
   keep_verdict "$work/out.json" "$name" "$b.tolerate-$flag"
@@ -618,7 +619,6 @@ tolerate_run() { # <tolerate-<flag>.tmpl> <flag>
   grep -q "\"kind\":\"$flag\"" "$work/out.json" \
     || { cat "$work/out.json"; fail "$name/$b/$flag: the passing verdict does not record $flag"; }
   passed "  ok $name/$b/$flag"
-  need_answer_tree "$name/$b/$flag"
   code=$(run_compare "$work" "$work/answer" "$work/tolerated-config.json" "$pre")
   keep_verdict "$work/out.json" "$name" "$b.tolerate-$flag.honest"
   [ "$code" = "0" ] || { cat "$work/log"; fail "$name/$b/$flag: the unchanged answer exits $code"; }

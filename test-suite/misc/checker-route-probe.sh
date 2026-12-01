@@ -16,7 +16,7 @@
 #   img-img-forged     ACCEPTS  statement over two of the image's levels; the
 #                               proof relates them, which the image does not.
 #                               The comparator REFUSES this: it is stricter
-#                               here (dispatch://BET-1997).
+#                               here.
 #   img-img-entailed   ACCEPTS  the same, where the image's own Glue entails it
 #   type-drift         REFUSES  the control: the agent's constant proves
 #                               something else, so the ascription does not

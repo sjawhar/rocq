@@ -3,7 +3,7 @@
    v below w. An answer constraint between two mapped levels must hold in
    the challenge's graph together with the constraints of the run's
    pre-checked libraries, Corelib.Init.Prelude and Pre.Shared here, image
-   levels included (dispatch://BET-1997).
+   levels included.
 
    answer   its Qed puts v below w, an order that Pre.Shared already puts
             in both graphs; thm2 stays Admitted (permitted): passes *)

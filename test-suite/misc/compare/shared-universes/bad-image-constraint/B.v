@@ -2,7 +2,7 @@
    Img.Base.b < Img.Third.t, which the image does not hold. Both are levels
    of shared libraries that both graphs hold, so the level map holds them
    (the seed). The challenge's graph does not order them, so the comparator
-   refuses it (dispatch://BET-1997). *)
+   refuses it. *)
 
 Require Img.Glue.
 Require Img.Third.

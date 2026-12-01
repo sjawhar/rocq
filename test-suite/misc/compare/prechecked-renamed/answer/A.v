@@ -5,10 +5,10 @@
    comparator checks each answer constraint between two mapped levels
    against the challenge's graph together with the constraints of the
    pre-checked libraries, where a level of those constraints counts as the
-   challenge's only where the level map sends the answer's level to itself
-   (dispatch://BET-1997). The map is the answer's choice: an answer that
-   states thm on x where the challenge states it on u maps u to x, and
-   Pre.Shared's x < z then does not count as u < z.
+   challenge's only where the level map sends the answer's level to itself.
+   The map is the answer's choice: an answer that states thm on x where the
+   challenge states it on u maps u to x, and Pre.Shared's x < z then does
+   not count as u < z.
 
    answer        the challenge's file, thm Admitted (permitted): passes
    bad-renamed   states thm on Pre.Shared.x where the challenge has u, so

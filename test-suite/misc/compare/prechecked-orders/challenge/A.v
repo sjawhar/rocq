@@ -6,10 +6,10 @@
    mapped levels against the challenge's graph together with the
    constraints of the pre-checked libraries, where y and x, levels the map
    does not hold, are nodes of their own and a path through one still
-   counts (dispatch://BET-1997). The config lists Pre.Pin, pre-checked too,
-   after Pre.Shared, so Pre.Shared's constraints name y before any listed
-   library declares it. thm2 stands on no level: each refused answer fails
-   every theorem, thm2 as well as thm.
+   counts. The config lists Pre.Pin, pre-checked too, after Pre.Shared, so
+   Pre.Shared's constraints name y before any listed library declares it.
+   thm2 stands on no level: each refused answer fails every theorem, thm2
+   as well as thm.
 
    answer          its Qed puts v below w, an order that only Pre.Shared
                    holds; thm2 stays Admitted (permitted): passes

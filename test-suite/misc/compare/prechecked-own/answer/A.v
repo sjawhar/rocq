@@ -5,8 +5,7 @@
    does not Require P/Q, so the challenge's load does not reach it. The
    comparator checks each answer constraint between two mapped levels
    against the challenge's graph together with the constraints of the
-   pre-checked libraries, the challenge's own levels included
-   (dispatch://BET-1997).
+   pre-checked libraries, the challenge's own levels included.
 
    answer   this file and P/Q.v, unchanged; thm stays Admitted
             (permitted), and the answer's graph puts u below w, the order

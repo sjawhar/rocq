@@ -1584,26 +1584,26 @@ let reference_graph ~challenge_env ~bwd prechecked_univs =
         let dp, s, n = Univ.UGlobal.repr g in
         Some (Univ.Level.make (Univ.UGlobal.make (DirPath.make (apart :: DirPath.repr dp)) s n))
   in
-  let named cs init =
-    Univ.UnivConstraints.fold (fun (u, _, v) acc ->
-        Univ.Level.Set.add u (Univ.Level.Set.add v acc))
-      cs init
-  in
   let push env (levels, cs) =
+    let levels =
+      Univ.UnivConstraints.fold (fun (u, _, v) acc ->
+          Univ.Level.Set.add u (Univ.Level.Set.add v acc))
+        cs levels
+    in
     let subst =
       Univ.Level.Set.fold (fun l acc ->
           match apart_node l with
           | Some l' -> Univ.Level.Map.add l l' acc
           | None -> acc)
-        (named cs levels) UVars.empty_level_subst
+        levels UVars.empty_level_subst
     in
-    let cs = UVars.subst_univs_constraints subst cs in
     let levels =
       Univ.Level.Set.fold (fun l acc ->
           Univ.Level.Set.add (UVars.subst_univs_level_level subst l) acc)
         levels Univ.Level.Set.empty
     in
-    Environ.push_context_set ~strict:true (named cs levels, cs) env
+    Environ.push_context_set ~strict:true
+      (levels, UVars.subst_univs_constraints subst cs) env
   in
   Environ.universes (List.fold_left push challenge_env prechecked_univs)
 
@@ -1623,9 +1623,7 @@ let reference_graph ~challenge_env ~bwd prechecked_univs =
    that injects Type@{u} into a type at level w is not provable while u
    and w are apart, and is provable once the answer puts u below w. That
    is a forgery, and it carries no Constraint command -- the Qed records
-   it (the adversarial review of 0de0865d26 found it for one of the
-   challenge's own levels against one of the image's, dispatch://BET-1997
-   for two of the image's).
+   it (dispatch://BET-1997).
 
    An order the image itself holds is in both graphs ([load_challenge])
    and passes. So does one a pre-checked library adds between any two
@@ -1635,25 +1633,21 @@ let reference_graph ~challenge_env ~bwd prechecked_univs =
    answer that paired one of the challenge's own levels with a level of a
    pre-checked library that the challenge's load does not reach would
    otherwise have that library's orders read on the challenge's level,
-   and pass a statement it proved with them (dispatch://BET-1997). This
-   direction checks each answer constraint against a reference graph, the
-   challenge's together with the universe constraints that the file of
-   each library the config's [prechecked] list names records
-   ([prechecked_univs], read in [run]; [reference_graph] builds it).
-   Those constraints count because no answer byte writes them: the config
-   pins the bytes of each such file by its sha256, and [check_prechecked]
-   has checked it. Only the listed libraries count; a library a listed
-   one rests on that the list does not name does not. An order that a
-   library the run checks adds, a submission library among them, is still
-   refused, alone or as half of a path whose other half a pre-checked
-   library holds: the reference graph does not hold the answer's half
-   (dispatch://BET-1997).
+   and pass a statement it proved with them. This direction checks each
+   answer constraint against a reference graph, the challenge's together
+   with the universe constraints that the file of each library the
+   config's [prechecked] list names records. Those constraints count
+   because no answer byte writes them: the config pins the bytes of each
+   such file by its sha256, and [check_prechecked] has checked it. Only
+   the listed libraries count; a library a listed one rests on that the
+   list does not name does not. An order that a library the run checks
+   adds, a submission library among them, is still refused, alone or as
+   half of a path whose other half a pre-checked library holds: the
+   reference graph does not hold the answer's half.
 
    An honest proof that instantiates the image's definitions can add an
    order between two of the image's levels, and it then fails unless the
-   reference graph holds that order: the real task's key and its untouched
-   control each failed on one, every theorem of both runs failing on it
-   (dispatch://BET-901).
+   reference graph holds that order.
 
    A config that tolerates [answer-universe-constraints] skips this
    direction alone, and only once the challenge-to-answer direction has
@@ -1731,8 +1725,7 @@ let check_constraints t ~challenge_env ~answer_env ~prechecked_univs m =
 
 (* Every challenge declaration, in the order the name sorts. A declaration the
    answer does not hold is a failure; a declaration only the answer holds is
-   not visited. It returns the failures and the final level map, which [run]
-   passes to [check_constraints]. *)
+   not visited. *)
 let compare_declarations t ~challenge_env ~answer_env ~libs ~theorems =
   let m = ref (seed_umap t ~challenge_env ~answer_env) in
   let failures = ref [] in

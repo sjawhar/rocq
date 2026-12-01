@@ -1,11 +1,10 @@
-(* Orders that the answer adds, with no tolerance (dispatch://BET-1997):
-   an order from one of the challenge's own levels to an image level
-   beside an order between two image levels, four, five and six orders
-   between image levels, and an image order beside a challenge constraint
-   that the answer drops. u and u2 are the challenge's own levels, and the
-   challenge puts u below u2. v, w and L's levels a1 to a6 and b are the
-   IMAGE's, which the image leaves apart. Each bad answer fails every
-   theorem.
+(* Orders that the answer adds, with no tolerance: an order from one of
+   the challenge's own levels to an image level beside an order between
+   two image levels, four, five and six orders between image levels, and
+   an image order beside a challenge constraint that the answer drops. u
+   and u2 are the challenge's own levels, and the challenge puts u below
+   u2. v, w and L's levels a1 to a6 and b are the IMAGE's, which the image
+   leaves apart. Each bad answer fails every theorem.
 
    answer               the challenge's file, thm and thm2 Admitted
                         (permitted): passes

@@ -1,9 +1,9 @@
 (* An order between two image levels that the answer adds, in a run of two
    theorems, and that order beside a challenge constraint that the answer
-   drops, under the answer-universe-constraints tolerance
-   (dispatch://BET-1997). The statement of thm stands on two of the
-   IMAGE's levels, v and w, which the image leaves apart. u and u2 are the
-   challenge's own levels, and the challenge puts u below u2.
+   drops, under the answer-universe-constraints tolerance. The statement
+   of thm stands on two of the IMAGE's levels, v and w, which the image
+   leaves apart. u and u2 are the challenge's own levels, and the
+   challenge puts u below u2.
 
    answer               its Qed puts v below w, which the challenge leaves
                         apart. The config tolerates

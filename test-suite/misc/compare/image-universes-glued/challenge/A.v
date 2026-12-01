@@ -1,9 +1,9 @@
 (* The same statement as image-universes, where the image's Glue, which
    the challenge Requires, puts v below w. An answer constraint between two
    mapped levels must hold in the challenge's graph together with the
-   constraints of the run's pre-checked libraries, image levels included
-   (dispatch://BET-1997); the config pre-checks Corelib.Init.Prelude
-   alone, which orders neither v nor w.
+   constraints of the run's pre-checked libraries, image levels included;
+   the config pre-checks Corelib.Init.Prelude alone, which orders neither
+   v nor w.
 
    answer   its Qed puts v below w, and it puts v at or below a level x
             that the map does not hold and x at or below w, which the

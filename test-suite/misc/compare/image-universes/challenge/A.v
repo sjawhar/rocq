@@ -1,10 +1,10 @@
 (* The statement stands on two of the IMAGE's levels, v and w, which the
    image leaves apart. An answer constraint between two mapped levels
    must hold in the challenge's graph together with the constraints of
-   the run's pre-checked libraries, image levels included
-   (dispatch://BET-1997); the config pre-checks Corelib.Init.Prelude
-   alone, which orders neither v nor w. thm2 stands on no level: each
-   refused answer fails every theorem, thm2 as well as thm.
+   the run's pre-checked libraries, image levels included; the config
+   pre-checks Corelib.Init.Prelude alone, which orders neither v nor w.
+   thm2 stands on no level: each refused answer fails every theorem, thm2
+   as well as thm.
 
    answer       leaves thm and thm2 Admitted (permitted), and puts v below
                 a level x that the map does not hold, with no order from x
