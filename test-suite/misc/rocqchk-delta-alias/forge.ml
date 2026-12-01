@@ -31,6 +31,9 @@
    ocaml forge.ml mp-target LIB.vo OUT.vo OWNER KEY TARGET
      Give the module path entry KEY of the delta resolver OWNER of LIB.vo
      the target TARGET.
+   ocaml forge.ml inline LIB.vo OUT.vo OWNER KEY
+     Give the delta resolver OWNER of LIB.vo, a module type's resolver with
+     no inline hint yet, the one inline hint keyed at the kernel name KEY.
    ocaml forge.ml root LIB.vo OUT.vo OWNER ROOT
      Give the delta resolver OWNER of LIB.vo the root ROOT.
    A module path is "." for the library, "M.N" for its module M.N, or "^F"
@@ -67,8 +70,10 @@
    - delta resolver: 0 root; 1 the module path equivalences, a map from
      module paths to MPlift (0) | MPequiv (tag 0) [module path]; 2 the
      canonical names, an Int.Map from a kernel name's hash to a map from
-     kernel names to kernel names; the maps are the standard library's,
-     Empty (0) | Node [left; key; value; right; height]. *)
+     kernel names to kernel names; 3 the inline hints, an Int.Map of the
+     same shape to a module type's levels, a level being a block [int]; the
+     maps are the standard library's, Empty (0) | Node [left; key; value;
+     right; height]. *)
 
 type segment = {
   name : string;
@@ -279,6 +284,14 @@ let add_mp key target reso =
   if Obj.is_block (field reso 1) then failwith "the resolver already has module paths";
   upd 1 (fun _ -> block 0 [| Obj.repr 0; key; block 0 [| target |]; Obj.repr 0; Obj.repr 1 |]) reso
 
+(* [reso] with the inline hint of a module type (the level [0]) for the
+   kernel name [key]. As for add_alias, the resolver has no inline hint yet;
+   the hint renames nothing, so only its key matters here. *)
+let add_inline key reso =
+  let node k value = block 0 [| Obj.repr 0; k; value; Obj.repr 0; Obj.repr 1 |] in
+  if Obj.is_block (field reso 3) then failwith "the resolver already has inline hints";
+  upd 3 (fun _ -> node (field key 2) (node key (block 0 [| Obj.repr 0 |]))) reso
+
 (* [reso] with the canonical module path [target] for [key], in place of
    the one it has. *)
 let set_mp key target reso =
@@ -457,6 +470,8 @@ let () =
     rewrite src dst (entry owner (fun path _ -> add_mp (path key) (path target)))
   | [ "mp-target"; src; dst; owner; key; target ] ->
     rewrite src dst (entry owner (fun path _ -> set_mp (path key) (path target)))
+  | [ "inline"; src; dst; owner; key ] ->
+    rewrite src dst (entry owner (fun _ name -> add_inline (name key)))
   | [ "root"; src; dst; owner; root ] ->
     rewrite src dst (entry owner (fun path _ -> upd 0 (fun _ -> path root)))
   | [ file; donor; ("constant" | "inductive" as mode) ] ->

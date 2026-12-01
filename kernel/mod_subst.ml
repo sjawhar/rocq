@@ -170,12 +170,12 @@ let has_root_delta_resolver mp reso =
 
 let upcast_delta_resolver = Deltamap.upcast
 
-let fold_delta_resolver fmp fkn reso accu =
+let fold_delta_resolver fmp fkn finline reso accu =
   let fmp mp hint accu = match hint with
   | MPequiv mp' -> fmp mp mp' accu
   | MPlift -> accu
   in
-  Deltamap.fold fmp fkn (fun _ _ accu -> accu) reso accu
+  Deltamap.fold fmp fkn (fun kn _ accu -> finline kn accu) reso accu
 
 module Umap :
   sig

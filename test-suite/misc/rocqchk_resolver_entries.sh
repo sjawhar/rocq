@@ -105,15 +105,31 @@ refused rules-undeclared Lib "$L.A" \
 
 entry Lib kn-entry Outer Other.x Outer.F.x
 refused outside-name Lib "$O" \
-  "has an invalid entry $L.Other.x -> $O.F.x: the key is declared outside of $O."
+  "has an invalid entry $L.Other.x -> $O.F.x: the key is outside of $O."
 entry Lib mp-entry Outer Other Outer
 refused outside-path Lib "$O" \
-  "has an invalid entry $L.Other -> $O: the key is declared outside of $O."
+  "has an invalid entry $L.Other -> $O: the key is outside of $O."
+# A key outside the owner that no library declares, with a declared target.
+entry Lib kn-entry Outer Nowhere.ghost Other.ghost
+refused outside-undeclared-name Lib "$O" \
+  "has an invalid entry $L.Nowhere.ghost -> $L.Other.ghost: the key is outside of $O."
+entry Lib mp-entry Outer Nowhere Other
+refused outside-undeclared-path Lib "$O" \
+  "has an invalid entry $L.Nowhere -> $L.Other: the key is outside of $O."
 entry Lib mp-entry Outer . Other
 refused above Lib "$O" \
   "has an invalid entry $L -> $L.Other: the key is a prefix of $O."
 entry Lib root Outer .
 refused root Lib "$O" "is not rooted at $O."
+
+# An inline hint in the resolver of the module type Arg: a key below the
+# owner gives its field no other name and is accepted; a key outside the
+# owner is refused, as a kernel name key there is.
+entry Lib inline Arg Arg.p
+accepted inline Lib
+entry Lib inline Arg Other.ghost
+refused inline-outside Lib "$L.Arg" \
+  "has an invalid inline hint $L.Other.ghost: the key is outside of $L.Arg."
 
 # The honest entries of M.E.K and M.E.L in coqchk/resolver_functor_alias.v,
 # retargeted to a path that no declaration holds.
