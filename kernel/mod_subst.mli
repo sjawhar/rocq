@@ -85,12 +85,11 @@ val add_delta_resolver : 'a delta_resolver -> 'a delta_resolver -> 'a delta_reso
     [delta] as a resolver with root = mp. *)
 val upcast_delta_resolver : ModPath.t -> 'a delta_resolver -> 'a delta_resolver
 
-(** [fold_delta_resolver fmp fkn reso accu] folds [fmp] over the module path
-    hints of [reso] and [fkn] over its kernel name equivalences, each applied
-    to the key and its canonical name. [fmp] takes the key and [Some] its
-    canonical name for an [MPequiv] hint, the key and [None] for an [MPlift]
-    mark, which gives no name another one. The inlining data are not visited:
-    they give no name another one either. *)
+(** [fold_delta_resolver fmp fkn reso accu] folds [fkn] over the kernel name
+    equivalences of [reso], applied to the key and its canonical name, and
+    [fmp] over its module path hints, applied to the key and [Some] its
+    canonical name for an [MPequiv] hint, [None] for an [MPlift] mark. The
+    inlining data, which give no name another one, are not visited. *)
 val fold_delta_resolver :
   (ModPath.t -> ModPath.t option -> 'b -> 'b) -> (KerName.t -> KerName.t -> 'b -> 'b) ->
   'a delta_resolver -> 'b -> 'b

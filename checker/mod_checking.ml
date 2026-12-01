@@ -498,10 +498,10 @@ let check_module env retro mp mb =
     and a kernel name key whose stored hash is not the hash of its name; coqc
     writes none, as [Mod_subst.Deltamap] asserts every key below its root.
 
-    No declaration that the environment holds has such a kernel name key — an
-    accepted kernel name key that is not at a field — for user name, nor a name
-    in the body of a functor or in a module type below such a module path key,
-    so typing fails on a term that names one
+    No declaration that the environment holds has, for user name, an accepted
+    kernel name key that is not at a field, nor a name in the body of a
+    functor or in a module type below an accepted module path key, so typing
+    fails on a term that names one
     ([Typeops.check_constant], [Typeops.check_mind]). [Subtyping.check_modtypes]
     still reads these keys: it substitutes a stored module type through the
     resolver of the enclosing module, down into its nested module types and
