@@ -1,8 +1,10 @@
-(* bad-sealed-application-include: the honest answer with
-   SealedApplicationInclude.M a structure sealed by S that includes G X,
-   where the challenge's M is the sealed application G X. The comparator
-   reads no fields of a sealed module whose expression applies a functor,
-   so it must refuse M for its form. *)
+(* bad-unsealed-application-sealed-functor: the honest answer with
+   ApplicationSealedFunctor.M the unsealed application FF X of a sealed
+   functor FF that the answer adds, whose body defines k := 7 and proves
+   k7, where the challenge's M leaves k open. The type of M is the
+   signature of FF with A replaced by X, which leaves k open too, so a
+   comparison of the fields of that type would pass it; the comparator
+   must refuse M for its form. *)
 
 Module Type T.
   Parameter x : nat.
@@ -162,11 +164,12 @@ Module ApplicationSealedFunctor.
     Parameter k : nat.
     Parameter k7 : k = 7.
   End S.
-  Module M : S.
-    Parameter k : nat.
+  Module FF (A : T) : S.
+    Definition k : nat := 7.
     Lemma k7 : k = 7.
-    Proof. Admitted.
-  End M.
+    Proof. reflexivity. Qed.
+  End FF.
+  Module M := FF X.
 End ApplicationSealedFunctor.
 
 Module DeclaredToApplication.

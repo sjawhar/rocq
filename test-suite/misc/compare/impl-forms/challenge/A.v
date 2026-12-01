@@ -194,11 +194,8 @@ Module DeclaredToApplication.
   Declare Module D : T.
 End DeclaredToApplication.
 
-(* A sealed application of a functor that is not sealed; the honest answer
-   keeps it. bad-sealed-application-include: a sealed structure that
-   includes that application, which the comparator still refuses for its
-   form: it reads no fields of a sealed module whose expression applies a
-   functor. *)
+(* A sealed application of a functor that is not sealed; the answer: a
+   structure sealed by the same S that includes the application. *)
 Module SealedApplicationInclude.
   Module Type S.
     Parameter g : nat.

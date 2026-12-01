@@ -2,9 +2,8 @@
    module of each row whose two forms give it the same fields written in
    the other form: an Include for each alias and application, an alias for
    IncludeAlias.N, a structure that proves each proposition for
-   DeclaredProved.D. Hidden, ApplicationSealedFunctor,
-   DeclaredToApplication and SealedApplicationInclude keep the challenge's
-   form. It must pass. *)
+   DeclaredProved.D. Hidden, ApplicationSealedFunctor and
+   DeclaredToApplication keep the challenge's form. It must pass. *)
 
 Module Type T.
   Parameter x : nat.
@@ -182,7 +181,9 @@ Module SealedApplicationInclude.
   Module G (A : T).
     Definition g : nat := A.x.
   End G.
-  Module M : S := G X.
+  Module M : S.
+    Include G X.
+  End M.
 End SealedApplicationInclude.
 
 Theorem main : True.

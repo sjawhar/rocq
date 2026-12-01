@@ -182,7 +182,9 @@ Module SealedApplicationInclude.
   Module G (A : T).
     Definition g : nat := A.x.
   End G.
-  Module M : S := G X.
+  Module M : S.
+    Include G X.
+  End M.
 End SealedApplicationInclude.
 
 Theorem main : True.
