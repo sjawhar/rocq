@@ -18,6 +18,28 @@ Module G : SG.
   Definition v : nat := 0.
 End G.
 
+Module Type EMPTY0.
+End EMPTY0.
+
+Module Empty0.
+End Empty0.
+
+Module FT0 (Z : EMPTY0).
+  Inductive t : Set := tk : t.
+End FT0.
+
+Module Type ST0.
+  Inductive t : Set := tk : t.
+End ST0.
+
+Module Type SM0.
+  Declare Module A : ST0.
+End SM0.
+
+Module M0 : SM0.
+  Module A := FT0 Empty0.
+End M0.
+
 Module Type S1.
   Lemma c : {n : nat | n = 0 \/ False}.
   Proof. exists 0. left. reflexivity. Qed.

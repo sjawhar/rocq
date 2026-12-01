@@ -9,14 +9,15 @@
    and a primitive and a literal, which the config permits. U and U2 are not
    sealed (Module U. ... End U. and Module U2 <: S1), and each holds an
    axiom that no term uses. Z is sealed and holds an axiom, and no term
-   reaches it. G is the task's, unchanged, and no term names it. The closure
-   of thm walks every declaration of the four sealed implementations it
-   reaches, names propositional_extensionality, Img.Lib.LPrim.p and the
-   primitive type int, which the config permits, and the answer passes.
+   reaches it. G and M0 are the task's, unchanged, and no term names them.
+   The closure of thm walks every declaration of the four sealed
+   implementations it reaches, names propositional_extensionality,
+   Img.Lib.LPrim.p and the primitive type int, which the config permits, and
+   the answer passes.
 
-   Each bad-<row>/A.v holds the task's G, the signature S1, real_proof, the
-   modules of its row, and proofs of thm and thm2; its first comment says
-   why thm fails. *)
+   Each bad-<row>/A.v holds the task's G and M0, the signature S1,
+   real_proof, the modules of its row, and proofs of thm and thm2; its first
+   comment says why thm fails. *)
 
 Require Img.Logic Img.Lib.
 
@@ -28,6 +29,28 @@ Module G : SG.
   Parameter hidden : nat.
   Definition v : nat := 0.
 End G.
+
+Module Type EMPTY0.
+End EMPTY0.
+
+Module Empty0.
+End Empty0.
+
+Module FT0 (Z : EMPTY0).
+  Inductive t : Set := tk : t.
+End FT0.
+
+Module Type ST0.
+  Inductive t : Set := tk : t.
+End ST0.
+
+Module Type SM0.
+  Declare Module A : ST0.
+End SM0.
+
+Module M0 : SM0.
+  Module A := FT0 Empty0.
+End M0.
 
 Module Type S1.
   Lemma c : {n : nat | n = 0 \/ False}.

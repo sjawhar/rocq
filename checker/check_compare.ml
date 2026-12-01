@@ -2335,6 +2335,10 @@ let why_not_task ~challenge_env ~answer_env obj =
   let why =
     match obj with
     | GlobRef.VarRef _ -> "a section variable is no declaration of the task's"
+    | GlobRef.IndRef _ | GlobRef.ConstructRef _ when ch && an ->
+      "an inductive is an axiom here only because it lies under a module of a sealed \
+       implementation that the checker cannot read, and such an inductive is never the \
+       task's declaration"
     | _ ->
       if ch && not an then
         "the challenge declares it but the answer does not export it, and it lies under no \
