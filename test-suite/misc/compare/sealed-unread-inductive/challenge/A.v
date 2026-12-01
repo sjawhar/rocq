@@ -2,8 +2,8 @@
    sealed M holds A := FT Empty, the application of a functor whose body
    declares the inductive t, and the config permits Top.A.M.A.t by name. The
    checker cannot read the implementation of an application, so the closure
-   counts M.A.t as an axiom, and such an inductive is never the task's
-   declaration (bad-unread-inductive). *)
+   counts M.A.t as an axiom, and such an inductive is never counted as the
+   task's declaration (bad-unread-inductive). *)
 
 Module Type EMPTY.
 End EMPTY.

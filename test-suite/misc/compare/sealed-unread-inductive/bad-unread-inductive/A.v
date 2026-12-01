@@ -1,7 +1,7 @@
 (* A correct proof of thm whose term names M.A.t. The closure counts M.A.t
    as an axiom, since M.A lies in the sealed M and its implementation cannot
    be read. The config permits Top.A.M.A.t by name, but such an inductive is
-   never the task's declaration, and thm fails. *)
+   never counted as the task's declaration, and thm fails. *)
 
 Module Type EMPTY.
 End EMPTY.

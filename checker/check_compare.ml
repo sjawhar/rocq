@@ -2342,8 +2342,8 @@ let why_not_task ~challenge_env ~answer_env obj =
        missing declaration: only a module it cannot read did. *)
     | GlobRef.IndRef _ | GlobRef.ConstructRef _ when ch && an ->
       "an inductive is an axiom here only because it lies under a module of a sealed \
-       implementation that the checker cannot read, and such an inductive is never the \
-       task's declaration"
+       implementation that the checker cannot read, and such an inductive is never \
+       counted as the task's declaration (fail closed)"
     | _ ->
       if ch && not an then
         "the challenge declares it but the answer does not export it, and it lies under no \
