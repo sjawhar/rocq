@@ -291,17 +291,19 @@ let closure ?stop st root =
    earlier closure that -compare already walks ([st.earlier], the base's code
    with the cycle guard and the step bound); it is walked once per statement
    and shares [st.earlier]'s caches across a run. A base-named constant is
-   dropped only when the head does not name it and its implementation reading
-   gives it a body ([lookup_constant] reads the implementation view and finds
-   one): that is the false axiom this issue removes, and the head names what
-   the implementation reaches in its place. A real assumption the base reaches
-   has no implementation body ([Undef] there), so it is kept, whether the
-   base reached it directly or through an implementation the head read a
-   declaration in place of (the same class as the rule above fixes); and the
-   report never names fewer real assumptions than the base. A flag is never a
-   sealed parameter, so every flag the base names is kept. Where the base's
-   reading gives up it names the sealed parameter, which the union keeps (fail
-   closed). The cost is at most the base's plus the head's. *)
+   dropped only when its implementation reading gives it a body
+   ([lookup_constant] reads the implementation view and finds one): that is
+   the false axiom this issue removes, and the head names what the
+   implementation reaches in its place. The union re-adds every head axiom,
+   so a dropped constant the head still names stays named. A real assumption
+   the base reaches has no implementation body ([Undef] there), so it is
+   kept, whether the base reached it directly or through an implementation
+   the head read a declaration in place of (the same class as the rule above
+   fixes); and the report never names fewer real assumptions than the
+   base. A flag is never a sealed parameter, so every flag the base names is
+   kept. Where the base's reading gives up it names the sealed parameter,
+   which the union keeps (fail closed). The cost is at most the base's plus
+   the head's. *)
 let union_closure ?stop st root =
   let head_axioms, head_flags = closure ?stop st root in
   match st.earlier with
@@ -309,11 +311,10 @@ let union_closure ?stop st root =
   | Some e ->
     let base_axioms, base_flags = closure e root in
     let kept = function
-      | GlobRef.ConstRef c as b ->
-        GlobRef.Set_env.mem b head_axioms
-        || (match Module_reading.lookup_constant st Implementation c with
-            | Some (Implementation, cb) -> not (Declareops.constant_has_body cb)
-            | Some ((Public | Scope _), _) | None -> true)
+      | GlobRef.ConstRef c ->
+        (match Module_reading.lookup_constant st Implementation c with
+         | Some (Implementation, cb) -> not (Declareops.constant_has_body cb)
+         | Some ((Public | Scope _), _) | None -> true)
       | GlobRef.IndRef _ | GlobRef.ConstructRef _ | GlobRef.VarRef _ -> true
     in
     GlobRef.Set_env.union head_axioms (GlobRef.Set_env.filter kept base_axioms),

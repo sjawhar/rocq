@@ -656,6 +656,33 @@ let in_impl st get kn =
   if Option.has_some found then found
   else Option.bind (body_fields st mp) (fun fields -> get fields lab)
 
+(* Whether [c] names no constant of its own, a ground manifest: a transparent
+   body that an alias or an identity application's type can give a field in
+   place of the source module's implementation, which it hides. *)
+let rec no_constant c = match Constr.kind c with
+  | Constr.Const _ -> false
+  | _ -> Constr.fold (fun named c -> named && no_constant c) true c
+
+(* The field [kn] names in the implementation of the source module that the
+   alias or the identity application [kn]'s module leads to ([resolution]),
+   whose own implementation a ground manifest that link's type gives [kn]
+   stands in place of. The source must lie under no functor application
+   ([through_application]): where it does, its implementation is the
+   functor's body, which this reading does not enter, so the module keeps the
+   answer it gave before #13 read functor applications (F51's class). [None]
+   where [kn]'s module is no such link, where it leads to no module or to one
+   under an application, or where that implementation does not declare [kn]. *)
+let manifest_source st kn =
+  let mp, lab = KerName.repr kn in
+  if not (algebraic st mp) then None
+  else match resolution st mp with
+    | Mod_impl.Module source
+      when not (ModPath.equal source mp) && not (through_application st source) ->
+      (match fields_of_mp st source with
+       | fields -> find_constant fields lab
+       | exception Not_found -> None)
+    | Mod_impl.Module _ | Mod_impl.Functor_body _ | Mod_impl.No_body -> None
+
 (* A public term uses its final-environment declaration. When that declaration
    has no body, its proof witness is the implementation. A term already
    reached from an implementation keeps that implementation view where an
@@ -671,7 +698,21 @@ let in_impl st get kn =
    transparent Include alias. A state with no [earlier] state reads as
    [Earlier] does. *)
 let rec lookup_constant st view kn =
-  let impl () = in_impl st find_constant (Constant.user kn) in
+  let impl () =
+    match in_impl st find_constant (Constant.user kn) with
+    | Some cb as found ->
+      (* A ground manifest ([no_constant]) that an alias or an identity
+         application's type gives [kn] stands in place of the source module's
+         implementation; read that implementation, which it hides, so the
+         view names what it reaches (check_closure.mli, the read-implementation
+         rule). The source is read where [resolution] places it, a true alias
+         or identity application whose name [resolve_path] keeps. *)
+      (match cb.const_body with
+       | Def c when algebraic st (KerName.modpath (Constant.user kn)) && no_constant c ->
+         (match manifest_source st (Constant.user kn) with Some _ as src -> src | None -> found)
+       | _ -> found)
+    | None -> None
+  in
   match st.earlier, view with
   | None, _ -> Earlier.lookup_constant st view kn
   | Some _, Public ->
@@ -723,14 +764,15 @@ let rec lookup_mind st view mind =
    dispatch://BET-1404/comment/41166c5d-a03a-4e91-a972-d16601cc18a4):
    [lookup_constant] and [lookup_mind] then read each reference in each view
    this gives it, and a reference can be given two views, so the walk names
-   what each reaches. A reference of a declaration read in the public view
-   keeps the public view. A reference of a declaration read in the
-   implementation view keeps that view unless an application is read, at
-   [mp] or at the reference's own module ([through_application]); then,
+   what each reaches. A reference of a declaration read in the implementation
+   view keeps that view unless an application is read, at [mp] or at the
+   reference's own module ([through_application]); then,
    where a module above it encloses the term ([anchor]) and the term was
    typed inside the reference's module ([typed_inside]) with the
-   implementation reading ([in_impl]) declaring it, it keeps the
-   implementation view. A reference the term makes through a parameter of a
+   implementation reading ([in_impl]) declaring it, it reads the
+   implementation view, with the public declaration where a sealing type
+   gives the reference a manifest body or a constructor type. A reference the
+   term makes through a parameter of a
    functor whose body or result type it was typed in ([parameter_fields])
    takes the argument's own declaration ([Scope mp]), read where the
    application names the argument ([scoped]): its own body for a plain
@@ -742,24 +784,36 @@ let rec lookup_mind st view mind =
    argument's declaration ([Absent]) or the declaration in scope does not
    declare the reference ([in_scope obj] is [None]), it reads that
    declaration, the environment's and the implementation, and names each
-   (fail closed). Any other reference below a module that encloses the term
-   takes the declaration in scope ([Scope mp]) where [scoped] places it, and
-   the implementation with it, unless that declaration is the reference's own
-   implementation (a plain structure all the way down, [scoped]'s flag); or
-   the implementation view where that declaration has no body or the term was
-   typed inside the module; and a reference below no enclosing module takes
-   the environment's declaration where that has a body. A declaration read in
+   (fail closed). A reference of a declaration read in the public view of a
+   module an application reads ([through_application]) takes that same
+   argument reading where the application makes it through a parameter, and
+   keeps the public view otherwise, the base reading, since no application is
+   read at it. Any other reference of a declaration read in the implementation
+   view, below a module that encloses the term, takes the declaration in scope
+   ([Scope mp]) where [scoped] places it, with the implementation, and with the
+   public declaration where the declaration in scope follows an alias or an
+   identity application (not the reference's own implementation, a plain
+   structure all the way down, [scoped]'s flag); or the implementation view
+   where that declaration has no body or the term was typed inside the module;
+   and a reference below no enclosing module takes the environment's
+   declaration where that has a body. A declaration read in
    a view [Scope m] is one the terms of [m] were typed against: each of its
    references is read as one of a term of [m]. *)
 let reference_views st declaration_view mp refs =
   let keep view = List.map (fun obj -> view, obj) (GlobRef.Set_env.elements refs) in
   match st.earlier, declaration_view with
-  | None, view | Some _, (Public as view) -> keep view
-  | Some _, ((Implementation | Scope _) as view) ->
+  | None, view -> keep view
+  | Some _, ((Public | Implementation | Scope _) as view) ->
     let m, asked = match view with
       | Scope m -> m, false
       | Public | Implementation -> mp, true
     in
+    (* A public declaration whose module an application reads
+       ([through_application]) is analysed too, but only a reference the
+       application makes through a parameter (the argument's manifest) takes
+       the implementation with the declaration; every other reference keeps
+       the public view, the base reading, since no application is read at it. *)
+    let public_decl = match view with Public -> true | Implementation | Scope _ -> false in
     let typing = lazy (typing_modules st m) in
     let declaration_read = lazy (through_application st m) in
     let public_body = function
@@ -771,31 +825,22 @@ let reference_views st declaration_view mp refs =
         Environ.mem_mind mind st.env
       | GlobRef.VarRef _ -> false
     in
-    (* whether the declaration in scope declares [obj], and whether it has a
-       body: a bodyless one is read as its proof witness, the
-       implementation, as [lookup_constant] reads it in a view [Scope _] *)
+    (* whether the declaration in scope declares [obj]; whether it has a
+       body (a bodyless one is read as its proof witness, the implementation,
+       as [lookup_constant] reads it in a view [Scope _]); and whether that
+       declaration is [obj]'s own implementation (a plain structure all the
+       way down, [scoped]'s flag), so that reading it alone already reads the
+       implementation *)
     let in_scope = function
       | GlobRef.ConstRef c ->
         let p, lab = KerName.repr (Constant.user c) in
-        Option.map Declareops.constant_has_body
-          (Option.bind (scoped st m p) (fun (fields, _) -> find_constant fields lab))
+        Option.bind (scoped st m p) (fun (fields, impl) ->
+            Option.map (fun cb -> (Declareops.constant_has_body cb, impl)) (find_constant fields lab))
       | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) ->
         let p, lab = KerName.repr (MutInd.user mind) in
-        Option.map (fun _ -> true)
-          (Option.bind (scoped st m p) (fun (fields, _) -> find_mind fields lab))
+        Option.bind (scoped st m p) (fun (fields, impl) ->
+            Option.map (fun _ -> (true, impl)) (find_mind fields lab))
       | GlobRef.VarRef _ -> None
-    in
-    (* whether the declaration in scope of [obj]'s module is [obj]'s own
-       implementation (a plain structure all the way down, [scoped]'s flag),
-       so that reading it alone already reads the implementation *)
-    let in_scope_is_impl obj =
-      let p = match obj with
-        | GlobRef.ConstRef c -> Some (fst (KerName.repr (Constant.user c)))
-        | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) ->
-          Some (fst (KerName.repr (MutInd.user mind)))
-        | GlobRef.VarRef _ -> None
-      in
-      match Option.bind p (scoped st m) with Some (_, impl) -> impl | None -> false
     in
     (* whether the implementation reading declares [obj] *)
     let implemented = function
@@ -829,30 +874,40 @@ let reference_views st declaration_view mp refs =
           else views @ [Implementation]
         in
         let anchored = Option.has_some (anchor typing p) in
-        if anchored && Lazy.force inside && Lazy.force implemented then [Implementation]
+        if (not public_decl) && anchored && Lazy.force inside && Lazy.force implemented then
+          (* the term was typed inside [obj]'s module, so the implementation
+             is read; where a sealing type gives [obj] a manifest body or a
+             constructor type (its public declaration), that declaration
+             stands in place of the implementation and is read with it. *)
+          (if public_body obj then [Public; Implementation] else [Implementation])
         else match parameter_argument st m p with
           | Some arg ->
             (* the argument's own declaration in scope ([Scope m]) stands in
                place of [obj]'s implementation, read where the application
-               names the argument. The implementation is read with it, unless
-               the argument is a plain structure ([Mod_impl.Structure]), whose
-               own body is that implementation. Where the walk cannot classify
+               names the argument; the implementation is read with it, naming
+               what each reaches. A plain structure's own body is its
+               implementation for its own fields, but a sealed submodule of it
+               hides one that a manifest field's body can reach, so the
+               implementation is read there too. Where the walk cannot classify
                the argument's declaration ([Absent]) or the declaration in
                scope does not declare [obj] ([None]), the declaration, the
                environment's and the implementation are all read (fail
                closed). *)
             (match declared st arg, in_scope obj with
              | Mod_impl.Absent, _ | _, None -> Scope m :: with_impl (outside ())
-             | Mod_impl.Structure, Some has_body ->
-               if has_body then [Scope m] else with_impl (outside ())
-             | (Mod_impl.Sealed | Mod_impl.Alias _ | Mod_impl.Expression), Some has_body ->
+             | (Mod_impl.Structure | Mod_impl.Sealed | Mod_impl.Alias _
+                | Mod_impl.Expression), Some (has_body, _) ->
                if has_body then with_impl [Scope m] else with_impl (outside ()))
           | None ->
-            if not anchored then outside ()
+            if public_decl then [view]
+            else if not anchored then outside ()
             else (match in_scope obj with
-                | Some true ->
-                  if in_scope_is_impl obj then [Scope m] else with_impl [Scope m]
-                | Some false -> if Lazy.force implemented then [Implementation] else [Scope m]
+                | Some (true, is_impl) ->
+                  if is_impl then [Scope m]
+                  else (match link st p with
+                        | Source _ -> Scope m :: with_impl (outside ())
+                        | Application | No_link -> with_impl [Scope m])
+                | Some (false, _) -> if Lazy.force implemented then [Implementation] else [Scope m]
                 | None -> if Lazy.force inside then [Implementation] else [Public; Implementation])
     in
     let public, implementation, scope =
