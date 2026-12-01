@@ -83,18 +83,22 @@ open Mod_declarations
    declaration of that functor or module ([outermost_enclosing]), and
    those of the structure that declares it, read where it is, since its
    terms were typed inside those too; outside every application it is
-   empty. *)
+   empty. [params] lists, for a structure read inside an application, the
+   argument bound to each non-functor parameter of each functor whose body
+   or result type it is read in, as denoted where it is read; outside every
+   application it is empty. *)
 type context = {
   raw : ModPath.t;
   subst : Mod_subst.substitution;
   declared : Mod_subst.substitution;
   depth : int;
   inside : ModPath.t list;
+  params : ModPath.t list;
 }
 
 let root_context mp =
   { raw = mp; subst = Mod_subst.empty_subst; declared = Mod_subst.empty_subst; depth = 0;
-    inside = [] }
+    inside = []; params = [] }
 
 (* What one module's implementation declares, read by label: the modules
    under it, which the walk goes through, and whether each constant has a
@@ -414,9 +418,17 @@ let outermost_enclosing = function
    objects (check_closure.mli states the rule these feed). The enclosing
    module is mapped by the substitution, as the terms are: a module it
    renames, such as [Ms] to [Mi] for [Mi := Id Ms] and [R := Mi.F A], was
-   renamed by an application [ctx.inside] already holds. [None] where
-   [args] do not fit [sign]. *)
+   renamed by an application [ctx.inside] already holds. Each argument bound
+   to a non-functor parameter is kept beside those of [ctx] ([params]).
+   [None] where [args] do not fit [sign]. *)
 let application_context app site ctx sign args =
+  let rec arguments sign args = match sign, args with
+    | MoreFunctor (_, mtb, sign), arg :: args ->
+      (match mod_type mtb with
+       | NoFunctor _ -> arg :: arguments sign args
+       | MoreFunctor _ -> arguments sign args)
+    | (NoFunctor _ | MoreFunctor _), _ -> []
+  in
   Option.map (fun subst ->
       let subst = Mod_subst.add_mp ctx.raw app (Mod_subst.empty_delta_resolver app) subst in
       let declared = match sign with
@@ -430,7 +442,8 @@ let application_context app site ctx sign args =
         | MoreFunctor _ -> []
       in
       let inside = app :: reached @ Option.List.cons enclosing ctx.inside in
-      { raw = ctx.raw; subst; declared; depth = site.depth + 1; inside })
+      { raw = ctx.raw; subst; declared; depth = site.depth + 1; inside;
+        params = arguments sign args @ ctx.params })
     (bind ctx.subst sign args)
 
 (* [application_context], where the walk stops at the depth bound above and
@@ -774,7 +787,9 @@ let resolve env mp =
    inside an application, [inside], with [raw] as denoted where it is read
    and as declared; outside every application, the outermost module below
    the root that is or encloses [raw]; none where it reads no
-   implementation. *)
+   implementation. Last, inside an application, each argument bound to a
+   non-functor parameter that what it reads was typed against ([params]),
+   as denoted where it is read. *)
 let implementation env mp =
   let fields = fields_in_implementation (fresh_walk env) mp in
   let ctx = fields.ctx in
@@ -784,9 +799,9 @@ let implementation env mp =
         [Mod_subst.subst_mp ctx.subst ctx.raw; Mod_subst.subst_mp ctx.declared ctx.raw]
       else []
     in
-    (Some (fields.struc, ctx.subst), declaring @ ctx.inside)
-  else if fields.implemented then (None, ctx.raw :: Option.List.cons (outermost ctx.raw) [])
-  else (None, [])
+    (Some (fields.struc, ctx.subst), declaring @ ctx.inside, ctx.params)
+  else if fields.implemented then (None, ctx.raw :: Option.List.cons (outermost ctx.raw) [], [])
+  else (None, [], [])
 
 type declared = Structure | Sealed | Alias of ModPath.t | Expression | Absent
 

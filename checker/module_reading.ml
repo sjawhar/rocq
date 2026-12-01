@@ -32,26 +32,29 @@ let fields_of_signature = function
    the structure the walk reads as the implementation of the module at
    [mp], where it reads it inside an application, or of the result type of
    a functor declared with no body that [mp] applies, substituted as
-   [fields_of_mp] substitutes a functor body ([None] elsewhere), and the
+   [fields_of_mp] substitutes a functor body ([None] elsewhere); the
    modules the terms of the structure it reads at [mp] were typed inside,
-   found where it is declared; [None] and none where the walk stops. *)
+   found where it is declared; and each argument bound to a non-functor
+   parameter those terms were typed against; [None] and none where the walk
+   stops. *)
 let implementation st mp =
   match ModPath.Map.find_opt mp st.bodies with
   | Some found -> found
   | None ->
     let found = match Mod_impl.implementation st.env mp with
-      | structure, inside ->
+      | structure, inside, params ->
         Option.map (fun (structure, subst) ->
             index_fields
               (Mod_declarations.subst_structure Mod_declarations.subst_dom_codom subst mp structure))
           structure,
-        inside
-      | exception Mod_impl.Stop _ -> None, []
+        inside,
+        params
+      | exception Mod_impl.Stop _ -> None, [], []
     in
     st.bodies <- ModPath.Map.add mp found st.bodies;
     found
 
-let body_fields st mp = fst (implementation st mp)
+let body_fields st mp = let fields, _, _ = implementation st mp in fields
 
 (* The root of [p], a library or a functor parameter, and the labels from
    it down to [p]. *)
@@ -387,7 +390,8 @@ let link_end st m =
    of them. A module above one of them encloses the term too
    ([encloses]). *)
 let typing_modules st mp =
-  List.concat_map (fun m -> [m; link_end st m]) (mp :: snd (implementation st mp))
+  let _, inside, _ = implementation st mp in
+  List.concat_map (fun m -> [m; link_end st m]) (mp :: inside)
   |> List.filter (function MPdot _ -> true | MPfile _ | MPbound _ -> false)
 
 let encloses typing q = List.exists (ModPath.subpath q) typing
@@ -548,20 +552,64 @@ and scope_walk st typing followed e p =
   | Some fields, Some labs -> down (fields, true) e labs
   | None, _ | _, None -> None
 
+(* Where [p] is or lies below an argument that the terms of the module at
+   [m] name through a parameter of a functor whose body or result type
+   they were typed in ([implementation]), the fields of the module at [p]
+   as the argument's own declaration gives them, read where the application
+   names the argument ([scope_module]: its seal or ascription for a sealed
+   module, its target's declaration for an alias or an identity
+   application, its functor's result for an application, its type for a
+   declared module, and its own body for a plain structure), and down each
+   module's type below it: [Some None] where that declaration does not
+   reach [p]. [None] where [p] lies below no such argument. The innermost
+   application's arguments come first. *)
+let parameter_fields st m p =
+  let _, _, arguments = implementation st m in
+  let typing = lazy (typing_modules st m) in
+  List.find_map (fun arg ->
+      Option.map (fun labs ->
+          Option.bind (scope_module st (Lazy.force typing) ModPath.Set.empty arg)
+            (fun mb -> match mod_type mb with
+               | MoreFunctor _ -> None
+               | NoFunctor struc ->
+                 let rec down fields = function
+                   | [] -> Some fields
+                   | lab :: labs ->
+                     Option.bind (find_module fields lab) (fun mb -> match mod_type mb with
+                         | NoFunctor struc -> down (index_fields struc) labs
+                         | MoreFunctor _ -> None)
+                 in
+                 down (index_fields struc) labs))
+        (labels_below arg p))
+    arguments
+
+(* The argument that [parameter_fields] places [p] at or below: the module
+   bound to the parameter a term of [m] names [p] through. [None] where [p]
+   lies below no such argument. Whether that module is a plain structure,
+   or sealed, aliased, applied or declared, decides whether its own
+   declaration is read in scope ([Scope mp]) or as the environment holds
+   it. *)
+let parameter_argument st m p =
+  let _, _, arguments = implementation st m in
+  List.find_map (fun arg -> Option.map (fun _ -> arg) (labels_below arg p)) arguments
+
 (* The fields of the module at [p] as they were in scope where a term of
-   the module at [m] was typed, below the innermost module on [p]'s path
-   that encloses that term ([anchor], [scope_walk]), cached for the state.
-   [None] where no module on the path encloses the term, and where the
-   walk cannot place [p]. *)
+   the module at [m] was typed, cached for the state: as the own
+   declaration of an argument the term names [p] through gives them
+   ([parameter_fields]), else below the innermost module on [p]'s path
+   that encloses that term ([anchor], [scope_walk]). [None] where neither
+   places [p]. *)
 let scoped st m p =
   let at_m = Option.default ModPath.Map.empty (ModPath.Map.find_opt m st.scopes) in
   match ModPath.Map.find_opt p at_m with
   | Some found -> found
   | None ->
-    let typing = typing_modules st m in
-    let found =
-      Option.bind (anchor typing p) (fun e ->
-          Option.map fst (scope_walk st typing ModPath.Set.empty e p))
+    let found = match parameter_fields st m p with
+      | Some found -> found
+      | None ->
+        let typing = typing_modules st m in
+        Option.bind (anchor typing p) (fun e ->
+            Option.map fst (scope_walk st typing ModPath.Set.empty e p))
     in
     st.scopes <- ModPath.Map.add m (ModPath.Map.add p found at_m) st.scopes;
     found
@@ -652,15 +700,28 @@ let rec lookup_mind st view mind =
    [mp] or at the reference's own module ([through_application]). Then,
    where a module above it encloses the term ([anchor]), it keeps it where
    the term was typed inside the reference's module ([typed_inside]) and
-   the implementation reading ([in_impl]) declares it; where that reading
-   does not, and the implementation view would take the environment's
-   declaration, which can be a seal that encloses the term, or where the
-   term was not typed inside that module, it takes the declaration in
-   scope ([Scope mp]) where [scoped] places it, or the implementation view
-   where that declaration has no body and the implementation reading
-   declares it, which is the proof witness the view [Scope mp] would read
-   too; and else it keeps the implementation view where the term was typed
-   inside the module, and takes both the environment's declaration and the
+   the implementation reading ([in_impl]) declares it. A reference the
+   term makes through a parameter of a functor whose body or result type
+   it was typed in ([parameter_fields]) takes the argument's own
+   declaration ([Scope mp]), read where the application names the argument
+   ([scoped]), where that declaration gives it a body and the kernel sealed
+   the argument against a signature ([parameter_argument] is sealed,
+   aliased, an application or a declared module, not a plain structure),
+   and else is read as one outside every module that encloses the term: a
+   field the argument's declaration leaves without a body or does not
+   declare, or the field of a plain-structure argument (its own transparent
+   body, which the term rests on), takes the environment's declaration of
+   the argument's field where that has a body, its implementation
+   elsewhere. Any other reference below a module that
+   encloses the term, where the implementation reading does not declare it
+   (the implementation view would then take the environment's declaration,
+   which can be a seal that encloses the term) or where the term was not
+   typed inside its module, takes the declaration in scope ([Scope mp])
+   where [scoped] places it, or the implementation view where that
+   declaration has no body and the implementation reading declares it,
+   which is the proof witness the view [Scope mp] would read too; and else
+   it keeps the implementation view where the term was typed inside the
+   module, and takes both the environment's declaration and the
    implementation's where it was not. Where no module above it encloses
    the term, it takes the
    environment's declaration where that has a body, unless the term was
@@ -721,17 +782,31 @@ let reference_views st declaration_view mp refs =
         [view]
       | Some p ->
         let typing = Lazy.force typing in
-        match anchor typing p with
-        | Some _ ->
-          let inside = typed_inside st typing p in
-          let implemented = lazy (implemented obj) in
-          if inside && Lazy.force implemented then [Implementation]
-          else (match in_scope obj with
-              | Some true -> [Scope m]
-              | Some false -> if Lazy.force implemented then [Implementation] else [Scope m]
-              | None -> if inside then [Implementation] else [Public; Implementation])
-        | None ->
-          if public_body obj && not (typed_inside st typing p) then [Public] else [Implementation]
+        let inside = lazy (typed_inside st typing p) in
+        let implemented = lazy (implemented obj) in
+        let outside () =
+          if public_body obj && not (Lazy.force inside) then [Public] else [Implementation]
+        in
+        let anchored = Option.has_some (anchor typing p) in
+        if anchored && Lazy.force inside && Lazy.force implemented then [Implementation]
+        else if Option.has_some (parameter_fields st m p) then
+          (* the argument's own declaration ([scoped]) stands for its field
+             only where the kernel sealed the argument against a signature
+             (it is sealed, aliased, an application or a declared module): a
+             plain structure's field is its own transparent body, which the
+             term rests on and the report names, as [Print Assumptions] does *)
+          let sealed = match Option.map (declared st) (parameter_argument st m p) with
+            | Some Mod_impl.Structure | None -> false
+            | Some (Mod_impl.Sealed | Mod_impl.Alias _ | Mod_impl.Expression | Mod_impl.Absent) -> true
+          in
+          (match in_scope obj with
+           | Some true when sealed -> [Scope m]
+           | Some true | Some false | None -> outside ())
+        else if not anchored then outside ()
+        else (match in_scope obj with
+            | Some true -> [Scope m]
+            | Some false -> if Lazy.force implemented then [Implementation] else [Scope m]
+            | None -> if Lazy.force inside then [Implementation] else [Public; Implementation])
     in
     let public, implementation, scope =
       GlobRef.Set_env.fold (fun obj sets ->

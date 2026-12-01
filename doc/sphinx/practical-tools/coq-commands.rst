@@ -861,9 +861,15 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   declaration strengthened, an application through the functor's body or declared
   result type, and each module below a type as that type gives it),
   never through a seal that
-  encloses the term; and else through its public declaration where that
-  has a body or the environment holds the type, since a functor's body was
-  typed against its parameter's signature. Where that declaration cannot
+  encloses the term; through a functor's parameter, as the argument's own
+  public declaration gives it, as the argument is declared where the
+  application names it (its seal, its target's declaration, its functor's
+  result, its type, or its own body), not the parameter's type, even where
+  the argument lies in the module that holds the application or a seal
+  hides it; and else through its public
+  declaration where that has a body or the environment holds the type,
+  since the kernel checked the argument against its parameter's signature.
+  Where that declaration cannot
   be placed, both the public one and the implementation are read.
   Integer, float and string literals and arrays also reach their registered
   primitive type. A declaration reached under an alias's name and under its

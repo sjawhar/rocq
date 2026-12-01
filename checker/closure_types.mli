@@ -45,12 +45,14 @@ type state = {
      stop of its walk kept as [No_body] ([resolution]); only the state that
      has an [earlier] state fills it, since the earlier state reads with
      [Earlier] alone *)
-  mutable bodies : (field_index option * ModPath.t list) ModPath.Map.t;
+  mutable bodies :
+    (field_index option * ModPath.t list * ModPath.t list) ModPath.Map.t;
   (* [Mod_impl.implementation]'s answer for each module path it was asked
      about so far: the structure it reads there inside an application,
-     indexed ([body_fields]), and the modules the terms read there were
-     typed inside ([typed_inside]), which only the state that has an
-     [earlier] state fills, as [resolutions] *)
+     indexed ([body_fields]), the modules the terms read there were typed
+     inside ([typed_inside]), and each argument bound to a non-functor
+     parameter they were typed against ([arguments]), which only the state
+     that has an [earlier] state fills, as [resolutions] *)
   mutable applications : ModPath.t option ModPath.Map.t;
   (* [application_of]'s answer for each module path it was asked about so
      far, which only the state that has an [earlier] state fills, as

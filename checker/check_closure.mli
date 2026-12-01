@@ -106,7 +106,22 @@ END STATEMENT REPORT
     final environment's where they differ
     (dispatch://BET-1404/comment/41166c5d-a03a-4e91-a972-d16601cc18a4); a
     seal that encloses the term's own declaration is not in scope for it.
-    For a reference into a module that encloses the term (one of the
+    A reference that a term of a functor's body, or of a functor's result
+    type, makes through one of that functor's parameters, read at the
+    argument the application binds to it, takes the argument's own public
+    declaration, as the argument is declared where the application names it:
+    its seal or ascription for a sealed module, its target's declaration for
+    an alias or an identity application, its functor's result for an
+    application, its type for a declared module, and its own body for a
+    plain structure, never the parameter's type. Where the argument lies in
+    a module that encloses the term or a seal hides it, that declaration is
+    the in-scope reading of the argument; where it lies outside, its public
+    declaration where that has a body, else its implementation. The kernel
+    checked the argument against the parameter's type, so this never names
+    less than that type would. A plain structure's field is its own
+    transparent body, which the term rests on, named once, as [Print
+    Assumptions] names it.
+    For any other reference into a module that encloses the term (one of the
     modules above, or a module above one), that declaration is read below
     the innermost such module on the reference's path. That module is read
     in the implementation its aliases and identity applications lead to,

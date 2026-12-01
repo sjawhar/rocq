@@ -103,7 +103,12 @@
   declared result type, and a module below a type as that type gives it,
   never through a seal that
   encloses the term (so ``I := Impl A`` in a sealed ``Ms`` is read in
-  ``Impl``'s body, whatever ``Ms``'s type says of ``I``); and elsewhere as
+  ``Impl``'s body, whatever ``Ms``'s type says of ``I``); through a
+  functor's parameter, as the argument's own public declaration gives it,
+  as the argument is declared where the application names it (its seal, its
+  target's declaration, its functor's result, its type, or its own body),
+  not the parameter's type, even where the argument lies in the module that
+  holds the application or a seal hides it; and elsewhere as
   its public declaration gives it, where that has a body or the
   environment holds the type, as ``Print Assumptions`` reads it, as for an
   argument of a functor. Where that declaration cannot be placed, both the

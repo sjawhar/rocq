@@ -114,6 +114,7 @@ val resolve : Environ.env -> Names.ModPath.t -> resolution * int
 val implementation :
   Environ.env -> Names.ModPath.t ->
   (Mod_declarations.structure_body * Mod_subst.substitution) option * Names.ModPath.t list
+  * Names.ModPath.t list
 (** The structure the walk reads as the implementation of the module at
     this path, with the substitution it reads it under, as [Functor_body]
     gives them, where the walk reads that structure inside an application:
@@ -155,7 +156,12 @@ val implementation :
     none where the walk reads no implementation there. The list can hold a
     library or a
     functor parameter, which the rule of check_closure.mli, which this list
-    feeds, leaves out. It
+    feeds, leaves out.
+    Last, inside an application, each argument bound to a non-functor
+    parameter of a functor whose body or result type the walk reads that
+    structure in, at this level or an outer one, as denoted where it is
+    read, such as [M3.M1] for [X2 : TM0] in [M3.Sub3 := F2 M1]; none outside
+    every application. It
     reads with a walk of its own, as [resolve] does, so its answer depends
     on the environment and the path alone. Raises [Stop] where the walk
     stops. *)
