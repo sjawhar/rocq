@@ -34,6 +34,9 @@
    ocaml forge.ml inline LIB.vo OUT.vo OWNER KEY
      Give the delta resolver OWNER of LIB.vo, a module type's resolver with
      no inline hint yet, the one inline hint keyed at the kernel name KEY.
+   ocaml forge.ml lift LIB.vo OUT.vo OWNER KEY
+     Give the delta resolver OWNER of LIB.vo, which has no module path entry
+     yet, the one lift mark keyed at the module path KEY.
    ocaml forge.ml root LIB.vo OUT.vo OWNER ROOT
      Give the delta resolver OWNER of LIB.vo the root ROOT.
    A module path is "." for the library, "M.N" for its module M.N, or "^F"
@@ -270,27 +273,34 @@ let rename kn name cb =
 let same kn = block 0 [| kn |]
 let dual user canonical = block 1 [| user; canonical |]
 
-(* [reso] with the canonical name [canonical] for [user]. The resolvers
-   changed here have no canonical names yet, so the result has one bucket
+(* [reso] with the entry [key ↦ value] in the kernel name map of its field
+   [index] (the canonical names at 2, the inline hints at 3). The resolvers
+   changed here have no entry at [index] yet, so the result has one bucket
    with one entry. *)
-let add_alias user canonical reso =
-  let node key value = block 0 [| Obj.repr 0; key; value; Obj.repr 0; Obj.repr 1 |] in
-  if Obj.is_block (field reso 2) then failwith "the resolver already has canonical names";
-  upd 2 (fun _ -> node (field user 2) (node user canonical)) reso
+let add_kn_entry index key value reso =
+  let node k v = block 0 [| Obj.repr 0; k; v; Obj.repr 0; Obj.repr 1 |] in
+  if Obj.is_block (field reso index) then failwith "the resolver already has such entries";
+  upd index (fun _ -> node (field key 2) (node key value)) reso
 
-(* [reso] with the canonical module path [target] for [key]. As for
-   add_alias, the resolver has no module path entry yet. *)
-let add_mp key target reso =
-  if Obj.is_block (field reso 1) then failwith "the resolver already has module paths";
-  upd 1 (fun _ -> block 0 [| Obj.repr 0; key; block 0 [| target |]; Obj.repr 0; Obj.repr 1 |]) reso
+(* [reso] with the canonical name [canonical] for [user]. *)
+let add_alias user canonical reso = add_kn_entry 2 user canonical reso
 
 (* [reso] with the inline hint of a module type (the level [0]) for the
-   kernel name [key]. As for add_alias, the resolver has no inline hint yet;
-   the hint renames nothing, so only its key matters here. *)
-let add_inline key reso =
-  let node k value = block 0 [| Obj.repr 0; k; value; Obj.repr 0; Obj.repr 1 |] in
-  if Obj.is_block (field reso 3) then failwith "the resolver already has inline hints";
-  upd 3 (fun _ -> node (field key 2) (node key (block 0 [| Obj.repr 0 |]))) reso
+   kernel name [key]. The hint renames nothing, so only its key matters. *)
+let add_inline key reso = add_kn_entry 3 key (block 0 [| Obj.repr 0 |]) reso
+
+(* [reso] with the module path hint [hint] (an [MPequiv] block [target] or
+   the [MPlift] mark [Obj.repr 0]) for [key]. As for add_alias, the resolver
+   has no module path entry yet. *)
+let add_mp_hint key hint reso =
+  if Obj.is_block (field reso 1) then failwith "the resolver already has module paths";
+  upd 1 (fun _ -> block 0 [| Obj.repr 0; key; hint; Obj.repr 0; Obj.repr 1 |]) reso
+
+(* [reso] with the canonical module path [target] for [key]. *)
+let add_mp key target reso = add_mp_hint key (block 0 [| target |]) reso
+
+(* [reso] with the lift mark (no target) for the module path [key]. *)
+let add_lift key reso = add_mp_hint key (Obj.repr 0) reso
 
 (* [reso] with the canonical module path [target] for [key], in place of
    the one it has. *)
@@ -472,6 +482,8 @@ let () =
     rewrite src dst (entry owner (fun path _ -> set_mp (path key) (path target)))
   | [ "inline"; src; dst; owner; key ] ->
     rewrite src dst (entry owner (fun _ name -> add_inline (name key)))
+  | [ "lift"; src; dst; owner; key ] ->
+    rewrite src dst (entry owner (fun path _ -> add_lift (path key)))
   | [ "root"; src; dst; owner; root ] ->
     rewrite src dst (entry owner (fun path _ -> upd 0 (fun _ -> path root)))
   | [ file; donor; ("constant" | "inductive" as mode) ] ->

@@ -131,6 +131,15 @@ entry Lib inline Arg Other.ghost
 refused inline-outside Lib "$L.Arg" \
   "has an invalid inline hint $L.Other.ghost: the key is outside of $L.Arg."
 
+# A lift mark in the resolver of Outer: a key at or below the owner marks a
+# module untouched by substitution and is accepted; a key outside the owner
+# is refused, as a module path key there is.
+entry Lib lift Outer Outer.F
+accepted lift Lib
+entry Lib lift Outer Other
+refused lift-outside Lib "$O" \
+  "has an invalid lift mark $L.Other: the key is outside of $O."
+
 # The honest entries of M.E.K and M.E.L in coqchk/resolver_functor_alias.v,
 # retargeted to a path that no declaration holds.
 for k in K L; do

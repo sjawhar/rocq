@@ -172,8 +172,8 @@ let upcast_delta_resolver = Deltamap.upcast
 
 let fold_delta_resolver fmp fkn finline reso accu =
   let fmp mp hint accu = match hint with
-  | MPequiv mp' -> fmp mp mp' accu
-  | MPlift -> accu
+  | MPequiv mp' -> fmp mp (Some mp') accu
+  | MPlift -> fmp mp None accu
   in
   Deltamap.fold fmp fkn (fun kn _ accu -> finline kn accu) reso accu
 

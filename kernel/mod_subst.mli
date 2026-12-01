@@ -86,13 +86,14 @@ val add_delta_resolver : 'a delta_resolver -> 'a delta_resolver -> 'a delta_reso
 val upcast_delta_resolver : ModPath.t -> 'a delta_resolver -> 'a delta_resolver
 
 (** [fold_delta_resolver fmp fkn finline reso accu] folds [fmp] over the
-    module path equivalences of [reso], [fkn] over its kernel name
-    equivalences, each applied to the key and its canonical name, and
-    [finline] over the key of each inlining datum. The [MPlift] marks are
-    not visited: they give no name another one. An inlining datum gives its
-    key no other name, which is why [finline] takes the key alone. *)
+    module path hints of [reso], [fkn] over its kernel name equivalences,
+    each applied to the key and its canonical name, and [finline] over the
+    key of each inlining datum. [fmp] takes the key and [Some] its canonical
+    name for an [MPequiv] hint, the key and [None] for an [MPlift] mark,
+    which gives no name another one. An inlining datum gives its key no
+    other name, which is why [finline] takes the key alone. *)
 val fold_delta_resolver :
-  (ModPath.t -> ModPath.t -> 'b -> 'b) -> (KerName.t -> KerName.t -> 'b -> 'b) ->
+  (ModPath.t -> ModPath.t option -> 'b -> 'b) -> (KerName.t -> KerName.t -> 'b -> 'b) ->
   (KerName.t -> 'b -> 'b) -> 'a delta_resolver -> 'b -> 'b
 
 (** Effect of a [delta_resolver] on a module path, on a kernel name *)

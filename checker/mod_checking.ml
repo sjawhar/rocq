@@ -494,10 +494,16 @@ let check_module env retro mp mb =
       a module, functor, module type or functor parameter, or as the root of
       such a library, whatever its label.
     Refused whatever the target: a kernel name key whose stored hash is not
-    the hash of its name, a key outside the owner, a module path key above
-    the owner, an [Inline] hint keyed outside the owner, and a resolver
-    whose root is not its owner. An [Inline] hint gives its key no other
-    name ([Mod_subst.kn_of_delta]), so one below the owner is accepted.
+    the hash of its name, any key not at or below the owner, a module path
+    key above the owner, and a resolver whose root is not its owner. A key
+    not at or below the owner is refused whether it is a module path
+    equivalence, an [MPlift] mark or an [Inline] hint: an [MPlift] mark and
+    an [Inline] hint give their key no other name
+    ([Mod_subst.kn_of_delta]), so only their position is checked. No library
+    coqc writes keeps a key outside its owner: a [Deltamap] keeps every key
+    below its root ([Mod_subst.Deltamap], the invariant of [mmap], [kmap]
+    and [imap], asserted in [add_mp_hint], [add_kn] and [add_inl]), and this
+    walk requires that root to be the owner ([Mod_subst.has_root_delta_resolver]).
 
     No declaration that the environment holds has such a kernel name key for
     user name, nor a name in the body of a functor or in a module type below
@@ -641,7 +647,12 @@ let check_resolvers env library mb =
     let undeclared = str "the target is not declared" in
     let fields = fields_of struc in
     let check_mp key target () =
-      let refuse why = refuse_entry (ModPath.print key) (ModPath.print target) why in
+      let refuse why = match target with
+        | Some target -> refuse_entry (ModPath.print key) (ModPath.print target) why
+        | None ->
+          refuse (str "has an invalid lift mark " ++ ModPath.print key ++
+                  str ": " ++ why ++ str ".")
+      in
       let () =
         if Option.is_empty (labels_below owner key) then begin
           if Option.has_some (labels_below key owner) then
@@ -649,7 +660,9 @@ let check_resolvers env library mb =
           else refuse (outside ())
         end
       in
-      if not (path_held target) then refuse undeclared
+      match target with
+      | None -> ()
+      | Some target -> if not (path_held target) then refuse undeclared
     in
     let check_kn key target () =
       let refuse why = refuse_entry (KerName.print key) (KerName.print target) why in
@@ -679,10 +692,6 @@ let check_resolvers env library mb =
           end
         | None -> by_target ~rules:false
     in
-    (* An [Inline] hint gives its key no other name
-       ([Mod_subst.kn_of_delta]), so a key below the owner keeps no reader
-       from a declared name; a key outside the owner is refused, as
-       [check_kn] refuses a kernel name there. *)
     let check_inline key () =
       if Option.is_empty (labels_below owner (KerName.modpath key)) then
         refuse (str "has an invalid inline hint " ++ KerName.print key ++
