@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 
 # rocqchk -statement-report walks whole only the sealed modules of the
-# answer. A library that the checker read from its own library roots
-# (Corelib's theories/ and user-contrib) is read as before: its sealed
-# modules are not walked. This test gives rocqchk a library root of its own
-# (-coqlib): theories/ is the real one, and user-contrib holds LibS.Seal,
-# whose sealed MA hides the axiom ax that its signature's check rests on.
-# The answer, bound with -Q, proves 0 = 1 through its own sealed MA, which
-# names Ans.Ans.MA.ax; through LibS.Seal.MA by the library's own names,
-# which names no axiom, as before; and through N := LibS.Seal.MA, an alias
-# the answer writes, which walks the library's MA and names its ax.
+# answer. The sealed modules of a library that the checker read from its own
+# library roots (Corelib's theories/ and user-contrib) are not walked whole:
+# the report follows only the terms it reaches there. This test gives
+# rocqchk a library root of its own (-coqlib): theories/ is the real one, and
+# user-contrib holds LibS.Seal, whose sealed MA hides the axiom ax that its
+# signature's check rests on, and LibL, a link to a directory outside the
+# root that holds the same file. The answer, bound with -Q, proves 0 = 1
+# through its own sealed MA, which names Ans.Ans.MA.ax; through LibS.Seal.MA
+# by the library's own names, which names no axiom; through N :=
+# LibS.Seal.MA, an alias the answer writes, which walks the library's MA and
+# names its ax; and through LibL.Seal.MA, whose real file lies outside the
+# root, so that it is the answer's and its ax is named.
 set -eu
 
 D=misc/statement_report_library
@@ -17,30 +20,35 @@ d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 
 lib=$("$BIN"rocqchk -where)
-mkdir -p "$d/coqlib/user-contrib/LibS" "$d/ans"
+mkdir -p "$d/coqlib/user-contrib/LibS" "$d/outside/LibL" "$d/ans"
 ln -s "$lib/theories" "$d/coqlib/theories"
+ln -s "$d/outside/LibL" "$d/coqlib/user-contrib/LibL"
 # The runtime library is found beside the library root (boot/env.ml,
 # guess_coqcorelib): give the new root the real one.
 if [ -d "$lib/plugins" ]; then ln -s "$lib/plugins" "$d/coqlib/plugins"
 else ln -s "$(cd "$lib/../rocq-runtime" && pwd)" "$d/rocq-runtime"; fi
 cp "$D/Seal.v" "$d/coqlib/user-contrib/LibS/"
+cp "$D/Seal.v" "$d/outside/LibL/"
 cp "$D/Ans.v" "$d/ans/"
 $coqc -Q "$d/coqlib/user-contrib/LibS" LibS "$d/coqlib/user-contrib/LibS/Seal.v"
-$coqc -Q "$d/coqlib/user-contrib/LibS" LibS -Q "$d/ans" Ans "$d/ans/Ans.v"
+$coqc -Q "$d/coqlib/user-contrib/LibL" LibL "$d/coqlib/user-contrib/LibL/Seal.v"
+$coqc -Q "$d/coqlib/user-contrib/LibS" LibS -Q "$d/coqlib/user-contrib/LibL" LibL \
+  -Q "$d/ans" Ans "$d/ans/Ans.v"
 
 printf '%s\n' 'own Ans.Ans.own_proof -' 'lib Ans.Ans.lib_proof -' 'alias Ans.Ans.alias_proof -' \
-  > "$d/requests"
+  'link Ans.Ans.link_proof -' > "$d/requests"
 "$BIN"rocqchk -coqlib "$d/coqlib" -silent -statement-report "$d/requests" -Q "$d/ans" Ans Ans.Ans \
   > "$d/out" 2>&1 || { cat "$d/out"; echo "rocqchk exited non-zero"; exit 1; }
 sed -n '/^STATEMENT REPORT$/,/^END STATEMENT REPORT$/p' "$d/out"
 grep -q '^END STATEMENT REPORT$' "$d/out" || { cat "$d/out"; echo "no whole report"; exit 1; }
 
 expect () {
-  grep -qxF -- "$1" "$d/out" || { cat "$d/out"; echo "missing: $1"; exit 1; }
+  grep -qxF -- "$1" "$d/out" || { echo "missing: $1"; exit 1; }
 }
 expect 'axiom own Ans.Ans.MA.ax'
-expect 'statement lib Ans.Ans.lib_proof - not-requested 0 0'
+expect 'statement lib Ans.Ans.lib_proof - not-requested 0 1'
 expect 'axiom alias LibS.Seal.MA.ax'
+expect 'axiom link LibL.Seal.MA.ax'
 if grep -q '^axiom lib ' "$d/out"; then
-  cat "$d/out"; echo "a library's sealed module was walked through its own names"; exit 1
+  echo "a sealed module of a library of the checker's own roots was walked whole"; exit 1
 fi

@@ -2,7 +2,8 @@
    and R2 := Fst2 Za Zb, each Za), and the partial application PA applied
    later (R3 := PA Za Zb, which is Fst2 Zb Za, so Zb). With an axiom in both
    Za and Zb, R1.p and R2.p rest on Za.a and R3.p on Zb.b, so thm fails
-   naming both. *)
+   naming both. A reading that took Zb for R1 or R2, or Za for R3, would
+   name one axiom alone. *)
 
 Module Type FT.
   Parameter p : nat.
@@ -27,8 +28,6 @@ Module Fst2 (A : FT) (B : FT) := A.
 Module Swap (X : F2) (A : FT) (B : FT) := X B A.
 
 Module PA := Swap Fst2.
-
-Module R := Swap PA Za Zb.
 
 Module R1 := Fst2 Za Zb.
 

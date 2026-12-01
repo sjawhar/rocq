@@ -6,9 +6,9 @@
    sealed, and its implementation uses the permitted
    Img.Logic.propositional_extensionality. MPr is sealed, and its
    implementation holds a literal of the primitive type int and names the
-   shared library's primitive Img.Lib.LPrim.p, which no field uses and the
-   config permits. NF is the answer's alias of the shared library's sealed
-   Img.Lib.LF, whose implementation uses the permitted
+   shared library's primitive Img.Lib.LPrim.p, which no field of SPr uses
+   and the config permits. NF is the answer's alias of the shared library's
+   sealed Img.Lib.LF, whose implementation uses the permitted
    Img.Logic.functional_extensionality. U and U2 are not sealed (Module U.
    ... End U. and Module U2 <: S1), and each holds an axiom that no term
    uses. Z is sealed and holds an axiom, and no term reaches it. G is the
@@ -18,8 +18,8 @@
    functional_extensionality, Img.Lib.LPrim.p and int, which the config
    permits (expected-axioms), and the answer passes. The term of thm2 names
    the shared library's sealed Img.Lib.LC through the library's own names: a
-   library's module is read as at the base, so the classic that LC's
-   implementation hides is not named, and thm2 passes.
+   shared library's sealed modules are not walked whole, so the classic that
+   LC's implementation hides is not named, and thm2 passes.
 
    Each bad-<row>/A.v holds the task's G, the signature S1, real_proof, the
    modules of its row, and proofs of thm and thm2; its first comment says

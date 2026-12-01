@@ -1,8 +1,9 @@
 (* A functor that the answer's sealed M declares (Declare Module F (X : E0)
    : SA in SMF), whose body holds bad-signature-check's implementation,
    applied outside M: N := M.F E, and goal_proof proves 0 = 1 from N.c and
-   N.u. The checker cannot read the implementation of an application, so
-   each declaration the closure reaches under N is an axiom, and thm fails. *)
+   N.u. The checker cannot read the implementation of an application of a
+   sealed functor, so each declaration the closure reaches under N is an
+   axiom, and thm fails. *)
 
 Require Img.Logic Img.Lib.
 

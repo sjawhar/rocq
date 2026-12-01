@@ -6,9 +6,9 @@
    the environment of the whole implementation, where c is the
    implementation's c, so u rests on ax through that check, and no term
    names the link. LF's axiom is functional_extensionality, which the config
-   permits; LC's is classic, which it does not. A library's module is read
-   as at the base: the closure walks LF or LC whole only through an alias
-   that the answer writes. *)
+   permits; LC's is classic, which it does not. A shared library's sealed
+   modules are not walked whole: the closure walks LF or LC whole only
+   through an alias or a functor application that the answer writes. *)
 
 Require Img.Logic.
 
@@ -43,21 +43,31 @@ Module LC : SC.
   Definition u : h = 1 := eq_refl.
 End LC.
 
+(* A sealed functor of a library root whose body is LC's: an application
+   that the answer writes of it is the answer's sealed module. *)
+
+Module Type EMPTYL.
+End EMPTYL.
+
+Module EL.
+End EL.
+
+Module LFun (X : EMPTYL) : SC.
+  Definition c : {n : nat | n = 0 \/ (forall P : Prop, P \/ ~ P)} :=
+    exist _ 1 (or_intror Img.Logic.classic).
+  Definition h : nat := 1.
+  Definition u : h = 1 := eq_refl.
+End LFun.
+
 (* A sealed module of a library root whose signature exports the primitive
-   p, which the config permits, and whose implementation also holds a
-   primitive literal that no term uses. *)
+   p, which the config permits. *)
 
 From Corelib Require Import PrimInt63.
 
 Module Type SLP.
   Parameter p : int -> int -> int.
-  Parameter w : nat.
-  Parameter e : w = 0.
 End SLP.
 
 Module LPrim : SLP.
   Primitive p := #int63_add.
-  Definition d := 1%uint63.
-  Definition w : nat := 0.
-  Definition e : w = 0 := eq_refl.
 End LPrim.

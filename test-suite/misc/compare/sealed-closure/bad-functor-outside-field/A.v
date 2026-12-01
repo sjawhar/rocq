@@ -1,6 +1,7 @@
-(* bad-functor-outside's M with a correct proof of thm whose term names N.u
-   alone, where N := M.F E: the checker cannot read N's implementation, so
-   N.u, which has no public body, is an axiom, and thm fails. *)
+(* bad-functor-outside's M with a correct proof of thm whose term names N.u,
+   where N := M.F E: the checker cannot read N's implementation, so each
+   object the closure reaches under N is an axiom, N.c (through N.h's public
+   body) first, and thm fails. *)
 
 Require Img.Logic Img.Lib.
 

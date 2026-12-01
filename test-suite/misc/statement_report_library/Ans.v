@@ -1,9 +1,11 @@
 (* Objects for misc/statement_report_library.sh: the answer's library, bound
    with -Q. own_proof proves 0 = 1 through the answer's own sealed MA,
-   lib_proof through the library's MA by the library's own names, and
-   alias_proof through N, the answer's alias of the library's MA. *)
+   lib_proof through the library's MA by the library's own names,
+   alias_proof through N, the answer's alias of the library's MA, and
+   link_proof through LibL.Seal.MA, whose file user-contrib reaches only
+   through a link to a directory outside it. *)
 
-Require LibS.Seal.
+Require LibS.Seal LibL.Seal.
 
 Module Type SA.
   Lemma c : {n : nat | n = 0 \/ False}.
@@ -36,5 +38,11 @@ Module N := LibS.Seal.MA.
 Definition alias_proof : 0 = 1 :=
   match proj2_sig N.c with
   | or_introl e => eq_trans (eq_sym e) N.u
+  | or_intror f => False_rect _ f
+  end.
+
+Definition link_proof : 0 = 1 :=
+  match proj2_sig LibL.Seal.MA.c with
+  | or_introl e => eq_trans (eq_sym e) LibL.Seal.MA.u
   | or_intror f => False_rect _ f
   end.
