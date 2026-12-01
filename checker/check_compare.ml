@@ -854,20 +854,48 @@ let map_annot a1 a2 =
     [Cast] is a type ascription the kernel has already used, so it is
     stripped on both sides. *)
 
+(* Where a module path leads, in words: "module Q of the library R.P",
+   "the library R.P.Q", or "the functor parameter R.P.X". *)
+let rec describe_path = function
+  | ModPath.MPfile dp -> "the library " ^ DirPath.to_string dp
+  | ModPath.MPdot (mp, l) ->
+    "module " ^ Id.to_string l ^ " of " ^ describe_path mp
+  | ModPath.MPbound _ as mp -> "the functor parameter " ^ ModPath.to_string mp
+
+(* The object or module [l] of the module [mp], in words: "g of module Q of
+   the library R.P". *)
+let describe_label l mp = Id.to_string l ^ " of " ^ describe_path mp
+
+let describe_constant c = describe_label (Constant.label c) (Constant.modpath c)
+
+let describe_mind i = describe_label (MutInd.label i) (MutInd.modpath i)
+
+(* A module path, "N0 of the library Top.A" for a module of another, else
+   as [describe_path] says it: "the library Top.A.N0". *)
+let describe_module = function
+  | ModPath.MPdot (mp, l) -> describe_label l mp
+  | ModPath.(MPfile _ | MPbound _) as mp -> describe_path mp
+
 (* Two names that the comparison finds different, as "<what> <name1>
-   against <name2>": each name as it prints, or as [debug_to_string] prints
-   it when the two print alike. [MBId.to_string] leaves out the counter
-   that tells two functor parameters of one name apart (kernel/names.ml),
-   and a constant's printed name is its user part, not the canonical one
-   that the comparison reads, so two different names can print the same.
-   A type of one block and a constructor of one type are told apart by
-   their numbers instead, as the kernel stores them: a type from 0, a
-   constructor from 1 ([eq_constr]). *)
-let diff_names what to_string debug_to_string n1 n2 =
+   against <name2>": each name as it prints ([to_string]). Two different
+   names can print alike: a module of a library and a library print one
+   path, and so do two functor parameters of one name ([MBId.to_string]
+   leaves out the counter that tells them apart, kernel/names.ml), and a
+   constant prints its user part, not the canonical one that the
+   comparison reads. When they do, each name is said by its path
+   ([path]): "q0 of module N0 of the library Top.A" against "q0 of the
+   library Top.A.N0". When the paths agree too, each is printed by
+   [debug], which shows a functor parameter's counter and a constant's
+   canonical part. A type of one block and a constructor of one type are
+   told apart by their numbers instead, as the kernel stores them: a type
+   from 0, a constructor from 1 ([eq_constr]). *)
+let diff_names what ~to_string ~path ~debug n1 n2 =
   let s1 = to_string n1 and s2 = to_string n2 in
-  if String.equal s1 s2 then
-    diff "%s %s against %s" what (debug_to_string n1) (debug_to_string n2)
-  else diff "%s %s against %s" what s1 s2
+  if not (String.equal s1 s2) then diff "%s %s against %s" what s1 s2
+  else
+    let p1 = path n1 and p2 = path n2 in
+    if not (String.equal p1 p2) then diff "%s %s against %s" what p1 p2
+    else diff "%s %s against %s" what (debug n1) (debug n2)
 
 let rec eq_constr m c1 c2 =
   let open Constr in
@@ -890,17 +918,20 @@ let rec eq_constr m c1 c2 =
     Array.fold_left2 eq_constr (eq_constr m f1 f2) a1 a2
   | Const (c1, u1), Const (c2, u2) ->
     if not (Constant.CanOrd.equal c1 c2) then
-      diff_names "constant" Constant.to_string Constant.debug_to_string c1 c2;
+      diff_names "constant" ~to_string:Constant.to_string
+        ~path:describe_constant ~debug:Constant.debug_to_string c1 c2;
     map_instance m u1 u2
   | Ind ((i1, n1), u1), Ind ((i2, n2), u2) ->
     if not (MutInd.CanOrd.equal i1 i2) then
-      diff_names "inductive" MutInd.to_string MutInd.debug_to_string i1 i2;
+      diff_names "inductive" ~to_string:MutInd.to_string ~path:describe_mind
+        ~debug:MutInd.debug_to_string i1 i2;
     if not (Int.equal n1 n2) then
       diff "inductive %d against %d of %s" n1 n2 (MutInd.to_string i1);
     map_instance m u1 u2
   | Construct (((i1, n1), k1), u1), Construct (((i2, n2), k2), u2) ->
     if not (MutInd.CanOrd.equal i1 i2) then
-      diff_names "constructor of" MutInd.to_string MutInd.debug_to_string i1 i2;
+      diff_names "constructor of" ~to_string:MutInd.to_string
+        ~path:describe_mind ~debug:MutInd.debug_to_string i1 i2;
     if not (Int.equal n1 n2) then
       diff "constructor of inductive %d against %d of %s" n1 n2
         (MutInd.to_string i1);
@@ -941,8 +972,9 @@ let rec eq_constr m c1 c2 =
     eq_recdecl m (nas1, tl1, bl1) (nas2, tl2, bl2)
   | Proj (p1, r1, c1), Proj (p2, r2, c2) ->
     if not (Projection.CanOrd.equal p1 p2) then
-      diff_names "projection" Projection.to_string Projection.debug_to_string
-        p1 p2;
+      diff_names "projection" ~to_string:Projection.to_string
+        ~path:(fun p -> describe_constant (Projection.constant p))
+        ~debug:Projection.debug_to_string p1 p2;
     map_relevance r1 r2;
     eq_constr m c1 c2
   | Int i, Int j -> if not (Uint63.equal i j) then diff "integer literal"; m
@@ -1530,7 +1562,8 @@ let is_full_struct = function
 let eq_module_path ~subst p1 p2 =
   let p2 = Mod_subst.subst_mp subst p2 in
   if not (ModPath.equal p1 p2) then
-    diff_names "the module" ModPath.to_string ModPath.debug_to_string p1 p2
+    diff_names "the module" ~to_string:ModPath.to_string ~path:describe_module
+      ~debug:ModPath.debug_to_string p1 p2
 
 let rec eq_alg_expr ~subst e1 e2 = match e1, e2 with
   | MEident p1, MEident p2 -> eq_module_path ~subst p1 p2
@@ -1555,10 +1588,11 @@ let rec eq_expression ~subst e1 e2 = match e1, e2 with
    undecided comparison is set aside and tried again with the others. *)
 let compare_implementations
     ~challenge_env ~answer_env ~theorem_kns ~step ~fail libs =
-  (* [f] as a step of [name], its reason after [pre]. *)
-  let step name pre f = step name (prefixed pre f) in
+  (* [f] as a step of [name], its reason after [pre]; [kn] as in
+     [failure]. *)
+  let step ?kn name pre f = step kn name (prefixed pre f) in
   (* A refusal of [name], its reason after [pre]. *)
-  let fail name pre reason = fail name (pre ^ reason) in
+  let fail ?kn name pre reason = fail kn name (pre ^ reason) in
   (* Parameter [i] of the module [name] and the ones after it; returns the
      substitution, the environment and the two structures under the
      parameters. Each parameter is entered ([enter_parameter]) before its
@@ -1627,18 +1661,24 @@ let compare_implementations
     let pre = implementation_prefix holder ^ part in
     let field l = holder ^ "." ^ Id.to_string l in
     let index = field_index b2 in
+    (* The kernel name of a constant field, as in [failure]. *)
+    let constant_kn l = function
+      | SFBconst _ -> Some (KerName.make mp l)
+      | SFBmind _ | SFBrules _ | SFBmodule _ | SFBmodtype _ -> None
+    in
     let env = if hidden then add_fields ~subst env mp reso2 b2 else env in
     List.iter (fun (l, f1) ->
         match f1, find_field index l f1 with
         | (SFBconst _ | SFBmind _ | SFBrules _ | SFBmodtype _), _
           when not hidden -> ()
-        | _, None -> fail (field l) pre "missing in the answer"
+        | _, None ->
+          fail ?kn:(constant_kn l f1) (field l) pre "missing in the answer"
         | SFBmodule mb1, Some (SFBmodule mb2) ->
           modul ~subst ~env ~hidden ~part (ModPath.MPdot (mp, l)) mb1 mb2
         | _, Some f2 ->
           let name = field l in
           let is_theorem = KerName.Set.mem (KerName.make mp l) theorem_kns in
-          step name pre (fun m ->
+          step ?kn:(constant_kn l f1) name pre (fun m ->
               eq_object ~env ~subst ~mp2:mp ~is_theorem ~block:name m l f1 f2))
       b1
   in
@@ -1959,7 +1999,10 @@ let load_challenge t senv0 ~answer_deps =
 (************************************************************************)
 (** {6 Comparing the two environments} *)
 
-type failure = { f_name : string; f_reason : string }
+(* A record of the verdict's [declarations]. [f_kn] is the kernel name of a
+   constant's declaration, for the record of the theorem it is, and [None]
+   for every other failure. *)
+type failure = { f_name : string; f_kn : KerName.t option; f_reason : string }
 
 (* The identity seed: a level of a library that is one file for both sides.
    That is every shared library -- outside the roots the challenge stands in
@@ -2083,21 +2126,24 @@ let check_constraints t ~challenge_env ~answer_env m =
 let compare_declarations t ~challenge_env ~answer_env ~libs ~theorem_kns =
   let m = ref (seed_umap t ~challenge_env ~answer_env) in
   let failures = ref [] in
-  let fail name reason = failures := { f_name = name; f_reason = reason } :: !failures in
+  let fail kn name reason =
+    failures := { f_name = name; f_kn = kn; f_reason = reason } :: !failures
+  in
   let deferred = ref [] in
-  let step name f =
+  let step kn name f =
     match f !m with
     | m' -> m := m'
-    | exception Diff d -> fail name d
-    | exception Undecided d -> deferred := (name, f, d) :: !deferred
+    | exception Diff d -> fail kn name d
+    | exception Undecided d -> deferred := (kn, name, f, d) :: !deferred
   in
   Environ.fold_constants (fun c cb () ->
       if in_libs libs (Constant.modpath c) then
         let name = Constant.to_string c in
+        let kn = Some (Constant.user c) in
         match Environ.lookup_constant_opt c answer_env with
-        | None -> fail name "missing"
+        | None -> fail kn name "missing"
         | Some cb' ->
-          step name (fun m ->
+          step kn name (fun m ->
               eq_const_body ~env:answer_env
                 ~is_theorem:(KerName.Set.mem (Constant.user c) theorem_kns)
                 m cb cb'))
@@ -2105,21 +2151,21 @@ let compare_declarations t ~challenge_env ~answer_env ~libs ~theorem_kns =
   Environ.fold_inductives (fun i mib () ->
       if in_libs libs (MutInd.modpath i) then
         let name = MutInd.to_string i in
-        if not (Environ.mem_mind i answer_env) then fail name "missing"
+        if not (Environ.mem_mind i answer_env) then fail None name "missing"
         else
           let mib' = Environ.lookup_mind i answer_env in
           (* Once, before [step], which runs its closure again on a retry. *)
           indmerge_cross_check ~block:name answer_env mib mib';
-          step name (fun m -> eq_mib_body m mib mib'))
+          step None name (fun m -> eq_mib_body m mib mib'))
     challenge_env ();
   let an_modtypes = (Environ.Internal.View.view answer_env).Environ.Internal.View.env_modtypes in
   ModPath.Map.iter (fun mp mt ->
       if in_libs libs mp then
         let name = ModPath.to_string mp in
         match ModPath.Map.find_opt mp an_modtypes with
-        | None -> fail name "missing"
+        | None -> fail None name "missing"
         | Some mt' ->
-          step name (fun m ->
+          step None name (fun m ->
               eq_modtype ~env:answer_env ~subst:Mod_subst.empty_subst ~mp2:mp
                 m mt mt'))
     (Environ.Internal.View.view challenge_env).Environ.Internal.View.env_modtypes;
@@ -2131,16 +2177,16 @@ let compare_declarations t ~challenge_env ~answer_env ~libs ~theorem_kns =
      declaration is left both uncompared and unfailed. *)
   let rec again pending =
     let progress = ref false in
-    let still = CList.map_filter (fun (name, f, _) ->
+    let still = CList.map_filter (fun (kn, name, f, _) ->
         match f !m with
         | m' -> m := m'; progress := true; None
-        | exception Diff d -> fail name d; progress := true; None
-        | exception Undecided d -> Some (name, f, d))
+        | exception Diff d -> fail kn name d; progress := true; None
+        | exception Undecided d -> Some (kn, name, f, d))
         pending
     in
     if not (CList.is_empty still) then
       if !progress then again still
-      else List.iter (fun (name, _, d) -> fail name d) still
+      else List.iter (fun (kn, name, _, d) -> fail kn name d) still
   in
   again (List.rev !deferred);
   let universes, skipped_answer_constraints =
@@ -2168,16 +2214,10 @@ let kernel_index env =
 (* Where an object lives, in words, for a refusal: "the constant g of
    module Q of the library R.P". *)
 let describe_object obj =
-  let rec path = function
-    | ModPath.MPfile dp -> "the library " ^ DirPath.to_string dp
-    | ModPath.MPdot (mp, l) -> "module " ^ Id.to_string l ^ " of " ^ path mp
-    | ModPath.MPbound _ as mp -> "the functor parameter " ^ ModPath.to_string mp
-  in
   match obj with
-  | GlobRef.ConstRef c ->
-    "the constant " ^ Id.to_string (Constant.label c) ^ " of " ^ path (Constant.modpath c)
+  | GlobRef.ConstRef c -> "the constant " ^ describe_constant c
   | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) ->
-    "the inductive block " ^ Id.to_string (MutInd.label mind) ^ " of " ^ path (MutInd.modpath mind)
+    "the inductive block " ^ describe_mind mind
   | GlobRef.VarRef id -> "the section variable " ^ Id.to_string id
 
 
@@ -2344,8 +2384,15 @@ let run t env access senv0 ~answer_deps =
   let failures, universes, skipped_answer_constraints =
     compare_declarations t ~challenge_env ~answer_env:env ~libs ~theorem_kns
   in
+  (* The failure of each constant's declaration, by the constant's kernel
+     name: a theorem's record reads its own failure by the kernel name of
+     its constant, never the failure of another declaration that only
+     prints its name. *)
   let failed_decl =
-    List.fold_left (fun acc f -> CString.Map.add f.f_name f.f_reason acc) CString.Map.empty failures
+    List.fold_left (fun acc f -> match f.f_kn with
+        | Some kn -> KerName.Map.add kn f.f_reason acc
+        | None -> acc)
+      KerName.Map.empty failures
   in
   (* The theorem a verdict reads is the answer's constant of the challenge
      theorem's kernel name, not whichever answer constant prints its name:
@@ -2445,7 +2492,9 @@ let run t env access senv0 ~answer_deps =
                 Some ("the answer declares " ^ string_of_int (List.length printing) ^
                       " constants that print the theorem's name: " ^ String.concat " and " objs)
               else
-              match CString.Map.find_opt th.th_name failed_decl with
+              match
+                KerName.Map.find_opt (Constant.user (ch_theorem th)) failed_decl
+              with
               | Some d -> Some d
               | None ->
                 match failures with
