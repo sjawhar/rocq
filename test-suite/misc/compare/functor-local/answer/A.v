@@ -29,12 +29,7 @@
    through R28.y as well, which reaches R28.C.x, thm30's one permitted
    axiom, whose node, as the closure read it before it read functor
    applications, leads to the definition x := 0 the environment gives
-   R28.RG.A (C30); thm30b with no axiom (C30b's honest form); thm47
-   through Oz.y, whose implementation reaches Pz.L.M.x, which the
-   environment defines as 0, as Print Assumptions reads it, where the
-   implementation the environment holds for Pz.L defines it from the
-   axiom bz, which the closure before rocqchk read functor applications
-   reaches; nothing is permitted to thm47 (C47). *)
+   R28.RG.A (C30); thm30b with no axiom (C30b's honest form). *)
 
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.
@@ -131,13 +126,6 @@ Module Type SGD28. Declare Module A : SD28. End SGD28.
 Module G28 (Y : FT) : SGD28. Module A. Definition x := (fun _ : nat => 0) Cp28.y. End A. End G28.
 Module F28 (X : FT). Module RG := G28 X. Module C : S20 := RG.A. Definition y := C.x. End F28.
 Module R28 := F28 Z.
-Axiom bz : nat.
-Module Type SMz. Definition x : nat := 0. End SMz.
-Module Type TLz. Declare Module M : SMz. End TLz.
-Module FUz (X : FT). Module L : TLz. Module M. Definition x := (fun _ : nat => 0) bz. End M. End L. End FUz.
-Module Pz := FUz Z.
-Module Type OSz. Parameter y : nat. End OSz.
-Module Oz : OSz. Definition y := Pz.L.M.x. End Oz.
 
 Theorem thm1 : exists n : nat, n = n.
 Proof. exists FThNZ.q. reflexivity. Qed.
@@ -201,6 +189,3 @@ Proof. exists R28.y. reflexivity. Qed.
 
 Theorem thm30b : exists n : nat, n = n.
 Proof. exists 0. reflexivity. Qed.
-
-Theorem thm47 : exists n : nat, n = n.
-Proof. exists Oz.y. reflexivity. Qed.
