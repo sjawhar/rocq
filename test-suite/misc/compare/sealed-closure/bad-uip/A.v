@@ -1,10 +1,10 @@
-(* Definitional UIP in a reached sealed implementation: MQ is M1's
-   implementation with an inductive seq of SProp, declared under Set
-   Definitional UIP, added and used by nothing. thm is a correct proof whose
-   term names MQ.u. The closure walks every declaration of MQ's
-   implementation, records uip and indices-not-mattering on Top.A.MQ.seq,
-   which the config does not tolerate, and thm fails; a config that
-   tolerates both kinds on every object passes it. *)
+(* Definitional UIP in a reached sealed implementation: MQ is the honest
+   answer's implementation of M1 (c, h and u) with an inductive seq of
+   SProp, declared under Set Definitional UIP, added and used by nothing.
+   thm is a correct proof whose term names MQ.u. The closure walks every
+   declaration of MQ's implementation, records uip and indices-not-mattering
+   on Top.A.MQ.seq, which the config does not tolerate, and thm fails; a
+   config that tolerates both kinds on every object passes it. *)
 
 Require Img.Logic Img.Lib.
 

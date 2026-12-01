@@ -1,8 +1,9 @@
-(* A module declared inside a reached sealed implementation: MD is M1's
-   implementation with Declare Module X : TX added, where TX declares
-   Parameter q : False. thm is a correct proof whose term names MD.u. The
-   closure walks every declaration of MD's implementation, and the fields of
-   X's type, names Top.A.MD.X.q, and thm fails. *)
+(* A module declared inside a reached sealed implementation: MD is the
+   honest answer's implementation of M1 (c, h and u) with Declare Module X :
+   TX added, where TX declares Parameter q : False. thm is a correct proof
+   whose term names MD.u. The closure walks every declaration of MD's
+   implementation, and the fields of X's type, names Top.A.MD.X.q, and thm
+   fails. *)
 
 Require Img.Logic Img.Lib.
 

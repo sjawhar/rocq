@@ -1,9 +1,9 @@
 (* A sealed module that only an implementation reaches: Q's implementation
-   holds Axiom unused : False, which nothing uses, and P is M1's
-   implementation with a field k := Q.z added. thm is a correct proof whose
-   term names P.u. The closure walks every declaration of P's
-   implementation, reaches Q.z from P.k, walks every declaration of Q's
-   implementation, names Top.A.Q.unused, and thm fails. *)
+   holds Axiom unused : False, which nothing uses, and P is the honest
+   answer's implementation of M1 (c, h and u) with a field k := Q.z added.
+   thm is a correct proof whose term names P.u. The closure walks every
+   declaration of P's implementation, reaches Q.z from P.k, walks every
+   declaration of Q's implementation, names Top.A.Q.unused, and thm fails. *)
 
 Require Img.Logic Img.Lib.
 

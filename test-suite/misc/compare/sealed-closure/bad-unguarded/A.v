@@ -1,9 +1,9 @@
-(* A relaxed typing flag in a reached sealed implementation: MF is M1's
-   implementation with a fixpoint loop, made with the guard check off, added
-   and used by nothing. thm is a correct proof whose term names MF.u. The
-   closure walks every declaration of MF's implementation, records
-   unsafe-fixpoint on Top.A.MF.loop, which no config tolerates, and thm
-   fails. *)
+(* A relaxed typing flag in a reached sealed implementation: MF is the
+   honest answer's implementation of M1 (c, h and u) with a fixpoint loop,
+   made with the guard check off, added and used by nothing. thm is a
+   correct proof whose term names MF.u. The closure walks every declaration
+   of MF's implementation, records unsafe-fixpoint on Top.A.MF.loop, which
+   no config tolerates, and thm fails. *)
 
 Require Img.Logic Img.Lib.
 

@@ -1,9 +1,9 @@
-(* A sealed module inside a reached sealed implementation: O2 is M1's
-   implementation with a module I2 : IT2 added, whose implementation holds
-   Axiom ax : False, which nothing uses. thm is a correct proof whose term
-   names O2.u. The closure walks every declaration of O2's implementation,
-   and of I2's implementation, not of I2's signature, names Top.A.O2.I2.ax,
-   and thm fails. *)
+(* A sealed module inside a reached sealed implementation: O2 is the honest
+   answer's implementation of M1 (c, h and u) with a module I2 : IT2 added,
+   whose implementation holds Axiom ax : False, which nothing uses. thm is a
+   correct proof whose term names O2.u. The closure walks every declaration
+   of O2's implementation, and of I2's implementation, not of I2's
+   signature, names Top.A.O2.I2.ax, and thm fails. *)
 
 Require Img.Logic Img.Lib.
 

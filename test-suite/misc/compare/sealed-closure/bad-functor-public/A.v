@@ -1,9 +1,9 @@
 (* An application of a sealed functor reached through a field with a public
-   body alone: MFP := FH Empty, where FH (Z : EMPTY) : S1 holds M1's
-   implementation, and thm is a correct proof whose term names MFP.c, whose
-   public body is S1's proof. The checker cannot read the implementation of
-   an application, so MFP.c is an axiom, and thm fails; thm2 reaches nothing
-   of MFP, and passes. *)
+   body alone: MFP := FH Empty, where FH (Z : EMPTY) : S1 holds the honest
+   answer's implementation of M1 (c, h and u), and thm is a correct proof
+   whose term names MFP.c, whose public body is S1's proof. The checker
+   cannot read the implementation of an application, so MFP.c is an axiom,
+   and thm fails; thm2 reaches nothing of MFP, and passes. *)
 
 Require Img.Logic Img.Lib.
 
