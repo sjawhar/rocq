@@ -160,6 +160,11 @@ and node = {
 }
 
 
+(* The fields of a functor applied to [args], each argument already read at
+   its application site ([fields_of_expr]). Each parameter is bound to the
+   argument in its position, ahead of every binding in [subs]: a functor
+   entered again in the body of one of its own entries binds the same
+   parameters, and the newest entry's binding is the one the kernel uses. *)
 let rec fields_of_functor f subs mp0 args = function
   | NoFunctor a -> f subs mp0 args a
   | MoreFunctor (mbid, _, e) ->
@@ -240,7 +245,10 @@ and fields_of_expr st subs mp0 args = function
   | MEident mp ->
     let mp = Mod_subst.subst_mp subs mp in
     fields_of_mb st subs mp (lookup_module_in_impl st mp) args
-  | MEapply (me, mp) -> fields_of_expr st subs mp0 (mp :: args) me
+  | MEapply (me, mp) ->
+    (* The argument names a module where the application is written: read it
+       through the parameters bound there, before the functor binds its own. *)
+    fields_of_expr st subs mp0 (Mod_subst.subst_mp subs mp :: args) me
   | MEwith _ -> raise Not_found (* no 'with' in an implementation *)
 
 let in_impl st get kn =
