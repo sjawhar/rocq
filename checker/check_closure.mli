@@ -280,14 +280,14 @@ val axioms_and_flags :
     same name are two entries ([R.P.Q.g] can be the constant [g] of the
     library [R.P.Q] or the constant [g] of a module [Q] of the library
     [R.P]). Each declaration is named once, as the report names it: two
-    objects whose canonical names agree, the names an alias or an identity
-    application gives it and its target's, are one entry, under the
-    target's name where one of them is it. A flag of an inductive block
-    names its first inductive. The closure is the one the statement report
-    walks: through a sealed module's implementation, with a bodyless
-    constant, a primitive and a symbol each counting as an axiom. With
-    [permitted], the closure that does not enter functor applications, the
-    one the closure had before it
+    objects whose names agree once the aliases and identity applications
+    on their module paths are resolved, of any number of links, are one
+    entry, under the target's name where one of them is it. A flag of an
+    inductive block names its first inductive. The closure is the one the
+    statement report walks: through a sealed module's implementation, with
+    a bodyless constant, a primitive and a symbol each counting as an
+    axiom. With [permitted], the closure that does not enter functor
+    applications, the one the closure had before it
     read them, with each functor argument bound where its application
     writes it, as [Print Assumptions] binds it with the fix of
     dispatch://BET-1707 (row P59), is walked first, in a state of its own,
