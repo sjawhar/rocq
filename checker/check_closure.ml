@@ -496,6 +496,12 @@ module FlagSet = Stdlib.Set.Make (struct
     holds a sealed module, it walks every declaration of that module's
     implementation too. *)
 
+(* The expression a module expression applies, under its functor
+   parameters. *)
+let rec unfunctorized = function
+  | MENoFunctor me -> me
+  | MEMoreFunctor fe -> unfunctorized fe
+
 (* Whether a module, as its parent's implementation holds it, is sealed: the
    kernel checked an implementation against a signature it declares. So it is
    for [Module X : T. ... End X.] and [Module X : T := E.], and for [Module X
@@ -506,9 +512,11 @@ module FlagSet = Stdlib.Set.Make (struct
    [Y]'s, whose path [seal_of_path] reads. *)
 let rec is_sealed st mb = match mod_expr mb with
   | Struct _ -> true
-  | Algebraic me ->
+  | Algebraic fe ->
     Option.has_some (mod_type_alg mb)
-    || (match me with MEapply _ -> sealed_head st me | MEident _ | MEwith _ -> false)
+    || (match unfunctorized fe with
+        | MEapply _ as me -> sealed_head st me
+        | MEident _ | MEwith _ -> false)
   | Abstract | FullStruct -> false
 
 and sealed_head st = function
@@ -518,7 +526,7 @@ and sealed_head st = function
      | exception Not_found -> false
      | mb ->
        match mod_expr mb, mod_type_alg mb with
-       | Algebraic me, None -> sealed_head st me
+       | Algebraic fe, None -> sealed_head st (unfunctorized fe)
        | _ -> is_sealed st mb)
   | MEwith _ -> false
 
