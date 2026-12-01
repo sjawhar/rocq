@@ -857,7 +857,11 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   implementation, so the signature can rest on a declaration that no term
   names. A declaration it reaches under a module whose implementation
   ``rocqchk`` cannot read (a functor application), where that module is
-  sealed or lies in a sealed one, is listed as an axiom.
+  sealed or lies in a sealed one, is listed as an axiom. A library that
+  ``rocqchk`` reads from its own library roots (Corelib's ``theories`` and
+  ``user-contrib``) is read as before: its sealed modules are not walked,
+  except through an alias or an ``Include`` of one that a checked library
+  writes.
   The report is printed between the lines ``STATEMENT REPORT`` and
   ``END STATEMENT REPORT``, one line per statement, axiom and condition:
 

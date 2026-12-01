@@ -24,7 +24,9 @@
     implementation of each sealed module on the path of an object it reaches
     ([seal_of_path]): the kernel checked that module's signature in the
     environment of the whole implementation, so the signature can rest on a
-    declaration that no term names. *)
+    declaration that no term names. An object whose name lies in a library
+    the answer cannot write is read as [Print Assumptions] reads it
+    ([seals]). *)
 
 open Util
 open Names
@@ -129,6 +131,9 @@ type seal = { root : ModPath.t option; unread : bool }
 type state = {
   env : Environ.env;
   access : Opaqueproof.opaque -> Opaqueproof.opaque_proofterm;
+  library : DirPath.t -> bool;
+  (* whether a library is one the answer cannot write, by where its file came
+     from: its modules are read as at the base, never walked whole *)
   mutable fields : field_index ModPath.Map.t;
   (* the indexed fields of the implementation of each module looked up so far *)
   mutable public_nodes : node GlobRef.Map_env.t;
@@ -580,10 +585,20 @@ let rec seal_of_path st mp =
 (* The seals of an object's name: on the path of its user name and, where it
    differs, on the path of its canonical name, as for a field of an alias or
    of an included module. *)
+let rec file_of = function
+  | MPfile dp -> Some dp
+  | MPdot (mp, _) -> file_of mp
+  | MPbound _ -> None
+
 let seals st obj =
   let paths user canonical =
     let u = KerName.modpath user and c = KerName.modpath canonical in
-    if ModPath.equal u c then [seal_of_path st u]
+    (* A library's module is read as at the base. An alias or an Include that
+       the answer writes names a library's module under the answer's own path,
+       which the user name holds, so the seal of its canonical path, a
+       library's, is walked as the answer's. *)
+    if Option.cata st.library false (file_of u) then []
+    else if ModPath.equal u c then [seal_of_path st u]
     else
       let su = seal_of_path st u in
       let sc = seal_of_path st c in
@@ -811,19 +826,19 @@ let test_fault () =
   | None | Some _ -> ()
 
 (* The walk's caches, which a run keeps across the constants it asks for. *)
-let closure_state env access = {
-  env; access; fields = ModPath.Map.empty;
+let closure_state ~library env access = {
+  env; access; library; fields = ModPath.Map.empty;
   public_nodes = GlobRef.Map_env.empty; implementation_nodes = GlobRef.Map_env.empty;
   seals = ModPath.Map.empty; sealed_members = ModPath.Map.empty; gen = 0;
   keys = Array.make cache_size Constr.mkProp; gens = Array.make cache_size (-1);
 }
 
-let print env access requests =
+let print ~library env access requests =
   let index =
     Environ.fold_constants (fun c _ acc -> CString.Map.add (Constant.to_string c) c acc)
       env CString.Map.empty
   in
-  let st = closure_state env access in
+  let st = closure_state ~library env access in
   line "STATEMENT REPORT";
   test_fault ();
 

@@ -2443,7 +2443,7 @@ let run t env access senv0 ~answer_deps =
              else Some dp)
             answer_deps)
   in
-  let st = Check_closure.closure_state env access in
+  let st = Check_closure.closure_state ~library:(one_file t) env access in
   let records =
     List.map (fun (th, th_kn) ->
         let permitted = match th.th_axioms with

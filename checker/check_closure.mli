@@ -23,8 +23,8 @@ val read_requests : string -> request list
     are skipped. A tab or carriage return on any line is an error.
     @raise CErrors.UserError on any other line. *)
 
-val print : Environ.env -> (Opaqueproof.opaque -> Opaqueproof.opaque_proofterm) ->
-  request list -> unit
+val print : library:(Names.DirPath.t -> bool) -> Environ.env ->
+  (Opaqueproof.opaque -> Opaqueproof.opaque_proofterm) -> request list -> unit
 (** Print the report, one line per message on the feedback channel:
 
     {v
@@ -75,7 +75,12 @@ END STATEMENT REPORT
     reached under a module whose implementation the checker cannot read (a
     functor application), where that module is sealed or lies in a sealed
     one, is an axiom too, a constant with a body or an inductive included.
-    The flags are the relaxed typing conditions of what they reach:
+    Neither sentence holds for an object whose name lies in a library that
+    [library] says the answer cannot write: its modules are read as the
+    public view and the bodyless declarations say. An alias or an [Include]
+    of a library's sealed module that the answer writes names it under the
+    answer's path, and is walked. The flags are the relaxed typing
+    conditions of what they reach:
     [type-in-type], [unsafe-fixpoint], [unchecked-eliminations],
     [assumed-positive], [uip] and [indices-not-mattering]. Statements keep
     request order; axioms and flags are sorted.
@@ -90,10 +95,11 @@ END STATEMENT REPORT
 
 type closure_state
 
-val closure_state :
+val closure_state : library:(Names.DirPath.t -> bool) ->
   Environ.env -> (Opaqueproof.opaque -> Opaqueproof.opaque_proofterm) -> closure_state
 (** A state the walk's caches live in; share one across the constants of a
-    run. *)
+    run. [library dp] says whether the library [dp] is one the answer cannot
+    write, from where its file came from, never from its name ([print]). *)
 
 val axioms_and_flags :
   closure_state -> Names.Constant.t ->
