@@ -1,11 +1,11 @@
-(* The challenge of dispatch://BET-2000: rocqchk -compare compares every
-   module implementation that the environment's tables do not hold. Each
-   group below says which rows of the spec's module table, field table and
-   verdict table (dispatch://BET-2000/spec) it serves. answer/ is the honest
-   answer and holds every pass row; each bad-<row>/ forges one refuse row.
-   The config names three theorems: main, which may use the axiom
-   M.f_spec, M.pick, a field of a sealed implementation, and Top.A.N0.q0,
-   a theorem of the pre-checked library A/N0.v. *)
+(* The challenge of sealed-impl: rocqchk -compare compares every module
+   implementation that the environment's tables do not hold. Each group
+   below says which rows of the spec's module table, field table and verdict
+   table it serves. answer/ is the honest answer and holds every pass row;
+   each bad-<row>/ forges one refuse row. The config names three theorems:
+   main, which may use the axiom M.f_spec, M.pick, a field of a sealed
+   implementation, and Top.A.N0.q0, a theorem of the pre-checked library
+   A/N0.v. *)
 
 (* PrimInt63 gives padd its primitive type. Without elimination schemes, an
    inductive block adds no constant beside itself. *)
@@ -47,7 +47,7 @@ Module X : T.
   Definition x : nat := 1.
 End X.
 
-(* The signature of M, the sealed module of dispatch://BET-1924: f, the
+(* The signature of M, the sealed module of the case P3c: f, the
    permitted axiom f_spec, f_double, which the answer proves, and pick, a
    theorem of the config. *)
 Module Type S.
@@ -124,7 +124,7 @@ Module M : S.
      body against a body, bad-open-data-defined; no body against a symbol,
      bad-open-to-symbol). *)
   Parameter k : nat.
-  (* The case of dispatch://BET-1924/comment/06050cc1-86ce-4a81-b8ae-32c4d0a1bebb:
+  (* The case P3c, which checker/check_compare.ml describes:
      f is 2 * n, so f_spec is false and stays admitted, and f_double holds
      and the answer proves it (field table: transparent definition with an
      equal term; no body, its type a proposition, against a body; another

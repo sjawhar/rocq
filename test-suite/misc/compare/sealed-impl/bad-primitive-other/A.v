@@ -53,7 +53,7 @@ Module X : T.
   Definition x : nat := 1.
 End X.
 
-(* The signature of M, the sealed module of dispatch://BET-1924: f, the
+(* The signature of M, the sealed module of the case P3c: f, the
    permitted axiom f_spec, f_double, which the answer proves, and pick, a
    theorem of the config. *)
 Module Type S.
@@ -130,7 +130,7 @@ Module M : S.
      body against a body, bad-open-data-defined; no body against a symbol,
      bad-open-to-symbol). *)
   Parameter k : nat.
-  (* The case of dispatch://BET-1924/comment/06050cc1-86ce-4a81-b8ae-32c4d0a1bebb:
+  (* The case P3c, which checker/check_compare.ml describes:
      f is 2 * n, so f_spec is false and stays admitted, and f_double holds
      and the answer proves it (field table: transparent definition with an
      equal term; no body, its type a proposition, against a body; another

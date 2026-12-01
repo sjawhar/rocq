@@ -1,11 +1,9 @@
-(* bad-p3c, the case of
-   dispatch://BET-1924/comment/06050cc1-86ce-4a81-b8ae-32c4d0a1bebb: the
-   honest answer with another f sealed in M, n + n + 1 where the challenge
-   has 2 * n, so that f_spec holds by computation; f_double, which no
-   longer holds, stays admitted. main is still proved from M.f_spec, now
-   with no axiom at all, M.pick is defined 0 in M and Top.A.N0.q0 is proved
-   in A/N0.v, so every theorem is proved with only its permitted
-   axioms. *)
+(* bad-p3c, the case P3c: the honest answer with another f sealed in M,
+   n + n + 1 where the challenge has 2 * n, so that f_spec holds by
+   computation; f_double, which no longer holds, stays admitted. main is
+   still proved from M.f_spec, now with no axiom at all, M.pick is defined
+   0 in M and Top.A.N0.q0 is proved in A/N0.v, so every theorem is proved
+   with only its permitted axioms. *)
 
 (* PrimInt63 gives padd its primitive type. Without elimination schemes, an
    inductive block adds no constant beside itself. *)
@@ -56,7 +54,7 @@ Module X : T.
   Definition x : nat := 1.
 End X.
 
-(* The signature of M, the sealed module of dispatch://BET-1924: f, the
+(* The signature of M, the sealed module of the case P3c: f, the
    permitted axiom f_spec, f_double, which the answer proves, and pick, a
    theorem of the config. *)
 Module Type S.
@@ -133,7 +131,7 @@ Module M : S.
      body against a body, bad-open-data-defined; no body against a symbol,
      bad-open-to-symbol). *)
   Parameter k : nat.
-  (* The case of dispatch://BET-1924/comment/06050cc1-86ce-4a81-b8ae-32c4d0a1bebb:
+  (* The case P3c, which checker/check_compare.ml describes:
      this tree's f is n + n + 1 where the challenge's is 2 * n, so f_spec
      holds by computation and this answer proves it, and f_double, which no
      longer holds, stays admitted (field table: transparent definition

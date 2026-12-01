@@ -1,4 +1,4 @@
-(* A case of dispatch://BET-2000 beside sealed-impl: functors of two
+(* A case beside sealed-impl: functors of two
    parameters whose bodies name each parameter, so that an answer parameter
    renamed to the challenge's parameter at another place than its own is
    seen (module table: a functor with n parameters against a functor with n
