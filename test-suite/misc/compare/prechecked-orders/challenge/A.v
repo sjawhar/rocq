@@ -1,11 +1,13 @@
 (* The statement of image-universes, on two of the IMAGE's levels, v and
    w, which the image leaves apart. Pre.Shared, a library that the config
    declares pre-checked and that no challenge file Requires, puts v below
-   w and its own level x below z, a third image level. The comparator
+   w through y, a level of Pre.Pin (pre-checked too, listed after it),
+   and its own level x below z, a third image level. The comparator
    checks each answer constraint between two mapped levels against the
    challenge's graph together with the constraints of the pre-checked
-   libraries (dispatch://BET-1997). thm2 stands on no level: each refused
-   answer fails every theorem, thm2 as well as thm.
+   libraries, where y and x are nodes of their own and a path through one
+   still counts (dispatch://BET-1997). thm2 stands on no level: each
+   refused answer fails every theorem, thm2 as well as thm.
 
    answer          its Qed puts v below w, an order that only Pre.Shared
                    holds; thm2 stays Admitted (permitted): passes

@@ -1575,7 +1575,7 @@ let seed_umap t ~challenge_env ~answer_env =
    names it. *)
 let reference_graph ~challenge_env ~bwd prechecked_univs =
   let apart = Id.of_string_soft "pre-checked level" in
-  let own l = match Univ.Level.name l with
+  let apart_node l = match Univ.Level.name l with
     | None -> None
     | Some g ->
       match Univ.Level.Map.find_opt l bwd with
@@ -1592,7 +1592,7 @@ let reference_graph ~challenge_env ~bwd prechecked_univs =
   let push env (levels, cs) =
     let subst =
       Univ.Level.Set.fold (fun l acc ->
-          match own l with
+          match apart_node l with
           | Some l' -> Univ.Level.Map.add l l' acc
           | None -> acc)
         (named cs levels) UVars.empty_level_subst
