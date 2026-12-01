@@ -32,27 +32,28 @@ expect () {
   grep -qxF -- "$2" "$1" || { cat "$1"; echo "missing: $2"; exit 1; }
 }
 
-printf 'goal StmtSealed.Sealed.goal_proof -\n' > "$d/goal"
-report "$d/checked" "$d/goal" StmtSealed.Sealed
+# One checked run for the three requests. W.secret is read, so it is no
+# axiom; the rewrite rule of R reaches A.far.
+printf '%s\n' 'goal StmtSealed.Sealed.goal_proof -' 'unread StmtSealed.Sealed.unread_model -' \
+  'rule StmtSealed.Rules.rule_model -' > "$d/requests"
+report "$d/checked" "$d/requests" StmtSealed.Sealed StmtSealed.Rules
 expect "$d/checked" 'axiom goal StmtSealed.Sealed.M.ax'
+expect "$d/checked" 'statement unread StmtSealed.Sealed.unread_model - not-requested 0 0'
+if grep -q 'could not be read' "$d/checked"; then cat "$d/checked"; echo "a readable body was warned"; exit 1; fi
+expect "$d/checked" 'axiom rule StmtSealed.Rules.R.s'
+expect "$d/checked" 'axiom rule StmtSealed.Rules.A.far'
+
+printf 'goal StmtSealed.Sealed.goal_proof -\n' > "$d/goal"
 report "$d/norec" "$d/goal" -norec StmtSealed.Sealed
 expect "$d/norec" 'axiom goal StmtSealed.Sealed.M.ax'
 report "$d/admitted" "$d/goal" -admit StmtSealed.Sealed -norec StmtSealed.Rules
 expect "$d/admitted" 'axiom goal StmtSealed.Sealed.M.ax'
 
-# W.secret is read, so it is no axiom; then the read fails (the test seam of
-# check_closure.ml's test_unreadable_opaque), and it is one.
+# The read of W.secret fails (the test seam of check_closure.ml's
+# test_unreadable_opaque), and it is an axiom.
 printf 'unread StmtSealed.Sealed.unread_model -\n' > "$d/unread"
-report "$d/read" "$d/unread" StmtSealed.Sealed
-expect "$d/read" 'statement unread StmtSealed.Sealed.unread_model - not-requested 0 0'
-if grep -q 'could not be read' "$d/read"; then cat "$d/read"; echo "a readable body was warned"; exit 1; fi
 COQ_TEST_SUITE_STATEMENT_REPORT_UNREADABLE=StmtSealed.Sealed.W.secret \
   report "$d/unreadable" "$d/unread" StmtSealed.Sealed
 expect "$d/unreadable" 'axiom unread StmtSealed.Sealed.W.secret'
 grep -q 'Statement report: the opaque body of StmtSealed.Sealed.W.secret could not be read' "$d/unreadable" \
   || { cat "$d/unreadable"; echo "no warning for StmtSealed.Sealed.W.secret"; exit 1; }
-
-printf 'rule StmtSealed.Rules.rule_model -\n' > "$d/rule"
-report "$d/rules" "$d/rule" StmtSealed.Rules
-expect "$d/rules" 'axiom rule StmtSealed.Rules.R.s'
-expect "$d/rules" 'axiom rule StmtSealed.Rules.A.far'
