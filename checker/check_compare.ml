@@ -1035,9 +1035,18 @@ let eq_universes m u1 u2 = match u1, u2 with
    are about. A theorem the config names is a proof whatever its sort.
 
    The sort is the one the answer environment gives the answer's own type,
-   which R2 has already found equal to the challenge's. A type the answer
-   environment cannot type is treated as data: the kernel check of the
-   answer would have refused it. *)
+   which R2 has already found equal to the challenge's. An error that
+   [Typeops.infer_type] raises and [CErrors.noncritical] accepts, such as a
+   type error, makes the type data: the kernel check of the answer would
+   have refused such a type. A name the environment does not hold raises an
+   anomaly ([Environ.lookup_constant_key] and [Environ.lookup_mind_key] in
+   kernel/environ.ml), which [CErrors.noncritical] does not accept
+   (lib/cErrors.ml), so it is not caught: the run stops with a non-zero
+   exit and writes no verdict, which fails closed, as at 07e45e36. No
+   answer that rocqchk checked reaches it: a constant of the answer's
+   environment is typed in that environment, and a field that the walk
+   compares is typed in an environment that holds every name such a field
+   can name ([add_fields], [enter_parameter]). *)
 let is_proposition env (cb : constant_body) =
   let env = match cb.const_universes with
     | Monomorphic -> env
@@ -1260,13 +1269,7 @@ let () =
     field by field. [is_proposition] types a field of the answer's in the
     answer's environment extended with the fields of the module type, of
     each structure in it and of each of its functor parameters
-    ([add_fields], [enter_parameter]), which no table holds. The walk over
-    the implementations below shares the lookup of a field by its label and
-    class ([find_field]), the renaming of functor parameters
-    ([rename_parameter]), that typing environment ([add_fields],
-    [enter_parameter]), the comparison of two fields that are not both
-    modules ([eq_object]), that of two module types ([eq_modtype]) and the
-    prefix put in front of a reason ([prefixed]). *)
+    ([add_fields], [enter_parameter]), which no table holds. *)
 
 (* A structure can hold one label twice, once for an object (a constant, an
    inductive block, rewrite rules) and once for a module or a module type
@@ -1473,17 +1476,15 @@ and eq_modtype ~env ~subst ~mp2 m t1 t2 =
     of its signature there, and a functor none ([Modops.add_module]). So
     the walks of [compare_declarations] over the environment see no sealed
     implementation, and no functor's parameters, signature or body. That is
-    the case P3c of
-    dispatch://BET-1924/comment/06050cc1-86ce-4a81-b8ae-32c4d0a1bebb: the
-    challenge seals [Definition f n := 2 * n] in [M] with an admitted
-    [f_spec : f n = n + n + 1] and states [main : M.f n = n + n + 1]; an
-    answer that seals its own [f n := n + n + 1], proves [f_spec] by
-    [reflexivity] and proves [main] from [M.f_spec] reaches no axiom, and
-    the public [M.f] and [M.f_spec] compare equal.
+    the case P3c: the challenge seals [Definition f n := 2 * n] in [M] with
+    an admitted [f_spec : f n = n + n + 1] and states
+    [main : M.f n = n + n + 1]; an answer that seals its own
+    [f n := n + n + 1], proves [f_spec] by [reflexivity] and proves [main]
+    from [M.f_spec] reaches no axiom, and the public [M.f] and [M.f_spec]
+    compare equal.
 
     [compare_implementations] walks every module of each compared library,
-    from its root, against the answer's module of the same path, by the
-    module table and the field table of dispatch://BET-2000/spec. It
+    from its root, against the answer's module of the same path. It
     carries a flag, hidden, true inside a sealed implementation and inside
     a functor body, where the tables hold none of the fields. A module has
     its signature compared before its implementation, unless the two are
@@ -1501,13 +1502,6 @@ and eq_modtype ~env ~subst ~mp2 m t1 t2 =
     modules it names in their own rows. A declared module ([Abstract])
     passes only against a declared module, and any other pair of forms is
     refused.
-
-    The answer's functor parameters are renamed to the challenge's by
-    position ([rename_parameter]), because the counter of [MBId.make] is
-    the process's (kernel/names.ml); a field is matched by its label and its
-    class ([find_field]), because one structure can hold one label twice
-    ([structure_body] in kernel/declarations.mli). Both rules are those of
-    the module types above, whose comparisons the walk shares.
 
     [is_proposition] types a hidden field's type in the answer's
     environment extended with the constants, inductive blocks and rewrite
@@ -1662,7 +1656,6 @@ let compare_implementations
   and structure ~part ~subst ~env ~hidden mp b1 reso2 b2 =
     let holder = ModPath.to_string mp in
     let pre = implementation_prefix holder ^ part in
-    let field l = holder ^ "." ^ Id.to_string l in
     let index = field_index b2 in
     (* [kn], the field's kernel name, for a constant field, as in
        [failure]. *)
@@ -1675,17 +1668,19 @@ let compare_implementations
         match f1, find_field index l f1 with
         | (SFBconst _ | SFBmind _ | SFBrules _ | SFBmodtype _), _
           when not hidden -> ()
-        | _, None ->
-          let kn = KerName.make mp l in
-          fail ?kn:(constant_kn kn f1) (field l) pre "missing in the answer"
         | SFBmodule mb1, Some (SFBmodule mb2) ->
           modul ~subst ~env ~hidden ~part (ModPath.MPdot (mp, l)) mb1 mb2
-        | _, Some f2 ->
-          let name = field l in
+        | _, found ->
           let kn = KerName.make mp l in
-          let is_theorem = KerName.Set.mem kn theorem_kns in
-          step ?kn:(constant_kn kn f1) name pre (fun m ->
-              eq_object ~env ~subst ~mp2:mp ~is_theorem ~block:name m l f1 f2))
+          let name = KerName.to_string kn in
+          let ckn = constant_kn kn f1 in
+          match found with
+          | None -> fail ?kn:ckn name pre "missing in the answer"
+          | Some f2 ->
+            let is_theorem = KerName.Set.mem kn theorem_kns in
+            step ?kn:ckn name pre (fun m ->
+                eq_object ~env ~subst ~mp2:mp ~is_theorem ~block:name
+                  m l f1 f2))
       b1
   in
   List.iter (fun dp ->
@@ -2311,8 +2306,7 @@ let answer_rewrite_rule env libs =
      challenge file is refused even when the challenge hides it too:
      fail-closed. The comparison of implementations
      ([compare_implementations]) holds such a field to the challenge's;
-     relaxing the refusal would make more answers pass, which
-     dispatch://BET-2000 leaves out.
+     relaxing the refusal would make more answers pass.
    A forged constant declared in a changed file has a module path rooted
    at that file, which lies under a root the challenge stands in for, so
    its kernel name is neither under a one-file [MPfile] nor one the
@@ -2441,13 +2435,14 @@ let run t env access senv0 ~answer_deps =
   let st = Check_closure.closure_state env access in
   let records =
     List.map (fun th ->
+        let th_kn = Constant.user (ch_theorem th) in
         let permitted = match th.th_axioms with
           | Some l -> l
           | None -> t.cfg.cfg_axioms
         in
         let verdict, reason, axioms, flags =
           let printing = Option.default [] (CString.Map.find_opt th.th_name an_index) in
-          match KerName.Map.find_opt (Constant.user (ch_theorem th)) an_kernel with
+          match KerName.Map.find_opt th_kn an_kernel with
           | None -> "fail", "missing", [], []
           | Some kn ->
             let axioms, flags = Check_closure.axioms_and_flags st kn in
@@ -2510,9 +2505,7 @@ let run t env access senv0 ~answer_deps =
                 Some ("the answer declares " ^ string_of_int (List.length printing) ^
                       " constants that print the theorem's name: " ^ String.concat " and " objs)
               else
-              match
-                KerName.Map.find_opt (Constant.user (ch_theorem th)) failed_decl
-              with
+              match KerName.Map.find_opt th_kn failed_decl with
               | Some d -> Some d
               | None ->
                 match failures with
