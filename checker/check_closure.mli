@@ -58,24 +58,24 @@ END STATEMENT REPORT
     then elaborates depends on the context it is written in, which this
     checker does not see.
 
-    The axioms are the constants
-    without a body that the selected proof witness of the model constant's
-    body and type reaches. A public term uses a body-bearing declaration in
-    the final environment; a bodyless public declaration uses its module
-    implementation, and its dependencies continue in that implementation
-    view. This keeps an implementation proof's typing conditions from being
-    replaced by an independent signature proof. Literal and array terms
-    also reach their registered primitive type. When an object reached lies
-    in a sealed module ([Module X : T. ... End X.], [Module X : T := E.], or
-    the application of a functor that is one), every declaration of the
-    outermost such module's implementation is reached too, and of each
-    module inside it but functors: the kernel checked the signature in the
-    environment of the whole implementation, so the signature can rest on a
-    declaration that no term names. An object reached under a module whose
-    implementation the checker cannot read (a functor application), where
-    that module is sealed or lies in a sealed one, is an axiom itself. The
-    flags are the relaxed
-    typing conditions of what they reach:
+    The axioms are the constants without a body that the selected proof
+    witness of the model constant's body and type reaches, and the objects
+    that the sentences below add. A public term uses a body-bearing
+    declaration in the final environment; a bodyless public declaration uses
+    its module implementation, and its dependencies continue in that
+    implementation view. This keeps an implementation proof's typing
+    conditions from being replaced by an independent signature proof.
+    Literal and array terms also reach their registered primitive type. When
+    an object reached lies in a sealed module ([Module X : T. ... End X.],
+    [Module X : T := E.], or the application of a functor that is one), every
+    declaration of the outermost such module's implementation is reached
+    too, and of each module inside it but functors: the kernel checked the
+    signature in the environment of the whole implementation, so the
+    signature can rest on a declaration that no term names. An object
+    reached under a module whose implementation the checker cannot read (a
+    functor application), where that module is sealed or lies in a sealed
+    one, is an axiom too, a constant with a body or an inductive included.
+    The flags are the relaxed typing conditions of what they reach:
     [type-in-type], [unsafe-fixpoint], [unchecked-eliminations],
     [assumed-positive], [uip] and [indices-not-mattering]. Statements keep
     request order; axioms and flags are sorted.

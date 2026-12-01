@@ -592,10 +592,9 @@ let rec implementation_members st mp acc =
   | exception Not_found -> acc
   | fields ->
     List.fold_left (fun acc (label, field) ->
-        let kn = KerName.make mp label in
         match field with
-        | SFBconst _ -> (Implementation, GlobRef.ConstRef (Constant.make1 kn)) :: acc
-        | SFBmind _ -> (Implementation, GlobRef.IndRef (MutInd.make1 kn, 0)) :: acc
+        | SFBconst _ -> (Implementation, GlobRef.ConstRef (Constant.make2 mp label)) :: acc
+        | SFBmind _ -> (Implementation, GlobRef.IndRef (MutInd.make2 mp label, 0)) :: acc
         | SFBmodule _ -> implementation_members st (MPdot (mp, label)) acc
         | SFBrules rules ->
           let rhs = List.map (fun (_, rule) -> Implementation, rule.rhs) rules.rewrules_rules in
@@ -616,12 +615,11 @@ let sealed_members st root =
     an object reached ([seal_of_path]). An object reached under a module
     whose implementation cannot be read, where that module is sealed or lies
     in a sealed one, counts as an axiom: what the signature may rest on
-    there cannot be walked. The axioms are the
-    objects themselves, not their printed names: two objects can print the
-    same name (a constant [Q.g] of a module [Q] of the library [R.P] prints
-    as the constant [g] of the library [R.P.Q]), and the comparator must
-    tell them apart. A name the report must not print stops the walk
-    ([check_printed_name]). *)
+    there cannot be walked. The axioms are the objects themselves, not their
+    printed names: two objects can print the same name (a constant [Q.g] of
+    a module [Q] of the library [R.P] prints as the constant [g] of the
+    library [R.P.Q]), and the comparator must tell them apart. A name the
+    report must not print stops the walk ([check_printed_name]). *)
 let closure st root =
   let rec loop public_seen implementation_seen walked axioms flags = function
     | [] -> axioms, flags
