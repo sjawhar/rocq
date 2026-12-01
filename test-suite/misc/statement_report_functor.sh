@@ -16,7 +16,7 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F225, U3 to U9, E1
+#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F229, U3 to U9, E1
 #       rocqchk -silent -statement-report on the statement alone, at -j 1
 #       and at -j 2, each run under timeout 60.
 #       A row passes when, at both widths, the run exits 0 and prints
@@ -378,7 +378,11 @@
 #       in a sealed module inside a functor's body (F218, F219, PInW), read
 #       through R2 := G Ms (F220, F221, PRead), applied through a second
 #       functor F2 (F222, F223, PChain) and one submodule down (F224, F225,
-#       PDeep). The Fix rows prove False through a fixpoint whose guard
+#       PDeep). F226 to F229 are the same at a declared argument (Declare
+#       Module A : PT), whose own declaration read in scope is its type PT:
+#       in a plain sealed module (F226, F227, PDeclFix.v, PDeclAx.v) and one
+#       submodule down (F228, F229, PDeclSubFix.v, PDeclSubAx.v). The Fix
+#       rows prove False through a fixpoint whose guard
 #       check is bypassed and name the flag; the Ax rows through an axiom of
 #       False under the field's body and name the axiom. Print Assumptions
 #       is closed on each (pinned). For U6
@@ -463,11 +467,12 @@
 #       three runs. On each S library the -compare verdict is pass, and with
 #       no permitted axiom it is fail, naming that parameter as not
 #       permitted.
-#   C1 to C30, C30b, C33, C34, C36, C40 to C60, C9b, C9c, P59, P59b
+#   C1 to C30, C30b, C33, C34, C36, C40 to C76, C9b, C9c, P59, P59b
 #       misc/compare.sh functor-local, functor-prechecked, functor-chain
 #       (C33), functor-bound (C40, C42), functor-reimpl (C41),
 #       functor-public-stop (C48), functor-reentry-deep (C49),
-#       functor-enclosing-guard (C50 to C54, C57 to C59), functor-stop-public
+#       functor-enclosing-guard (C50 to C54, C57 to C59, C61 to C76),
+#       functor-stop-public
 #       (C55, C56), functor-stop-scope (C60), functor-reentry (P59) and
 #       functor-reentry-top (P59b); a row passes
 #       when compare.sh prints the ok line of its run, and for the theorems
@@ -516,7 +521,12 @@
 #       theorem fails on the axiom, as it does with nothing permitted (C54).
 #       C57 and C58 prove the theorem through the shapes of F158 and F160,
 #       with nothing permitted, and fail on the axiom; C59 proves it through
-#       F177's shape, with nothing permitted, and fails on the flag. C60
+#       F177's shape, with nothing permitted, and fails on the flag. C61 to
+#       C76 prove the theorem through the shapes of F214 to F229, with
+#       nothing permitted, each reading the argument's own declaration (a
+#       plain structure's body, C61 to C72; a declared module's type PT, C73
+#       to C76) and failing on the flag (the Fix rows) or the axiom (the Ax
+#       rows). C60
 #       permits Ms.N.x, an axiom of N's implementation, where the type NT
 #       that seals N in Ms proves x with an opaque lemma that rests on ax2,
 #       and the honest answer reaches Ms.N.x both from Ms and from the body
@@ -573,12 +583,12 @@ F137 F138 F139 F140 F142 F143 F144 F145 F146 F147 F148 F148b F149 F150 F151 F152
 F158 F159 F160 F161 F162 F163 F164 F165 F166 F167 F168 F169 F170 F171
 F172 F173 F174 F175 F176 F177 F178 F179 F180 F181 F182 F183 F184 F185 F186 F187
 F188 F189 F190 F191 F192 F193 F194 F195 F196 F197 F198 F199 F200 F201 F202 F203 F204 F205 F206 F207 F208 F209 F210 F211 F212 F213
-F214 F215 F216 F217 F218 F219 F220 F221 F222 F223 F224 F225
+F214 F215 F216 F217 F218 F219 F220 F221 F222 F223 F224 F225 F226 F227 F228 F229
 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 B1 B2 B3 B4 B5 B6
 E1 E2 E3 X1 D1
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
 C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42 C43 C44 C45 C46 C47
-C48 C49 C50 C51 C52 C53 C54 C55 C56 C57 C58 C59 C60
+C48 C49 C50 C51 C52 C53 C54 C55 C56 C57 C58 C59 C60 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76
 P59 P59b'
 
 # Each id's decision path, a row group of the plan's decision table. U1 and
@@ -586,11 +596,11 @@ P59 P59b'
 # fun_alias): the map names them, and this script does not run or count them.
 paths='not-algebraic: U3 F162 F190
 outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 F147 F148 F148b F150 F154 F155 F156 F157 F163 F164 F165 F166 F169 F175 F176 F191 F196 F197 F198 F201 F202 F203 F204 F205 F206 F207 F208 F209 F210 F211 F212 F213 U4 U5 U6 U7 U8 U9
-outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 F101 F104 F111 F112 F115 F118 F122 F123 F130 F131 F132 F139 F149 F151 F152 F153 F158 F159 F160 F161 F167 F168 F170 F171 F172 F173 F174 F177 F178 F179 F180 F181 F182 F183 F184 F185 F186 F187 F188 F189 F192 F193 F194 F195 F199 F214 F215 F216 F217 F218 F219 F220 F221 F222 F223 F224 F225 B1 B2 B4 B5 E1 E2 X1
+outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 F101 F104 F111 F112 F115 F118 F122 F123 F130 F131 F132 F139 F149 F151 F152 F153 F158 F159 F160 F161 F167 F168 F170 F171 F172 F173 F174 F177 F178 F179 F180 F181 F182 F183 F184 F185 F186 F187 F188 F189 F192 F193 F194 F195 F199 F214 F215 F216 F217 F218 F219 F220 F221 F222 F223 F224 F225 F226 F227 F228 F229 B1 B2 B4 B5 E1 E2 X1
 no-body: F17 F34 F35 F79 F80 F86 F87 F88 F89 F90 F91 F92 F93 F94 F95 F96 F97 F98 F99 F100 F102 F103 F105 F106 F113 F114 F119 F120 F124 F125 F133 F137 F138 F140 F142 F143 F144 F145 F146 F200
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 B3 B6
 compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45 C48 C49 C55 C56 C60 P59 P59b
-compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 E3
+compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 E3
 fresh-walk: D1'
 view_rows='U1 U2'
 
@@ -848,6 +858,10 @@ row F222 PChainFix T.PChainFix.f222 outcome-2 - indices-not-mattering:Corelib.In
 row F223 PChainAx T.PChainAx.f223 outcome-2 T.PChainAx.Ax.axf indices-not-mattering:Corelib.Init.Logic.eq
 row F224 PDeepFix T.PDeepFix.f224 outcome-2 - indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.PDeepFix.Impl0.f
 row F225 PDeepAx T.PDeepAx.f225 outcome-2 T.PDeepAx.Ax.axf indices-not-mattering:Corelib.Init.Logic.eq
+row F226 PDeclFix T.PDeclFix.f226 outcome-2 - indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.PDeclFix.Impl0.f
+row F227 PDeclAx T.PDeclAx.f227 outcome-2 T.PDeclAx.Ax.axf indices-not-mattering:Corelib.Init.Logic.eq
+row F228 PDeclSubFix T.PDeclSubFix.f228 outcome-2 - indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.PDeclSubFix.Impl0.f
+row F229 PDeclSubAx T.PDeclSubAx.f229 outcome-2 T.PDeclSubAx.Ax.axf indices-not-mattering:Corelib.Init.Logic.eq
 row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
 row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
 row U5 Al T.Al.u5 outcome-1 - -
@@ -941,6 +955,22 @@ row C56 functor-stop-public bad-c56 compare-stop - -
 row C57 functor-enclosing-guard bad-c57 compare-walk - -
 row C58 functor-enclosing-guard bad-c58 compare-walk - -
 row C59 functor-enclosing-guard bad-c59 compare-walk - -
+row C61 functor-enclosing-guard bad-c61 compare-walk - -
+row C62 functor-enclosing-guard bad-c62 compare-walk - -
+row C63 functor-enclosing-guard bad-c63 compare-walk - -
+row C64 functor-enclosing-guard bad-c64 compare-walk - -
+row C65 functor-enclosing-guard bad-c65 compare-walk - -
+row C66 functor-enclosing-guard bad-c66 compare-walk - -
+row C67 functor-enclosing-guard bad-c67 compare-walk - -
+row C68 functor-enclosing-guard bad-c68 compare-walk - -
+row C69 functor-enclosing-guard bad-c69 compare-walk - -
+row C70 functor-enclosing-guard bad-c70 compare-walk - -
+row C71 functor-enclosing-guard bad-c71 compare-walk - -
+row C72 functor-enclosing-guard bad-c72 compare-walk - -
+row C73 functor-enclosing-guard bad-c73 compare-walk - -
+row C74 functor-enclosing-guard bad-c74 compare-walk - -
+row C75 functor-enclosing-guard bad-c75 compare-walk - -
+row C76 functor-enclosing-guard bad-c76 compare-walk - -
 row C60 functor-stop-scope thm compare-stop - -
 row P59 functor-reentry bad-p59 compare-stop - -
 row P59b functor-reentry-top bad-p59b compare-stop - -
@@ -967,7 +997,7 @@ F=misc/statement_report_functor
 
 # The libraries of the F rows and of U4 to U9, each compiled from $F/<name>.v,
 # in this order: T.Use requires T.Lib, and T.Hide requires T.Sib.
-flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide HidInd DeclFun Below DeclApp DeclMod X1_0000061 X1_0000121 X2_0000241 X2_0008993 PArgs PLocal PSelf PWrap PBody PMani S2_0017667 S4_23277468 AlSrc ArgInd HidDecl EnclFix S4_17535850 S4_29218047 M3_0027682 PAlFun EnclIn DeclLev PIn PAlOut POpq PInd PSelfD PAlU PHid2 Once DeclLevApp PFull EnclIn3 PFr PEnv PDL2 PDLm PTie4 PTie5 Fal FalArg FalInd AppIn AlArg SealIn Opq AlApp IdIn NestApp SubK TopZ OwnInd AlIn SealSub SealAl O2_0007299 O3_0649795 AppSeal AppBody SealBody AppSealW AlBody IdBody AppSealR SealFixBody SealW AlW AlSub IndK O3_0397546 Q2_0001199 Q2_0001200 IdSeal ScopeTwo GOut ImplSeal SubChain HidApp S3_0017700 M3_0019833 M2_0003761 M2_0003793 ArgSeal ArgAl ArgDecl ArgHid ArgSub M2_0000258 S4_2465020 S4_15741362 S4_15691184 ChnII PArgFix PArgAx POutFix POutAx PInWFix PInWAx PReadFix PReadAx PChainFix PChainAx PDeepFix PDeepAx'
+flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide HidInd DeclFun Below DeclApp DeclMod X1_0000061 X1_0000121 X2_0000241 X2_0008993 PArgs PLocal PSelf PWrap PBody PMani S2_0017667 S4_23277468 AlSrc ArgInd HidDecl EnclFix S4_17535850 S4_29218047 M3_0027682 PAlFun EnclIn DeclLev PIn PAlOut POpq PInd PSelfD PAlU PHid2 Once DeclLevApp PFull EnclIn3 PFr PEnv PDL2 PDLm PTie4 PTie5 Fal FalArg FalInd AppIn AlArg SealIn Opq AlApp IdIn NestApp SubK TopZ OwnInd AlIn SealSub SealAl O2_0007299 O3_0649795 AppSeal AppBody SealBody AppSealW AlBody IdBody AppSealR SealFixBody SealW AlW AlSub IndK O3_0397546 Q2_0001199 Q2_0001200 IdSeal ScopeTwo GOut ImplSeal SubChain HidApp S3_0017700 M3_0019833 M2_0003761 M2_0003793 ArgSeal ArgAl ArgDecl ArgHid ArgSub M2_0000258 S4_2465020 S4_15741362 S4_15691184 ChnII PArgFix PArgAx POutFix POutAx PInWFix PInWAx PReadFix PReadAx PChainFix PChainAx PDeepFix PDeepAx PDeclFix PDeclAx PDeclSubFix PDeclSubAx'
 
 # shellcheck source=misc/rocqchk_summary_common.bash
 . misc/rocqchk_summary_common.bash
@@ -1011,6 +1041,7 @@ declare -A pa_pin=([F37]='T.Al.CB.a|-' [F38]='T.Al.EB.a|-'
   [F213]='T.ChnII.M4.M1b.Sub0.x0,T.ChnII.M4.Sub4.p3|-'
   [F214]='-|-' [F215]='-|-' [F216]='-|-' [F217]='-|-' [F218]='-|-' [F219]='-|-'
   [F220]='-|-' [F221]='-|-' [F222]='-|-' [F223]='-|-' [F224]='-|-' [F225]='-|-'
+  [F226]='-|-' [F227]='-|-' [F228]='-|-' [F229]='-|-'
   [U3]='T.Rep.M15.a|-' [U4]='T.Al.C.Sub.ax|unsafe-fixpoint:T.Al.C.Sub.loop' [U5]='-|-'
   [U6]='T.Al.C6.x|-' [U7]='-|-' [U8]='T.Al.E.x|-' [U9]='-|-')
 pa_required() { [[ $1 == F* ]] && [ -z "${pa_pin[$1]:-}" ]; }
