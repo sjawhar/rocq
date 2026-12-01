@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
 
-# rocqchk's Mod_checking.check_mexpr must look the argument of a functor
-# application up before it checks the subtyping of the argument against the
-# functor's parameter: Subtyping.check_subtypes asserts false on an argument
-# path the environment does not hold. A forged Module R := F Nowhere, whose
-# argument no library holds, must be refused for the unknown module, as a
-# module alias with an unknown target is.
+# A forged functor application whose argument no library holds is refused as
+# an unknown module.
 
 set -e
 
@@ -15,7 +11,15 @@ W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
 LOG=$W/out.log
 
-cp "$D/MApply.v" "$W/MApply.v"
+cat > "$W/MApply.v" <<'EOF'
+Module Type Arg. End Arg.
+
+Module A : Arg. End A.
+
+Module F (P : Arg). End F.
+
+Module R := F A.
+EOF
 $coqc -noinit -R "$W" "$ROOT" "$W/MApply.v"
 
 # The honest library is accepted.
@@ -27,7 +31,7 @@ fi
 
 # The forged library, whose module R applies F to the module Nowhere that no
 # library holds, is refused for the unknown module.
-ocaml "$D/forge.ml" "$W/MApply.vo" "$W/MApply.vo"
+ocaml "$D/forge.ml" "$W/MApply.vo"
 if "$BIN"rocqchk -R "$W" "$ROOT" "$ROOT.MApply" > "$LOG" 2>&1; then
   echo "rocqchk accepted the forged library"
   cat "$LOG"
