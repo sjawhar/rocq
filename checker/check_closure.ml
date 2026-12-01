@@ -19,7 +19,12 @@
     module's implementation gives it. The implementation is read from the
     environment, which keeps the implementation of every module it holds, so
     an object that only the implementation declares is found too, whether its
-    library was checked, loaded with -norec, or admitted. *)
+    library was checked, loaded with -norec, or admitted. Beyond what [Print
+    Assumptions] walks, the closure also walks every declaration of the
+    implementation of each sealed module on the path of an object it reaches
+    ([seal_of_path]): the kernel checked that module's signature in the
+    environment of the whole implementation, so the signature can rest on a
+    declaration that no term names. *)
 
 open Util
 open Names
@@ -73,22 +78,20 @@ let read_requests file =
     declaration uses its environment view; a bodyless public declaration falls
     back to its implementation and then follows that implementation's fields.
     This prevents an independent signature proof from replacing a proof
-    witness that depends on a relaxed kernel check. *)
+    witness that depends on a relaxed kernel check. A term is not the only
+    way in: every declaration of the implementation of a sealed module that
+    the walk reaches is walked too ([seal_of_path], [closure]). *)
 
 type view = Public | Implementation
 
 type vref = view * GlobRef.t
 
 type field_index = {
+  structure : structure_body;
+  (* every field, in the order of the implementation *)
   constants : constant_body Id.Map.t;
   minds : mutual_inductive_body Id.Map.t;
   modules : module_body Id.Map.t;
-}
-
-let empty_field_index = {
-  constants = Id.Map.empty;
-  minds = Id.Map.empty;
-  modules = Id.Map.empty;
 }
 
 let index_fields fields =
@@ -103,11 +106,20 @@ let index_fields fields =
       | SFBmind mib -> add_mind label mib index
       | SFBmodule mb -> { index with modules = Id.Map.add label mb index.modules }
       | SFBmodtype _ | SFBrules _ -> index)
-    empty_field_index fields
+    { structure = fields; constants = Id.Map.empty; minds = Id.Map.empty; modules = Id.Map.empty }
+    fields
 
 let find_module fields label = Id.Map.find_opt label fields.modules
 let find_constant fields label = Id.Map.find_opt label fields.constants
 let find_mind fields label = Id.Map.find_opt label fields.minds
+
+(* What the modules on a module path, outermost first, are, as their parents'
+   implementations hold them ([seal_of_path]): [root], the outermost sealed
+   one, whose walk covers every module inside it; and [unread], whether a
+   sealed module on the path has an implementation that [fields_of_mp] cannot
+   read (a functor application), so that nothing of it can be walked. *)
+type seal = { root : ModPath.t option; unread : bool }
+
 type state = {
   env : Environ.env;
   access : Opaqueproof.opaque -> Opaqueproof.opaque_proofterm;
@@ -117,6 +129,11 @@ type state = {
   mutable implementation_nodes : node GlobRef.Map_env.t;
   (* each object reached so far, keyed by its constant or by the first
      inductive of its block, in the declaration view that typed its use *)
+  mutable seals : seal ModPath.Map.t;
+  (* the seal of each module path looked up so far *)
+  mutable sealed_members : vref list ModPath.Map.t;
+  (* the declarations of the implementation of each sealed module walked so
+     far *)
   mutable gen : int;
   keys : Constr.t array;
   gens : int array;
@@ -468,33 +485,164 @@ module FlagSet = Stdlib.Set.Make (struct
       if Int.equal c 0 then GlobRef.UserOrd.compare o1 o2 else c
   end)
 
-(** The axioms and flags of every object reachable from [root]. The axioms
-    are the objects themselves, not their printed names: two objects can
-    print the same name (a constant [Q.g] of a module [Q] of the library
-    [R.P] prints as the constant [g] of the library [R.P.Q]), and the
-    comparator must tell them apart. A name the report must not print stops
-    the walk ([check_printed_name]). *)
+(** {6 Sealed implementations}
+
+    The kernel checks a sealed module's implementation against its signature
+    in the environment of the whole implementation (kernel/subtyping.ml): a
+    conversion there can unfold any declaration of the implementation. So
+    the signature's fields can rest on a declaration of the implementation
+    that no term of the signature or of a proof names, through a check that
+    no term records. When the closure reaches an object whose module path
+    holds a sealed module, it walks every declaration of that module's
+    implementation too. *)
+
+let is_functor mb = match mod_type mb with
+  | MoreFunctor _ -> true
+  | NoFunctor _ -> false
+
+(* Whether a module, as its parent's implementation holds it, is sealed: the
+   kernel checked an implementation against a signature it declares. So it is
+   for [Module X : T. ... End X.] and [Module X : T := E.], and for [Module X
+   := F A ...] when the functor that the head of the application finally
+   names is sealed, since the application's implementation is that functor's
+   body. [Module X. ... End X.] and [Declare Module X : T.] have no such
+   check; the canonical names of the fields of an alias [Module X := Y.] are
+   [Y]'s, whose path [seal_of_path] reads. *)
+let rec is_sealed st mb = match mod_expr mb with
+  | Struct _ -> true
+  | Algebraic me ->
+    Option.has_some (mod_type_alg mb)
+    || (match me with MEapply _ -> sealed_head st me | MEident _ | MEwith _ -> false)
+  | Abstract | FullStruct -> false
+
+and sealed_head st = function
+  | MEapply (me, _) -> sealed_head st me
+  | MEident mp ->
+    (match lookup_module_in_impl st mp with
+     | exception Not_found -> false
+     | mb ->
+       match mod_expr mb, mod_type_alg mb with
+       | Algebraic me, None -> sealed_head st me
+       | _ -> is_sealed st mb)
+  | MEwith _ -> false
+
+(* The seal of a module path. A file, a functor parameter and a module that
+   cannot be found are not sealed. A functor is never unread: no object lies
+   under it, and its body is walked only as an application, which is a
+   module of its own. *)
+let seal_of_path st mp =
+  match ModPath.Map.find_opt mp st.seals with
+  | Some seal -> seal
+  | None ->
+    let rec modules acc = function
+      | MPdot (parent, _) as mp -> modules (mp :: acc) parent
+      | MPfile _ | MPbound _ -> acc
+    in
+    let sealed =
+      List.filter (fun mp ->
+          match lookup_module_in_impl st mp with
+          | mb -> is_sealed st mb
+          | exception Not_found -> false)
+        (modules [] mp)
+    in
+    let unread mp =
+      match lookup_module_in_impl st mp with
+      | mb when is_functor mb -> false
+      | _ -> (match fields_of_mp st mp with _ -> false | exception Not_found -> true)
+    in
+    let root = match sealed with [] -> None | mp :: _ -> Some mp in
+    let seal = { root; unread = List.exists unread sealed } in
+    st.seals <- ModPath.Map.add mp seal st.seals;
+    seal
+
+(* The seals of an object's name: on the path of its user name and on the
+   path of its canonical name, which differ for a field of an alias or of an
+   included module. *)
+let seals st obj =
+  let names = match obj with
+    | GlobRef.ConstRef kn -> [Constant.user kn; Constant.canonical kn]
+    | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) ->
+      [MutInd.user mind; MutInd.canonical mind]
+    | GlobRef.VarRef _ -> []
+  in
+  List.map (fun kn -> seal_of_path st (KerName.modpath kn)) names
+
+(* Every declaration of the implementation of [mp] and of each module inside
+   it, in the implementation view: each constant and each inductive block,
+   and the objects each rewrite rule rewrites to. A module declared inside it
+   ([Declare Module N : T]) gives the fields of [T], whose constants without
+   a body are axioms. A module type gives nothing: its fields declare and
+   define nothing of the implementation, and a module of that type is a
+   module of its own. So does a functor, whose body no term uses but through
+   an application, and an application, which is a module of its own: what
+   the closure reaches under it is read as [seal_of_path] says. *)
+let rec implementation_members st mp acc =
+  match fields_of_mp st mp with
+  | exception Not_found -> acc
+  | fields ->
+    List.fold_left (fun acc (label, field) ->
+        let kn = KerName.make mp label in
+        match field with
+        | SFBconst _ -> (Implementation, GlobRef.ConstRef (Constant.make1 kn)) :: acc
+        | SFBmind _ -> (Implementation, GlobRef.IndRef (MutInd.make1 kn, 0)) :: acc
+        | SFBmodule mb ->
+          if is_functor mb then acc else implementation_members st (MPdot (mp, label)) acc
+        | SFBrules rules ->
+          let rhs = List.map (fun (_, rule) -> Implementation, rule.rhs) rules.rewrules_rules in
+          List.rev_append (refs_to_list (walk st (fresh_gen st) empty_refs rhs)) acc
+        | SFBmodtype _ -> acc)
+      acc fields.structure
+
+let sealed_members st root =
+  match ModPath.Map.find_opt root st.sealed_members with
+  | Some members -> members
+  | None ->
+    let members = implementation_members st root [] in
+    st.sealed_members <- ModPath.Map.add root members st.sealed_members;
+    members
+
+(** The axioms and flags of every object reachable from [root], and of every
+    declaration of the implementation of each sealed module on the path of
+    an object reached ([seal_of_path]). An object reached under a sealed
+    module whose implementation cannot be read counts as an axiom: nothing
+    of what the signature may rest on can be walked. The axioms are the
+    objects themselves, not their printed names: two objects can print the
+    same name (a constant [Q.g] of a module [Q] of the library [R.P] prints
+    as the constant [g] of the library [R.P.Q]), and the comparator must
+    tell them apart. A name the report must not print stops the walk
+    ([check_printed_name]). *)
 let closure st root =
-  let rec loop public_seen implementation_seen axioms flags = function
+  let rec loop public_seen implementation_seen walked axioms flags = function
     | [] -> axioms, flags
     | (view, obj) :: todo ->
       let seen = match view with
         | Public -> GlobRef.Set_env.mem obj public_seen
         | Implementation -> GlobRef.Set_env.mem obj implementation_seen
       in
-      if seen then loop public_seen implementation_seen axioms flags todo
+      if seen then loop public_seen implementation_seen walked axioms flags todo
       else
         let n = node st view obj in
-        if n.axiom || not (List.is_empty n.flags) then check_printed_name obj;
-        let axioms = if n.axiom then GlobRef.Set_env.add obj axioms else axioms in
+        let seals = seals st obj in
+        let axiom = n.axiom || List.exists (fun s -> s.unread) seals in
+        if axiom || not (List.is_empty n.flags) then check_printed_name obj;
+        let axioms = if axiom then GlobRef.Set_env.add obj axioms else axioms in
         let flags = List.fold_left (fun flags f -> FlagSet.add f flags) flags n.flags in
         let public_seen, implementation_seen = match view with
           | Public -> GlobRef.Set_env.add obj public_seen, implementation_seen
           | Implementation -> public_seen, GlobRef.Set_env.add obj implementation_seen
         in
-        loop public_seen implementation_seen axioms flags (List.rev_append n.refs todo)
+        let walked, todo =
+          List.fold_left (fun (walked, todo) s ->
+              match s.root with
+              | Some root when not (ModPath.Set.mem root walked) ->
+                ModPath.Set.add root walked, List.rev_append (sealed_members st root) todo
+              | Some _ | None -> walked, todo)
+            (walked, todo) seals
+        in
+        loop public_seen implementation_seen walked axioms flags (List.rev_append n.refs todo)
   in
-  loop GlobRef.Set_env.empty GlobRef.Set_env.empty GlobRef.Set_env.empty FlagSet.empty [Public, root]
+  loop GlobRef.Set_env.empty GlobRef.Set_env.empty ModPath.Set.empty
+    GlobRef.Set_env.empty FlagSet.empty [Public, root]
 
 (* The printed names of the axioms and flags, for the report's lines. They
    are not identities: two objects can print the same name and then make
@@ -628,16 +776,20 @@ let test_fault () =
   | Some "1" -> CErrors.user_err Pp.(str "test statement-report failure")
   | None | Some _ -> ()
 
+(* The walk's caches, which a run keeps across the constants it asks for. *)
+let closure_state env access = {
+  env; access; fields = ModPath.Map.empty;
+  public_nodes = GlobRef.Map_env.empty; implementation_nodes = GlobRef.Map_env.empty;
+  seals = ModPath.Map.empty; sealed_members = ModPath.Map.empty; gen = 0;
+  keys = Array.make cache_size Constr.mkProp; gens = Array.make cache_size (-1);
+}
+
 let print env access requests =
   let index =
     Environ.fold_constants (fun c _ acc -> CString.Map.add (Constant.to_string c) c acc)
       env CString.Map.empty
   in
-  let st = {
-    env; access; fields = ModPath.Map.empty;
-    public_nodes = GlobRef.Map_env.empty; implementation_nodes = GlobRef.Map_env.empty; gen = 0;
-    keys = Array.make cache_size Constr.mkProp; gens = Array.make cache_size (-1);
-  } in
+  let st = closure_state env access in
   line "STATEMENT REPORT";
   test_fault ();
 
@@ -665,16 +817,10 @@ let print env access requests =
 (** {6 The closure, for [rocqchk -compare]} *)
 
 (* The comparator needs the axioms and flags of a constant, not the report's
-   text, and it asks for several constants in one run, so the walk's caches
-   are built once and kept. *)
+   text, and it asks for several constants in one run, so it keeps one
+   [closure_state] for the run. *)
 
 type closure_state = state
-
-let closure_state env access = {
-  env; access; fields = ModPath.Map.empty;
-  public_nodes = GlobRef.Map_env.empty; implementation_nodes = GlobRef.Map_env.empty; gen = 0;
-  keys = Array.make cache_size Constr.mkProp; gens = Array.make cache_size (-1);
-}
 
 let axioms_and_flags st kn =
   let axioms, flags = closure st (GlobRef.ConstRef kn) in

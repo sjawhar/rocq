@@ -65,7 +65,15 @@ END STATEMENT REPORT
     implementation, and its dependencies continue in that implementation
     view. This keeps an implementation proof's typing conditions from being
     replaced by an independent signature proof. Literal and array terms
-    also reach their registered primitive type. The flags are the relaxed
+    also reach their registered primitive type. When an object reached lies
+    in a sealed module ([Module X : T. ... End X.], [Module X : T := E.], or
+    the application of a functor that is one), every declaration of the
+    outermost such module's implementation is reached too, and of each
+    module inside it but functors: the kernel checked the signature in the
+    environment of the whole implementation, so the signature can rest on a
+    declaration that no term names. An object reached under a sealed module
+    whose implementation the checker cannot read (a functor application) is
+    an axiom itself. The flags are the relaxed
     typing conditions of what they reach:
     [type-in-type], [unsafe-fixpoint], [unchecked-eliminations],
     [assumed-positive], [uip] and [indices-not-mattering]. Statements keep
@@ -97,5 +105,7 @@ val axioms_and_flags :
     library [R.P.Q] or the constant [g] of a module [Q] of the library
     [R.P]). A flag of an inductive block names its first inductive. The
     closure is the one the statement report walks: through a sealed
-    module's implementation, with a bodyless constant, a primitive and a
-    symbol each counting as an axiom. *)
+    module's implementation, and through every declaration of the
+    implementation of each sealed module an object reached lies in, with a
+    bodyless constant, a primitive and a symbol each counting as an
+    axiom. *)

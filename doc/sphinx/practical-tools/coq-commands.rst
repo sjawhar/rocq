@@ -848,7 +848,15 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   uses its module implementation and then follows references in that
   implementation view. This prevents an independent signature proof from
   hiding a relaxed implementation proof. Integer, float and string literals
-  and arrays also reach their registered primitive type.
+  and arrays also reach their registered primitive type. When a declaration
+  it reaches lies in a sealed module (``Module X : T. ... End X.``,
+  ``Module X : T := E.``, or the application of a functor that is one), the
+  report also lists what every declaration of the implementation of the
+  outermost such module, and of each module inside it but functors, reaches:
+  the kernel checks the signature in the environment of the whole
+  implementation, so the signature can rest on a declaration that no term
+  names. A declaration it reaches under a sealed module whose implementation
+  ``rocqchk`` cannot read (a functor application) is listed as an axiom.
   The report is printed between the lines ``STATEMENT REPORT`` and
   ``END STATEMENT REPORT``, one line per statement, axiom and condition:
 
