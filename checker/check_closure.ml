@@ -498,8 +498,8 @@ module FlagSet = Stdlib.Set.Make (struct
     holds a sealed module, it walks every declaration of that module's
     implementation too. *)
 
-(* The expression a module expression applies, under its functor
-   parameters. *)
+(* A module expression without its functor parameters: the body of [Module
+   F (X : T) := E] is [E]. *)
 let rec unfunctorized = function
   | MENoFunctor me -> me
   | MEMoreFunctor fe -> unfunctorized fe
@@ -631,8 +631,8 @@ let closure st root =
       if seen then loop public_seen implementation_seen walked axioms flags todo
       else
         let n = node st view obj in
-        let seals = seals st obj in
-        let axiom = n.axiom || List.exists (fun s -> s.unread) seals in
+        let obj_seals = seals st obj in
+        let axiom = n.axiom || List.exists (fun s -> s.unread) obj_seals in
         if axiom || not (List.is_empty n.flags) then check_printed_name obj;
         let axioms = if axiom then GlobRef.Set_env.add obj axioms else axioms in
         let flags = List.fold_left (fun flags f -> FlagSet.add f flags) flags n.flags in
@@ -646,7 +646,7 @@ let closure st root =
               | Some root when not (ModPath.Set.mem root walked) ->
                 ModPath.Set.add root walked, List.rev_append (sealed_members st root) todo
               | Some _ | None -> walked, todo)
-            (walked, todo) seals
+            (walked, todo) obj_seals
         in
         loop public_seen implementation_seen walked axioms flags (List.rev_append n.refs todo)
   in
