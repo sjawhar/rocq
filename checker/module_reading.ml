@@ -818,16 +818,16 @@ let reference_views st declaration_view mp refs =
         else match parameter_argument st m p with
           | Some arg ->
             (* the argument's own declaration in scope ([Scope m]) stands for
-               its field: its own body for a plain structure, its seal for a
-               sealed module, its target for an alias, its functor's result
-               for an application. Where the walk cannot classify the
-               argument's declaration ([declared st arg] is [Absent]) or the
-               declaration in scope does not declare [obj] ([in_scope obj] is
-               [None]), it reads both that declaration and the environment's,
-               and names both (fail closed) *)
-            let read_both = Scope m :: outside () in
+               its field: its own body for a plain structure, its type for a
+               declared module, its seal for a sealed module, its target for
+               an alias, its functor's result for an application. Where the
+               walk cannot classify the argument's declaration ([declared st
+               arg] is [Absent]) or the declaration in scope does not declare
+               [obj] ([in_scope obj] is [None]), it reads both that
+               declaration and the environment's, and names both (fail
+               closed) *)
             (match declared st arg, in_scope obj with
-             | Mod_impl.Absent, _ | _, None -> read_both
+             | Mod_impl.Absent, _ | _, None -> Scope m :: outside ()
              | (Mod_impl.Structure | Mod_impl.Sealed | Mod_impl.Alias _
                | Mod_impl.Expression), Some has_body ->
                if has_body then [Scope m] else outside ())
