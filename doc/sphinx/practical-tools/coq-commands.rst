@@ -867,8 +867,9 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   result, its type, or its own body), not the parameter's type, even where
   the argument lies in the module that holds the application or a seal
   hides it; and else through its public
-  declaration where that has a body or the environment holds the type,
-  since the kernel checked the argument against its parameter's signature.
+  declaration where that has a body or the environment holds the type;
+  the kernel checked the argument against its parameter's signature, so
+  reading its own declaration never names less than the term rests on.
   Where that declaration cannot
   be placed, both the public one and the implementation are read.
   Integer, float and string literals and arrays also reach their registered

@@ -46,3 +46,12 @@ val reference_views :
     reference of a declaration in the implementation view or in a view
     [Scope _], in a state with an [earlier] state, can take a view other
     than the declaration's. *)
+
+val resolve_path : Closure_types.state -> Names.ModPath.t -> Names.ModPath.t
+(** [mp] with each alias and identity application on its path replaced by the
+    module it names, repeatedly to the end, for a chain of any length: the
+    fully resolved path two names of one declaration share where aliases and
+    identity applications link them, a seal on the way seen through as the
+    kernel's own strengthening aliases are. It is a dedup key, never a name
+    the report prints; [Check_closure.named_once] dedups the report's
+    declarations by it. *)

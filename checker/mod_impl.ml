@@ -777,6 +777,12 @@ let resolve env mp =
   in
   answer, w.steps
 
+type 'a implementation = {
+  struc : 'a;
+  inside : ModPath.t list;
+  arguments : ModPath.t list;
+}
+
 (* What [fields_in_implementation] reads at [mp], where it reads that
    inside an application ([depth]): the structure it reads, or, for an
    application of a functor that has no body, that functor's result type
@@ -799,9 +805,12 @@ let implementation env mp =
         [Mod_subst.subst_mp ctx.subst ctx.raw; Mod_subst.subst_mp ctx.declared ctx.raw]
       else []
     in
-    (Some (fields.struc, ctx.subst), declaring @ ctx.inside, ctx.params)
-  else if fields.implemented then (None, ctx.raw :: Option.List.cons (outermost ctx.raw) [], [])
-  else (None, [], [])
+    { struc = Some (fields.struc, ctx.subst); inside = declaring @ ctx.inside;
+      arguments = ctx.params }
+  else if fields.implemented then
+    { struc = None; inside = ctx.raw :: Option.List.cons (outermost ctx.raw) [];
+      arguments = [] }
+  else { struc = None; inside = []; arguments = [] }
 
 type declared = Structure | Sealed | Alias of ModPath.t | Expression | Absent
 
@@ -871,7 +880,7 @@ let application_axioms env mp mb =
   let bodyless mp acc lab cb =
     if Declareops.constant_has_body cb then acc else Constant.make2 mp lab :: acc
   in
-  let rec structure acc mp fields = List.fold_left (field mp) acc fields.struc
+  let rec structure acc mp (fields : fields) = List.fold_left (field mp) acc fields.struc
   and field mp acc (lab, sfb) = match sfb with
     | SFBconst cb -> bodyless mp acc lab cb
     | SFBmodule msb -> module_ acc (MPdot (mp, lab)) msb

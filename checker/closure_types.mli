@@ -46,7 +46,7 @@ type state = {
      has an [earlier] state fills it, since the earlier state reads with
      [Earlier] alone *)
   mutable bodies :
-    (field_index option * ModPath.t list * ModPath.t list) ModPath.Map.t;
+    field_index option Mod_impl.implementation ModPath.Map.t;
   (* [Mod_impl.implementation]'s answer for each module path it was asked
      about so far: the structure it reads there inside an application,
      indexed ([body_fields]), the modules the terms read there were typed

@@ -111,10 +111,20 @@ val resolve : Environ.env -> Names.ModPath.t -> resolution * int
     enclose the path are read as the -o summary reads them. Raises [Stop]
     where the walk stops. *)
 
+(** What [implementation] reads at a module path, as its documentation
+    below describes: the structure it reads as the implementation there
+    ([struc]), the modules the terms read there were typed inside
+    ([inside]), and each argument bound to a non-functor parameter they
+    were typed against ([arguments]). *)
+type 'a implementation = {
+  struc : 'a;
+  inside : Names.ModPath.t list;
+  arguments : Names.ModPath.t list;
+}
+
 val implementation :
   Environ.env -> Names.ModPath.t ->
-  (Mod_declarations.structure_body * Mod_subst.substitution) option * Names.ModPath.t list
-  * Names.ModPath.t list
+  (Mod_declarations.structure_body * Mod_subst.substitution) option implementation
 (** The structure the walk reads as the implementation of the module at
     this path, with the substitution it reads it under, as [Functor_body]
     gives them, where the walk reads that structure inside an application:

@@ -117,8 +117,11 @@ END STATEMENT REPORT
     a module that encloses the term or a seal hides it, that declaration is
     the in-scope reading of the argument; where it lies outside, its public
     declaration where that has a body, else its implementation. The kernel
-    checked the argument against the parameter's type, so this never names
-    less than that type would. A plain structure's field is its own
+    checked the argument against the parameter's type, so reading the
+    argument's own declaration never names less than the term rests on;
+    where the parameter's type gives a field no body and the argument a
+    closed one, it names less than the type would, and that is right. A
+    plain structure's field is its own
     transparent body, which the term rests on, named once, as [Print
     Assumptions] names it.
     For any other reference into a module that encloses the term (one of the
@@ -240,10 +243,17 @@ END STATEMENT REPORT
     they reach: [type-in-type], [unsafe-fixpoint], [unchecked-eliminations],
     [assumed-positive], [uip] and [indices-not-mattering]. Statements keep
     request order; axioms and flags are sorted. A declaration that the
-    closure reaches under two names whose canonical names agree, the name
-    an alias, an identity application or their strengthening gives it and
-    its target's, is named once, under the target's name where one of them
-    is it, while [Print Assumptions] can name it under each name.
+    closure reaches under two names that name it once the aliases and
+    identity applications on their module paths are resolved to the module
+    each names, of any number of links, is named once, under the target's
+    name where one of them is it, else the first by user name, while [Print
+    Assumptions] can name it under each name. The kernel's canonical name
+    resolves an alias but not an identity application, which gives its own
+    fields a fresh canonical name, so a declaration reached through a second
+    link, an alias or an identity application of a submodule of an identity
+    application, is reached under two canonical names that this resolution,
+    not the kernel's, tells are one (dispatch://BET-1404: defect A through a
+    second link).
 
     The names on [axiom] and [flag] lines are printed names, not identities:
     the constant [g] of a module [Q] of the library [R.P] and the constant

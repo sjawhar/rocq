@@ -277,27 +277,50 @@ let closure ?stop st root =
   loop seen GlobRef.Set_env.empty Printed_names.FlagSet.empty [Public, root]
 
 (* The axioms and flags of [closure], each declaration named once. Two
-   objects whose canonical names agree are one declaration, reached under
-   the name an alias, an identity application or the strengthening of
-   either gives it and under its target's, as where a field's type is read
-   under the alias's name and its body leads to the target's; the report
-   names it once, where Print Assumptions can name it under each name. The
-   name kept is the one that is its canonical name, the target's, where
-   one of them is, as on F37, and else the first by user name. -compare's
-   stop asks the earlier closure as [closure] gives it
-   ([axioms_and_flags]). *)
-let named_once (axioms, flags) =
+   objects are one declaration where their names, with every alias and
+   identity application on their module paths resolved to the module it names
+   ([Module_reading.resolve_path]), agree: a declaration reached under the
+   name an alias, an identity application, the strengthening of either, or a
+   chain of them of any length gives it, and under its target's, as where a
+   field's type is read under the alias's name and its body leads to the
+   target's. The kernel's canonical name resolves an alias but not an
+   identity application, which gives its own fields a fresh canonical name,
+   so a declaration reached through a second link, an alias or an identity
+   application of a submodule of an identity application, is reached under
+   two canonical names that this resolution, not the kernel's, tells are one
+   (dispatch://BET-1404: defect A through a second link). The report names it
+   once, where Print Assumptions can name it under each name. The name kept
+   is the one that is its canonical name, the target's, where one of them is,
+   as on F37, and else the first by user name. -compare's stop asks the
+   earlier closure as [closure] gives it ([axioms_and_flags]). *)
+let named_once st (axioms, flags) =
   let canonical_named = function
     | GlobRef.ConstRef c -> KerName.equal (Constant.user c) (Constant.canonical c)
     | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) ->
       KerName.equal (MutInd.user mind) (MutInd.canonical mind)
     | GlobRef.VarRef _ -> true
   in
-  (* [kept] with [x], whose object is [obj], keyed by [obj]'s canonical name
-     ([GlobRef.Map]): of the names of one declaration, the first in user
-     order, unless a later one is its canonical name *)
+  (* [obj] keyed by its name with every alias and identity application on its
+     module path resolved ([resolve_path]): the key two names of one
+     declaration share, a [GlobRef] built from the resolved path so that
+     [GlobRef.Map] (its canonical name) keys by it *)
+  let resolved obj =
+    let resolve kn =
+      let mp, lab = KerName.repr kn in
+      KerName.make (Module_reading.resolve_path st mp) lab
+    in
+    match obj with
+    | GlobRef.ConstRef c -> GlobRef.ConstRef (Constant.make1 (resolve (Constant.user c)))
+    | GlobRef.IndRef (mind, i) -> GlobRef.IndRef (MutInd.make1 (resolve (MutInd.user mind)), i)
+    | GlobRef.ConstructRef ((mind, i), j) ->
+      GlobRef.ConstructRef ((MutInd.make1 (resolve (MutInd.user mind)), i), j)
+    | GlobRef.VarRef _ as g -> g
+  in
+  (* [kept] with [x], whose object is [obj], keyed by [resolved obj]: of the
+     names of one declaration, the first in user order, unless a later one is
+     its canonical name *)
   let keep obj x kept =
-    GlobRef.Map.update obj (function
+    GlobRef.Map.update (resolved obj) (function
         | Some (k, kobj) when not (canonical_named obj) || canonical_named kobj -> Some (k, kobj)
         | Some _ | None -> Some (x, obj))
       kept
@@ -429,7 +452,7 @@ let print env access requests =
       match CString.Map.find_opt req_model index with
       | None -> line "statement %s %s %s model-missing 0 0" req_name req_model trusted
       | Some model ->
-        let axioms, flags = named_once (closure st (GlobRef.ConstRef model)) in
+        let axioms, flags = named_once st (closure st (GlobRef.ConstRef model)) in
         let axioms = Printed_names.axiom_names axioms and flags = Printed_names.flag_names flags in
         let verdict = match req_trusted with
           | None -> "not-requested"
@@ -526,7 +549,7 @@ let axioms_and_flags st ?permitted kn =
                 | None | exception Earlier.Guarded -> Some (bodyless ())))
       permitted
   in
-  let axioms, flags = named_once (closure ?stop st root) in
+  let axioms, flags = named_once st (closure ?stop st root) in
   let axioms =
     List.map (fun obj -> Printed_names.name_of obj, obj) (GlobRef.Set_env.elements axioms) in
   let flags =

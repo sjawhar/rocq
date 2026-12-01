@@ -42,19 +42,19 @@ let implementation st mp =
   | Some found -> found
   | None ->
     let found = match Mod_impl.implementation st.env mp with
-      | structure, inside, params ->
-        Option.map (fun (structure, subst) ->
-            index_fields
-              (Mod_declarations.subst_structure Mod_declarations.subst_dom_codom subst mp structure))
-          structure,
-        inside,
-        params
-      | exception Mod_impl.Stop _ -> None, [], []
+      | { Mod_impl.struc; inside; arguments } ->
+        { Mod_impl.struc =
+            Option.map (fun (structure, subst) ->
+                index_fields
+                  (Mod_declarations.subst_structure Mod_declarations.subst_dom_codom subst mp structure))
+              struc;
+          inside; arguments }
+      | exception Mod_impl.Stop _ -> { Mod_impl.struc = None; inside = []; arguments = [] }
     in
     st.bodies <- ModPath.Map.add mp found st.bodies;
     found
 
-let body_fields st mp = let fields, _, _ = implementation st mp in fields
+let body_fields st mp = (implementation st mp).struc
 
 (* The root of [p], a library or a functor parameter, and the labels from
    it down to [p]. *)
@@ -384,13 +384,37 @@ let link_end st m =
   in
   last ModPath.Set.empty m
 
+(* [mp] with each alias and identity application on its path replaced by the
+   module it names ([link]), the longest prefix that has one first, repeated
+   until none is left: the fully resolved path that two names of one
+   declaration share where a chain of aliases and identity applications, of
+   any length, links them. A seal on the way is seen through, as the kernel's
+   own strengthening aliases are ([link]), so names an identity application
+   gives its own canonical are resolved alike; the resolved path is a key,
+   never a name the report prints. A link back to a module already resolved,
+   which only a crafted library holds, ends there.
+   [Check_closure.named_once] dedups the report's declarations by it. *)
+let resolve_path st mp =
+  let rec resolve seen mp =
+    let rec rewrite p tail = match link st p with
+      | Source t when not (ModPath.Set.mem p seen) ->
+        Some (resolve (ModPath.Set.add p seen) (extend_path t tail))
+      | Source _ | Application | No_link ->
+        (match p with
+         | MPdot (parent, lab) -> rewrite parent (lab :: tail)
+         | MPfile _ | MPbound _ -> None)
+    in
+    Option.default mp (rewrite mp [])
+  in
+  resolve ModPath.Set.empty mp
+
 (* The modules a term of the module at [mp] was typed inside: [mp], those
    [Mod_impl.implementation] finds, and the module each one's links lead
    to at their end ([link_end]); a library or a functor parameter is none
    of them. A module above one of them encloses the term too
    ([encloses]). *)
 let typing_modules st mp =
-  let _, inside, _ = implementation st mp in
+  let inside = (implementation st mp).inside in
   List.concat_map (fun m -> [m; link_end st m]) (mp :: inside)
   |> List.filter (function MPdot _ -> true | MPfile _ | MPbound _ -> false)
 
@@ -564,7 +588,7 @@ and scope_walk st typing followed e p =
    reach [p]. [None] where [p] lies below no such argument. The innermost
    application's arguments come first. *)
 let parameter_fields st m p =
-  let _, _, arguments = implementation st m in
+  let arguments = (implementation st m).arguments in
   let typing = lazy (typing_modules st m) in
   List.find_map (fun arg ->
       Option.map (fun labs ->
@@ -590,7 +614,7 @@ let parameter_fields st m p =
    declaration is read in scope ([Scope mp]) or as the environment holds
    it. *)
 let parameter_argument st m p =
-  let _, _, arguments = implementation st m in
+  let arguments = (implementation st m).arguments in
   List.find_map (fun arg -> Option.map (fun _ -> arg) (labels_below arg p)) arguments
 
 (* The fields of the module at [p] as they were in scope where a term of
@@ -789,24 +813,26 @@ let reference_views st declaration_view mp refs =
         in
         let anchored = Option.has_some (anchor typing p) in
         if anchored && Lazy.force inside && Lazy.force implemented then [Implementation]
-        else if Option.has_some (parameter_fields st m p) then
-          (* the argument's own declaration ([scoped]) stands for its field
-             only where the kernel sealed the argument against a signature
-             (it is sealed, aliased, an application or a declared module): a
-             plain structure's field is its own transparent body, which the
-             term rests on and the report names, as [Print Assumptions] does *)
-          let sealed = match Option.map (declared st) (parameter_argument st m p) with
-            | Some Mod_impl.Structure | None -> false
-            | Some (Mod_impl.Sealed | Mod_impl.Alias _ | Mod_impl.Expression | Mod_impl.Absent) -> true
-          in
-          (match in_scope obj with
-           | Some true when sealed -> [Scope m]
-           | Some true | Some false | None -> outside ())
-        else if not anchored then outside ()
-        else (match in_scope obj with
-            | Some true -> [Scope m]
-            | Some false -> if Lazy.force implemented then [Implementation] else [Scope m]
-            | None -> if Lazy.force inside then [Implementation] else [Public; Implementation])
+        else match parameter_argument st m p with
+          | Some arg ->
+            (* the argument's own declaration ([scoped]) stands for its field
+               only where the kernel sealed the argument against a signature
+               (it is sealed, aliased, an application or a declared module): a
+               plain structure's field is its own transparent body, which the
+               term rests on and the report names, as [Print Assumptions] does *)
+            let sealed = match declared st arg with
+              | Mod_impl.Structure -> false
+              | Mod_impl.Sealed | Mod_impl.Alias _ | Mod_impl.Expression | Mod_impl.Absent -> true
+            in
+            (match in_scope obj with
+             | Some true when sealed -> [Scope m]
+             | Some true | Some false | None -> outside ())
+          | None ->
+            if not anchored then outside ()
+            else (match in_scope obj with
+                | Some true -> [Scope m]
+                | Some false -> if Lazy.force implemented then [Implementation] else [Scope m]
+                | None -> if Lazy.force inside then [Implementation] else [Public; Implementation])
     in
     let public, implementation, scope =
       GlobRef.Set_env.fold (fun obj sets ->
