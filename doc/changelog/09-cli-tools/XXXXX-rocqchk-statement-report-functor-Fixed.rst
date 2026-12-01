@@ -106,6 +106,7 @@
   ``Impl``'s body, whatever ``Ms``'s type says of ``I``); through a
   functor's parameter, as the argument's own public declaration gives it,
   as the argument is declared where the application names it (its seal, its
+  target's declaration, its functor's result, its type, or its own body),
   not the parameter's type, even where the argument lies in the module that
   holds the application, or a seal around it, which does not enclose the
   functor's term, redeclares it; where the in-scope reading declares the
