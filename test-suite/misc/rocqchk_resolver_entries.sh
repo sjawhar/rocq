@@ -116,15 +116,6 @@ refused above Lib "$O" \
 entry Lib root Outer .
 refused root Lib "$O" "is not rooted at $O."
 
-# An inline hint in the resolver of the module type Arg: a key below the
-# owner gives its field no other name and is accepted; a key outside the
-# owner is refused, as a kernel name key there is.
-entry Lib inline Arg Arg.p
-accepted inline Lib
-entry Lib inline Arg Other.ghost
-refused inline-outside Lib "$L.Arg" \
-  "has an invalid inline hint $L.Other.ghost: the key is outside of $L.Arg."
-
 # A lift mark in the resolver of Outer: a key at or below the owner marks a
 # module untouched by substitution and is accepted; a key outside the owner
 # is refused, as a module path key there is.

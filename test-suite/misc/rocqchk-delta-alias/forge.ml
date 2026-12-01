@@ -31,9 +31,6 @@
    ocaml forge.ml mp-target LIB.vo OUT.vo OWNER KEY TARGET
      Give the module path entry KEY of the delta resolver OWNER of LIB.vo
      the target TARGET.
-   ocaml forge.ml inline LIB.vo OUT.vo OWNER KEY
-     Give the delta resolver OWNER of LIB.vo, a module type's resolver with
-     no inline hint yet, the one inline hint keyed at the kernel name KEY.
    ocaml forge.ml lift LIB.vo OUT.vo OWNER KEY
      Give the delta resolver OWNER of LIB.vo, which has no module path entry
      yet, the one lift mark keyed at the module path KEY.
@@ -73,10 +70,8 @@
    - delta resolver: 0 root; 1 the module path equivalences, a map from
      module paths to MPlift (0) | MPequiv (tag 0) [module path]; 2 the
      canonical names, an Int.Map from a kernel name's hash to a map from
-     kernel names to kernel names; 3 the inline hints, an Int.Map of the
-     same shape to a module type's levels, a level being a block [int]; the
-     maps are the standard library's, Empty (0) | Node [left; key; value;
-     right; height]. *)
+     kernel names to kernel names; the maps are the standard library's,
+     Empty (0) | Node [left; key; value; right; height]. *)
 
 type segment = {
   name : string;
@@ -278,23 +273,16 @@ let dual user canonical = block 1 [| user; canonical |]
 let singleton k v = block 0 [| Obj.repr 0; k; v; Obj.repr 0; Obj.repr 1 |]
 
 (* [reso] with [node] as its only map at field [index] (the module paths at
-   1, the canonical names at 2, the inline hints at 3). The resolvers changed
-   here have no entry at [index] yet. *)
+   1, the canonical names at 2). The resolvers changed here have no entry at
+   [index] yet. *)
 let set_map index node reso =
   if Obj.is_block (field reso index) then failwith "the resolver already has such entries";
   upd index (fun _ -> node) reso
 
-(* [reso] with the entry [key -> value] in the kernel name map of its field
-   [index] (the canonical names at 2, the inline hints at 3). *)
-let add_kn_entry index key value reso =
-  set_map index (singleton (field key 2) (singleton key value)) reso
-
-(* [reso] with the canonical name [canonical] for [user]. *)
-let add_alias user canonical reso = add_kn_entry 2 user canonical reso
-
-(* [reso] with the inline hint of a module type (the level [0]) for the
-   kernel name [key]. The hint renames nothing, so only its key matters. *)
-let add_inline key reso = add_kn_entry 3 key (block 0 [| Obj.repr 0 |]) reso
+(* [reso] with the canonical name [canonical] for [user], in the kernel name
+   map at field 2. *)
+let add_alias user canonical reso =
+  set_map 2 (singleton (field user 2) (singleton user canonical)) reso
 
 (* [reso] with the module path hint [hint] (an [MPequiv] block [target] or
    the [MPlift] mark [Obj.repr 0]) for [key]. As for add_alias, the resolver
@@ -485,8 +473,6 @@ let () =
     rewrite src dst (entry owner (fun path _ -> add_mp (path key) (path target)))
   | [ "mp-target"; src; dst; owner; key; target ] ->
     rewrite src dst (entry owner (fun path _ -> set_mp (path key) (path target)))
-  | [ "inline"; src; dst; owner; key ] ->
-    rewrite src dst (entry owner (fun _ name -> add_inline (name key)))
   | [ "lift"; src; dst; owner; key ] ->
     rewrite src dst (entry owner (fun path _ -> add_lift (path key)))
   | [ "root"; src; dst; owner; root ] ->

@@ -494,10 +494,9 @@ let check_module env retro mp mb =
       a module, functor, module type or functor parameter, or as the root of
       such a library, whatever its label.
     Refused whatever the target: a resolver whose root is not its owner, any
-    key not at or below the owner (an equivalence, an [MPlift] mark or an
-    inlining hint alike), and a kernel name key whose stored hash is not the
-    hash of its name; coqc writes none, as [Mod_subst.Deltamap] asserts every
-    key below its root.
+    key not at or below the owner (an equivalence or an [MPlift] mark alike),
+    and a kernel name key whose stored hash is not the hash of its name; coqc
+    writes none, as [Mod_subst.Deltamap] asserts every key below its root.
 
     No declaration that the environment holds has such a kernel name key — an
     accepted kernel name key that is not at a field — for user name, nor a name
@@ -684,11 +683,7 @@ let check_resolvers env library mb =
           end
         | None -> by_target ~rules:false
     in
-    let check_inline key () =
-      if Option.is_empty (labels_below owner (KerName.modpath key)) then
-        invalid (str "inline hint " ++ KerName.print key) (outside ())
-    in
-    Mod_subst.fold_delta_resolver check_mp check_kn check_inline reso ()
+    Mod_subst.fold_delta_resolver check_mp check_kn reso ()
   in
   let rec visit_signature mp = function
     | NoFunctor struc -> visit_structure mp struc
