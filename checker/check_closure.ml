@@ -24,9 +24,9 @@
     implementation of each sealed module on the path of an object it reaches
     ([seal_of_path]): the kernel checked that module's signature in the
     environment of the whole implementation, so the signature can rest on a
-    declaration that no term names. An object whose name lies in a library
-    the answer cannot write is read as [Print Assumptions] reads it
-    ([seals]). *)
+    declaration that no term names. The sealed modules of a library the
+    answer cannot write are not walked whole: in them the closure follows
+    only the terms it reaches, as [Print Assumptions] does ([seals]). *)
 
 open Util
 open Names
@@ -123,9 +123,9 @@ let find_mind fields label = Id.Map.find_opt label fields.minds
    implementations hold them ([seal_of_path]): [root], the outermost sealed
    one, whose walk covers every module inside it; and [unread], whether a
    module on the path, from [root] inward, has an implementation that
-   [fields_of_mp] cannot read (a functor application), so that what the
-   kernel's check of [root]'s signature may have unfolded under it cannot
-   be walked. *)
+   [fields_of_mp] cannot read (the application of a functor whose body is
+   not a module path), so that what the kernel's check of [root]'s
+   signature may have unfolded under it cannot be walked. *)
 type seal = { root : ModPath.t option; unread : bool }
 
 type state = {
@@ -133,7 +133,7 @@ type state = {
   access : Opaqueproof.opaque -> Opaqueproof.opaque_proofterm;
   library : DirPath.t -> bool;
   (* whether a library is one the answer cannot write, by where its file came
-     from: its modules are read as at the base, never walked whole *)
+     from: its sealed modules are never walked whole *)
   mutable fields : field_index ModPath.Map.t;
   (* the indexed fields of the implementation of each module looked up so far *)
   mutable public_nodes : node GlobRef.Map_env.t;
@@ -582,22 +582,24 @@ let rec seal_of_path st mp =
     st.seals <- ModPath.Map.add mp seal st.seals;
     seal
 
+let rec library_of = function
+  | MPfile dp -> Some dp
+  | MPdot (mp, _) -> library_of mp
+  | MPbound _ -> None
+
 (* The seals of an object's name: on the path of its user name and, where it
    differs, on the path of its canonical name, as for a field of an alias or
    of an included module. *)
-let rec file_of = function
-  | MPfile dp -> Some dp
-  | MPdot (mp, _) -> file_of mp
-  | MPbound _ -> None
-
 let seals st obj =
   let paths user canonical =
     let u = KerName.modpath user and c = KerName.modpath canonical in
-    (* A library's module is read as at the base. An alias or an Include that
-       the answer writes names a library's module under the answer's own path,
-       which the user name holds, so the seal of its canonical path, a
-       library's, is walked as the answer's. *)
-    if Option.cata st.library false (file_of u) then []
+    (* The sealed modules of a library the answer cannot write are not walked
+       whole: the closure follows only the terms it reaches there. An alias,
+       an Include or a functor application that the answer writes names a
+       library's module under the answer's own path, which the user name
+       holds, so the seal of its canonical path, or of its head, is walked
+       as the answer's. *)
+    if Option.cata st.library false (library_of u) then []
     else if ModPath.equal u c then [seal_of_path st u]
     else
       let su = seal_of_path st u in

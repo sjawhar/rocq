@@ -143,24 +143,19 @@ let note_image_roots ~unix_path ~rocq_root =
    as real paths. Filled by [init_load_path]; empty under -boot. *)
 let own_roots = ref []
 
-let realpath p =
-  try Some (Unix.realpath p) with Unix.Unix_error _ | Invalid_argument _ | Sys_error _ -> None
-
-(* Whether the statement report reads the library [dp] as a library the
-   answer cannot write: the checker read its file from one of its own library
-   roots. Both the directory the loader found the file in and the file's own
-   real path must lie under one, so that a link there to a file elsewhere is
-   the answer's; a path that cannot be resolved is the answer's too. *)
-let own_library files dp =
-  let under p =
-    List.exists (fun root -> String.equal p root || CString.is_prefix (root ^ "/") p) !own_roots
-  in
-  match List.find_map (fun (d, f) -> if DirPath.equal d dp then Some f else None) files with
-  | None -> false
-  | Some file ->
-    match realpath (Filename.dirname file), realpath file with
-    | Some d, Some f -> under d && under f
-    | None, _ | _, None -> false
+(* The libraries that the statement report reads as libraries the answer
+   cannot write: those the checker read from one of its own library roots.
+   Both the directory the loader found the file in and the file's own real
+   path must lie under one, so that a link there to a file elsewhere is the
+   answer's; a path that cannot be resolved is the answer's too. Each loaded
+   library is tested once, from the file the loader recorded. *)
+let own_libraries () =
+  let under p = List.exists (fun dir -> Check_compare.path_under ~dir p) !own_roots in
+  List.filter_map (fun (dp, file) ->
+      match Check_compare.realpath (Filename.dirname file), Check_compare.realpath file with
+      | Some d, Some f when under d && under f -> Some dp
+      | _ -> None)
+    (CheckLibrary.interned_files ())
 
 let init_load_path rocqenv =
   (* the to_string casting won't be necessary once Boot handles
@@ -168,7 +163,7 @@ let init_load_path rocqenv =
   let plugins = Boot.Env.plugins rocqenv |> Boot.Path.to_string in
   let theories = Boot.Env.corelib rocqenv |> Boot.Path.to_string in
   let user_contrib = Boot.Env.user_contrib rocqenv |> Boot.Path.to_string in
-  own_roots := List.filter_map realpath [theories; user_contrib];
+  own_roots := List.filter_map Check_compare.realpath [theories; user_contrib];
   let xdg_dirs = Envars.xdg_dirs in
   let rocqpath = Envars.coqpath in
   let add_rec_path ~unix_path ~rocq_root =
@@ -733,7 +728,8 @@ let run senv =
    [CantApplyBadType] type error itself, but nothing in the report raises one. *)
 let print_statement_report env requests =
   try
-    let library = own_library (CheckLibrary.interned_files ()) in
+    let own = own_libraries () in
+    let library dp = List.exists (DirPath.equal dp) own in
     Check_closure.print ~library env CheckLibrary.indirect_accessor requests
   with e when (match e with Sys.Break | Out_of_memory -> false | _ -> true) ->
     Feedback.msg_warning

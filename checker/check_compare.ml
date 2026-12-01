@@ -1845,12 +1845,7 @@ let check_open_roots t ~answer_deps =
         t.open_roots)
     answer_deps
 
-let rec mp_root mp = match mp with
-  | ModPath.MPfile dp -> Some dp
-  | ModPath.MPdot (mp, _) -> mp_root mp
-  | ModPath.MPbound _ -> None
-
-let in_libs libs mp = match mp_root mp with
+let in_libs libs mp = match Check_closure.library_of mp with
   | None -> false
   | Some dp -> List.exists (DirPath.equal dp) libs
 
@@ -1870,7 +1865,7 @@ let one_file t dp =
   List.exists (DirPath.equal dp) t.prechecked
   || (not (t.under_challenge_root dp) && List.exists (DirPath.equal dp) t.outside)
 
-let rooted_one_file t mp = match mp_root mp with
+let rooted_one_file t mp = match Check_closure.library_of mp with
   | None -> false
   | Some dp -> one_file t dp
 

@@ -72,15 +72,16 @@ END STATEMENT REPORT
     too, and of each module inside it but functors: the kernel checked the
     signature in the environment of the whole implementation, so the
     signature can rest on a declaration that no term names. An object
-    reached under a module whose implementation the checker cannot read (a
-    functor application), where that module is sealed or lies in a sealed
-    one, is an axiom too, a constant with a body or an inductive included.
-    Neither sentence holds for an object whose name lies in a library that
-    [library] says the answer cannot write: its modules are read as the
-    public view and the bodyless declarations say. An alias or an [Include]
-    of a library's sealed module that the answer writes names it under the
-    answer's path, and is walked. The flags are the relaxed typing
-    conditions of what they reach:
+    reached under a module whose implementation the checker cannot read
+    (the application of a functor whose body is not a module path), where
+    that module is sealed or lies in a sealed one, is an axiom too, a
+    constant with a body or an inductive included. Neither sentence holds
+    for an object whose name lies in a library that [library] says the
+    answer cannot write: such a library's sealed modules are not walked
+    whole, and the closure follows only the terms it reaches there. An
+    alias, an [Include] or a functor application that the answer writes
+    names a library's sealed module under the answer's own path, and is
+    walked. The flags are the relaxed typing conditions of what they reach:
     [type-in-type], [unsafe-fixpoint], [unchecked-eliminations],
     [assumed-positive], [uip] and [indices-not-mattering]. Statements keep
     request order; axioms and flags are sorted.
@@ -93,13 +94,16 @@ END STATEMENT REPORT
 
 (** {6 The closure, for [rocqchk -compare]} *)
 
+val library_of : Names.ModPath.t -> Names.DirPath.t option
+(** The library a module path lies in; [None] under a functor parameter. *)
+
 type closure_state
 
 val closure_state : library:(Names.DirPath.t -> bool) ->
   Environ.env -> (Opaqueproof.opaque -> Opaqueproof.opaque_proofterm) -> closure_state
 (** A state the walk's caches live in; share one across the constants of a
     run. [library dp] says whether the library [dp] is one the answer cannot
-    write, from where its file came from, never from its name ([print]). *)
+    write, from where its file came, never from its name ([print]). *)
 
 val axioms_and_flags :
   closure_state -> Names.Constant.t ->
@@ -111,10 +115,4 @@ val axioms_and_flags :
     same name are two entries ([R.P.Q.g] can be the constant [g] of the
     library [R.P.Q] or the constant [g] of a module [Q] of the library
     [R.P]). A flag of an inductive block names its first inductive. The
-    closure is the one the statement report walks: through a sealed
-    module's implementation, and through every declaration of the
-    implementation of each sealed module an object reached lies in, with a
-    bodyless constant, a primitive and a symbol each counting as an axiom,
-    as does each object, constant or inductive, under a module whose
-    implementation the checker cannot read, where that module is sealed or
-    lies in a sealed one. *)
+    closure is the one the statement report walks ([print]). *)
