@@ -273,14 +273,21 @@ let rename kn name cb =
 let same kn = block 0 [| kn |]
 let dual user canonical = block 1 [| user; canonical |]
 
-(* [reso] with the entry [key ↦ value] in the kernel name map of its field
-   [index] (the canonical names at 2, the inline hints at 3). The resolvers
-   changed here have no entry at [index] yet, so the result has one bucket
-   with one entry. *)
-let add_kn_entry index key value reso =
-  let node k v = block 0 [| Obj.repr 0; k; v; Obj.repr 0; Obj.repr 1 |] in
+(* The map node of the stdlib Map for the one entry [k -> v]:
+   [Node (Empty, k, v, Empty, 1)]. *)
+let singleton k v = block 0 [| Obj.repr 0; k; v; Obj.repr 0; Obj.repr 1 |]
+
+(* [reso] with [node] as its only map at field [index] (the module paths at
+   1, the canonical names at 2, the inline hints at 3). The resolvers changed
+   here have no entry at [index] yet. *)
+let set_map index node reso =
   if Obj.is_block (field reso index) then failwith "the resolver already has such entries";
-  upd index (fun _ -> node (field key 2) (node key value)) reso
+  upd index (fun _ -> node) reso
+
+(* [reso] with the entry [key -> value] in the kernel name map of its field
+   [index] (the canonical names at 2, the inline hints at 3). *)
+let add_kn_entry index key value reso =
+  set_map index (singleton (field key 2) (singleton key value)) reso
 
 (* [reso] with the canonical name [canonical] for [user]. *)
 let add_alias user canonical reso = add_kn_entry 2 user canonical reso
@@ -292,9 +299,7 @@ let add_inline key reso = add_kn_entry 3 key (block 0 [| Obj.repr 0 |]) reso
 (* [reso] with the module path hint [hint] (an [MPequiv] block [target] or
    the [MPlift] mark [Obj.repr 0]) for [key]. As for add_alias, the resolver
    has no module path entry yet. *)
-let add_mp_hint key hint reso =
-  if Obj.is_block (field reso 1) then failwith "the resolver already has module paths";
-  upd 1 (fun _ -> block 0 [| Obj.repr 0; key; hint; Obj.repr 0; Obj.repr 1 |]) reso
+let add_mp_hint key hint reso = set_map 1 (singleton key hint) reso
 
 (* [reso] with the canonical module path [target] for [key]. *)
 let add_mp key target reso = add_mp_hint key (block 0 [| target |]) reso

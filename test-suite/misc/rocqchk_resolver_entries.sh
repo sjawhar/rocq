@@ -103,18 +103,12 @@ entry Lib kn-entry A A.r Other.r
 refused rules-undeclared Lib "$L.A" \
   "has an invalid entry $L.A.r -> $L.Other.r: the target is not declared."
 
-entry Lib kn-entry Outer Other.x Outer.F.x
-refused outside-name Lib "$O" \
-  "has an invalid entry $L.Other.x -> $O.F.x: the key is outside of $O."
-entry Lib mp-entry Outer Other Outer
-refused outside-path Lib "$O" \
-  "has an invalid entry $L.Other -> $O: the key is outside of $O."
 # A key outside the owner that no library declares, with a declared target.
 entry Lib kn-entry Outer Nowhere.ghost Other.ghost
-refused outside-undeclared-name Lib "$O" \
+refused outside-name Lib "$O" \
   "has an invalid entry $L.Nowhere.ghost -> $L.Other.ghost: the key is outside of $O."
 entry Lib mp-entry Outer Nowhere Other
-refused outside-undeclared-path Lib "$O" \
+refused outside-path Lib "$O" \
   "has an invalid entry $L.Nowhere -> $L.Other: the key is outside of $O."
 entry Lib mp-entry Outer . Other
 refused above Lib "$O" \

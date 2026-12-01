@@ -493,21 +493,16 @@ let check_module env retro mp mb =
     - a module path, the owner and the modules found that way included: as
       a module, functor, module type or functor parameter, or as the root of
       such a library, whatever its label.
-    Refused whatever the target: a kernel name key whose stored hash is not
-    the hash of its name, any key not at or below the owner, a module path
-    key above the owner, and a resolver whose root is not its owner. A key
-    not at or below the owner is refused whether it is a module path
-    equivalence, an [MPlift] mark or an [Inline] hint: an [MPlift] mark and
-    an [Inline] hint give their key no other name
-    ([Mod_subst.kn_of_delta]), so only their position is checked. No library
-    coqc writes keeps a key outside its owner: a [Deltamap] keeps every key
-    below its root ([Mod_subst.Deltamap], the invariant of [mmap], [kmap]
-    and [imap], asserted in [add_mp_hint], [add_kn] and [add_inl]), and this
-    walk requires that root to be the owner ([Mod_subst.has_root_delta_resolver]).
+    Refused whatever the target: a resolver whose root is not its owner, any
+    key not at or below the owner (an equivalence, an [MPlift] mark or an
+    inlining hint alike), and a kernel name key whose stored hash is not the
+    hash of its name; coqc writes none, as [Mod_subst.Deltamap] asserts every
+    key below its root.
 
-    No declaration that the environment holds has such a kernel name key for
-    user name, nor a name in the body of a functor or in a module type below
-    such a module path key, so typing fails on a term that names one
+    No declaration that the environment holds has such a kernel name key — an
+    accepted kernel name key that is not at a field — for user name, nor a name
+    in the body of a functor or in a module type below such a module path key,
+    so typing fails on a term that names one
     ([Typeops.check_constant], [Typeops.check_mind]). [Subtyping.check_modtypes]
     still reads these keys: it substitutes a stored module type through the
     resolver of the enclosing module, down into its nested module types and
@@ -640,18 +635,17 @@ let check_resolvers env library mb =
       if not (Mod_subst.has_root_delta_resolver owner reso) then
         refuse (str "is not rooted at " ++ ModPath.print owner ++ str ".")
     in
-    let refuse_entry key target why =
-      refuse (str "has an invalid entry " ++ key ++ str " -> " ++ target ++ str ": " ++ why ++ str ".")
+    let invalid what why =
+      refuse (str "has an invalid " ++ what ++ str ": " ++ why ++ str ".")
     in
+    let refuse_entry key target = invalid (str "entry " ++ key ++ str " -> " ++ target) in
     let outside () = str "the key is outside of " ++ ModPath.print owner in
     let undeclared = str "the target is not declared" in
     let fields = fields_of struc in
     let check_mp key target () =
-      let refuse why = match target with
-        | Some target -> refuse_entry (ModPath.print key) (ModPath.print target) why
-        | None ->
-          refuse (str "has an invalid lift mark " ++ ModPath.print key ++
-                  str ": " ++ why ++ str ".")
+      let refuse = match target with
+        | Some t -> refuse_entry (ModPath.print key) (ModPath.print t)
+        | None -> invalid (str "lift mark " ++ ModPath.print key)
       in
       let () =
         if Option.is_empty (labels_below owner key) then begin
@@ -660,12 +654,10 @@ let check_resolvers env library mb =
           else refuse (outside ())
         end
       in
-      match target with
-      | None -> ()
-      | Some target -> if not (path_held target) then refuse undeclared
+      Option.iter (fun t -> if not (path_held t) then refuse undeclared) target
     in
     let check_kn key target () =
-      let refuse why = refuse_entry (KerName.print key) (KerName.print target) why in
+      let refuse = refuse_entry (KerName.print key) (KerName.print target) in
       let mp, l = KerName.repr key in
       let () =
         if not (Int.equal (KerName.hash key) (KerName.hash (KerName.make mp l))) then
@@ -694,8 +686,7 @@ let check_resolvers env library mb =
     in
     let check_inline key () =
       if Option.is_empty (labels_below owner (KerName.modpath key)) then
-        refuse (str "has an invalid inline hint " ++ KerName.print key ++
-                str ": " ++ outside () ++ str ".")
+        invalid (str "inline hint " ++ KerName.print key) (outside ())
     in
     Mod_subst.fold_delta_resolver check_mp check_kn check_inline reso ()
   in
