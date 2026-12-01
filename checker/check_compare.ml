@@ -1610,8 +1610,8 @@ let reference_graph ~challenge_env ~bwd prechecked_univs =
 (* The two directions are not the same question.
 
    Every challenge constraint, mapped, must hold in the answer: the answer
-   must stand where the challenge stands. It is also where an answer at
-   odds with the challenge is caught: the answer's graph alone is
+   must stand where the challenge stands. It is also where an answer that
+   contradicts the challenge is caught: the answer's graph alone is
    consistent, since the kernel checked it, so if the answer entails every
    challenge constraint the union of the two is satisfiable.
 
@@ -1628,26 +1628,25 @@ let reference_graph ~challenge_env ~bwd prechecked_univs =
    for two of the image's).
 
    An order the image itself holds is in both graphs ([load_challenge])
-   and passes. So does one a pre-checked library adds, between any two
-   mapped levels, whether or not the challenge's load reaches that
-   library: this direction checks each answer constraint against a
-   reference graph, the challenge's together with the universe
-   constraints that the file of each library the config's [prechecked]
-   list names records ([prechecked_univs], read in [run];
-   [reference_graph] builds it). Those constraints count because no
-   answer byte writes them: the config pins the bytes of each such file
-   by its sha256, and [check_prechecked] has checked it. Only the listed
-   libraries count; a library a listed one rests on that the list does
-   not name does not. An order that a library the run checks adds, a
-   submission library among them, is still refused, alone or as half of
-   a path whose other half a pre-checked library holds: the reference
-   graph does not hold the answer's half (dispatch://BET-1997). A level
-   of those constraints counts as the challenge's only where the map
-   sends the answer's level to itself, because the map is the answer's
-   choice: an answer that paired one of the challenge's own levels with a
-   level of a pre-checked library that the challenge's load does not
-   reach would otherwise have that library's orders read on the
-   challenge's level, and pass a statement it proved with them
+   and passes. So does one a pre-checked library adds between any two
+   levels that the map sends to themselves, in a pair of any class above,
+   whether or not the challenge's load reaches that library. It counts
+   only between such levels because the map is the answer's choice: an
+   answer that paired one of the challenge's own levels with a level of a
+   pre-checked library that the challenge's load does not reach would
+   otherwise have that library's orders read on the challenge's level,
+   and pass a statement it proved with them (dispatch://BET-1997). This
+   direction checks each answer constraint against a reference graph, the
+   challenge's together with the universe constraints that the file of
+   each library the config's [prechecked] list names records
+   ([prechecked_univs], read in [run]; [reference_graph] builds it).
+   Those constraints count because no answer byte writes them: the config
+   pins the bytes of each such file by its sha256, and [check_prechecked]
+   has checked it. Only the listed libraries count; a library a listed
+   one rests on that the list does not name does not. An order that a
+   library the run checks adds, a submission library among them, is still
+   refused, alone or as half of a path whose other half a pre-checked
+   library holds: the reference graph does not hold the answer's half
    (dispatch://BET-1997).
 
    An honest proof that instantiates the image's definitions can add an
@@ -1711,12 +1710,12 @@ let check_constraints t ~challenge_env ~answer_env ~prechecked_univs m =
   | Some e -> Some ("the challenge has a universe constraint the answer does not: " ^ e), None
   | None ->
     (* Every level the reference graph shares between the challenge's graph
-       and the pre-checked constraints is one the map sends to itself, so
-       the challenge's order between those levels holds in the answer's
-       graph (the direction above has passed), and the answer's graph holds
-       each pre-checked library's constraints and is consistent: a cycle
-       here would be a cycle there, so an inconsistency is the comparator's
-       defect, not a verdict. *)
+       and the pre-checked constraints is Set or one the map sends to
+       itself, so the challenge's order between those levels holds in the
+       answer's graph (the direction above has passed), and the answer's
+       graph holds each pre-checked library's constraints and is
+       consistent: a cycle here would be a cycle there, so an inconsistency
+       is the comparator's defect, not a verdict. *)
     let reference =
       try reference_graph ~challenge_env ~bwd:m.bwd prechecked_univs
       with UGraph.UniverseInconsistency _ ->
@@ -1732,7 +1731,8 @@ let check_constraints t ~challenge_env ~answer_env ~prechecked_univs m =
 
 (* Every challenge declaration, in the order the name sorts. A declaration the
    answer does not hold is a failure; a declaration only the answer holds is
-   not visited. *)
+   not visited. It returns the failures and the final level map, which [run]
+   passes to [check_constraints]. *)
 let compare_declarations t ~challenge_env ~answer_env ~libs ~theorems =
   let m = ref (seed_umap t ~challenge_env ~answer_env) in
   let failures = ref [] in
