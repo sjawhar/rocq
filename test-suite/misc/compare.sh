@@ -48,7 +48,7 @@
 #                     copied from each tree's <dir>/ and compiled as the
 #                     library Top.<dir>.<file>. A tree (challenge/, answer/,
 #                     bad-<name>/, refuse-<name>/answer/) may hold an order
-#                     file of its own, which wins over the case's
+#                     file of its own, which wins over the case's.
 #   coqc-flags        optional, in a tree (challenge/, answer/, bad-<name>/,
 #                     refuse-<name>/answer/), one line of further coqc flags
 #                     for that tree, for example -allow-rewrite-rules;
@@ -74,10 +74,10 @@
 #                     match
 #   refuse-<name>/answer/*.v
 #                     optional, the answer the config is refused on, laid
-#                     out like answer/ and compiled as answer/ is (its own
-#                     coqc-flags, the case's order and pre-checked
-#                     libraries), with no vendor or cwd tree; without it,
-#                     the honest answer
+#                     out like answer/ and compiled as answer/ is (with its
+#                     own coqc-flags and order file, else the case's order,
+#                     and the case's pre-checked libraries), with no vendor
+#                     or cwd tree; without it, the honest answer
 #   fail-config/expected-reason
 #                     optional, a regular expression the failed reason must
 #                     match
@@ -601,9 +601,9 @@ run_case() {
   done
 
   # configs that must be refused, on the honest answer or on an answer of
-  # their own, laid out like answer/ and compiled as answer/ is (its own
-  # coqc-flags, the case's order and pre-checked libraries), with no vendor
-  # or cwd tree
+  # their own, laid out like answer/ and compiled as answer/ is (with its
+  # own coqc-flags and order file, else the case's order, and the case's
+  # pre-checked libraries), with no vendor or cwd tree
   local ref
   for ref in "$c"/refuse-*; do
     [ -d "$ref" ] || continue
