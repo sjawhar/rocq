@@ -1,1 +1,2 @@
-"name":"Top\.A\.thm","verdict":"fail","reason":"the relaxed typing flag uip on Top\.A\.MQ\.seq is not tolerated"
+"name":"Top\.A\.thm","verdict":"fail","reason":"the relaxed typing flag indices-not-mattering on Top\.A\.MQ\.seq is not tolerated"
+\{"kind":"uip","object":"Top\.A\.MQ\.seq"\}

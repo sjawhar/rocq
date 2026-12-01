@@ -1,6 +1,6 @@
 (* bad-hidden-level-constraint: the honest answer with the constraint
    w0 < pu, which the challenge does not have, on w0, a level that only
-   the hidden field M.sw names. The checker prints w0 as Top.A.54 and pu
+   the hidden field M.sw names. The checker prints w0 as Top.A.48 and pu
    as Top.A.26, and expected-reason names that constraint, the only one
    this tree adds. Under tolerate-answer-universe-constraints the answer
    passes. Every theorem is still proved with only its permitted axioms:
@@ -66,7 +66,7 @@ Module Type S.
   Parameter pick : nat.
 End S.
 
-(* The signatures of M.N and of M2; SNone hides every field. *)
+(* The signatures of M.N, of M2 and of Bodyless; SNone hides every field. *)
 Module Type SN.
   Parameter g : nat.
 End SN.

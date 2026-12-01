@@ -58,7 +58,7 @@ Module Type S.
   Parameter pick : nat.
 End S.
 
-(* The signatures of M.N and of M2; SNone hides every field. *)
+(* The signatures of M.N, of M2 and of Bodyless; SNone hides every field. *)
 Module Type SN.
   Parameter g : nat.
 End SN.

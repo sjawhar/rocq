@@ -14,8 +14,9 @@
    reaches, names propositional_extensionality, Img.Lib.LPrim.p and the
    primitive type int, which the config permits, and the answer passes.
 
-   Each bad-<row>/A.v is this answer with the change its first comment
-   names. *)
+   Each bad-<row>/A.v holds the task's G, the signature S1, real_proof, the
+   modules of its row, and proofs of thm and thm2; its first comment says
+   why thm fails. *)
 
 Require Img.Logic Img.Lib.
 
@@ -34,6 +35,7 @@ Module Type S1.
   Definition h : nat := proj1_sig c.
   Parameter u : h = 0.
 End S1.
+
 
 Module Type SG2.
   Parameter w : nat.
