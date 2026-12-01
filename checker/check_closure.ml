@@ -166,18 +166,20 @@ and node = {
 
 
 (* The fields of a functor applied to [args], each argument already read at
-   its application site ([fields_of_expr]). Each parameter is bound to the
-   argument in its position, ahead of every binding in [subs]: a functor
-   entered again in the body of one of its own entries binds the same
-   parameters, and the newest entry's binding is the one the kernel uses. *)
+   its application site ([fields_of_expr]), so that it names no parameter.
+   Each parameter is bound to the argument in its position, replacing any
+   binding of it in [subs]: a functor entered again in the body of one of
+   its own entries binds the same parameters, and the newest entry's binding
+   is the one the kernel uses. [Mod_subst.join] would compose instead, and
+   once a composition passes [max_composition_leaves] (kernel/mod_subst.ml)
+   its flattening keeps the older binding of a parameter bound twice. *)
 let rec fields_of_functor f subs mp0 args = function
   | NoFunctor a -> f subs mp0 args a
   | MoreFunctor (mbid, _, e) ->
     match args with
     | [] -> raise Not_found (* an unapplied functor has no fields *)
     | mpa :: args ->
-      let subs =
-        Mod_subst.join (Mod_subst.map_mbid mbid mpa (Mod_subst.empty_delta_resolver mpa)) subs in
+      let subs = Mod_subst.add_mbid mbid mpa (Mod_subst.empty_delta_resolver mpa) subs in
       fields_of_functor f subs mp0 args e
 
 (* As in vernac/assumptions.ml (#22533): a module whose parent's

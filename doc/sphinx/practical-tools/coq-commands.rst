@@ -862,7 +862,9 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   from its own library roots (Corelib's ``theories`` and ``user-contrib``)
   are not walked whole: the report follows only the terms it reaches there,
   unless a library read from elsewhere writes an alias, an ``Include`` or a
-  functor application of one of them.
+  functor application of one of them. A run that grades an untrusted library
+  must keep those roots out of that library's reach: a file written there is
+  read as one of ``rocqchk``'s own.
   The report is printed between the lines ``STATEMENT REPORT`` and
   ``END STATEMENT REPORT``, one line per statement, axiom and condition:
 
