@@ -155,6 +155,14 @@ for t in '' abc -1.00; do
 done
 # One time missing: the two arguments are the other time and R.
 starts 7 1 'no CPU time:' ratio_verdict 2.00 12
+# A time of 8 digits before the point: no time, so that bash arithmetic
+# cannot wrap (misc/rocqchk_cpu_limit.bash). Nor is 2^63 hundredths, which
+# bash arithmetic would read as a negative time. A time of 7 digits is one.
+starts 7 1 'no CPU time:' ratio_verdict 12345678.00 2.00 12
+starts 7 1 'no CPU time:' ratio_verdict 2.00 12345678.00 12
+starts 7 1 'no CPU time:' ratio_verdict 92233720368547758.08 1.00 12
+prints 7 0 "ratio 1.00 to the stock run's 9999999.99 s: 9999999.99 s against the limit 1 x 9999999.99 + 1 = 10000000.99 s" \
+  ratio_verdict 9999999.99 9999999.99 1
 # Two times, and an R or an A that gives no limit: never a pass.
 # (ratio_verdict 2.00 1.00 12 passes with A=1.)
 for r in '' abc 0; do
@@ -166,6 +174,14 @@ starts 8 1 'no limit:' ratio_verdict 2.00 1.00 12
 A=
 starts 8 1 'no limit:' ratio_verdict 2.00 1.00 12
 A=1
+# An R of 5 significant digits, or an A of 7 digits: no limit. An R of 4
+# significant digits is one.
+starts 8 1 'no limit:' ratio_verdict 2.00 1.00 10000
+A=1000000
+starts 8 1 'no limit:' ratio_verdict 2.00 1.00 12
+A=1
+prints 8 0 "ratio 2.00 to the stock run's 1.00 s: 2.00 s against the limit 9999 x 1.00 + 1 = 10000.00 s" \
+  ratio_verdict 2.00 1.00 9999
 starts 9 1 'no CPU time:' ratio_verdict
 
 # Rows 10 to 14: fast_backstop <stock> <R> prints the fast run's CPU limit,
@@ -193,6 +209,10 @@ refuses 14 '' fast_backstop 2.00
 unset A
 refuses 14 '' fast_backstop 2.00 12
 A=1
+# A stock time of 8 digits before the point, and one of 2^64 + 2
+# hundredths, which bash arithmetic would read as 2.
+refuses 14 'no CPU time:' fast_backstop 12345678.00 12
+refuses 14 'no CPU time:' fast_backstop 184467440737095516.18 12
 
 # Rows 15 to 20: trace_counts <log> counts the trace lines of the two forms
 # that rocqchk prints, with ROCQCHK_DISCHARGED_TRACE=1, one for each opaque
@@ -365,6 +385,14 @@ for c in '' abc -1; do
   starts 32 1 'no decision:' decision_verdict fast 2 0 "$c" 0
   starts 32 1 'no decision:' decision_verdict fast 2 0 2 "$c"
 done
+# A count of 10 digits, in each place: never a pass. Nor is 2^64 + 2, which
+# bash arithmetic would read as 2. A count of 9 digits is one.
+starts 32 1 'no decision:' decision_verdict fast 1000000000 0 2 0
+starts 32 1 'no decision:' decision_verdict fast 2 1000000000 2 0
+starts 32 1 'no decision:' decision_verdict fast 2 0 1000000000 0
+starts 32 1 'no decision:' decision_verdict fast 2 0 2 1000000000
+starts 32 1 'no decision:' decision_verdict fast 18446744073709551618 0 2 0
+prints 32 0 'rewritten 999999999, stock 0' decision_verdict fast 999999999 0 999999999 0
 starts 32 1 'no decision:' decision_verdict fast 2 0 2
 starts 32 1 'no decision:' decision_verdict
 starts 32 1 'no decision:' decision_verdict vm 2 0 2 0
