@@ -12,9 +12,12 @@
 # proves 0 = 1 through its own sealed MA, which names Ans.Ans.MA.ax; through
 # LibS.Seal.MA by the library's own names, which names no axiom; through N :=
 # LibS.Seal.MA, an alias the answer writes, which walks the library's MA and
-# names its ax; and through LibL.Seal.MA and LibF.Seal.MA: the directory the
-# loader found the first in, and the real file of the second, lie outside
-# the root, so each is the answer's and its ax is named.
+# names its ax; and through LibL.Seal.MA and LibF.Seal.MA, each the
+# answer's, so that its ax is named: the real path of LibL's directory, and
+# so of its file, lies outside the root, and LibF's directory lies under it
+# while its real file does not. The libraries compile with no native step,
+# since LibF's .coq-native lies with its real file, outside the directory
+# the answer loads it from.
 set -eu
 
 D=misc/statement_report_library
@@ -34,11 +37,11 @@ cp "$D/Seal.v" "$d/coqlib/user-contrib/LibS/"
 cp "$D/Seal.v" "$d/outside/LibL/"
 cp "$D/Seal.v" "$d/outside/LibF/"
 cp "$D/Ans.v" "$d/ans/"
-$coqc -Q "$d/coqlib/user-contrib/LibS" LibS "$d/coqlib/user-contrib/LibS/Seal.v"
-$coqc -Q "$d/coqlib/user-contrib/LibL" LibL "$d/coqlib/user-contrib/LibL/Seal.v"
-$coqc -Q "$d/outside/LibF" LibF "$d/outside/LibF/Seal.v"
+$coqc -native-compiler no -Q "$d/coqlib/user-contrib/LibS" LibS "$d/coqlib/user-contrib/LibS/Seal.v"
+$coqc -native-compiler no -Q "$d/coqlib/user-contrib/LibL" LibL "$d/coqlib/user-contrib/LibL/Seal.v"
+$coqc -native-compiler no -Q "$d/outside/LibF" LibF "$d/outside/LibF/Seal.v"
 ln -s "$d/outside/LibF/Seal.vo" "$d/coqlib/user-contrib/LibF/Seal.vo"
-$coqc -Q "$d/coqlib/user-contrib/LibS" LibS -Q "$d/coqlib/user-contrib/LibL" LibL \
+$coqc -native-compiler no -Q "$d/coqlib/user-contrib/LibS" LibS -Q "$d/coqlib/user-contrib/LibL" LibL \
   -Q "$d/coqlib/user-contrib/LibF" LibF -Q "$d/ans" Ans "$d/ans/Ans.v"
 
 printf '%s\n' 'own Ans.Ans.own_proof -' 'lib Ans.Ans.lib_proof -' 'alias Ans.Ans.alias_proof -' \
