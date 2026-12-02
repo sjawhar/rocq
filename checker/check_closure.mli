@@ -67,16 +67,18 @@ END STATEMENT REPORT
     conditions from being replaced by an independent signature proof.
     Literal and array terms also reach their registered primitive type. When
     an object reached lies in a sealed module ([Module X : T. ... End X.],
-    [Module X : T := E.], or the application of a functor that is one), every
-    declaration of the outermost such module's implementation is reached
-    too, and of each module inside it but functors: the kernel checked the
-    signature in the environment of the whole implementation, so the
-    signature can rest on a declaration that no term names. An object
-    reached under a module whose implementation the checker cannot read
-    (the application of a functor whose body is not a module path), where
-    that module is sealed or lies in a sealed one, is an axiom too, a
-    constant with a body or an inductive included. Neither sentence holds
-    for an object whose name lies in a library that [library] says the
+    [Module X : T := E.], or an application whose head lies in a sealed
+    module), every declaration of the outermost such module's implementation
+    is reached too, and of each module inside it but functors, and so is
+    every declaration of the implementation of each sealed module that the
+    head of an application or an alias on the object's path lies in: the
+    kernel checked the signature in the environment of the whole
+    implementation, so the signature can rest on a declaration that no term
+    names. An object reached under a module whose implementation the checker
+    cannot read (the application of a functor whose body is not a module
+    path), where that module is sealed or lies in a sealed one, is an axiom
+    too, a constant with a body or an inductive included. Neither sentence
+    holds for an object whose name lies in a library that [library] says the
     answer cannot write: such a library's sealed modules are not walked
     whole, and the closure follows only the terms it reaches there. An
     alias, an [Include] or a functor application that the answer writes
