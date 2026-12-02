@@ -1410,9 +1410,26 @@ let prefixed pre f m =
   | exception Diff d -> raise (Diff (pre ^ d))
   | exception Undecided d -> raise (Undecided (pre ^ d))
 
+let rec functor_layers = function
+  | NoFunctor _ -> 0
+  | MoreFunctor (_, _, s) -> 1 + functor_layers s
+
+(* Why two modules or two signatures with another number of functor
+   parameters differ. *)
+let arity_reason n1 n2 =
+  if Int.equal n1 0 then
+    "not a functor in the challenge, a functor in the answer"
+  else if Int.equal n2 0 then
+    "a functor in the challenge, not a functor in the answer"
+  else
+    Printf.sprintf
+      "a functor of %d parameters in the challenge, of %d in the answer" n1 n2
+
 (* Two signatures, the answer's at the path [mp2] with the resolver
    [reso2], [subst] applied to the answer's. [exact] says whether the two
-   signatures lie in a parameter's module type, at any depth. *)
+   signatures lie in a parameter's module type, at any depth. Another
+   number of functor parameters in the answer is refused first
+   ([arity_reason]). *)
 let rec eq_signature ~exact ~env ~subst ~mp2 ~reso2 m s1 s2 =
   (* The layers from parameter [i] on. *)
   let rec layers ~env ~subst i m s1 s2 =
@@ -1422,11 +1439,13 @@ let rec eq_signature ~exact ~env ~subst ~mp2 ~reso2 m s1 s2 =
     | MoreFunctor (p1, t1, s1), MoreFunctor (p2, t2, s2) ->
       let subst, env = enter_parameter ~env ~subst p1 t1 p2 t2 in
       layers ~env ~subst (i + 1) (eq_parameter ~env ~subst i p2 t1 t2 m) s1 s2
-    | NoFunctor _, MoreFunctor _ ->
-      diff "a module type is a functor in the answer"
-    | MoreFunctor _, NoFunctor _ ->
-      diff "a functor is not a functor in the answer"
+    | NoFunctor _, MoreFunctor _ | MoreFunctor _, NoFunctor _ ->
+      CErrors.anomaly
+        Pp.(str "The comparator counted as many functor parameters on both \
+                 sides of a signature, and then found another number.")
   in
+  let n1 = functor_layers s1 and n2 = functor_layers s2 in
+  if not (Int.equal n1 n2) then diff "%s" (arity_reason n1 n2);
   layers ~env ~subst 1 m s1 s2
 
 (* The module types [t1] and [t2] of the challenge's and the answer's
@@ -1663,20 +1682,6 @@ and eq_modtype ~exact ~env ~subst ~mp2 m t1 t2 =
     is a [step] of [compare_declarations] of its own, so that a refusal
     does not stop the walk and an undecided comparison is tried again with
     the others. *)
-
-let rec functor_layers = function
-  | NoFunctor _ -> 0
-  | MoreFunctor (_, _, s) -> 1 + functor_layers s
-
-(* Why two modules with another number of functor parameters differ. *)
-let arity_reason n1 n2 =
-  if Int.equal n1 0 then
-    "not a functor in the challenge, a functor in the answer"
-  else if Int.equal n2 0 then
-    "a functor in the challenge, not a functor in the answer"
-  else
-    Printf.sprintf
-      "a functor of %d parameters in the challenge, of %d in the answer" n1 n2
 
 (* The form of an implementation, for a refusal. *)
 let implementation_form = function
@@ -2002,10 +2007,8 @@ let compare_implementations
         | Mod_declarations.Algebraic e1, Mod_declarations.Algebraic e2 ->
           step name pre (fun m -> eq_expression ~subst e1 e2; m)
         | Mod_declarations.Abstract, Mod_declarations.Abstract ->
-          (* The modules of the two types. The signature pass compared every
-             other field where the module is hidden, and the walks of
-             [compare_declarations] over the environment compare the
-             constants, inductive blocks and module types where it is not. *)
+          (* The modules of the two types (the comment of this section says
+             why). *)
           structure ~signature:false ~subst ~env ~mods1 ~mods2 ~reached:false
             ~hidden mp (modules_of b1) reso2 b2
         | Mod_declarations.(Struct _ | FullStruct | Algebraic _ | Abstract), _ ->
