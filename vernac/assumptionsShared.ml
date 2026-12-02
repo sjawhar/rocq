@@ -81,7 +81,7 @@ let magic =
         st.Unix.st_dev st.Unix.st_ino st.Unix.st_size st.Unix.st_mtime
     | exception Unix.Unix_error _ -> Sys.executable_name
   in
-  Printf.sprintf "rocq-assumptions-shared 2 %s %s %d %s\n"
+  Printf.sprintf "rocq-assumptions-shared 3 %s %s %d %s\n"
     Coq_config.version Coq_config.caml_version Sys.word_size build
 
 let magic_length = String.length magic

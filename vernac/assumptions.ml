@@ -26,24 +26,122 @@ module NamedDecl = Context.Named.Declaration
 (** For a constant c in a module sealed by an interface (M:T and
     not M<:T), [Global.lookup_constant] may return a [constant_body]
     without body. We fix this by looking in the implementation
-    of the module *)
+    of the module.
 
-let modcache = ref (ModPath.Map.empty : structure_body ModPath.Map.t)
+    The environment's declaration of a constant or an inductive of such a
+    module can also differ in its body or its typing flags from the one in
+    scope where a term that names it was typed: the module's implementation,
+    or a type in scope there. [read_as] reads each reference of a term from
+    the declaration in scope and under its public name, which the
+    environment's reading reads; where the walk reads a declaration in place
+    of the implementation the environment's reading reads ([replaced_impl]),
+    that implementation is read too. The record of each module keeps what it
+    needs: the fields of its implementation, indexed by label, the modules its
+    terms were typed inside, whether a seal is on its path, how its parent's
+    implementation declares it (with the module [P] of [:= P] or [:= Id P]),
+    the signature that declaration gives it, and the arguments of the functor
+    applications that give its fields.
+    A reference read from an implementation or from a type in scope is named
+    by its own names under a label no source writes ([impl_label],
+    [decl_label]), so that the walk, the memo and the shared directory keep
+    the views of one name apart. *)
 
-let rec search_mod_label lab = function
-  | [] -> raise Not_found
-  | (l, SFBmodule mb) :: _ when Id.equal l lab -> mb
-  | _ :: fields -> search_mod_label lab fields
+type field_index = {
+  fi_mods : module_body Id.Map.t;
+  fi_csts : constant_body Id.Map.t;
+  fi_minds : mutual_inductive_body Id.Map.t;
+}
 
-let rec search_cst_label lab = function
-  | [] -> raise Not_found
-  | (l, SFBconst cb) :: _ when Id.equal l lab -> cb
-  | _ :: fields -> search_cst_label lab fields
+let index_fields (fields : structure_body) =
+  List.fold_left (fun idx (l, sfb) -> match sfb with
+      | SFBmodule mb -> { idx with fi_mods = Id.Map.add l mb idx.fi_mods }
+      | SFBconst cb -> { idx with fi_csts = Id.Map.add l cb idx.fi_csts }
+      | SFBmind mind -> { idx with fi_minds = Id.Map.add l mind idx.fi_minds }
+      | SFBmodtype _ | SFBrules _ -> idx)
+    { fi_mods = Id.Map.empty; fi_csts = Id.Map.empty; fi_minds = Id.Map.empty }
+    fields
 
-let rec search_mind_label lab = function
-  | [] -> raise Not_found
-  | (l, SFBmind mind) :: _ when Id.equal l lab -> mind
-  | _ :: fields -> search_mind_label lab fields
+(** How the implementation that declares a module shows it: as a structure
+    of its own ([Module M. ... End M.]); through a signature (a seal, an
+    ascription, a declared module, or a functor application's result), with
+    the module [P] an implementation [:= P] or [:= Id P] leads to, for an
+    identity functor [Id]; as an alias [S := M], through its strengthened
+    copy of [M]'s signature; or as the module an identity application leads
+    to. *)
+type seen_decl =
+  | DeclStructure
+  | DeclTyped of ModPath.t option
+  | DeclAlias of ModPath.t
+  | DeclIdentity of ModPath.t
+
+type mod_record = {
+  mr_fields : field_index;
+  mr_inside : ModPath.t list;
+  mr_sealed : bool;
+  mr_seen : seen_decl;
+  mr_decl : structure_body option;
+  (** the signature the parent's implementation gives the module, [None] for
+      a functor *)
+  mr_path : ModPath.t;
+  mr_args : (ModPath.t * mod_record option) list;
+  (** the arguments of the functor applications whose bodies give the fields,
+      each with the record of the module whose implementation writes the
+      application, [None] where the walk reads no record of that module *)
+}
+
+let modcache = ref (ModPath.Map.empty : mod_record ModPath.Map.t)
+
+let search_mod_label lab idx = Id.Map.find lab idx.fi_mods
+
+let prefixes_no_root mp =
+  let rec aux acc = function
+    | MPdot (p, _) as q -> aux (q :: acc) p
+    | MPfile _ | MPbound _ -> List.rev acc
+  in
+  aux [] mp
+
+let labels_below m p =
+  let rec aux labs p =
+    if ModPath.equal m p then Some labs
+    else match p with
+      | MPdot (p', l) -> aux (l :: labs) p'
+      | MPfile _ | MPbound _ -> None
+  in
+  aux [] p
+
+let extend_path mp labs =
+  List.fold_left (fun mp l -> MPdot (mp, l)) mp labs
+
+(* What the walk of a module's implementation finds: the structure that gives
+   its fields, the module that structure is declared at, the substitution that
+   renames it, the modules its terms were typed inside (as that structure
+   names them), whether a seal is on the way, for an application that
+   reaches a module that is not a functor, that module, and the arguments of
+   the applications that give the structure (as [mr_args]). *)
+type impl_walk = {
+  w_struc : structure_body;
+  w_inner : ModPath.t;
+  w_subs : Mod_subst.substitution;
+  w_inside : ModPath.t list;
+  w_sealed : bool;
+  w_source : ModPath.t option;
+  w_args : (ModPath.t * mod_record option) list;
+}
+
+let walk_of_structure (w_struc, w_inner, w_subs) w_inside w_sealed w_args =
+  { w_struc; w_inner; w_subs; w_inside; w_sealed; w_source = None; w_args }
+
+(* The record of the module whose implementation names the argument [mp] of
+   an application that the implementation of [writer] writes: [writer], or,
+   where [mp] is below a parameter that [bound] binds, the one that names
+   that parameter's argument. *)
+let rec arg_writer writer bound = function
+  | MPdot (mp, _) -> arg_writer writer bound mp
+  | MPbound mbid ->
+    (match List.find_opt (fun (id, _) -> MBId.equal id mbid) bound with
+     | Some (_, w) -> w
+     | None -> writer)
+  | MPfile _ -> writer
 
 (* TODO: using [empty_delta_resolver] below is probably slightly incorrect. But:
     a) I don't see currently what should be used instead
@@ -53,25 +151,28 @@ let rec search_mind_label lab = function
        [lookup_constant] should work.
 *)
 
-let rec fields_of_functor f subs mp0 args = function
-  | NoFunctor a -> f subs mp0 args a
+(* [args] holds each argument with the record of the module whose
+   implementation names it ([mr_args]); [bound], each parameter bound so far
+   with that record of its argument. *)
+let rec fields_of_functor f subs bound mp0 args = function
+  | NoFunctor a -> f subs bound mp0 args a
   | MoreFunctor (mbid,_,e) ->
     let open Mod_subst in
     match args with
     | [] -> assert false (* we should only encounter applied functors *)
-    | mpa :: args ->
+    | (mpa, writer) :: args ->
       let subs = join (map_mbid mbid mpa (empty_delta_resolver mpa) (*TODO*)) subs in
-      fields_of_functor f subs mp0 args e
+      fields_of_functor f subs ((mbid, writer) :: bound) mp0 args e
 
 let rec lookup_module_in_impl mp =
-    match mp with
-    | MPfile _ -> Global.lookup_module mp
-    | MPbound _ -> Global.lookup_module mp
-    | MPdot (mp',lab') ->
-      match memoize_fields_of_mp mp' with
-      | fields ->
-        search_mod_label lab' fields
-      | exception Not_found -> Global.lookup_module mp
+  match mp with
+  | MPfile _ -> Global.lookup_module mp, None
+  | MPbound _ -> Global.lookup_module mp, None
+  | MPdot (mp',lab') ->
+    match memoize_fields_of_mp mp' with
+    | parent ->
+      search_mod_label lab' parent.mr_fields, Some parent
+    | exception Not_found -> Global.lookup_module mp, None
 
 and memoize_fields_of_mp mp =
   try ModPath.Map.find mp !modcache
@@ -82,38 +183,80 @@ and memoize_fields_of_mp mp =
 
 and fields_of_mp mp =
   let open Mod_subst in
-  let mb = lookup_module_in_impl mp in
-  let fields,inner_mp,subs = fields_of_mb empty_subst mp mb [] in
+  let mb, parent = lookup_module_in_impl mp in
+  let w = fields_of_mb empty_subst mp mb parent [] in
   let delta_mb = mod_delta mb in
   let subs =
     (* XXX this code makes little sense, adding a delta_mb to subs if the root
        does not coincide with mp used to be equivalent to a no-op and now fails
        with an assertion failure. More likely than not, this means that we have
        no idea about what we are doing. *)
-    if ModPath.equal inner_mp mp then subs
+    if ModPath.equal w.w_inner mp then w.w_subs
     else if has_root_delta_resolver mp delta_mb then
-      add_mp inner_mp mp delta_mb subs
+      add_mp w.w_inner mp delta_mb w.w_subs
     else
-      add_mp inner_mp mp (empty_delta_resolver mp) subs
+      add_mp w.w_inner mp (empty_delta_resolver mp) w.w_subs
   in
-  Modops.subst_structure subs mp fields
+  let mr_seen = match Mod_declarations.mod_expr mb with
+    | FullStruct -> DeclStructure
+    | Algebraic expr ->
+      let typed = Option.has_some (Mod_declarations.mod_type_alg mb) in
+      (match expr, w.w_source with
+       | MENoFunctor (MEident target), _ when not typed -> DeclAlias target
+       | _, Some target -> if typed then DeclTyped (Some target) else DeclIdentity target
+       | _, None -> DeclTyped None)
+    | Abstract | Struct _ -> DeclTyped None
+  in
+  { mr_fields = index_fields (Modops.subst_structure subs mp w.w_struc);
+    mr_inside = List.filter_map (fun m ->
+        match Mod_subst.subst_mp subs m with
+        | MPdot _ as m -> Some m
+        | MPfile _ | MPbound _ -> None)
+      w.w_inside;
+    mr_sealed = w.w_sealed;
+    mr_seen;
+    mr_decl = (match mod_type mb with
+        | NoFunctor struc -> Some struc
+        | MoreFunctor _ -> None);
+    mr_path = mp;
+    mr_args = w.w_args }
 
-and fields_of_mb subs mp mb args = match Mod_declarations.mod_expr mb with
-  | Algebraic expr -> fields_of_expression subs mp args (mod_type mb) expr
+and fields_of_mb subs mp mb parent args =
+  let parent_sealed = match parent with Some p -> p.mr_sealed | None -> false in
+  let inside () = match parent with
+    | Some p -> mp :: p.mr_inside
+    | None -> prefixes_no_root mp
+  in
+  (* The arguments of a structure: the ones it is applied to, and the ones of
+     the structure that encloses it. *)
+  let all_args () = match parent with
+    | Some p -> args @ p.mr_args
+    | None -> args
+  in
+  match Mod_declarations.mod_expr mb with
+  | Algebraic expr ->
+    let w = fields_of_expression subs mp parent args (mod_type mb) expr in
+    let sealed =
+      parent_sealed || Option.has_some (Mod_declarations.mod_type_alg mb) || w.w_sealed in
+    { w with w_sealed = sealed }
   | Struct (_, sign) ->
     let sign = Modops.annotate_struct_body sign (mod_type mb) in
-    fields_of_signature subs mp args sign
-  | Abstract|FullStruct -> fields_of_signature subs mp args (mod_type mb)
+    walk_of_structure (fields_of_signature subs mp args sign) (inside ()) true (all_args ())
+  | Abstract|FullStruct ->
+    walk_of_structure (fields_of_signature subs mp args (mod_type mb)) (inside ()) parent_sealed
+      (all_args ())
 
 (** The Abstract case above corresponds to [Declare Module] *)
 
 and fields_of_signature x =
   fields_of_functor
-    (fun subs mp0 args struc ->
+    (fun subs _ mp0 args struc ->
       assert (List.is_empty args);
-      (struc, mp0, subs)) x
+      (struc, mp0, subs)) x []
 
-and fields_of_expr subs mp0 args = function
+(* The walk of a module expression that the implementation of [writer]
+   writes. *)
+and fields_of_expr writer subs bound mp0 args = function
   | MEident mp ->
     (* [subs] binds the parameters of the module expression being walked.
        [args] holds the arguments of this application: the ones written in
@@ -130,64 +273,664 @@ and fields_of_expr subs mp0 args = function
        caller's binding of such a key wins (output test
        PrintAssumptionsFunctorWalk_P9). *)
     let mp = Mod_subst.subst_mp subs mp in
-    let args = List.map (Mod_subst.subst_mp subs) args in
-    let mb = lookup_module_in_impl mp in
-    fields_of_mb Mod_subst.empty_subst mp mb args
-  | MEapply (me1,mp2) -> fields_of_expr subs mp0 (mp2::args) me1
+    let args = List.map (fun (a, w) -> (Mod_subst.subst_mp subs a, w)) args in
+    let mb, parent = lookup_module_in_impl mp in
+    let w = fields_of_mb Mod_subst.empty_subst mp mb parent args in
+    if List.is_empty args && not (Modops.is_functor (mod_type mb)) then
+      { w with w_source = Some mp }
+    else w
+  | MEapply (me1,mp2) ->
+    fields_of_expr writer subs bound mp0 ((mp2, arg_writer writer bound mp2) :: args) me1
   | MEwith _ -> assert false (* no 'with' in [mod_expr] *)
 
-and fields_of_expression subs mp args mty me =
+and fields_of_expression subs mp writer args mty me =
   let me = Modops.annotate_module_expression me mty in
-  fields_of_functor fields_of_expr subs mp args me
+  fields_of_functor (fields_of_expr writer) subs [] mp args me
 
-let lookup_constant_in_impl cst fallback =
-  try
-    let mp,lab = KerName.repr (Constant.canonical cst) in
-    let fields = memoize_fields_of_mp mp in
+(** The labels that name a view, which no Rocq source can write. The name
+    [P.l] in the implementation view is [P.<implementation>.l]. In the
+    declared view of the module [S], read in the signature [S]'s parent's
+    implementation gives [S], the name [S.r1. ... .rk.l] is
+    [S.<declared>.r1. ... .rk.l]; a canonical name [M.l] outside [S] is
+    [M.<declared>.l]. Removing the label gives each name back. *)
+let impl_label = Id.of_string_soft "<implementation>"
+let decl_label = Id.of_string_soft "<declared>"
+
+type kn_view =
+  | KnPublic
+  | KnImpl of KerName.t
+  | KnDecl of ModPath.t * Id.t list * KerName.t
+      (** the declared view of the module, for the name, and the name's labels
+          below the module *)
+
+let tag_kn_impl kn =
+  KerName.make (MPdot (KerName.modpath kn, impl_label)) (KerName.label kn)
+
+let tag_kn_decl root kn =
+  let mp = KerName.modpath kn in
+  let root, rest = match labels_below root mp with
+    | Some rest -> root, rest
+    | None -> mp, []
+  in
+  KerName.make (extend_path (MPdot (root, decl_label)) rest) (KerName.label kn)
+
+let rec has_decl_label = function
+  | MPdot (mp, l) -> Id.equal l decl_label || has_decl_label mp
+  | MPfile _ | MPbound _ -> false
+
+let parse_kn kn =
+  let mp, lab = KerName.repr kn in
+  match mp with
+  | MPdot (mp0, l) when Id.equal l impl_label -> KnImpl (KerName.make mp0 lab)
+  | _ when not (has_decl_label mp) -> KnPublic
+  | _ ->
+    let rec split rest = function
+      | MPdot (root, l) when Id.equal l decl_label ->
+        KnDecl (root, rest, KerName.make (extend_path root rest) lab)
+      | MPdot (mp, l) -> split (l :: rest) mp
+      | MPfile _ | MPbound _ -> KnPublic
+    in
+    split [] mp
+
+let untag_kn kn = match parse_kn kn with
+  | KnPublic -> kn
+  | KnImpl kn0 | KnDecl (_, _, kn0) -> kn0
+
+(* [self], a constant or an inductive block named [user] and [canonical],
+   renamed by [f] on both names; [self] itself where [f] changes neither. *)
+let map_names make f self user canonical =
+  let user' = f user and canonical' = f canonical in
+  if user' == user && canonical' == canonical then self else make user' canonical'
+
+let map_con f c = map_names Constant.make f c (Constant.user c) (Constant.canonical c)
+let map_mind f m = map_names MutInd.make f m (MutInd.user m) (MutInd.canonical m)
+
+let untag_con c = map_con untag_kn c
+let untag_mind m = map_mind untag_kn m
+let tag_con_impl c = map_con tag_kn_impl c
+let tag_mind_impl m = map_mind tag_kn_impl m
+(* The names of the declared view of [root] for the field [user], named
+   [root.rest.l] there: an identity application leads to its target, so the
+   name is the target's, not the path the reference was written through. *)
+let tag_decl_names make root rest user canonical =
+  make (KerName.make (extend_path (MPdot (root, decl_label)) rest) (KerName.label user))
+    (tag_kn_decl root canonical)
+
+let tag_con_decl root rest c =
+  tag_decl_names Constant.make root rest (Constant.user c) (Constant.canonical c)
+let tag_mind_decl root rest m =
+  tag_decl_names MutInd.make root rest (MutInd.user m) (MutInd.canonical m)
+
+(* [r] without its tag: [r] itself where it has none. *)
+let untag_ref r = match r with
+  | GlobRef.VarRef _ -> r
+  | GlobRef.ConstRef c ->
+    let c' = untag_con c in
+    if c' == c then r else GlobRef.ConstRef c'
+  | GlobRef.IndRef (m, i) ->
+    let m' = untag_mind m in
+    if m' == m then r else GlobRef.IndRef (m', i)
+  | GlobRef.ConstructRef ((m, i), j) ->
+    let m' = untag_mind m in
+    if m' == m then r else GlobRef.ConstructRef ((m', i), j)
+
+(* The field [lab] of the kind [get] selects in the signature [struc]. *)
+let rec sig_field get lab = function
+  | [] -> raise Not_found
+  | (l, field) :: struc ->
+    match if Id.equal l lab then get field else None with
+    | Some x -> x
+    | None -> sig_field get lab struc
+
+let sig_module = function
+  | SFBmodule mb -> Some mb
+  | SFBconst _ | SFBmind _ | SFBmodtype _ | SFBrules _ -> None
+let sig_constant = function
+  | SFBconst cb -> Some cb
+  | SFBmodule _ | SFBmind _ | SFBmodtype _ | SFBrules _ -> None
+let sig_mind = function
+  | SFBmind mib -> Some mib
+  | SFBmodule _ | SFBconst _ | SFBmodtype _ | SFBrules _ -> None
+
+(* The signature the implementation of [root]'s parent gives [root], followed
+   down the modules [rest]. *)
+let declared_signature root rest =
+  match (memoize_fields_of_mp root).mr_decl with
+  | None -> raise Not_found
+  | Some struc ->
+    List.fold_left (fun struc l ->
+        match mod_type (sig_field sig_module l struc) with
+        | NoFunctor struc -> struc
+        | MoreFunctor _ -> raise Not_found)
+      struc rest
+
+(* The record of the module at [mp], or [None] where no implementation that
+   the walk reads declares it. *)
+let fields_record_opt mp =
+  try Some (memoize_fields_of_mp mp) with Not_found -> None
+
+(* The record of the module whose implementation declares the module at
+   [mp], or [None] where the walk reads no record of it. *)
+let parent_record = function
+  | MPdot (parent, _) -> fields_record_opt parent
+  | MPfile _ | MPbound _ -> None
+
+(* [P] where the module of [r] is declared [:= P] or [:= Id P] (an alias or
+   an identity application, with or without a type) and a seal is on the way
+   down [P]'s implementation: the declaration of [P] in scope where the
+   module is declared can then differ from the fields of [r], which are that
+   implementation's. *)
+let ident_of_sealed r =
+  match r.mr_seen with
+  | DeclStructure | DeclTyped None -> None
+  | DeclTyped (Some p) | DeclAlias p | DeclIdentity p ->
+    match fields_record_opt p with
+    | Some { mr_sealed = true; _ } -> Some p
+    | Some _ | None -> None
+
+(* The outermost module at or above the module of [r], and at or below
+   [root] where [root] is given, that [ident_of_sealed] gives a [P]: its
+   record, [P], and the labels from it down to the module of [r]. Each
+   parent is asked before the module itself. *)
+let sealed_ident_above root r =
+  let below_root q = match root with
+    | None -> true
+    | Some root -> ModPath.subpath root q
+  in
+  let rec up q labs = match q with
+    | MPdot (q', l) when below_root q ->
+      (match up q' (l :: labs) with
+       | Some _ as outer -> outer
+       | None ->
+         match fields_record_opt q with
+         | Some rq -> Option.map (fun p -> (rq, p, labs)) (ident_of_sealed rq)
+         | None -> None)
+    | MPdot _ | MPfile _ | MPbound _ -> None
+  in
+  up r.mr_path []
+
+(* The field [lab] of the kind [fields] selects in the implementation of the
+   module [mp], with that module's record, where the walk reads that
+   implementation and it holds the field. *)
+let impl_field fields mp lab =
+  match memoize_fields_of_mp mp with
+  | exception Not_found -> None
+  | r ->
+    match Id.Map.find_opt lab (fields r.mr_fields) with
+    | Some x -> Some (x, r)
+    | None -> None
+
+let impl_constant mp lab = impl_field (fun idx -> idx.fi_csts) mp lab
+let impl_mind mp lab = impl_field (fun idx -> idx.fi_minds) mp lab
+
+(* [find] through the module of the name [user], then, where that fails,
+   through the module of the name [canonical]. *)
+let impl_of_names find user canonical =
+  let mp, lab = KerName.repr user in
+  match find mp lab with
+  | Some _ as found -> found
+  | None when KerName.equal user canonical -> None
+  | None -> let mp, lab = KerName.repr canonical in find mp lab
+
+let unknown_constant cst =
+  CErrors.anomaly
+    Pp.(str "Print Assumption: unknown constant " ++ Constant.print cst ++ str ".")
+
+let unknown_mind mind =
+  CErrors.anomaly
+    Pp.(str "Print Assumption: unknown inductive " ++ MutInd.print mind ++ str ".")
+
+(** Where the references of a term walked in a view other than the public one
+    are read from. *)
+type reading =
+  | Inside of mod_record
+      (** a term of the implementation of [r.mr_path], typed inside the
+          modules [r.mr_inside] *)
+  | Declared of ModPath.t * mod_record
+      (** [Declared (root, parent)]: a term of the signature the implementation
+          of [parent] gives the module [root] *)
+  | Unplaced
+      (** a term read where the walk reads no record of the module whose
+          implementation gives the signature it belongs to *)
+
+type decision =
+  | UsePublic
+  | UseImpl
+  | UseDecl of ModPath.t * Id.t list
+  | UseRedirect of ModPath.t
+  | UseBoth
+
+let decision_equal d1 d2 = match d1, d2 with
+  | UsePublic, UsePublic | UseImpl, UseImpl | UseBoth, UseBoth -> true
+  | UseDecl (q1, l1), UseDecl (q2, l2) -> ModPath.equal q1 q2 && List.equal Id.equal l1 l2
+  | UseRedirect p1, UseRedirect p2 -> ModPath.equal p1 p2
+  | (UsePublic | UseImpl | UseDecl _ | UseRedirect _ | UseBoth), _ -> false
+
+(* Which declaration was in scope, where a term of the implementation of [r]
+   was typed, for a reference in the module [p]: for an argument of a functor
+   application that gives [r] its fields, or a module below it, the one in
+   scope where the application is written, so the answer of the record of the
+   module whose implementation writes it (the public one where the walk reads
+   no such record), where that argument is not also below a module of
+   [r.mr_inside], and both answers where it is and they differ ([UseBoth]):
+   after the substitution, a path the body wrote through its parameter and
+   one it wrote itself are the same; [p]'s implementation, where the walk
+   goes down to [p] from the deepest module of [r.mr_inside] above it through
+   structures and modules that enclose the term; the signature of the first
+   module on the way that its parent's implementation gives a type
+   ([UseDecl]); the declaration in the module an identity application leads
+   to, asked the same ([UseRedirect] where that one is public), except for an
+   identity application at or above the argument [arg] being decided, which
+   is read as its parent's implementation gives it, the identity functor's
+   result type strengthened by its target ([UseDecl]); the public
+   declaration, where no module of [r.mr_inside] is above [p]; both the
+   public one and the implementation's, where the walk reads no record of a
+   module on the way or an identity application leads back. *)
+let rec decide_in r arg p =
+  let inside = r.mr_inside in
+  let encloses q = List.exists (ModPath.subpath q) inside in
+  let deepest p =
+    List.fold_left (fun best m ->
+        if not (ModPath.subpath m p) then best
+        else match best with
+          | Some b when ModPath.subpath m b -> best
+          | Some _ | None -> Some m)
+      None inside
+  in
+  let rec typed seen p =
+    let written = match deepest p with
+      | None -> None
+      | Some m -> Some (down seen m (Option.get (labels_below m p)))
+    in
+    match List.find_opt (fun (a, _) -> ModPath.subpath a p) r.mr_args with
+    | Some (a, writer) ->
+      let as_arg = match writer with
+        | Some w -> decide_in w (Some a) p
+        | None -> UsePublic
+      in
+      (match written with
+       | None -> as_arg
+       | Some d -> if decision_equal as_arg d then d else UseBoth)
+    | None ->
+      match written with
+      | None -> UsePublic
+      | Some d -> d
+  and down seen q = function
+    | [] -> UseImpl
+    | l :: labs ->
+      let q = MPdot (q, l) in
+      if encloses q then down seen q labs
+      else
+        match fields_record_opt q with
+        | None -> UseBoth
+        | Some s ->
+          match s.mr_seen with
+          | DeclStructure -> down seen q labs
+          | DeclTyped _ | DeclAlias _ -> UseDecl (q, labs)
+          | DeclIdentity _ when Option.cata (fun a -> ModPath.subpath q a) false arg ->
+            UseDecl (q, labs)
+          | DeclIdentity target ->
+            if ModPath.Set.mem q seen then UseBoth
+            else
+              let target_p = extend_path target labs in
+              match typed (ModPath.Set.add q seen) target_p with
+              | UsePublic -> UseRedirect target_p
+              | other -> other
+  in
+  typed ModPath.Set.empty p
+
+(* As [decide_in], for a term read in [reading]. A term of the signature of
+   [root] reads its references below [root] in that signature, and the
+   others as a term of the implementation that gives that signature. *)
+let decide reading p =
+  match reading with
+  | Unplaced -> UseBoth
+  | Inside r -> decide_in r None p
+  | Declared (root, parent) ->
+    (match labels_below root p with
+     | Some rest -> UseDecl (root, rest)
+     | None -> decide_in parent None p)
+
+let module_delta env mp =
+  match Environ.lookup_module mp env with
+  | mb -> Mod_declarations.mod_global_delta mb
+  | exception Not_found -> None
+
+(* The name the field with the label of [c] has in the module [target_p]. *)
+let redirect_con target_p c =
+  let env = Global.env () in
+  let kn = KerName.make target_p (Constant.label c) in
+  let c' = Constant.make1 kn in
+  if not (Environ.mem_constant c' env) then c'
+  else match module_delta env target_p with
+    | Some delta -> Mod_subst.constant_of_delta_kn delta kn
+    | None -> c'
+
+let redirect_mind target_p m =
+  let env = Global.env () in
+  let kn = KerName.make target_p (MutInd.label m) in
+  let m' = MutInd.make1 kn in
+  if not (Environ.mem_mind m' env) then m'
+  else match module_delta env target_p with
+    | Some delta -> Mod_subst.mind_of_delta_kn delta kn
+    | None -> m'
+
+let env_has_body c =
+  match Environ.lookup_constant_opt c (Global.env ()) with
+  | Some cb -> Declareops.constant_has_body cb
+  | None -> false
+
+(* Whether a term outside the module of the constant [c] can read another
+   declaration of [c] than that module's implementation gives: the
+   environment's, which has a body, or the one [read_outside] reads below a
+   module declared [:= P] or [:= Id P]. *)
+let held_con c =
+  env_has_body c
+  || match fields_record_opt (KerName.modpath (Constant.canonical c)) with
+  | Some r -> Option.has_some (sealed_ident_above None r)
+  | None -> false
+
+let held_mind m = Environ.mem_mind m (Global.env ())
+
+(* The implementation that the environment's reading of the constant [c]
+   reads where the environment gives [c] no body ([public_constant]), named
+   in the implementation view, through the canonical name: [Some] where the
+   environment gives [c] no body and the walk reads a record that holds that
+   implementation. *)
+let impl_beside_con c =
+  if env_has_body c then None
+  else
+    let can = Constant.canonical c in
+    let mp, lab = KerName.repr can in
+    match impl_constant mp lab with
+    | Some _ -> Some (tag_con_impl (Constant.make1 can))
+    | None -> None
+
+(* The name or names of the declaration in scope for the reference [r] of the
+   module [p], of a term read in [reading]: one, or two ([r], the public one,
+   and the implementation's) where [decide] cannot place the declaration in
+   scope, or where the walk reads no record of [p]; for [UseImpl] and
+   [UseBoth], the implementation is read only where the public reading can
+   differ from it ([held]: [held_con], or a block the environment holds). *)
+let read_names held tag_impl tag_decl redirect reading p r =
+  match decide reading p with
+  | UsePublic -> (r, None)
+  | UseImpl when not (held r) -> (r, None)
+  | UseImpl ->
+    (match fields_record_opt p with
+     | Some { mr_sealed = false; _ } -> (r, None)
+     | Some _ -> (tag_impl r, None)
+     | None -> (r, Some (tag_impl r)))
+  | UseDecl (root, rest) -> (tag_decl root rest r, None)
+  | UseRedirect target_p -> (redirect target_p r, None)
+  | UseBoth -> if held r then (r, Some (tag_impl r)) else (r, None)
+
+let read_as_con reading c =
+  read_names held_con tag_con_impl tag_con_decl redirect_con reading (Constant.modpath c) c
+
+let read_as_mind reading m =
+  read_names held_mind tag_mind_impl tag_mind_decl redirect_mind reading (MutInd.modpath m) m
+
+(* The names the walk reads for the reference [r], from the [names] of the
+   declaration in scope ([read_as_con], [read_as_mind]): those names, and also
+   [r] itself, the public name, where [names] is one other name ([read_names]
+   gives [r] itself where it reads the public declaration). So the walk reads
+   everything the environment's reading reads (the public declaration's body,
+   else the implementation), and the declaration in scope besides. *)
+let with_public r names = match names with
+  | (n, None) when n != r -> (n, Some r)
+  | (_, (None | Some _)) -> names
+
+(** Where the declaration of a walked object was read: the environment, the
+    implementation of a module (with its record), or the signature the
+    implementation of a module's parent gives it. *)
+type decl_source =
+  | FromPublic
+  | FromImpl of mod_record
+  | FromDecl of ModPath.t
+
+(* As [public_constant], the implementation's declaration first, found
+   through the user name, then through the canonical name. *)
+let impl_constant_first k env c =
+  match impl_of_names impl_constant (Constant.user c) (Constant.canonical c) with
+  | Some (cb, r) -> k cb (FromImpl r)
+  | None ->
+    match Environ.lookup_constant_opt c env with
+    | Some cb -> k cb FromPublic
+    | None -> unknown_constant c
+
+(* The field of [M] that the field [cb] of the signature of [root], down the
+   modules [rest], leads to where [root] is an alias [root := M]: the alias's
+   copy of [M]'s signature defines each field that has no definition there as
+   [M]'s field ([Modops.strengthen_const]). *)
+let alias_lead root rest cb =
+  match cb.const_body, fields_record_opt root with
+  | Def c, Some { mr_seen = DeclAlias target; _ } ->
+    (match Constr.kind c with
+     | Constr.Const (c', _)
+       when ModPath.equal (Constant.modpath c') (extend_path target rest) -> Some c'
+     | _ -> None)
+  | (Undef _ | Def _ | OpaqueDef _ | Primitive _ | Symbol _), _ -> None
+
+(* [k] applied to the declaration of the name [c] with no tag and to its
+   source: the environment's when it has a body, else the one a term outside
+   the constant's module reads for the implementation's ([read_outside]),
+   found through the canonical name, else the environment's. *)
+let rec public_constant k env c =
+  match Environ.lookup_constant_opt c env with
+  | Some cb when Declareops.constant_has_body cb -> k cb FromPublic
+  | env_cb ->
+    let mp, lab = KerName.repr (Constant.canonical c) in
     (* A module found this way is necessarily closed, in particular
        our constant cannot be in an opened section : *)
-    search_cst_label lab fields
-  with Not_found ->
+    match impl_constant mp lab, env_cb with
+    | Some (cb, r), _ -> read_outside k None c cb r
     (* Either:
        - The module part of the constant isn't registered yet :
          we're still in it, so the [constant_body] found earlier
          (if any) was a true axiom.
        - The label has not been found in the structure. This is an error *)
-    match fallback with
-      | Some cb -> cb
-      | None ->
-        CErrors.anomaly
-          Pp.(str "Print Assumption: unknown constant "
-            ++ Constant.print cst ++ str ".")
+    | None, Some cb -> k cb FromPublic
+    | None, None -> unknown_constant c
 
-let lookup_constant cst =
-  let env = Global.env() in
-  if not (Environ.mem_constant cst env)
-  then lookup_constant_in_impl cst None
+(* [k] applied to the declaration that the name [cst] reads, in the view its
+   tag gives it ([parse_kn]), and to its source. In the declared view of
+   [root], a field the signature gives a body is read there, one it leaves
+   bodyless is read as a term outside [root] reads the implementation's
+   ([read_outside]), and one it does not hold is read as the implementation
+   view reads it; a field an alias's copy leads to its target's field is read
+   as that field, as a term of the implementation that declares the alias
+   reads it, under the alias's name. Where the signature cannot be read, the
+   name is read as a public one. *)
+and with_constant k cst =
+  let env = Global.env () in
+  match parse_kn (Constant.user cst) with
+  | KnPublic -> public_constant k env cst
+  | KnImpl _ -> impl_constant_first k env (untag_con cst)
+  | KnDecl (root, rest, kn0) ->
+    let c0 = untag_con cst in
+    match declared_signature root rest with
+    | exception Not_found -> public_constant k env c0
+    | struc ->
+      match sig_field sig_constant (KerName.label kn0) struc with
+      | exception Not_found -> impl_constant_first k env c0
+      | cb when Declareops.constant_has_body cb ->
+        (match alias_lead root rest cb with
+         | Some target -> lead k root target cb
+         | None -> k cb (FromDecl root))
+      | cb ->
+        match impl_of_names impl_constant (Constant.user c0) (Constant.canonical c0) with
+        | Some (icb, r) -> read_outside k (Some root) c0 icb r
+        | None -> k cb (FromDecl root)
+
+(* [target], read as the implementation that gives the alias [root] its
+   signature reads it; [cb], the alias's own field, where that reading names
+   two declarations or no record of that implementation is read. *)
+and lead k root target cb =
+  match parent_record root with
+  | None -> k cb (FromDecl root)
+  | Some parent ->
+    match read_as_con (Declared (root, parent)) target with
+    | c, None -> with_constant k c
+    | _, Some _ -> k cb (FromDecl root)
+
+(* [k] applied to the declaration a term outside the module of [r] (and
+   outside [root], where given) reads for the field named [c], which the
+   implementation of [r] gives as [cb]. Where a module [a] at or above the
+   module of [r] (at or below [root]) is declared [:= P] or [:= Id P] and a
+   seal is on the way down [P]'s implementation ([sealed_ident_above], the
+   outermost such [a]), the implementation of [a] is [P] as the
+   implementation that declares [a] reads it, or as a public name where the
+   walk reads no record of that implementation; so the field, [a.l1...lk.l],
+   is read as [P.l1...lk.l] is read there: that declaration, with its
+   source, where it is the environment's or a signature's and has a body.
+   Everywhere else the field is [cb], read in the implementation of [r]:
+   where [P]'s field is itself read in an implementation (the one [cb] was
+   renamed from), has no body, or is read under two names. *)
+and read_outside k root c cb r =
+  match sealed_ident_above root r with
+  | None -> k cb (FromImpl r)
+  | Some (a, p, labs) ->
+    let c' = redirect_con (extend_path p labs) c in
+    let read = match parent_record a.mr_path with
+      | Some writer -> read_as_con (Inside writer) c'
+      | None -> (c', None)
+    in
+    match read with
+    | _, Some _ -> k cb (FromImpl r)
+    | c', None ->
+      with_constant (fun cb' source ->
+          match source with
+          | (FromPublic | FromDecl _) when Declareops.constant_has_body cb' -> k cb' source
+          | FromPublic | FromDecl _ | FromImpl _ -> k cb (FromImpl r))
+        c'
+
+let lookup_constant cst = with_constant (fun cb _ -> cb) cst
+let constant_source cst = with_constant (fun _ source -> source) cst
+
+(* As [public_constant], for an inductive block: the environment's whenever it
+   holds the block. *)
+let public_mind k env mind =
+  if Environ.mem_mind mind env then k (Environ.lookup_mind mind env) FromPublic
   else
-    let cb = Environ.lookup_constant cst env in
-    if Declareops.constant_has_body cb then cb
-    else lookup_constant_in_impl cst (Some cb)
+    let mp, lab = KerName.repr (MutInd.canonical mind) in
+    match impl_mind mp lab with
+    | Some (mib, r) -> k mib (FromImpl r)
+    | None -> unknown_mind mind
 
-let lookup_mind_in_impl mind =
-  try
-    let mp,lab = KerName.repr (MutInd.canonical mind) in
-    let fields = memoize_fields_of_mp mp in
-      search_mind_label lab fields
-  with Not_found ->
-    CErrors.anomaly
-      Pp.(str "Print Assumption: unknown inductive "
-        ++ MutInd.print mind ++ str ".")
+(* [k] applied to the block that the name [mind] reads, in the view its tag
+   gives it, and to its source: in the implementation view, the
+   implementation's block, else the public one ([public_mind]); in the
+   declared view of [root], the signature's block, else (the signature
+   cannot be read or does not hold the block) the public one. In the public
+   view, the environment's block whenever the environment holds it
+   ([public_mind]): a block has no alias's copy to follow and no [:= P]
+   reading. *)
+let with_mind k mind =
+  let env = Global.env () in
+  match parse_kn (MutInd.user mind) with
+  | KnPublic -> public_mind k env mind
+  | KnImpl _ ->
+    let m0 = untag_mind mind in
+    (match impl_of_names impl_mind (MutInd.user m0) (MutInd.canonical m0) with
+     | Some (mib, r) -> k mib (FromImpl r)
+     | None -> public_mind k env m0)
+  | KnDecl (root, rest, kn0) ->
+    let m0 = untag_mind mind in
+    match declared_signature root rest with
+    | exception Not_found -> public_mind k env m0
+    | struc ->
+      match sig_field sig_mind (KerName.label kn0) struc with
+      | mib -> k mib (FromDecl root)
+      | exception Not_found -> public_mind k env m0
 
-let lookup_mind mind =
-  let env = Global.env() in
-  if Environ.mem_mind mind env then Environ.lookup_mind mind env
-  else lookup_mind_in_impl mind
+let lookup_mind mind = with_mind (fun mib _ -> mib) mind
+let mind_source mind = with_mind (fun _ source -> source) mind
+
+(** The view a term is walked in: [Public] for a root or a declaration the
+    environment gives. *)
+type view =
+  | Public
+  | Read of reading
+
+(* The view of the references of a declaration read from [source]. The terms
+   of an implementation typed inside no module, a library's, are read as the
+   public view reads them. *)
+let view_of_source = function
+  | FromPublic -> Public
+  | FromImpl { mr_inside = []; _ } -> Public
+  | FromImpl r -> Read (Inside r)
+  | FromDecl root ->
+    match parent_record root with
+    | Some r -> Read (Declared (root, r))
+    | None -> Read Unplaced
+
+let view_of_object = function
+  | GlobRef.VarRef _ -> Public
+  | GlobRef.ConstRef c -> view_of_source (constant_source c)
+  | GlobRef.IndRef (m, _) | GlobRef.ConstructRef ((m, _), _) ->
+    view_of_source (mind_source m)
+
+(* The implementation that the environment's reading of the constant [kn]
+   reads ([impl_beside_con]), where the walk reads for [kn] a declaration in
+   scope in place of it: [source] is a signature's or the environment's
+   ([read_outside]'s replacement), not an implementation, while the
+   environment gives [kn] no body. Whatever that declaration's body, the
+   implementation is read with it, as a dependency of the object, so the
+   walk names at least what the environment's reading names. *)
+let replaced_impl kn source =
+  match source with
+  | FromImpl _ -> None
+  | FromPublic | FromDecl _ ->
+    Option.map (fun c -> GlobRef.ConstRef c) (impl_beside_con (untag_con kn))
+
+(* The name or names under which a term read in [reading] reads [r]: those
+   of the declaration in scope, and the public name ([with_public]). *)
+let read_as reading r =
+  match r with
+  | GlobRef.VarRef _ -> (r, None)
+  | GlobRef.ConstRef c ->
+    let c1, c2 = with_public c (read_as_con reading c) in
+    (GlobRef.ConstRef c1, Option.map (fun c -> GlobRef.ConstRef c) c2)
+  | GlobRef.IndRef (m, i) ->
+    let m1, m2 = with_public m (read_as_mind reading m) in
+    (GlobRef.IndRef (m1, i), Option.map (fun m -> GlobRef.IndRef (m, i)) m2)
+  | GlobRef.ConstructRef ((m, i), j) ->
+    let m1, m2 = with_public m (read_as_mind reading m) in
+    (GlobRef.ConstructRef ((m1, i), j),
+     Option.map (fun m -> GlobRef.ConstructRef ((m, i), j)) m2)
 
 (** Graph traversal of an object, collecting on the way the dependencies of
     traversed objects *)
 
-let fold_with_full_binders g f n acc c =
+(* The sub-terms of a match, with its branches expanded through the block [m]
+   of its inductive. Not inlined, and entered by a tail call of
+   [case_sub_terms] for one block, so that [fold_with_full_binders] keeps the
+   frame it has without a view, on every walk of a term. *)
+let[@inline never] expand_case_sub_terms f n acc m case =
+  let mib = lookup_mind m in
+  let (_, (p,_), iv, c, bl) = Inductive.expand_case_specif mib case in
+  Array.fold_left (f n) (f n (Constr.fold_invert (f n) (f n acc p) iv) c) bl
+
+(* The sub-terms of the match [c], expanded through the block of its inductive
+   that [view] reads: through each of the two blocks [read_as] reads where
+   there are two. *)
+let[@inline never] case_sub_terms view f n acc c =
+  match Constr.kind c with
+  | Constr.Case (ci, u, pms, p, iv, c, bl) ->
+    let case = (ci, u, pms, p, iv, c, bl) in
+    let ind = fst ci.Constr.ci_ind in
+    (match view with
+     | Public -> (expand_case_sub_terms [@ocaml.tailcall]) f n acc ind case
+     | Read reading ->
+       match with_public ind (read_as_mind reading ind) with
+       | m, None -> (expand_case_sub_terms [@ocaml.tailcall]) f n acc m case
+       | m1, Some m2 ->
+         let acc = expand_case_sub_terms f n acc m1 case in
+         (expand_case_sub_terms [@ocaml.tailcall]) f n acc m2 case)
+  | _ -> assert false
+
+let fold_with_full_binders view g f n acc c =
   let open Context.Rel.Declaration in
   let open Constr in
   match kind c with
@@ -199,10 +942,7 @@ let fold_with_full_binders g f n acc c =
   | App (c,l) -> Array.fold_left (f n) (f n acc c) l
   | Proj (_,_,c) -> f n acc c
   | Evar _ -> assert false
-  | Case (ci, u, pms, p, iv, c, bl) ->
-    let mib = lookup_mind (fst ci.ci_ind) in
-    let (ci, (p,_), iv, c, bl) = Inductive.expand_case_specif mib (ci, u, pms, p, iv, c, bl) in
-    Array.fold_left (f n) (f n (fold_invert (f n) (f n acc p) iv) c) bl
+  | Case _ -> (case_sub_terms [@ocaml.tailcall]) view f n acc c
   | Fix (_,(lna,tl,bl)) ->
       let n' = CArray.fold_left2_i (fun i c n t -> g (LocalAssum (n,lift i t)) c) n lna tl in
       let fd = Array.map2 (fun t b -> (t,b)) tl bl in
@@ -226,10 +966,12 @@ let fold_with_full_binders g f n acc c =
     - for an object with a body, its direct references (its value's set, the
       very set [data] holds);
     - for a constant without a body (axiom, parameter, primitive, symbol,
-      [Admitted] lemma), the references in its type, which the walk visits
-      but does not keep: the entry stores no set and a replay collects them
-      again ([fold_refs_of_type]) from the type that [lookup_constant] finds,
-      as the walk does;
+      [Admitted] lemma), the references in its type, and the implementation
+      [replaced_impl] gives it, which the walk visits but does not keep: the
+      entry stores no set and a replay collects them again
+      ([fold_refs_of_type], [replaced_impl]) from the declaration that
+      [with_constant] finds, in the view the constant is read in, as the walk
+      does;
     - for a member of a mutual block, the block's direct references plus
       every inductive and constructor of the block.
     An object is never recorded when its walk, including every walk nested in
@@ -257,6 +999,14 @@ let fold_with_full_binders g f n acc c =
     final [data] and [ax2ty] equal those of the walk without reuse, by
     induction over the traversal order, and so does the output of
     {!assumptions}, a fold over them.
+
+    An object is its name and the view it was read in. A term typed inside a
+    module's implementation names a reference that [read_as] reads from the
+    implementation's declaration, from the type that module gave it, or from
+    the environment; the first two are named by the reference's own names under
+    a label no source writes ([tag_kn_impl], [tag_kn_decl]), so [data], the
+    entries and the directory keep the views of one reference apart. The
+    output of {!assumptions} and the result of {!traverse} carry no such label.
 
     Entries hold for one environment, compared by physical equality of
     [Global.env ()], plus the current module path, the opaque-proof
@@ -327,40 +1077,85 @@ let memo_key : (Environ.env * ModPath.t * Global.indirect_accessor * int) option
 
 let memo_factor = 2
 
+(* [f] over the name or names [read_as] gives the reference [r] in [view]. *)
+let fold_read view f r acc =
+  match view with
+  | Public -> f r acc
+  | Read reading ->
+    match read_as reading r with
+    | r, None -> f r acc
+    | r1, Some r2 -> f r2 (f r1 acc)
+
 (** Folds [f] over the references in a type, in the order [traverse] meets
     them: it must collect exactly the objects [traverse] adds to the set of
     references of a type (the [Var], [Const], [Ind] and [Construct] arms of
-    [traverse], and the sub-terms [fold_with_full_binders] gives it), for a
-    replay of a constant without a body to reach what its walk reached. A
-    walk that meets the empty-match arm of [traverse] is never recorded. *)
-let rec fold_refs_of_type f acc t =
+    [traverse], and the sub-terms [fold_with_full_binders] gives it), read in
+    [view] as [traverse] reads them, for a replay of a constant without a body
+    to reach what its walk reached. A walk that meets the empty-match arm of
+    [traverse] is never recorded. *)
+let rec fold_refs_of_type view f acc t =
   let open GlobRef in
   match Constr.kind t with
   | Constr.Var id -> f (VarRef id) acc
-  | Constr.Const (kn, _) -> f (ConstRef kn) acc
-  | Constr.Ind (ind, _) -> f (IndRef ind) acc
-  | Constr.Construct (cst, _) -> f (ConstructRef cst) acc
-  | _ -> fold_with_full_binders (fun _ () -> ()) (fun () acc t -> fold_refs_of_type f acc t) () acc t
+  | Constr.Const (kn, _) -> fold_read view f (ConstRef kn) acc
+  | Constr.Ind (ind, _) -> fold_read view f (IndRef ind) acc
+  | Constr.Construct (cst, _) -> fold_read view f (ConstructRef cst) acc
+  | _ -> fold_with_full_binders view (fun _ () -> ()) (fun () acc t -> fold_refs_of_type view f acc t) () acc t
+
+(** The view a type's references are read in, as [memo.verified] keys it: a
+    declaration in the declared view of [root] reads them as the record of
+    [root]'s parent says, so the root alone stands for the view. *)
+type view_key =
+  | Public_key
+  | Unplaced_key
+  | Impl_key of ModPath.t
+  | Decl_key of ModPath.t
+
+let view_key = function
+  | Public -> Public_key
+  | Read Unplaced -> Unplaced_key
+  | Read (Inside r) -> Impl_key r.mr_path
+  | Read (Declared (root, _)) -> Decl_key root
+
+module ViewKeyMap = Stdlib.Map.Make (struct
+    type t = view_key
+    let rank = function Public_key -> 0 | Unplaced_key -> 1 | Impl_key _ -> 2 | Decl_key _ -> 3
+    let compare a b = match a, b with
+      | Impl_key p, Impl_key q | Decl_key p, Decl_key q -> ModPath.compare p q
+      | _ -> Int.compare (rank a) (rank b)
+  end)
 
 (** The entries and their weight (see the invariant), in one immutable value
     that is assigned once per update: an interrupted update leaves the entries
-    and the weight as they were. [verified] is a table, not part of that
-    atomicity: it holds the types of constants without a body whose
-    references all have an entry, one key being what {!WalkedTerm.Tbl} says
-    (the same references in the same structure). Entries are never replaced,
-    so that stays true until the value is replaced by a fresh one
-    ([fresh_memo]), which leaves the table of the old value behind. A type is
-    entered once, however many equal copies there are, so the table does not
-    grow with the copies a sealed functor makes anew in each query. *)
+    and the weight as they were. [verified] is not part of that atomicity: it
+    holds, for each view ([view_key]), a table of the types of constants
+    without a body read in that view whose references all have an entry, one
+    key being what {!WalkedTerm.Tbl} says (the same references in the same
+    structure). Entries are never replaced, so that stays true until the value
+    is replaced by a fresh one ([fresh_memo]), which leaves the tables of the
+    old value behind. A type is entered once in each view, however many equal
+    copies there are, so the tables do not grow with the copies a sealed
+    functor makes anew in each query. *)
 type memo = {
   entries : memo_entry GlobRef.Map_env.t;
   weight : int;
-  verified : unit WalkedTerm.Tbl.t;
+  verified : unit WalkedTerm.Tbl.t ViewKeyMap.t ref;
 }
 
-let fresh_memo () = { entries = GlobRef.Map_env.empty; weight = 0; verified = WalkedTerm.Tbl.create 16 }
+let fresh_memo () = { entries = GlobRef.Map_env.empty; weight = 0; verified = ref ViewKeyMap.empty }
 
 let memo = ref (fresh_memo ())
+
+(* The table of [memo.verified] for the view [obj] is read in, made when there
+   is none. *)
+let verified_table_of obj =
+  let tables = !memo.verified and key = view_key (view_of_object obj) in
+  match ViewKeyMap.find_opt key !tables with
+  | Some tbl -> tbl
+  | None ->
+    let tbl = WalkedTerm.Tbl.create 16 in
+    tables := ViewKeyMap.add key tbl !tables;
+    tbl
 
 (** The weight of the heaviest query in the environment before the current
     one, and of the current query. They only decide when the entries are
@@ -411,7 +1206,7 @@ let sync_memo access =
 (* [Map_env] compares user names only: the entry is [obj]'s when the
    canonical names agree too, since the value the walk gives a constant with
    no body in the environment is looked up through its canonical name
-   ([lookup_constant_in_impl]). Module aliases, functor applications and
+   ([public_constant]). Module aliases, functor applications and
    [Include] do reach objects whose canonical names differ under one user
    name, but no input is known where an entry under the other canonical name
    would change the output, so the check is a precaution. It only costs
@@ -562,8 +1357,15 @@ let replay_into data0 obj data =
               let () = replay_weight := !replay_weight + size in
               loop pushed data (GlobRef.Set_env.fold (fun r todo -> r :: todo) refs todo)
             | Type_of kn ->
-              let typ = (lookup_constant kn).Declarations.const_type in
-              loop pushed data (fold_refs_of_type push todo typ)
+              let todo = with_constant (fun cb source ->
+                  let todo =
+                    fold_refs_of_type (view_of_source source) push todo cb.Declarations.const_type in
+                  match replaced_impl kn source with
+                  | Some r -> push r todo
+                  | None -> todo)
+                  kn
+              in
+              loop pushed data todo
   in
   loop Mindmap_env.Set.empty data [obj]
 
@@ -578,7 +1380,7 @@ let replay obj data =
     query_weight := !query_weight + !replay_weight;
     if debug_memo then
       Printf.eprintf "[assumptions-memo] replayed %s\n%!"
-        (Pp.string_of_ppcmds (Pp.h (GlobRef.print obj)));
+        (Pp.string_of_ppcmds (Pp.h (GlobRef.print (untag_ref obj))));
     Some data
   | exception Miss -> None
 
@@ -636,12 +1438,22 @@ type cooking = {
       discharge has been applied (a constant the discharge applies to section
       variables is an application there). The shape of the result does not
       depend on the depth the constant sits at. *)
+  view : view;
+  (** the view in which references of the term being walked are resolved *)
 }
 
 let no_cooking = {
   cook_oty = (fun ctx t -> (ctx, t));
   stays_const = (fun _ -> true);
+  view = Public;
 }
+
+let cooking_with_view view =
+  match view with
+  | Public -> no_cooking
+  | Read _ -> { no_cooking with view }
+
+let[@inline never] cooking_of obj = cooking_with_view (view_of_object obj)
 
 let get_constant_body access kn =
   let cb = lookup_constant kn in
@@ -681,26 +1493,27 @@ let[@inline never] pop_type obj =
 (* Whether each reference in [edges] of [obj] has an entry. When [obj] is the
    constant without a body whose type was popped last ([last_type], tagged
    with the object itself, compared physically), [edges] are the references of
-   that type, since a walk that reaches this check met no empty match. The
-   types of many such constants are one key of [WalkedTerm.Tbl] (equal for the
-   walk), and the references of a type do not depend on the constant: entries
-   are never replaced, so a type whose references all had an entry keeps them
-   until the entries are cleared. Such a type is entered in [memo.verified],
-   keyed by the comparison of [WalkedTerm.Tbl], which does not depend on how
-   many types there are, and the check is skipped for the constants that share
-   it. No environment lookup is
-   made here, and a constant with a body is never tagged. The object is passed
-   rather than the value, so that the walk's frame is as it would be without
-   this function; the three functions are small and not inlined for the same
-   reason (a single larger function adds a slot to the frame of
-   [walk_object]). *)
+   that type in [obj]'s view, since a walk that reaches this check met no empty
+   match. The types of many such constants in the same view are one key of
+   [WalkedTerm.Tbl] (equal for the walk), and the references of a type depend
+   only on the view: entries are never replaced, so a type whose references all
+   had an entry keeps them until the entries are cleared. Such a type is
+   entered in the table of [memo] for that view ([verified_table_of]), keyed by
+   the comparison of [WalkedTerm.Tbl], which does not depend on how many types
+   there are, and the check is skipped for the constants of that view that
+   share it. [verified_table_of] reads the view of [obj] from the declaration
+   [lookup_constant] finds for it, and a constant with a body is never in
+   [last_type]. The object is passed rather than the
+   value, so that the walk's frame is as it would be without this function; the
+   three functions are small and not inlined for the same reason (a single
+   larger function adds a slot to the frame of [walk_object]). *)
 let[@inline never] type_verified obj =
   let (o, typ) = !last_type in
-  o == obj && WalkedTerm.Tbl.mem !memo.verified typ
+  o == obj && WalkedTerm.Tbl.mem (verified_table_of obj) typ
 
 let[@inline never] note_verified obj =
   let (o, typ) = !last_type in
-  if o == obj then WalkedTerm.Tbl.replace !memo.verified typ ()
+  if o == obj then WalkedTerm.Tbl.replace (verified_table_of obj) typ ()
 
 let[@inline never] edges_have_entries obj edges =
   type_verified obj
@@ -814,10 +1627,13 @@ let[@inline never] record mark value edges obj =
      && edges_have_entries obj edges
   then add_entry value edges obj
 
-(* The part of the walk of a match on an empty type that does not recurse: a
-   node that is never walked again, and counts as an unreplayable step. It is
-   a function of its own, not inlined, to keep the frame of [traverse_node] as
-   it would be without it. *)
+(* The part of the walk of a match on an empty type of the axiom read under
+   the name [kn] that does not recurse: a node that is never walked again,
+   and counts as an unreplayable step. It is a function of its own, not
+   inlined, to keep the frame of [traverse_node] as it would be without it.
+   [ax2ty] is keyed by the axiom's name with no tag; the context keeps
+   [current] as it is walked, tag included, so that [merge_views] can tell
+   the contexts the views of one object record. *)
 let[@inline never] empty_match cooking current ctx (curr, data, ax2ty) oty kn =
   let () = incr unreplayable_steps in
   let obj = GlobRef.ConstRef kn in
@@ -831,11 +1647,34 @@ let[@inline never] empty_match cooking current ctx (curr, data, ax2ty) oty kn =
      [cooking] only walks this one type, never the proof body the
      uncooked walk was built to let us skip cooking. *)
   let (full_ctx, cooked_oty) = cooking.cook_oty ctx (Vars.subst1 Constr.mkProp oty) in
+  let key = GlobRef.ConstRef (untag_con kn) in
   let ty = (current, full_ctx, cooked_oty) in
   let ax2ty =
-    try let l = GlobRef.Map_env.find obj ax2ty in GlobRef.Map_env.add obj (ty::l) ax2ty
-    with Not_found -> GlobRef.Map_env.add obj [ty] ax2ty in
+    try let l = GlobRef.Map_env.find key ax2ty in GlobRef.Map_env.add key (ty::l) ax2ty
+    with Not_found -> GlobRef.Map_env.add key [ty] ax2ty in
   (GlobRef.Set_env.add obj curr, data, ax2ty)
+
+(* The matches on an axiom that a match on an empty type of the constant [kn],
+   in a term walked in [cooking.view], is: one under each name the walk reads
+   [kn] under ([read_as]) whose declaration has no body, which [empty_match]
+   records, with one context for the two names of one axiom. Also whether
+   each name is such an axiom, so that the match is not walked as any other;
+   where one is not, the walk of the match reads its body. *)
+let[@inline never] empty_matches cooking current ctx accu oty kn =
+  let n1, n2 = match cooking.view with
+    | Public -> (kn, None)
+    | Read reading -> with_public kn (read_as_con reading kn)
+  in
+  let axiom n = not (Declareops.constant_has_body (lookup_constant n)) in
+  let a1 = axiom n1 in
+  let accu = if a1 then empty_match cooking current ctx accu oty n1 else accu in
+  match n2 with
+  | None -> (accu, a1)
+  | Some n2 ->
+    let a2 = axiom n2 in
+    let one_axiom = a1 && Constant.UserOrd.equal (untag_con n1) (untag_con n2) in
+    let accu = if a2 && not one_axiom then empty_match cooking current ctx accu oty n2 else accu in
+    (accu, a1 && a2)
 
 (* The [Var], [Const], [Ind] and [Construct] arms below and the empty-match
    arm are mirrored by [fold_refs_of_type], which a replay of a constant
@@ -863,40 +1702,72 @@ and traverse_node access gen bound cooking (current:GlobRef.t) ctx accu t =
   let body () =
     Option.map no_discharge (id |> Global.lookup_named |> NamedDecl.get_value) in
   traverse_object access accu body (VarRef id)
-| Const (kn, _) ->
-  let body () = get_constant_body access kn in
-  traverse_object access accu body (ConstRef kn)
-| Ind ((mind, _) as ind, _) ->
-  traverse_inductive access accu mind (IndRef ind)
-| Construct (((mind, _), _) as cst, _) ->
-  traverse_inductive access accu mind (ConstructRef cst)
+| Const (kn, _) -> (traverse_in_view [@ocaml.tailcall]) access cooking.view accu (ConstRef kn)
+| Ind (ind, _) -> (traverse_in_view [@ocaml.tailcall]) access cooking.view accu (IndRef ind)
+| Construct (cst, _) ->
+  (traverse_in_view [@ocaml.tailcall]) access cooking.view accu (ConstructRef cst)
 | Meta _ | Evar _ -> assert false
 | Case (_, _, _, (([|_|], oty),_), _, c, [||]) when Vars.noccurn 1 oty ->
     (* non dependent match on an inductive with no constructors *)
-    begin match Constr.kind c with
-    | Const (kn, _) when not (Declareops.constant_has_body (lookup_constant kn))
-                       && cooking.stays_const c ->
+    (empty_match_or_walk [@ocaml.tailcall]) access gen bound cooking current ctx accu t oty c
+| _ -> fold_with_full_binders cooking.view
+          Context.Rel.add (traverse access gen bound cooking current) ctx accu t
+
+(* The match [t] on an empty type of the term [c]: matches on an axiom, which
+   [empty_matches] records, and a match walked as any other unless each name
+   of [c] is an axiom. Not inlined, and entered by a tail call, so that
+   [traverse_node] keeps the frame it has without views. *)
+and[@inline never] empty_match_or_walk access gen bound cooking current ctx accu t oty c =
+  let accu, recorded = match Constr.kind c with
+    | Constr.Const (kn, _) when cooking.stays_const c ->
       (* the walked term is [c] after the discharge: a constant the discharge
          applies to the section variables is an application there, and the
          match on it is walked as any other *)
-      (empty_match [@ocaml.tailcall]) cooking current ctx accu oty kn
-    | _ ->
-        fold_with_full_binders
-          Context.Rel.add (traverse access gen bound cooking current) ctx accu t
-    end
-| _ -> fold_with_full_binders
-          Context.Rel.add (traverse access gen bound cooking current) ctx accu t
+      empty_matches cooking current ctx accu oty kn
+    | _ -> (accu, false)
+  in
+  if recorded then accu
+  else
+    (fold_with_full_binders [@ocaml.tailcall]) cooking.view
+      Context.Rel.add (traverse access gen bound cooking current) ctx accu t
+
+(* A reference of a term walked in [view]: under its own name in the public
+   view, else under the name or names [read_as] gives it. Not inlined, so
+   that [traverse_node] keeps the frame it has without views. Where there are
+   two names, the walk of the first is not a tail call. *)
+and[@inline never] traverse_in_view access view accu r =
+  match view with
+  | Public -> (traverse_ref [@ocaml.tailcall]) access accu r
+  | Read reading ->
+    match read_as reading r with
+    | r, None -> (traverse_ref [@ocaml.tailcall]) access accu r
+    | r1, Some r2 ->
+      let accu = traverse_ref access accu r1 in
+      (traverse_ref [@ocaml.tailcall]) access accu r2
+
+and traverse_ref access accu = function
+  | GlobRef.ConstRef kn as obj ->
+    let body () = get_constant_body access kn in
+    (traverse_object [@ocaml.tailcall]) access accu body obj
+  | (GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _)) as obj ->
+    (traverse_inductive [@ocaml.tailcall]) access accu mind obj
+  | GlobRef.VarRef _ -> assert false (* [traverse_node] walks variables itself *)
 
 (* [walk_object] and [walk_inductive] are entered by tail calls, which the
    compiler checks ([@ocaml.tailcall]): a walk holds one frame per object, as
    it would without reuse, and [walk_inductive] keeps its mark in
-   [inductive_marks] rather than in that frame. *)
+   [inductive_marks] rather than in that frame. An object is in [data], with
+   no value, while it is walked, so that a walk that reaches it again under
+   another view's names (an implementation that names the public declaration
+   its walk started from) ends there, as the walk of a block does at its own
+   name. *)
 and traverse_object access (curr, data, ax2ty) body obj =
   let curr = GlobRef.Set_env.add obj curr in
   if !shallow || GlobRef.Map_env.mem obj data then (curr, data, ax2ty)
   else match replay obj data with
   | Some data -> (curr, data, ax2ty)
-  | None -> (walk_object [@ocaml.tailcall]) access curr data ax2ty body obj
+  | None ->
+    (walk_object [@ocaml.tailcall]) access curr (GlobRef.Map_env.add obj None data) ax2ty body obj
 
 and walk_object access curr data ax2ty body obj =
   let mark = !unreplayable_steps in
@@ -905,23 +1776,43 @@ and walk_object access curr data ax2ty body obj =
   | Some body -> (walk_body [@ocaml.tailcall]) access curr data ax2ty body obj mark
 
 and walk_axiom access curr data ax2ty obj mark =
-  (* This is an axiom. Always traverse its type to find dependencies *)
-  let data = GlobRef.Map_env.add obj None data in
+  (* This is an axiom. Always traverse its type to find dependencies. It is
+     in [data], with no value, from [traverse_object]. *)
   match obj with
   | GlobRef.ConstRef kn ->
     let typ = (lookup_constant kn).Declarations.const_type in
     type_stack := typ :: !type_stack;
     let type_refs, data, ax2ty =
-      traverse access (fresh_gen ()) Id.Set.empty no_cooking obj Context.Rel.empty
+      traverse_own access (fresh_gen ()) obj Context.Rel.empty
                (GlobRef.Set_env.empty, data, ax2ty) typ in
     pop_type obj;
-    let () = record mark None type_refs obj in
-    (curr, data, ax2ty)
+    (axiom_replaced [@ocaml.tailcall]) access curr obj mark (type_refs, data, ax2ty)
   (* VarRef, IndRef and ConstructRef don't need recursive type traversal.
      For VarRef (section variables), the dependencies are already tracked.
      For IndRef and ConstructRef, dependencies are handled by traverse_inductive *)
   | GlobRef.VarRef _ | GlobRef.IndRef _ | GlobRef.ConstructRef _ ->
     let () = record mark None GlobRef.Set_env.empty obj in
+    (curr, data, ax2ty)
+
+(* The end of the walk of a constant without a body: the implementation a
+   declaration read in its place leaves out ([replaced_impl]), also where
+   that declaration's body cannot be read (vok mode), then the entry. That
+   implementation is an edge the type does not give, so the entry is made
+   only once the implementation has one (a replay pushes it, [replay_into]).
+   Not inlined, so that [walk_axiom] holds across the walk of the type only
+   what it holds without it. *)
+and[@inline never] axiom_replaced access curr obj mark (type_refs, data, ax2ty) =
+  let replaced = match obj with
+    | GlobRef.ConstRef kn -> replaced_impl kn (constant_source kn)
+    | GlobRef.VarRef _ | GlobRef.IndRef _ | GlobRef.ConstructRef _ -> None
+  in
+  match replaced with
+  | None ->
+    let () = record mark None type_refs obj in
+    (curr, data, ax2ty)
+  | Some r ->
+    let edges, data, ax2ty = traverse_ref access (type_refs, data, ax2ty) r in
+    let () = if !shallow || has_entry r then record mark None edges obj in
     (curr, data, ax2ty)
 
 (* The walk of an object's body, with the section discharge left undone: the
@@ -954,12 +1845,10 @@ and[@inline never] body_prelude access body obj data ax2ty =
      [uncooked_context] (see [cook_at_ctx]). When there is no discharge to
      cook for, nothing is cooked. *)
   let context = body.Global.uncooked_context in
-  let accu =
-    traverse_discharged_context access gen bound obj
-      (GlobRef.Set_env.empty, data, ax2ty) context in
+  let view = view_of_object obj in
   let cooking =
     let expand = body.Global.uncooked_expand in
-    if expand == id_expand then no_cooking
+    if expand == id_expand then cooking_with_view view
     else
       let m = Context.Rel.length context in
       let cook_oty =
@@ -967,19 +1856,38 @@ and[@inline never] body_prelude access body obj data ax2ty =
            reference to a variable: it does not depend on the depth *)
         if Int.equal m 0 then (fun ctx t -> (ctx, expand t))
         else (fun ctx t -> (ctx, cook_at_ctx expand (Context.Rel.length ctx - m) t)) in
-      { cook_oty; stays_const = (fun c -> Constr.isConst (expand c)) } in
+      { cook_oty; stays_const = (fun c -> Constr.isConst (expand c)); view } in
+  let accu =
+    traverse_discharged_context access gen bound view obj
+      (GlobRef.Set_env.empty, data, ax2ty) context in
   (gen, bound, cooking, context, accu)
 
 (* The end of the walk of a body: the type of a constant too (it may mention
    unrelated references that depend on axioms even if they convert to
-   something else), then the entry. *)
-and[@inline never] finish_body access curr obj mark (contents, data, ax2ty) =
-  let contents, data, ax2ty = match obj with
+   something else), then [body_replaced]. *)
+and[@inline never] finish_body access curr obj mark accu =
+  let accu = match obj with
     | GlobRef.ConstRef kn ->
-      let typ = (lookup_constant kn).Declarations.const_type in
-      traverse access (fresh_gen ()) Id.Set.empty no_cooking obj Context.Rel.empty
-        (contents, data, ax2ty) typ
-    | _ -> (contents, data, ax2ty)
+      traverse_own access (fresh_gen ()) obj Context.Rel.empty accu
+        (lookup_constant kn).Declarations.const_type
+    | GlobRef.VarRef _ | GlobRef.IndRef _ | GlobRef.ConstructRef _ -> accu
+  in
+  (body_replaced [@ocaml.tailcall]) access curr obj mark accu
+
+(* The end of the walk of an object with a body: the implementation a
+   declaration read in its place leaves out ([replaced_impl]), as a
+   dependency of the object, then the entry. Not inlined, and entered by a
+   tail call, so that [finish_body] holds across the walk of the type only
+   what it holds without it, and its frame is not live across the walk of
+   the implementation. *)
+and[@inline never] body_replaced access curr obj mark (contents, data, ax2ty) =
+  let replaced = match obj with
+    | GlobRef.ConstRef kn -> replaced_impl kn (constant_source kn)
+    | GlobRef.VarRef _ | GlobRef.IndRef _ | GlobRef.ConstructRef _ -> None
+  in
+  let contents, data, ax2ty = match replaced with
+    | Some r -> traverse_ref access (contents, data, ax2ty) r
+    | None -> (contents, data, ax2ty)
   in
   let () = record mark (Some contents) contents obj in
   (curr, GlobRef.Map_env.add obj (Some contents) data, ax2ty)
@@ -992,17 +1900,20 @@ and traverse_inductive access (curr, data, ax2ty) mind obj =
   let firstind_ref = (GlobRef.IndRef (mind, 0)) in
   (* Invariant : I_0 \in data iff I_i \in data iff c_ij \in data
      where I_0, I_1, ... are in the same mutual definition and c_ij
-     are all their constructors. *)
+     are all their constructors, except while the block is walked, when
+     I_0 alone is in data, with no value (see [traverse_object]). *)
   let recursive = GlobRef.Set_env.mem firstind_ref curr in
   let curr = GlobRef.Set_env.add obj curr in
   if
     (* first phase of a shared query: *) !shallow ||
     (* recursive call: *) recursive ||
-    (* already in: *) GlobRef.Map_env.mem firstind_ref data
+    (* already in, or being walked: *) GlobRef.Map_env.mem firstind_ref data
   then (curr, data, ax2ty)
   else match replay obj data with
   | Some data -> (curr, data, ax2ty)
-  | None -> (walk_inductive [@ocaml.tailcall]) access curr data ax2ty mind obj
+  | None ->
+    (walk_inductive [@ocaml.tailcall]) access curr
+      (GlobRef.Map_env.add firstind_ref None data) ax2ty mind obj
 
 and walk_inductive access curr data ax2ty mind obj =
   let firstind_ref = (GlobRef.IndRef (mind, 0)) in
@@ -1014,7 +1925,7 @@ and walk_inductive access curr data ax2ty mind obj =
   let param_ctx = mib.mind_params_ctxt in
   let nparam = List.length param_ctx in
   let accu =
-    traverse_context access (fresh_gen ()) Id.Set.empty no_cooking obj
+    traverse_context_own access (fresh_gen ()) obj
       Context.Rel.empty accu param_ctx in
   (* For each inductive, collects references in their arity and in the type
      of constructors*)
@@ -1023,12 +1934,12 @@ and walk_inductive access curr data ax2ty mind obj =
         List.rev (List.skipn nparam (List.rev oib.mind_arity_ctxt))
       in
       let accu =
-        traverse_context
-          access (fresh_gen ()) Id.Set.empty no_cooking obj param_ctx accu arity_wo_param
+        traverse_context_own
+          access (fresh_gen ()) obj param_ctx accu arity_wo_param
       in
       Array.fold_left (fun accu cst_typ ->
          let param_ctx, cst_typ_wo_param = Term.decompose_prod_n_decls nparam cst_typ in
-         traverse access (fresh_gen ()) Id.Set.empty no_cooking obj param_ctx accu cst_typ_wo_param)
+         traverse_own access (fresh_gen ()) obj param_ctx accu cst_typ_wo_param)
         accu oib.mind_user_lc)
     accu mib.mind_packets
   in
@@ -1055,13 +1966,24 @@ and walk_inductive access curr data ax2ty mind obj =
   in
   (curr, data, ax2ty)
 
+(** The walks of the type of an object, and of its arity and constructors,
+    read in the object's own view. The view is computed here and the walk is
+    entered by a tail call, so that the callers (the walks of an object) hold
+    no slot for it. *)
+and[@inline never] traverse_own access gen obj ctx accu t =
+  (traverse [@ocaml.tailcall]) access gen Id.Set.empty (cooking_of obj) obj ctx accu t
+
+and[@inline never] traverse_context_own access gen obj ctx accu ctxt =
+  (traverse_context [@ocaml.tailcall]) access gen Id.Set.empty (cooking_of obj) obj ctx accu ctxt
+
 (** The context a discharge abstracts over, walked as the binders of the
     discharged term, in the order [fold_with_full_binders] walks them (a [let]'s
-    body, then its type). Its declarations are already cooked, so nothing in
-    them is cooked again. *)
-and traverse_discharged_context access gen bound current accu ctxt =
+    body, then its type), its references read in [view]. Its declarations are
+    already cooked, so nothing in them is cooked again. *)
+and traverse_discharged_context access gen bound view current accu ctxt =
+  let cooking = cooking_with_view view in
   snd (Context.Rel.fold_outside (fun decl (ctx, accu) ->
-    let traverse = traverse access gen bound no_cooking current ctx in
+    let traverse = traverse access gen bound cooking current ctx in
     let accu = match decl with
      | Context.Rel.Declaration.LocalDef (_,c,t) -> traverse (traverse accu c) t
      | Context.Rel.Declaration.LocalAssum (_,t) -> traverse accu t in
@@ -1440,7 +2362,7 @@ let share access grs =
       stats.put_aside stats.taken_over stats.waited added
       (if !Shared.usable then "" else ", sharing off")
 
-let traverse access grs =
+let traverse_raw access grs =
   let () = modcache := ModPath.Map.empty in
   let () = inductive_marks := [] in
   let () = type_stack := [] in
@@ -1461,6 +2383,48 @@ let traverse access grs =
     cache_clear ();
     Exninfo.iraise e
 
+let untag_set s =
+  GlobRef.Set_env.fold (fun r acc -> GlobRef.Set_env.add (untag_ref r) acc) s GlobRef.Set_env.empty
+
+(* The contexts [ax2ty] records for one axiom, each [current] name without its
+   tag, less each context that equals one the walk of another view of the same
+   object recorded: both views of an object walk the same matches on an empty
+   type. Two views of one object are two names that differ, and are equal as
+   user names ([data]'s keys) without their tags. Two equal contexts of one
+   view, or of two objects, are both kept, as without views. *)
+let merge_views l =
+  if List.for_all (fun (current, _, _) -> untag_ref current == current) l then l
+  else
+    let other_view (c1, ctx1, t1) (c2, ctx2, t2) =
+      not (GlobRef.UserOrd.equal c1 c2)
+      && GlobRef.UserOrd.equal (untag_ref c1) (untag_ref c2)
+      && Constr.equal t1 t2
+      && Context.Rel.equal Sorts.relevance_equal Constr.equal ctx1 ctx2
+    in
+    let kept = List.fold_left (fun kept e ->
+        if List.exists (other_view e) kept then kept else e :: kept) [] l in
+    List.rev_map (fun (current, ctx, t) -> (untag_ref current, ctx, t)) kept
+
+let untag_traverse_result (curr, data, ax2ty) =
+  let curr = untag_set curr in
+  let data =
+    GlobRef.Map_env.fold (fun obj contents acc ->
+        let obj = untag_ref obj in
+        let contents = Option.map untag_set contents in
+        let merged = match GlobRef.Map_env.find_opt obj acc, contents with
+          | None, v -> v
+          | Some None, v -> v
+          | Some (Some s1), None -> Some s1
+          | Some (Some s1), Some s2 -> Some (GlobRef.Set_env.union s1 s2)
+        in
+        GlobRef.Map_env.add obj merged acc)
+      data GlobRef.Map_env.empty
+  in
+  (curr, data, GlobRef.Map_env.map merge_views ax2ty)
+
+let traverse access grs =
+  untag_traverse_result (traverse_raw access grs)
+
 (** Hopefully bullet-proof function to recover the type of a constant. It just
     ignores all the universe stuff. There are many issues that can arise when
     considering terms out of any valid environment, so use with caution. *)
@@ -1477,7 +2441,8 @@ let uses_uip mib =
 let assumptions ?(add_opaque=false) ?(add_transparent=false) access st grs =
   let open Printer in
   (* Only keep the transitive dependencies *)
-  let (_, graph, ax2ty) = traverse access grs in
+  let (_, graph, ax2ty) = traverse_raw access grs in
+  let ax2ty = GlobRef.Map_env.map merge_views ax2ty in
   let open GlobRef in
   let has_impredicative_set = ref false in
   let has_rewrite_rules = ref false in
@@ -1497,6 +2462,8 @@ let assumptions ?(add_opaque=false) ?(add_transparent=false) access st grs =
     else accu
   | ConstRef kn ->
       let cb = lookup_constant kn in
+      let kn = untag_con kn in
+      let obj = ConstRef kn in
       collect_theory_flags cb.const_typing_flags;
       begin match cb.const_body with
         | Symbol _ -> has_rewrite_rules := true
@@ -1534,6 +2501,8 @@ let assumptions ?(add_opaque=false) ?(add_transparent=false) access st grs =
       accu
   | IndRef (m,_) | ConstructRef ((m,_),_) ->
       let mind = lookup_mind m in
+      let m = untag_mind m in
+      let obj = untag_ref obj in
       collect_theory_flags mind.mind_typing_flags;
       let accu =
         if mind.mind_typing_flags.check_positive then accu
