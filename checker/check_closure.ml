@@ -699,8 +699,14 @@ let rec seal_of_path st mp =
           let path =
             if sealed && not parent.sealed then ModPath.Set.add mp parent.walks else parent.walks
           in
+          (* A functor holds no object, and [fields_of_mp] reads no
+             unapplied functor: its seal is never unread. *)
+          let functor_ = match mb with
+            | Some mb -> (match mod_type mb with MoreFunctor _ -> true | NoFunctor _ -> false)
+            | None -> false
+          in
           { sealed; walks = ModPath.Set.union own path;
-            unread = sealed && (parent.unread || unread ()) }
+            unread = sealed && not functor_ && (parent.unread || unread ()) }
     in
     st.seals <- ModPath.Map.add mp seal st.seals;
     seal
