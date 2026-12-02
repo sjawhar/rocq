@@ -855,10 +855,10 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   what every declaration of the implementation of the outermost sealed module
   (``Module X : T. ... End X.``, ``Module X : T := E.``, or a sealed
   application) that it lies in, of each sealed module that the head of a module
-  it lies in is or lies in, and of each module inside them but functors,
-  reaches: the kernel checks the signature in the environment of the whole
-  implementation, and each argument against its parameter's type, so the
-  signature or the type can rest on a declaration that no term names. An
+  it lies in, or a head it leads to, is or lies in, and of each module inside
+  them but functors, reaches: the kernel checks the signature in the environment
+  of the whole implementation, and each argument against its parameter's type,
+  so the signature or the type can rest on a declaration that no term names. An
   application is sealed when the module, or the functor whose body is no module
   expression, that its head leads to lies outside ``rocqchk``'s own library
   roots, or when its head or a head it leads to is or lies in a sealed module. A
