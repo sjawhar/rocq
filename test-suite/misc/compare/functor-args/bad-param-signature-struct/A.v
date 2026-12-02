@@ -1,8 +1,10 @@
 (* bad-param-signature with the parameter applied in a structure: W (H :
    FSA) (Y : E0) holds N := H Y, and R := W F0 E. R.N.u has no public body,
-   and the closure takes it from the implementation, K's u, so it walks K
-   and names Top.A.K.ax, and thm fails. A closure that followed only the
-   heads of applications would find no seal here and pass thm. *)
+   and the closure takes it from the implementation, K's u, so it walks R,
+   the outermost module of R.N.u's path, names Top.A.K.ax, and thm fails.
+   A closure that took only a functor parameter at the head of an
+   application for a seal would not read N := H Y inside W's structure, and
+   would pass thm. *)
 
 Module Type E0.
 End E0.

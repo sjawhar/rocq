@@ -6,9 +6,9 @@
    and that check unfolds K.c. goal_proof proves 0 = 1 from R.c and R.u,
    whose public declarations are FSA's: R.u has no body, and the closure
    takes it from the implementation, K's u, which names neither c nor ax.
-   So the closure walks the implementation of K, the outermost module of
-   that body's name, names Top.A.K.ax, and thm fails. A closure that read
-   only R.u's body would name nothing and pass thm. *)
+   So the closure walks the implementation of R, the outermost module of
+   R.u's path, which holds K's, names Top.A.K.ax, and thm fails. A closure
+   that read only R.u's body would name nothing and pass thm. *)
 
 Module Type E0.
 End E0.
