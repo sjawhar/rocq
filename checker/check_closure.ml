@@ -310,7 +310,8 @@ let closure ?stop st root =
    base. A flag is never a sealed parameter, so every flag the base names is
    kept. Where the base's reading gives up it names the sealed parameter,
    which the union keeps (fail closed). The cost is at most the base's plus
-   the head's. *)
+   the head's, and one walk of the enclosing module ([Mod_impl.resolve]) for
+   each field of an application the base names and the union drops. *)
 let union_closure ?stop st root =
   let head_axioms, head_flags = closure ?stop st root in
   match st.earlier with
