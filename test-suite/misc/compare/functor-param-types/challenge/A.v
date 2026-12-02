@@ -47,6 +47,12 @@ Module Type ModtypeParamExtra (B : T).
   Parameter r : nat.
 End ModtypeParamExtra.
 
+(* bad-modtype-param-second-extra: the second parameter of a functor module
+   type, with a field y more. *)
+Module Type ModtypeParamSecond (B : T) (C : T).
+  Parameter r : nat.
+End ModtypeParamSecond.
+
 (* bad-declared-functor-param-extra: a declared functor inside a sealed
    module, where only the walk sees it, whose module type's parameter has
    a field y more in the answer. *)

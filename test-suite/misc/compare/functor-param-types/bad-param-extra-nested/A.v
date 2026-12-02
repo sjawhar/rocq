@@ -44,6 +44,10 @@ Module Type ModtypeParamExtra (B : T).
   Parameter r : nat.
 End ModtypeParamExtra.
 
+Module Type ModtypeParamSecond (B : T) (C : T).
+  Parameter r : nat.
+End ModtypeParamSecond.
+
 Module Type FD (B : T).
   Parameter r : nat.
 End FD.
