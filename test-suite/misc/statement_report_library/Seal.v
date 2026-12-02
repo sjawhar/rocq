@@ -1,6 +1,7 @@
-(* Objects for misc/statement_report_library.sh: a library that the checker
-   reads from its own user-contrib. The kernel's check of MA's signature
-   rests on MA's axiom ax, which no term names. *)
+(* Objects for misc/statement_report_library.sh: the library, compiled as
+   LibS in the checker's own user-contrib, and as LibL and LibF outside it,
+   which user-contrib reaches only through a link. The kernel's check of
+   MA's signature rests on MA's axiom ax, which no term names. *)
 
 Module Type SA.
   Lemma c : {n : nat | n = 0 \/ False}.

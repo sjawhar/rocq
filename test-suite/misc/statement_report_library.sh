@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
 
-# rocqchk -statement-report walks whole only the sealed modules of the
-# answer. The sealed modules of a library that the checker read from its own
-# library roots (Corelib's theories/ and user-contrib) are not walked whole:
-# the report follows only the terms it reaches there. This test gives
-# rocqchk a library root of its own (-coqlib): theories/ is the real one, and
+# rocqchk -statement-report walks whole only the sealed modules of the answer.
+# The sealed modules of a library that the checker read from its own library
+# roots (Corelib's theories/ and user-contrib) are not walked whole: the
+# report follows only the terms it reaches there. This test gives rocqchk a
+# library root of its own (-coqlib): theories/ is the real one, and
 # user-contrib holds LibS.Seal, whose sealed MA hides the axiom ax that its
-# signature's check rests on; LibL, a link to a directory outside the root
-# that holds the same file; and LibF, a directory of the root whose Seal.vo
-# is a link to the same file compiled outside it. The answer, bound with -Q,
-# proves 0 = 1 through its own sealed MA, which names Ans.Ans.MA.ax; through
-# LibS.Seal.MA by the library's own names, which names no axiom; through N :=
-# LibS.Seal.MA, an alias the answer writes, which walks the library's MA and
-# names its ax; and through LibL.Seal.MA and LibF.Seal.MA, each the
-# answer's, so that its ax is named: the real path of LibL's directory, and
-# so of its file, lies outside the root, and LibF's directory lies under it
-# while its real file does not. The libraries compile with no native step,
-# since LibF's .coq-native lies with its real file, outside the directory
-# the answer loads it from.
+# signature's check rests on; LibL, a link to a directory outside user-contrib
+# that holds the same file; and LibF, a directory of user-contrib whose
+# Seal.vo is a link to the same file compiled outside it. The answer, bound
+# with -Q, proves 0 = 1 through its own sealed MA, which names Ans.Ans.MA.ax;
+# through LibS.Seal.MA by the library's own names, which names no axiom;
+# through N := LibS.Seal.MA, an alias the answer writes, which walks the
+# library's MA and names its ax; and through LibL.Seal.MA and LibF.Seal.MA,
+# each the answer's, so that its ax is named: the real path of LibL's
+# directory, and so of its file, lies outside user-contrib, and LibF's
+# directory lies under it while its real file does not. The libraries compile
+# with no native step: LibF's .coq-native would lie with its real file,
+# outside the directory the answer loads it from.
 set -eu
 
 D=misc/statement_report_library
