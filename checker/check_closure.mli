@@ -65,18 +65,17 @@ END STATEMENT REPORT
     its module implementation, and its dependencies continue in that
     implementation view. This keeps an implementation proof's typing
     conditions from being replaced by an independent signature proof.
-    Literal and array terms also reach their registered primitive type. When
-    an object reached lies in a sealed module ([Module X : T. ... End X.],
-    [Module X : T := E.], or an application whose head is or lies in a
-    sealed module), every declaration of the implementation of the outermost
-    such module, and of each module inside it but functors, is reached too.
-    So is every declaration of the implementation, and of each module inside
-    it but functors, of each sealed module that the head of an application
-    or of an alias on the object's path is or lies in; the head is read
-    through the aliases and applications it names, and a head that is a
-    functor parameter is read as the argument bound to it. The kernel
-    checked the signature in the environment of the whole implementation,
-    so the signature can rest on a declaration that no term names.
+    Literal and array terms also reach their registered primitive type. A
+    head of an application or of an alias is read through the aliases and
+    applications it names, and a functor parameter as the argument bound to
+    it. When an object reached lies in a sealed module ([Module X : T. ...
+    End X.], [Module X : T := E.], or an application whose head is or lies
+    in one), every declaration of the implementation of the outermost such
+    module, and of each sealed module that a head on the object's path is or
+    lies in, and of each module inside them but functors, is reached too:
+    the kernel checked the signature in the environment of the whole
+    implementation, so the signature can rest on a declaration that no term
+    names.
     An object reached under a module whose implementation the checker
     cannot read (the application of a functor whose body is not a module
     path), where that module is sealed or lies in a sealed one, is an axiom

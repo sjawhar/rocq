@@ -3,11 +3,10 @@
   ``rocqchk -statement-report`` find for a constant now include those of
   every declaration of the implementation of each sealed module of the
   answer that the walk reaches (``Module X : T. ... End X.``,
-  ``Module X : T := E.``, or an application whose head is or lies in a
-  sealed module), and of each module inside it but functors. They also
-  include those of each sealed module that the head of an application or of
-  an alias on the walked object's path is or lies in, the head read through
-  the aliases and applications it names and a functor parameter read as the
+  ``Module X : T := E.``, or an application whose head is or lies in one),
+  of each sealed module that a head on the walked object's path is or lies
+  in, and of each module inside them but functors; a head is read through
+  the aliases and applications it names, and a functor parameter as the
   argument bound to it. The kernel checks a sealed module's signature in the
   environment of its whole implementation, so the signature can rest on a
   declaration that no term names. The walk followed terms only, so with a

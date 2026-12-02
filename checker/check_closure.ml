@@ -20,12 +20,9 @@
     environment, which keeps the implementation of every module it holds, so
     an object that only the implementation declares is found too, whether its
     library was checked, loaded with -norec, or admitted. Beyond what [Print
-    Assumptions] walks, the closure also walks every declaration of the
-    implementation of each sealed module on the path of an object it reaches,
-    and of each sealed module that the head of an application or of an alias
-    on that path is or lies in ([seal_of_path]): the kernel checked that
-    module's signature in the environment of the whole implementation, so the
-    signature can rest on a declaration that no term names. The sealed
+    Assumptions] walks, the closure also walks the implementations of the
+    sealed modules that the objects it reaches lie in, or that a head on
+    their paths is or lies in (Sealed implementations, below). The sealed
     modules of a library the answer cannot write are not walked whole: in
     them the closure follows only the terms it reaches, as [Print
     Assumptions] does, unless the answer writes an alias, an Include or a
@@ -123,19 +120,20 @@ let find_module fields label = Id.Map.find_opt label fields.modules
 let find_constant fields label = Id.Map.find_opt label fields.constants
 let find_mind fields label = Id.Map.find_opt label fields.minds
 
-(* What the modules on a module path, outermost first, are, as their parents'
-   implementations hold them ([seal_of_path]): [sealed], whether one of them
-   is sealed; [walks], the sealed modules whose implementations the closure
-   walks for the path: the outermost sealed module on it, whose walk covers
-   every module inside it, and each sealed module that the head of an
-   application or of an alias on the path is or lies in ([head_seals]),
-   since the kernel checked the application's implementation, the head's
-   body, against that module's signature; and [unread], whether a module on
-   the path, from the outermost sealed one inward, has an implementation
-   that [fields_of_mp] cannot read (the application of a functor whose body
-   is not a module path), so that what the kernel's check of a signature
-   may have unfolded under it cannot be walked. *)
-type seal = { sealed : bool; walks : ModPath.t list; unread : bool }
+(* A module path as its modules' parents' implementations hold them
+   ([seal_of_path]): [sealed], whether a module on it is sealed; [path], the
+   sealed modules walked for it whatever its last module's expression is,
+   its parent's [walks] and, when it is the outermost sealed module, itself;
+   [walks], those and the ones that the head of its last module's
+   expression leads to ([expr_heads]); and [unread], whether a module on it,
+   from the outermost sealed one inward, has an implementation that
+   [fields_of_mp] cannot read. *)
+type seal = {
+  sealed : bool;
+  path : ModPath.t list;
+  walks : ModPath.t list;
+  unread : bool;
+}
 
 type state = {
   env : Environ.env;
@@ -532,10 +530,21 @@ module FlagSet = Stdlib.Set.Make (struct
     conversion there can unfold any declaration of the implementation. So
     the signature's fields can rest on a declaration of the implementation
     that no term of the signature or of a proof names, through a check that
-    no term records. When the closure reaches an object whose module path
-    holds a sealed module, or an application or an alias whose head is or
-    lies in one, it walks every declaration of that module's implementation
-    too. *)
+    no term records.
+
+    So the closure walks every declaration of the implementation of the
+    outermost sealed module on the path of each object it reaches, and of
+    each module inside it but functors. The head of an application or of an
+    alias on that path is read through the aliases and applications it
+    names, and a functor parameter as the argument bound to it
+    ([head_seals]): each sealed module that the head is or lies in is walked
+    the same way, and an application whose head leads to one is sealed
+    itself, since its implementation is the head's body, which the kernel
+    checked against that module's signature. An object reached under a
+    module whose implementation [fields_of_mp] cannot read (the application
+    of a functor whose body is not a module path), where that module is
+    sealed or lies in a sealed one, counts as an axiom: what the signature
+    may rest on there cannot be walked. *)
 
 (* A module expression without its functor parameters: the body of [Module
    F (X : T) := E] is [E]. *)
@@ -546,18 +555,16 @@ let rec unfunctorized = function
 (* Whether a module, as its parent's implementation holds it, is sealed: the
    kernel checked an implementation against a signature it declares. So it is
    for [Module X : T. ... End X.] and [Module X : T := E.], and for [Module X
-   := F A ...] when the head [F] is, or lies in, a sealed module
-   ([sealed_head], from [head_seals]): the application's implementation is
-   then the head's body, which the kernel checked against that module's
-   signature. [Module X. ... End X.] and [Declare Module X : T.] have no such
-   check; the canonical names of the fields of an alias [Module X := Y.] are
-   [Y]'s, whose path [seal_of_path] reads. *)
-let is_sealed mb ~sealed_head = match mod_expr mb with
+   := F A ...] when [head_seals] finds a sealed module for its head
+   ([head_has_seal]). [Module X. ... End X.] and [Declare Module X : T.]
+   have no such check; the canonical names of the fields of an alias [Module
+   X := Y.] are [Y]'s, whose path [seal_of_path] reads. *)
+let is_sealed mb ~head_has_seal = match mod_expr mb with
   | Struct _ -> true
   | Algebraic fe ->
     Option.has_some (mod_type_alg mb)
     || (match unfunctorized fe with
-        | MEapply _ -> sealed_head
+        | MEapply _ -> head_has_seal
         | MEident _ | MEwith _ -> false)
   | Abstract | FullStruct -> false
 
@@ -572,7 +579,7 @@ let rec seal_of_path st mp =
   | None ->
     let unread () = match fields_of_mp st mp with _ -> false | exception Not_found -> true in
     let seal = match mp with
-      | MPfile _ | MPbound _ -> { sealed = false; walks = []; unread = false }
+      | MPfile _ | MPbound _ -> { sealed = false; path = []; walks = []; unread = false }
       | MPdot (parent, _) ->
         let parent = seal_of_path st parent in
         let mb = match lookup_module_in_impl st mp with
@@ -580,46 +587,35 @@ let rec seal_of_path st mp =
           | exception Not_found -> None
         in
         let own = Option.cata (expr_heads st []) [] mb in
-        let walks = List.rev_append own parent.walks in
-        if parent.sealed then
-          { parent with walks; unread = parent.unread || unread () }
-        else if Option.cata (is_sealed ~sealed_head:(not (List.is_empty own))) false mb then
-          { sealed = true; walks = mp :: walks; unread = unread () }
-        else { parent with walks }
+        let sealed =
+          parent.sealed
+          || Option.cata (is_sealed ~head_has_seal:(not (List.is_empty own))) false mb
+        in
+        let path = if sealed && not parent.sealed then mp :: parent.walks else parent.walks in
+        { sealed; path; walks = List.rev_append own path;
+          unread = sealed && (parent.unread || unread ()) }
     in
     st.seals <- ModPath.Map.add mp seal st.seals;
     seal
 
-(* The sealed modules whose implementations the closure walks for the head of
-   a module expression applied to [args]: those of the head's path, the head
-   itself included when it is the outermost sealed module there
-   ([path_walks]), and those of its own expression, sealed or not, read
-   through its parameters bound to [args] ([expr_heads]), so that a head
-   that is a functor parameter is read as the argument bound to it. With no
+(* The sealed modules walked for the head of a module expression applied to
+   [args]: those of the head's path and those that its own expression leads
+   to, sealed or not, read through its parameters bound to [args]. With no
    argument, the head's seal holds them. *)
 and head_seals st subs args = function
   | MEapply (me, mp) -> head_seals st subs (Mod_subst.subst_mp subs mp :: args) me
   | MEident mp ->
     let mp = Mod_subst.subst_mp subs mp in
-    if List.is_empty args then (seal_of_path st mp).walks
+    let seal = seal_of_path st mp in
+    if List.is_empty args then seal.walks
     else
-      let walks = path_walks st mp in
       (match lookup_module_in_impl st mp with
-       | mb -> List.rev_append walks (expr_heads st args mb)
-       | exception Not_found -> walks)
+       | mb -> List.rev_append seal.path (expr_heads st args mb)
+       | exception Not_found -> seal.path)
   | MEwith _ -> []
 
-(* The walks of a module path without those of its own expression: its
-   parent's, and the path itself when it is the outermost sealed module. *)
-and path_walks st mp = match mp with
-  | MPfile _ | MPbound _ -> []
-  | MPdot (parent, _) ->
-    let parent = seal_of_path st parent in
-    if not parent.sealed && (seal_of_path st mp).sealed then mp :: parent.walks
-    else parent.walks
-
-(* The sealed modules whose implementations the closure walks for the head
-   of a module's own expression, applied to [args]. *)
+(* The sealed modules that the head of a module's own expression, applied to
+   [args], leads to. *)
 and expr_heads st args mb = match mod_expr mb with
   | Algebraic fe ->
     head_body st Mod_subst.empty_subst args (Modops.annotate_module_expression fe (mod_type mb))
@@ -707,14 +703,9 @@ let sealed_members st root =
     members
 
 (** The axioms and flags of every object reachable from [root], and of every
-    declaration of the implementation of each sealed module on the path of an
-    object reached, and of each sealed module that the head of an application
-    or of an alias on that path is or lies in ([seal_of_path]), the head read
-    through the aliases and applications it names and a functor parameter
-    read as the argument bound to it. An object reached under a
-    module whose implementation cannot be read, where that module is sealed or
-    lies in a sealed one, counts as an axiom: what the signature may rest on
-    there cannot be walked. The axioms are the objects themselves, not their
+    declaration of the sealed implementations that the seals of the objects
+    reached walk (Sealed implementations, [seal_of_path]); an object reached
+    under a sealed module that cannot be read counts as an axiom. The axioms are the objects themselves, not their
     printed names: two objects can print the same name (a constant [Q.g] of a
     module [Q] of the library [R.P] prints as the constant [g] of the library
     [R.P.Q]), and the comparator must tell them apart. A name the report must
