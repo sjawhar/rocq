@@ -1741,19 +1741,18 @@ let rec apply_functor ~env mods mp sign reso subst = function
           Mod_declarations.(subst_modtype subst_codom) subst
             (ModPath.MPbound farg) farg_b
       in
-      let inline () = match Mod_declarations.mod_type mba with
-        | NoFunctor struc ->
-          let delta = Mod_declarations.mod_delta mba in
-          let env =
-            if ModPath.Map.mem a mods then
-              add_fields ~subst:Mod_subst.empty_subst env a delta struc
-            else env
-          in
-          Modops.inline_delta_resolver env default_inline_level a farg farg_b
+      let inline () =
+        let env, delta = match Mod_declarations.mod_type mba with
+          | NoFunctor struc ->
+            let delta = Mod_declarations.mod_delta mba in
+            (if ModPath.Map.mem a mods then
+               add_fields ~subst:Mod_subst.empty_subst env a delta struc
+             else env),
             delta
-        | MoreFunctor _ ->
-          Modops.inline_delta_resolver env default_inline_level a farg farg_b
-            (Mod_subst.empty_delta_resolver a)
+          | MoreFunctor _ -> env, Mod_subst.empty_delta_resolver a
+        in
+        Modops.inline_delta_resolver env default_inline_level a farg farg_b
+          delta
       in
       match inline () with
       | exception e when CErrors.noncritical e -> None
@@ -1775,14 +1774,14 @@ let rec rename_layers subst sign s =
   | NoFunctor _, MoreFunctor _ | MoreFunctor _, NoFunctor _ -> None
 
 (* Whether the walk reads the fields of an expression whose head is the
-   module [mbp], applied to [args]: an alias of a module that is no
-   functor, or an alias or an application of a functor whose
-   implementation is its type. *)
-let readable_head mbp args =
-  match Mod_declarations.mod_type mbp, Mod_declarations.mod_expr mbp with
-  | NoFunctor _, _ -> CList.is_empty args
-  | MoreFunctor _, Mod_declarations.FullStruct -> true
-  | MoreFunctor _, Mod_declarations.(Struct _ | Abstract | Algebraic _) -> false
+   module [mbp]: a module that is no functor, or a functor whose
+   implementation is its type. An expression that applies a module that is
+   no functor still has no fields: [apply_functor] finds no parameter for
+   its argument. *)
+let readable_head mbp =
+  match Mod_declarations.mod_type mbp with
+  | NoFunctor _ -> true
+  | MoreFunctor _ -> is_full_struct (Mod_declarations.mod_expr mbp)
 
 (* The fields of the expression [e] of the module [mp] of one side, whose
    type is [sign], and their resolver, as the kernel computed them when it
@@ -1792,30 +1791,20 @@ let readable_head mbp args =
    that [e] names or applies to fewer arguments than it takes keeps the
    parameters of [sign] that remain ([rename_layers]). *)
 let expression_fields ~env mods mp sign e =
-  match strip_layers sign e with
-  | None -> None
-  | Some (rest, e) ->
-    match decompose_apply [] e with
-    | None -> None
-    | Some (p, args) ->
-      match find_module ~env mods p with
-      | Some mbp when readable_head mbp args ->
-        let copy = Modops.strengthen_and_subst_module_body p mbp mp false in
-        begin match
-            apply_functor ~env mods mp (Mod_declarations.mod_type copy)
-              (Mod_declarations.mod_delta copy) Mod_subst.empty_subst args
-        with
-        | None -> None
-        | Some (sign, reso) ->
-          match rename_layers Mod_subst.empty_subst sign rest with
-          | None -> None
-          | Some (subst, body) when Mod_subst.is_empty_subst subst ->
-            Some (body, reso)
-          | Some (subst, body) ->
-            Some (Modops.subst_structure subst mp body,
-                  Mod_subst.subst_codom_delta_resolver subst reso)
-        end
-      | Some _ | None -> None
+  let ( let* ) = Option.bind in
+  let* (rest, e) = strip_layers sign e in
+  let* (p, args) = decompose_apply [] e in
+  let* mbp = Option.filter readable_head (find_module ~env mods p) in
+  let copy = Modops.strengthen_and_subst_module_body p mbp mp false in
+  let* (sign, reso) =
+    apply_functor ~env mods mp (Mod_declarations.mod_type copy)
+      (Mod_declarations.mod_delta copy) Mod_subst.empty_subst args
+  in
+  let* (subst, body) = rename_layers Mod_subst.empty_subst sign rest in
+  if Mod_subst.is_empty_subst subst then Some (body, reso)
+  else
+    Some (Modops.subst_structure subst mp body,
+          Mod_subst.subst_codom_delta_resolver subst reso)
 
 (* The fields of the implementation of [mb], the module [mp] of one side,
    and their resolver, or [None] where it has none the walk can read (the
