@@ -121,20 +121,13 @@ let find_constant fields label = Id.Map.find_opt label fields.constants
 let find_mind fields label = Id.Map.find_opt label fields.minds
 
 (* A module path as its modules' parents' implementations hold them
-   ([seal_of_path]): [sealed], whether a module on it is sealed; [path], the
-   sealed modules walked for it whatever its last module's expression is,
-   its parent's [walks] and, when it is the outermost sealed module, itself;
-   [walks], those and the ones that the head of its last module's
-   expression leads to ([expr_heads]); and [unread], whether a module on it,
-   from the outermost sealed one inward, has an implementation that
-   [fields_of_mp] cannot read. The walks are sets, so a chain of modules
-   whose seals each hold the one before shares them. *)
-type seal = {
-  sealed : bool;
-  path : ModPath.Set.t;
-  walks : ModPath.Set.t;
-  unread : bool;
-}
+   ([seal_of_path]): [sealed], whether a module on it is sealed; [walks],
+   the sealed modules whose implementations the closure walks for it; and
+   [unread], whether a module on it, from the outermost sealed one inward,
+   has an implementation that [fields_of_mp] cannot read. The walks are
+   sets, so a chain of modules whose seals each hold the one before shares
+   them. *)
+type seal = { sealed : bool; walks : ModPath.Set.t; unread : bool }
 
 type state = {
   env : Environ.env;
@@ -534,19 +527,19 @@ module FlagSet = Stdlib.Set.Make (struct
     no term records.
 
     So the closure walks every declaration of the implementation of the
-    outermost sealed module on the path of each object it reaches, and of
-    each module inside it but functors. The head of an application or of an
-    alias on that path is read through the aliases and applications it
+    outermost sealed module that each object it reaches lies in, and of
+    each module inside it but functors; an object lies in a module when its
+    user or its canonical name does ([seals]). The head of an application or
+    of an alias on that path is read through the aliases and applications it
     names, and a functor parameter as the argument bound to it
     ([head_seals]): each sealed module that the head is or lies in is walked
     the same way, and an application whose head leads to one is sealed
     itself, since its implementation is the head's body, which the kernel
-    checked against that module's signature. An object reached whose user
-    or canonical name lies under a module whose implementation
-    [fields_of_mp] cannot read (the application of a functor whose body is
-    not a module path), where that module is sealed or lies in a sealed one,
-    counts as an axiom: what the signature may rest on there cannot be
-    walked. *)
+    checked against that module's signature. An object reached that lies in
+    a module whose implementation [fields_of_mp] cannot read (the
+    application of a functor whose body is not a module path), where that
+    module is sealed or lies in a sealed one, counts as an axiom: what the
+    signature may rest on there cannot be walked. *)
 
 (* A module expression without its functor parameters: the body of [Module
    F (X : T) := E] is [E]. *)
@@ -582,7 +575,7 @@ let rec seal_of_path st mp =
     let unread () = match fields_of_mp st mp with _ -> false | exception Not_found -> true in
     let seal = match mp with
       | MPfile _ | MPbound _ ->
-        { sealed = false; path = ModPath.Set.empty; walks = ModPath.Set.empty; unread = false }
+        { sealed = false; walks = ModPath.Set.empty; unread = false }
       | MPdot (parent, _) ->
         let parent = seal_of_path st parent in
         let mb = match lookup_module_in_impl st mp with
@@ -597,26 +590,26 @@ let rec seal_of_path st mp =
         let path =
           if sealed && not parent.sealed then ModPath.Set.add mp parent.walks else parent.walks
         in
-        { sealed; path; walks = ModPath.Set.union own path;
+        { sealed; walks = ModPath.Set.union own path;
           unread = sealed && (parent.unread || unread ()) }
     in
     st.seals <- ModPath.Map.add mp seal st.seals;
     seal
 
 (* The sealed modules walked for the head of a module expression applied to
-   [args]: those of the head's path and those that its own expression leads
-   to, sealed or not, read through its parameters bound to [args]. With no
-   argument, the head's seal holds them. *)
+   [args]: the head's walks, and those that its own expression leads to,
+   sealed or not, read through its parameters bound to [args]. With no
+   argument, the head's walks hold them. *)
 and head_seals st subs args = function
   | MEapply (me, mp) -> head_seals st subs (Mod_subst.subst_mp subs mp :: args) me
   | MEident mp ->
     let mp = Mod_subst.subst_mp subs mp in
-    let seal = seal_of_path st mp in
-    if List.is_empty args then seal.walks
+    let walks = (seal_of_path st mp).walks in
+    if List.is_empty args then walks
     else
       (match lookup_module_in_impl st mp with
-       | mb -> ModPath.Set.union seal.path (expr_heads st args mb)
-       | exception Not_found -> seal.path)
+       | mb -> ModPath.Set.union walks (expr_heads st args mb)
+       | exception Not_found -> walks)
   | MEwith _ -> ModPath.Set.empty
 
 (* The sealed modules that the head of a module's own expression, applied to
@@ -709,12 +702,12 @@ let sealed_members st root =
 
 (** The axioms and flags of every object reachable from [root], and of every
     declaration of the sealed implementations that the seals of the objects
-    reached walk (Sealed implementations, [seal_of_path]); an object reached
-    under a sealed module that cannot be read counts as an axiom. The axioms are the objects themselves, not their
-    printed names: two objects can print the same name (a constant [Q.g] of a
-    module [Q] of the library [R.P] prints as the constant [g] of the library
-    [R.P.Q]), and the comparator must tell them apart. A name the report must
-    not print stops the walk ([check_printed_name]). *)
+    reached walk, with the objects that Sealed implementations counts as
+    axioms. The axioms are the objects themselves, not their printed names:
+    two objects can print the same name (a constant [Q.g] of a module [Q] of
+    the library [R.P] prints as the constant [g] of the library [R.P.Q]),
+    and the comparator must tell them apart. A name the report must not
+    print stops the walk ([check_printed_name]). *)
 let closure st root =
   let rec loop public_seen implementation_seen walked axioms flags = function
     | [] -> axioms, flags

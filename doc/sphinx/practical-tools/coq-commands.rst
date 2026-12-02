@@ -848,28 +848,27 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   uses its module implementation and then follows references in that
   implementation view. This prevents an independent signature proof from
   hiding a relaxed implementation proof. Integer, float and string literals
-  and arrays also reach their registered primitive type. A head of an
-  application or of an alias is read through the aliases and applications it
-  names, and a functor parameter as the argument bound to it. When a
-  declaration it reaches lies in a sealed module (``Module X : T. ... End X.``,
-  ``Module X : T := E.``, or an application whose head is or lies in one), the
-  report also lists what every declaration of the implementation of the
-  outermost such module, and of each sealed module that a head on the
-  declaration's path is or lies in, and of each module inside them but
-  functors, reaches: the kernel checks the signature in the environment of the
-  whole implementation, so the signature can rest on a declaration that no
-  term names.
-  A declaration it reaches whose user or canonical name lies under a module
+  and arrays also reach their registered primitive type. A declaration lies in a
+  module when its user or its canonical name does. A head of an application or
+  of an alias is read through the aliases and applications it names, and a
+  functor parameter as the argument bound to it. When a declaration it reaches
+  lies in a sealed module (``Module X : T. ... End X.``, ``Module X : T := E.``,
+  or an application whose head is or lies in one), the report also lists what
+  every declaration of the implementation of the outermost such module, and of
+  each sealed module that a head on the declaration's path is or lies in, and of
+  each module inside them but functors, reaches: the kernel checks the signature
+  in the environment of the whole implementation, so the signature can rest on a
+  declaration that no term names. A declaration it reaches that lies in a module
   whose implementation ``rocqchk`` cannot read (the application of a functor
   whose body is not a module path), where that module is sealed or lies in a
-  sealed one, is listed as an axiom.
-  The sealed modules of a library that ``rocqchk`` reads from its own library
-  roots (Corelib's ``theories`` and ``user-contrib``) are not walked whole: the
-  report follows only the terms it reaches there, unless a library read from
-  elsewhere writes an alias, an ``Include`` or a functor application of one of
-  them or of a module that lies in one. A run that grades an untrusted library
-  must keep those roots out of that library's reach: a file written there is
-  read as one of ``rocqchk``'s own.
+  sealed one, is listed as an axiom. The sealed modules of a library that
+  ``rocqchk`` reads from its own library roots (Corelib's ``theories`` and
+  ``user-contrib``) are not walked whole: the report follows only the terms it
+  reaches there, unless a library read from elsewhere writes an alias, an
+  ``Include`` or a functor application of one of them or of a module that lies
+  in one. A run that grades an untrusted library must keep those roots out of
+  that library's reach: a file written there is read as one of ``rocqchk``'s
+  own.
   The report is printed between the lines ``STATEMENT REPORT`` and
   ``END STATEMENT REPORT``, one line per statement, axiom and condition:
 
