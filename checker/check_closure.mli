@@ -71,7 +71,8 @@ END STATEMENT REPORT
     applications it names, and a functor parameter as the argument bound to
     it. For each object reached, every declaration of the implementation of
     the outermost sealed module ([Module X : T. ... End X.],
-    [Module X : T := E.], an application of a functor that lies outside the
+    [Module X : T := E.], an application whose head leads to a module, or to a
+    functor whose body is no module expression, that lies outside the
     libraries the answer cannot write, or an application whose head is or lies
     in a sealed module) that it lies in, of each sealed module that the head
     of a module it lies in is or lies in, and of each module inside them but
