@@ -3,12 +3,11 @@
    1024 aliases down to P0, whose Z.c uses Axiom ax : False; TS gives h the
    body proj1_sig X.c and u : h = 1 no body, and S's u is eq_refl. Read
    alone, Y nests 1024 readings, within the bound; read inside S.X, it nests
-   one more, past it. goal_proof proves 0 = 1 from S.X.c and S.u. The
-   closure reaches S.u first and walks S, where the reading of S.X fails, so
-   S.X stays unread: S.X.c is an axiom, and thm fails naming it. The head
-   reading of S.X then reads Y alone, within the bound. A closure that read
-   S.X again from that Y would keep TX's opaque proof as S.X.c, name
-   nothing, and pass thm. *)
+   one more, past it, and so does the head reading of S.X's seal. goal_proof
+   proves 0 = 1 from S.X.c and S.u. The closure reaches S.u first and walks
+   S, where the reading of S.X fails, so S.X stays unread: S.X.c is an
+   axiom, and thm fails naming it. A closure that took S.X.c from TX's
+   opaque proof after the failure would name nothing and pass thm. *)
 
 Require Img.Logic Img.Lib.
 

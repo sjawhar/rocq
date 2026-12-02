@@ -83,6 +83,20 @@ End F2L.
 
 Module LSwap (X : F2L) (A : FTL) (B : FTL) := X B A.
 
+(* A functor of a library root whose body is the application of its functor
+   parameter: an application that the answer writes of it, given a functor
+   of the answer's, is the answer's sealed module, since its head leads to
+   that functor's body. *)
+
+Module Type FSAL (X : EMPTYL).
+  Lemma c : {n : nat | n = 0 \/ False}.
+  Proof. exists 0. left. reflexivity. Qed.
+  Definition h : nat := proj1_sig c.
+  Parameter u : h = 1.
+End FSAL.
+
+Module LW (H : FSAL) (Y : EMPTYL) := H Y.
+
 (* A sealed module of a library root whose signature exports the primitive
    p, which the config permits. *)
 
