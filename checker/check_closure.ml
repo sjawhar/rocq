@@ -116,6 +116,18 @@ let index_fields delta fields =
       modules = Id.Map.empty }
     fields
 
+(* The most readings of a module, an implementation or a head, that one
+   reading nests, past which the module is taken as one the checker cannot
+   read. A library the kernel writes nests no deeper than the chains of
+   applications it spells out; a library written by other means can hold a
+   cycle, or a reading that grows at each step, and the bound ends both. *)
+let max_reading_depth = 1024
+
+(* A module whose reading goes past [max_reading_depth], whose seal needs
+   itself, or whose expression has more parameters than its type: the
+   checker cannot read it. *)
+exception Unreadable
+
 let find_module fields label = Id.Map.find_opt label fields.modules
 let find_constant fields label = Id.Map.find_opt label fields.constants
 let find_mind fields label = Id.Map.find_opt label fields.minds
@@ -143,6 +155,10 @@ type state = {
      inductive of its block, in the declaration view that typed its use *)
   mutable seals : seal ModPath.Map.t;
   (* the seal of each module path looked up so far *)
+  mutable sealing : ModPath.Set.t;
+  (* the module paths whose seals are being computed *)
+  mutable depth : int;
+  (* how many readings of modules nest now ([guarded]) *)
   mutable sealed_members : vref list ModPath.Map.t;
   (* the declarations of the implementation of each sealed module walked so
      far *)
@@ -185,6 +201,21 @@ let rec fields_of_functor f subs mp0 args = function
     match args with
     | [] -> raise Not_found (* an unapplied functor has no fields *)
     | mpa :: args -> fields_of_functor f (bind_parameter mbid mpa subs) mp0 args e
+
+(* [Modops.annotate_module_expression], which asserts that a module's
+   expression has no more parameters than its type: a library written by
+   other means than the kernel can break that, and such a module cannot be
+   read. *)
+let rec annotate me mty = match me, mty with
+  | MENoFunctor me, (NoFunctor _ | MoreFunctor _) -> NoFunctor me
+  | MEMoreFunctor me, MoreFunctor (mbid, arg, mty) -> MoreFunctor (mbid, arg, annotate me mty)
+  | MEMoreFunctor _, NoFunctor _ -> raise Unreadable
+
+(* A reading of a module, [f ()], within [max_reading_depth]. *)
+let guarded st f =
+  if st.depth >= max_reading_depth then raise Unreadable;
+  st.depth <- st.depth + 1;
+  Fun.protect f ~finally:(fun () -> st.depth <- st.depth - 1)
 
 (* As in vernac/assumptions.ml (#22533): a module whose parent's
    implementation cannot be read is taken from the environment, which holds
@@ -240,8 +271,9 @@ and fields_of_mp st mp =
 
 and fields_of_mb st subs mp mb args = match mod_expr mb with
   | Algebraic me ->
-    fields_of_functor (fields_of_expr st) subs mp args
-      (Modops.annotate_module_expression me (mod_type mb))
+    (match annotate me (mod_type mb) with
+     | e -> fields_of_functor (fields_of_expr st) subs mp args e
+     | exception Unreadable -> raise Not_found)
   | Struct (_, struc) ->
     fields_of_signature subs mp args (Modops.annotate_struct_body struc (mod_type mb))
   | Abstract | FullStruct -> fields_of_signature subs mp args (mod_type mb)
@@ -255,7 +287,10 @@ and fields_of_signature subs mp args sign =
 and fields_of_expr st subs mp0 args = function
   | MEident mp ->
     let mp = Mod_subst.subst_mp subs mp in
-    fields_of_mb st subs mp (lookup_module_in_impl st mp) args
+    let read () = fields_of_mb st subs mp (lookup_module_in_impl st mp) args in
+    (match guarded st read with
+     | fields -> fields
+     | exception Unreadable -> raise Not_found)
   | MEapply (me, mp) ->
     (* The argument names a module where the application is written: read it
        through the parameters bound there, before the functor binds its own. *)
@@ -535,11 +570,17 @@ module FlagSet = Stdlib.Set.Make (struct
     it ([head_seals]): each sealed module that the head is or lies in is
     walked the same way, and an application whose head leads to one is
     sealed itself, since its implementation is the head's body, which the
-    kernel checked against that module's signature. An object reached that
-    lies in a module whose implementation [fields_of_mp] cannot read (the
-    application of a functor whose body is not a module path), where that
-    module is sealed or lies in a sealed one, counts as an axiom: what the
-    signature may rest on there cannot be walked. *)
+    kernel checked against that module's signature. A functor parameter's
+    type hides bodies as a seal does: a public constant with no body whose
+    body the closure reads from the implementation leads to a walk of the
+    outermost module of that body's canonical name, where no seal of the
+    constant walks it already ([hidden_walks]). An object reached that lies
+    in a module whose implementation [fields_of_mp] cannot read (the
+    application of a functor whose body is not a module path, or a module of
+    a library written by other means than the kernel whose reading does not
+    end or does not fit its type: [Unreadable]), where that module is sealed
+    or lies in a sealed one, counts as an axiom: what the signature may rest
+    on there cannot be walked. *)
 
 (* A module expression without its functor parameters: the body of [Module
    F (X : T) := E] is [E]. *)
@@ -571,6 +612,7 @@ let is_sealed mb ~head_has_seal = match mod_expr mb with
 let rec seal_of_path st mp =
   match ModPath.Map.find_opt mp st.seals with
   | Some seal -> seal
+  | None when ModPath.Set.mem mp st.sealing -> raise Unreadable
   | None ->
     let unread () = match fields_of_mp st mp with _ -> false | exception Not_found -> true in
     let seal = match mp with
@@ -582,16 +624,29 @@ let rec seal_of_path st mp =
           | mb -> Some mb
           | exception Not_found -> None
         in
-        let own = Option.cata (expr_heads st []) ModPath.Set.empty mb in
-        let sealed =
-          parent.sealed
-          || Option.cata (is_sealed ~head_has_seal:(not (ModPath.Set.is_empty own))) false mb
+        let own =
+          st.sealing <- ModPath.Set.add mp st.sealing;
+          Fun.protect ~finally:(fun () -> st.sealing <- ModPath.Set.remove mp st.sealing)
+            (fun () -> match Option.cata (expr_heads st []) ModPath.Set.empty mb with
+               | own -> Some own
+               | exception Unreadable -> None)
         in
-        let path =
-          if sealed && not parent.sealed then ModPath.Set.add mp parent.walks else parent.walks
-        in
-        { sealed; walks = ModPath.Set.union own path;
-          unread = sealed && (parent.unread || unread ()) }
+        match own with
+        | None ->
+          (* A head whose reading meets itself again or does not end: the
+             module is taken as sealed and unread, so each object under it
+             counts as an axiom. *)
+          { sealed = true; walks = parent.walks; unread = true }
+        | Some own ->
+          let sealed =
+            parent.sealed
+            || Option.cata (is_sealed ~head_has_seal:(not (ModPath.Set.is_empty own))) false mb
+          in
+          let path =
+            if sealed && not parent.sealed then ModPath.Set.add mp parent.walks else parent.walks
+          in
+          { sealed; walks = ModPath.Set.union own path;
+            unread = sealed && (parent.unread || unread ()) }
     in
     st.seals <- ModPath.Map.add mp seal st.seals;
     seal
@@ -608,7 +663,7 @@ and head_seals st subs args = function
     if List.is_empty args then walks
     else
       (match lookup_module_in_impl st mp with
-       | mb -> ModPath.Set.union walks (expr_heads st args mb)
+       | mb -> ModPath.Set.union walks (guarded st (fun () -> expr_heads st args mb))
        | exception Not_found -> walks)
   | MEwith _ -> ModPath.Set.empty
 
@@ -616,7 +671,7 @@ and head_seals st subs args = function
    [args], leads to. *)
 and expr_heads st args mb = match mod_expr mb with
   | Algebraic fe ->
-    head_body st Mod_subst.empty_subst args (Modops.annotate_module_expression fe (mod_type mb))
+    head_body st Mod_subst.empty_subst args (annotate fe (mod_type mb))
   | Struct _ | Abstract | FullStruct -> ModPath.Set.empty
 
 and head_body st subs args = function
@@ -659,6 +714,42 @@ let seals st obj =
   | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) ->
     paths (MutInd.user mind) (MutInd.canonical mind)
   | GlobRef.VarRef _ -> []
+
+(* Whether the module path [mp] is [w] or lies below it. *)
+let rec lies_in mp w = ModPath.equal mp w || (match mp with
+    | MPdot (p, _) -> lies_in p w
+    | MPfile _ | MPbound _ -> false)
+
+(* The module directly under the file on the path [mp]. *)
+let rec outermost = function
+  | MPdot (MPfile _, _) as mp -> Some mp
+  | MPdot (p, _) -> outermost p
+  | MPfile _ | MPbound _ -> None
+
+(* The walk of a public constant [kn] that has no body and that the closure
+   reads from the implementation ([lookup_constant]): a signature hid the
+   body, a seal's or a functor parameter's type, and the kernel checked the
+   implementation against that type in the environment of the module that
+   holds it. Where no seal of the constant already walks the module of the
+   body's canonical name, the closure walks the outermost module of that
+   name whole, since the type checked can name a field outside the body's
+   own module. A library the answer cannot write is not walked whole, as in
+   [seals]. *)
+let hidden_walks st kn obj_seals =
+  let mp, lab = KerName.repr (Constant.user kn) in
+  let public_body = Declareops.constant_has_body (Environ.lookup_constant kn st.env) in
+  if public_body || Option.cata st.library false (library_of mp) then ModPath.Set.empty
+  else match fields_of_mp st mp with
+    | exception Not_found -> ModPath.Set.empty
+    | fields ->
+      match find_constant fields lab with
+      | Some cb when Declareops.constant_has_body cb ->
+        let c = Mod_subst.constant_of_delta_kn fields.delta (KerName.make mp lab) in
+        let home = KerName.modpath (Constant.canonical c) in
+        let walked s = ModPath.Set.exists (lies_in home) s.walks in
+        if List.exists walked obj_seals then ModPath.Set.empty
+        else Option.cata ModPath.Set.singleton ModPath.Set.empty (outermost home)
+      | Some _ | None -> ModPath.Set.empty
 
 (* Every declaration of the implementation of [mp] and of each module inside
    it, in the implementation view: each constant and each inductive block,
@@ -728,12 +819,18 @@ let closure st root =
           | Public -> GlobRef.Set_env.add obj public_seen, implementation_seen
           | Implementation -> public_seen, GlobRef.Set_env.add obj implementation_seen
         in
+        let hidden = match view, obj with
+          | Public, GlobRef.ConstRef kn when Environ.mem_constant kn st.env ->
+            hidden_walks st kn obj_seals
+          | (Public | Implementation), _ -> ModPath.Set.empty
+        in
+        let walks =
+          List.fold_left (fun walks s -> ModPath.Set.union s.walks walks) hidden obj_seals
+        in
         let walked, todo =
-          List.fold_left (fun (walked, todo) s ->
-              ModPath.Set.fold (fun root (walked, todo) ->
-                  ModPath.Set.add root walked, List.rev_append (sealed_members st root) todo)
-                (ModPath.Set.diff s.walks walked) (walked, todo))
-            (walked, todo) obj_seals
+          ModPath.Set.fold (fun root (walked, todo) ->
+              ModPath.Set.add root walked, List.rev_append (sealed_members st root) todo)
+            (ModPath.Set.diff walks walked) (walked, todo)
         in
         loop public_seen implementation_seen walked axioms flags (List.rev_append n.refs todo)
   in
@@ -876,7 +973,8 @@ let test_fault () =
 let closure_state ~library env access = {
   env; access; library; fields = ModPath.Map.empty;
   public_nodes = GlobRef.Map_env.empty; implementation_nodes = GlobRef.Map_env.empty;
-  seals = ModPath.Map.empty; sealed_members = ModPath.Map.empty; gen = 0;
+  seals = ModPath.Map.empty; sealing = ModPath.Set.empty; depth = 0;
+  sealed_members = ModPath.Map.empty; gen = 0;
   keys = Array.make cache_size Constr.mkProp; gens = Array.make cache_size (-1);
 }
 
