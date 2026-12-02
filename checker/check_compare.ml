@@ -1590,7 +1590,10 @@ and eq_modtype ~exact ~env ~subst ~mp2 m t1 t2 =
     that the kernel used: for an expression compiled at another level
     ([Set Inline Level], or an inlining annotation on the expression), the
     comparator compares the fields that level 100 gives, not those that the
-    kernel made.
+    kernel made. A pass is still sound: inlining puts in place of a
+    constant of the argument only its transparent body
+    ([Modops.inline_delta_resolver]), and the walk compares that constant in
+    its own row.
 
     Every other module expression has no fields: one that applies or names
     a functor whose implementation is not its type (sealed, declared, a
@@ -1740,7 +1743,8 @@ let rec add_module mods ~reached mp mb =
 
 (* [mods] with each submodule of the structure [struc] of the module [mp]
    ([add_module]), [reached] saying whether the walk reached [struc]
-   through implementations alone. *)
+   through implementations alone. Only the answer's side reads that flag:
+   the challenge's side adds its modules with [false]. *)
 and add_submodules mods ~reached mp struc =
   List.fold_left (fun mods (l, f) ->
       match f with
@@ -1763,7 +1767,8 @@ let rec reached_in_env env = function
 
 (* The module at [p] on one side, and whether the walk reached it through
    implementations alone: in [mods], the modules the walk entered on that
-   side, else in [env], that side's environment ([reached_in_env]). *)
+   side, else in [env], that side's environment ([reached_in_env]). Only
+   the answer's side reads the flag ([readable_head]). *)
 let find_module ~env mods p =
   match ModPath.Map.find_opt p mods with
   | Some _ as found -> found
