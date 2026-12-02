@@ -69,17 +69,17 @@ END STATEMENT REPORT
     object lies in a module when its user or its canonical name does. A head
     of an application or of an alias is read through the aliases and
     applications it names, and a functor parameter as the argument bound to
-    it. When an object reached lies in a sealed module ([Module X : T. ...
-    End X.], [Module X : T := E.], or an application whose head is or lies
-    in one), every declaration of the implementation of the outermost such
-    module, and of each sealed module that the head of a module it lies in
-    is or lies in, and of each module inside them but functors, is reached
-    too: the kernel checked the signature in the environment of the whole
-    implementation, so the signature can rest on a declaration that no term
-    names. An object reached that lies in a module whose implementation the
-    checker cannot read (the application of a functor whose body is not a
-    module path), where that module is sealed or lies in a sealed one, is an
-    axiom too, a constant with a body or an inductive included. Neither
+    it. For each object reached, every declaration of the implementation of
+    the outermost sealed module ([Module X : T. ... End X.],
+    [Module X : T := E.], or an application whose head is or lies in one)
+    that it lies in, of each sealed module that the head of a module it lies
+    in is or lies in, and of each module inside them but functors, is
+    reached too: the kernel checked the signature in the environment of the
+    whole implementation, so the signature can rest on a declaration that no
+    term names. An object reached that lies in a module whose implementation
+    the checker cannot read (the application of a functor whose body is not
+    a module path), where that module is sealed or lies in a sealed one, is
+    an axiom too, a constant with a body or an inductive included. Neither
     sentence holds for an object whose name lies in a library that [library]
     says the answer cannot write: such a library's sealed modules are not
     walked whole, and the closure follows only the terms it reaches there.
