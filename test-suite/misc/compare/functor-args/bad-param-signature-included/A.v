@@ -1,9 +1,11 @@
-(* bad-param-signature-resealed with W's application included rather than
-   named: M includes W F0 E, where W (H : FSA) (Y : E0) holds N := H Y,
-   and S : SUBSIG := M.N.Sub. The kernel includes the signature of W F0 E,
-   so M's implementation holds FSA's fields for N, and M.N.Sub.u has no
-   body there: it is an axiom, and thm fails naming it. A checker that
-   took M.N's fields from K would name Top.A.K.ax instead. *)
+(* bad-param-signature-resealed-include with W's application included
+   rather than named: M includes W F0 E, where W (H : FSA) (Y : E0) holds
+   N := H Y, and S : SUBSIG := M.N.Sub. M's implementation holds that N
+   with H bound to F0 and Y to E, N := F0 E, an application of the
+   answer's functor F0, so M.N is sealed: the closure walks its
+   implementation, which holds K's, names Top.A.K.ax, and thm fails. A
+   closure that walked only the outermost modules of S.u's user and
+   canonical names, S and KU, would name nothing and pass thm. *)
 
 Module Type E0.
 End E0.

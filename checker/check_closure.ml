@@ -681,7 +681,8 @@ let rec seal_of_path st mp =
         match Fun.protect ~finally:done_sealing (fun () -> guarded st.head_depth heads) with
         | exception Unreadable ->
           (* A head whose reading cannot end: the module is taken as sealed
-             and unread, so each object under it counts as an axiom. *)
+             and unread, so each object under it counts as an axiom, and the
+             seal is kept for the run, as a failed reading is. *)
           { sealed = true; walks = parent.walks; unread = true }
         | own ->
           let applies_own mb =
