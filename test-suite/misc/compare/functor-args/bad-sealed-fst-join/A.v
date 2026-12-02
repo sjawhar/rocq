@@ -1,10 +1,10 @@
 (* This case guards the join with a reading of applications whose functor's
-   body is not a module path (sjawhar/rocq#13). R := Swap PA Za Zb with PA :=
-   Swap Fst, where Fst (A) (B) : ST is sealed and its q is A.p, so R is Fst
-   Za Zb and R.q is Za.p, which rests on Za's Axiom a. Today the closure
-   cannot read R's implementation, so R.q is an axiom and thm fails naming
-   it. A reading that binds Fst's parameters wrongly would read Zb's p and
-   pass: the reason must then still name Za's axiom. *)
+   body is not a module path. R := Swap PA Za Zb with PA := Swap Fst, where
+   Fst (A) (B) : ST is sealed and its q is A.p, so R is Fst Za Zb and R.q is
+   Za.p, which rests on Za's Axiom a. Today the closure cannot read R's
+   implementation, so R.q is an axiom and thm fails naming it. A reading
+   that binds Fst's parameters wrongly would read Zb's p and pass: the
+   reason must then still name Za's axiom. *)
 
 Module Type FT.
   Parameter p : nat.

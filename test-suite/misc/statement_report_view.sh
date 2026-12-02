@@ -4,12 +4,11 @@
 # the public module interface has an independent safe opaque [f]. The report
 # must stay in the implementation view while it follows [boom] and [step].
 # [Impl] is sealed, so the closure of anything that lies in it, the public [f]
-# included, also walks every declaration of [Impl]'s implementation (R1 of
-# dispatch://BET-2156): [public_f] and [public_f_after] carry [Impl]'s flags,
-# as [boom] does. The public [f]'s proof names [pub], which no implementation
-# declaration names: [public_f_after], asked after [boom] reached the
-# implementation's [f], must still name [pub], so the public request keeps
-# the public proof.
+# included, also walks every declaration of [Impl]'s implementation:
+# [public_f] and [public_f_after] carry [Impl]'s flags, as [boom] does. The
+# public [f]'s proof names [pub], which no implementation declaration names:
+# [public_f_after], asked after [boom] reached the implementation's [f], must
+# still name [pub], so the public request keeps the public proof.
 set -eu
 
 D=misc/statement_report_view
