@@ -59,6 +59,15 @@ Module LFun (X : EMPTYL) : SC.
   Definition u : h = 1 := eq_refl.
 End LFun.
 
+(* An unsealed functor of a library root whose body holds an axiom that no
+   term uses: an application that the answer writes of it is not walked
+   whole. *)
+
+Module LPlain (X : EMPTYL).
+  Axiom unused_l : False.
+  Definition k : nat := 0.
+End LPlain.
+
 (* A sealed module of a library root whose signature exports the primitive
    p, which the config permits. *)
 

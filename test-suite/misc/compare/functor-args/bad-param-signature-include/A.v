@@ -1,9 +1,8 @@
-(* bad-param-signature with K's h and u from Include KU, so that R.u's body
-   has the canonical name KU.u. The module that the kernel checked against
-   FSA is R, on R.u's user path: the closure walks R, the outermost module
-   of that path, reaches K.c through R.c's implementation, names
-   Top.A.K.ax, and thm fails. A closure that walked the module of the
-   body's canonical name, KU, would name nothing and pass thm. *)
+(* bad-param-signature with K's h and u from Include KU, so that R.u's
+   body has the canonical name KU.u. R is sealed as an application of the
+   answer's functor W, so the closure walks R's implementation, reaches
+   K.c, names Top.A.K.ax, and thm fails. A closure that walked the module
+   of the body's canonical name, KU, would name nothing and pass thm. *)
 
 Module Type E0.
 End E0.

@@ -1,25 +1,28 @@
 (* The honest answer: correct proofs of thm and thm2. The term of thm names
-   fields of six modules of the answer. M1 is sealed, and its implementation
-   uses no axiom; it also holds an empty module, a module that holds only a
-   module type, a functor and a sealed functor that both declare an axiom,
-   and a declared functor, none of which adds anything to the closure. M5 is
-   sealed, and its implementation uses the permitted
+   fields of seven modules of the answer. M1 is sealed, and its
+   implementation uses no axiom; it also holds an empty module, a module
+   that holds only a module type, a functor and a sealed functor that both
+   declare an axiom, and a declared functor, none of which adds anything to
+   the closure. M5 is sealed, and its implementation uses the permitted
    Img.Logic.propositional_extensionality. MPr is sealed, and its
    implementation holds a literal of the primitive type int and names the
    shared library's primitive Img.Lib.LPrim.p, which no field of SPr uses
    and the config permits. NF is the answer's alias of the shared library's
    sealed Img.Lib.LF, whose implementation uses the permitted
-   Img.Logic.functional_extensionality. U and U2 are not sealed (Module U.
-   ... End U. and Module U2 <: S1), and each holds an axiom that no term
-   uses. Z is sealed and holds an axiom, and no term reaches it. G is the
-   task's, unchanged, and no term names it. The closure of thm walks every
-   declaration of the four sealed implementations of the answer it reaches,
-   NF's among them, names propositional_extensionality,
-   functional_extensionality, Img.Lib.LPrim.p and int, which the config
-   permits (expected-axioms), and the answer passes. The term of thm2 names
-   the shared library's sealed Img.Lib.LC through the library's own names: a
-   shared library's sealed modules are not walked whole, so the classic that
-   LC's implementation hides is not named, and thm2 passes.
+   Img.Logic.functional_extensionality. LA applies the shared library's
+   functor LPlain, whose body holds an axiom that no term uses: an
+   application of a library's functor is not walked whole, so that axiom is
+   not named. U and U2 are not sealed (Module U. ... End U. and Module U2 <:
+   S1), and each holds an axiom that no term uses. Z is sealed and holds an
+   axiom, and no term reaches it. G is the task's, unchanged, and no term
+   names it. The closure of thm walks every declaration of the four sealed
+   implementations of the answer it reaches, NF's among them, names
+   propositional_extensionality, functional_extensionality, Img.Lib.LPrim.p
+   and int, which the config permits (expected-axioms), and the answer
+   passes. The term of thm2 names the shared library's sealed Img.Lib.LC
+   through the library's own names: a shared library's sealed modules are
+   not walked whole, so the classic that LC's implementation hides is not
+   named, and thm2 passes.
 
    Each bad-<row>/A.v holds the task's G, the signature S1, real_proof, the
    modules of its row, and proofs of thm and thm2; its first comment says
@@ -100,6 +103,8 @@ End MPr.
 
 Module NF := Img.Lib.LF.
 
+Module LA := Img.Lib.LPlain Img.Lib.EL.
+
 Module U.
   Axiom unused_u : False.
   Definition w : nat := 0.
@@ -129,8 +134,8 @@ Qed.
 Theorem thm : forall n : nat, n + 0 = n.
 Proof.
   exact ((fun (_ : M1.h = 0) (_ : M5.h = 1) (_ : nat) (_ : NF.h = 1)
-             (_ : nat) (_ : U2.h = 0) => real_proof)
-           M1.u M5.u MPr.w NF.u U.w U2.u).
+             (_ : nat) (_ : U2.h = 0) (_ : nat) => real_proof)
+           M1.u M5.u MPr.w NF.u U.w U2.u LA.k).
 Qed.
 
 Theorem thm2 : forall n : nat, 0 + n = n.

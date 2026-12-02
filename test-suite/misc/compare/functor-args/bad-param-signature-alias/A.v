@@ -1,7 +1,7 @@
 (* bad-param-signature-sub with K's Sub an alias of KSub, so that
-   R.Sub.u's body has the canonical name KSub.u, outside K. The closure
-   walks R, the outermost module of R.Sub.u's user path, reaches K.c
-   through R.c's implementation, names Top.A.K.ax, and thm fails. A closure
+   R.Sub.u's body has the canonical name KSub.u, outside K. R is sealed as
+   an application of the answer's functor W, so the closure walks R's
+   implementation, reaches K.c, names Top.A.K.ax, and thm fails. A closure
    that walked the module of the body's canonical name, KSub, would name
    nothing and pass thm. *)
 
