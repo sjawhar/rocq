@@ -1622,8 +1622,7 @@ and eq_modtype ~exact ~env ~subst ~mp2 m t1 t2 =
     implementation pass where it reached that structure so: the structure
     of a module whose implementation is its type, or a sealed module's
     implementation, where it reached the module so; the fields of a module
-    expression it reached so, where these are the application of a functor
-    it reached so, or the copy of a module it reached so whose
+    expression it reached so whose head it reached so and whose head's
     implementation is its type; and each submodule of such a module whose
     implementation is its type. It reached through a type each other
     submodule of a module, which is the module's type's (a seal's or a
