@@ -184,7 +184,7 @@
 # per-lemma budget each bound. Without the chain gate alone, or without
 # the budget alone, rocqchk still checks Big in about the time of its stock
 # run; without both, it binds the twelve trees in every lemma and runs past
-# its backstop (Big reached its backstop of 234 s).
+# its backstop (on one builds-bet pod, Big reached its backstop of 234 s).
 #
 # The next six files are about the cost of the binding itself. Each has
 # enough lemmas that a checker that misses what the file guards takes many
@@ -313,10 +313,6 @@
 #   (rule 3);
 # - no chain gate and no budget: Big at its backstop, 234 s, and ValueCost,
 #   ValueCost12 and ShapeHeads at theirs.
-# A valid run there, and on an Intel Xeon at 2.20 GHz, stayed, with no
-# other load, at most 3.39 times its stock run on ShapeHeads, 1.84 on Hyps
-# and 1.41 elsewhere, and beside six rocq compile loops at most 4.19, 1.77
-# and 1.98.
 #
 # Under make, every run has ROCQCHK_COOK_CROSS_CHECK=1, as
 # test-suite/Makefile sets it, so the ratio and the backstops also bound
