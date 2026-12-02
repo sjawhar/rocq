@@ -95,18 +95,31 @@ decision_rows=(
 
 # decisions <file> [vm]: prints "<rewritten> <stock> <R_f>", the row of the
 # check of T.<file>, with -bytecode-compiler yes where vm is given and
-# without option otherwise. Where the arguments are not of that form, or
-# decision_rows has no such check, it prints nothing on stdout and on stderr
-# a line that starts "no decision row for", and returns 1.
+# without option otherwise: the rest of the first element of decision_rows
+# that starts "<file> vm " where vm is given, "<file> - " otherwise. It
+# returns that row only if it is of the form
+# ^[0-9]{1,9} [0-9]{1,9} [1-9][0-9]{0,3}$: <rewritten> and <stock> whole
+# numbers with at most 9 digits, and <R_f> a whole number from 1 to 9999,
+# the bounds of decision_verdict and of R in ratio_limit
+# (misc/rocqchk_cpu_limit.bash). Where the arguments are not of the form
+# above, decision_rows has no such check, or its row is not of that form,
+# it prints nothing on stdout and on stderr a line that starts "no decision
+# row for", and returns 1. For a row that is not of that form, the line
+# starts "no decision row for <file> [vm]:" and names the element and the
+# form.
 decisions() {
-  local key row
+  local key row form='^[0-9]{1,9} [0-9]{1,9} [1-9][0-9]{0,3}$'
   if [ $# -lt 1 ] || [ $# -gt 2 ] || { [ $# -eq 2 ] && [ "$2" != vm ]; }; then
     echo "no decision row for '$*': the arguments are a file and, for its check with -bytecode-compiler yes, vm." >&2
     return 1
   fi
   key="$1 ${2:--}"
   for row in "${decision_rows[@]}"; do
-    if [ "${row% * * *}" = "$key" ]; then
+    if [[ $row == "$key "* ]]; then
+      if ! [[ ${row#"$key "} =~ $form ]]; then
+        echo "no decision row for $*: its element of decision_rows (misc/rocqchk_discharged_decisions.bash) is '$row', where '<rewritten> <stock> <R_f>' must be of the form '$form'." >&2
+        return 1
+      fi
       echo "${row#"$key "}"
       return 0
     fi

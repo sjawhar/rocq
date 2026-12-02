@@ -175,13 +175,17 @@ A=
 starts 8 1 'no limit:' ratio_verdict 2.00 1.00 12
 A=1
 # An R of 5 significant digits, or an A of 7 digits: no limit. An R of 4
-# significant digits is one.
+# significant digits is one, and so is an A of 6 digits.
 starts 8 1 'no limit:' ratio_verdict 2.00 1.00 10000
 A=1000000
 starts 8 1 'no limit:' ratio_verdict 2.00 1.00 12
 A=1
 prints 8 0 "ratio 2.00 to the stock run's 1.00 s: 2.00 s against the limit 9999 x 1.00 + 1 = 10000.00 s" \
   ratio_verdict 2.00 1.00 9999
+A=999999
+prints 8 0 "ratio 2.00 to the stock run's 1.00 s: 2.00 s against the limit 12 x 1.00 + 999999 = 1000011.00 s" \
+  ratio_verdict 2.00 1.00 12
+A=1
 starts 9 1 'no CPU time:' ratio_verdict
 
 # Rows 10 to 14: fast_backstop <stock> <R> prints the fast run's CPU limit,
@@ -213,6 +217,11 @@ A=1
 # hundredths, which bash arithmetic would read as 2.
 refuses 14 'no CPU time:' fast_backstop 12345678.00 12
 refuses 14 'no CPU time:' fast_backstop 184467440737095516.18 12
+# An R of 5 significant digits, or an A of 7 digits, as in row 8.
+refuses 14 'no limit:' fast_backstop 2.00 10000
+A=1000000
+refuses 14 'no limit:' fast_backstop 2.00 12
+A=1
 
 # Rows 15 to 20: trace_counts <log> counts the trace lines of the two forms
 # that rocqchk prints, with ROCQCHK_DISCHARGED_TRACE=1, one for each opaque
@@ -271,16 +280,20 @@ counts 20 1 '' ''
 # one check of misc/rocqchk_discharged_global_key.sh, from the element
 # "<file> <-|vm> <rewritten> <stock> <R_f>" of decision_rows: vm is the
 # check with -bytecode-compiler yes, - the check without option.
+# <rewritten> and <stock> are whole numbers with at most 9 digits, the
+# counts that decision_verdict takes, and <R_f> one from 1 to 9999, the R
+# that ratio_limit takes (misc/rocqchk_cpu_limit.bash); decisions refuses a
+# row that is not of that form.
 
 # decision_rows, or no row where the file that sets it was not read.
 [ -n "${decision_rows[*]+set}" ] || decision_rows=()
 if [ ${#decision_rows[@]} -eq 0 ]; then
   fail 21 "expected decision_rows to hold one element for each check of $key_test; it is unset or empty"
 fi
-row_form='^([A-Za-z0-9_]+) (-|vm) ([0-9]+ [0-9]+ [1-9][0-9]*)$'
+row_form='^([A-Za-z0-9_]+) (-|vm) ([0-9]{1,9} [0-9]{1,9} [1-9][0-9]{0,3})$'
 for row in "${decision_rows[@]}"; do
   if ! [[ $row =~ $row_form ]]; then
-    fail 21 "expected each element of decision_rows in the form '<file> <-|vm> <rewritten> <stock> <R_f>'; got '$row'"
+    fail 21 "expected each element of decision_rows in the form '<file> <-|vm> <rewritten> <stock> <R_f>', with counts of at most 9 digits and an R_f from 1 to 9999; got '$row'"
     continue
   fi
   f=${BASH_REMATCH[1]} its=${BASH_REMATCH[3]}
@@ -305,13 +318,32 @@ refuses 23 'no decision row for' decisions ''
 refuses 23 'no decision row for' decisions Mask bogus
 refuses 23 'no decision row for' decisions LetArg -
 refuses 23 'no decision row for' decisions Mask vm extra
+# with_row <payload> <file>: decisions <file>, with the element
+# "<file> - <payload>" added at the end of decision_rows. refuses and
+# prints run it in the subshell of call, so that decision_rows here keeps
+# its elements.
+with_row() {
+  decision_rows+=("$2 - $1")
+  decisions "$2"
+}
+# A row that is not of the form: an R_f of 0 or of 5 digits, a count of 10
+# digits, two or four numbers, a count that is no number. Counts of 9
+# digits and an R_f of 4 digits are of the form.
+n_rows=${#decision_rows[@]}
+for p in '1 1 0' '1 1 10000' '1000000000 0 12' '0 1000000000 12' '1 1' '1 1 12 3' 'a 1 12'; do
+  refuses 23 'no decision row for Malformed:' with_row "$p" Malformed
+done
+prints 23 0 '999999999 999999999 9999' with_row '999999999 999999999 9999' Malformed
+if [ ${#decision_rows[@]} -ne "$n_rows" ]; then
+  fail 23 "expected decision_rows to keep its $n_rows elements after with_row; it has ${#decision_rows[@]}"
+fi
 
 # Row 24: each of the arrays files, vm_again and vm_only holds a name, and
 # checks prints from them the checks that $key_test runs, in its order, 32
-# lines: "<file> -" for each of files that is not in vm_only, then
-# "<file> vm" for each of vm_again and of vm_only. decision_rows has one
-# element for each of these lines, whose key (its first two fields) is the
-# line, and no other.
+# lines, each once: "<file> -" for each of files that is not in vm_only,
+# then "<file> vm" for each of vm_again and of vm_only. decision_rows has
+# one element for each of these lines, whose key (its first two fields) is
+# the line, and no other: as many elements as checks prints lines.
 inventory() {
   local key row i listed=() keys=()
   # The arrays, or none where the file that sets them was not read.
@@ -325,6 +357,14 @@ inventory() {
   if [ ${#listed[@]} -ne 32 ]; then
     fail 24 "expected checks to print the 32 checks of $key_test; it printed ${#listed[@]} lines"
   fi
+  if [ ${#listed[@]} -ne ${#decision_rows[@]} ]; then
+    fail 24 "expected checks to print as many lines as decision_rows has elements, ${#decision_rows[@]}; it printed ${#listed[@]} lines"
+  fi
+  for ((i = 0; i < ${#listed[@]}; i++)); do
+    if among "${listed[i]}" "${listed[@]:0:i}"; then
+      fail 24 "expected checks to print each check once; it printed '${listed[i]}' again"
+    fi
+  done
   for row in "${decision_rows[@]}"; do keys+=("${row% * * *}"); done
   for key in "${listed[@]}"; do
     among "$key" "${keys[@]}" \
