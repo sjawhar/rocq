@@ -2,22 +2,23 @@
 
 # A reading that nests more readings than the checker's bound fails as a
 # whole: nothing read on the way falls back to a signature and is kept. The
-# library below, which coqc writes, chains 2050 applications of F (X : T) :
-# T := X down to A0 := Outer.P.S.Z, so that reading A2050 reaches Outer.P
-# more than 4000 readings deep, and Outer.P is an alias at the end of a
-# chain of 60 more. Outer's signature TO declares P : TP, whose h is
-# proj1_sig S.c with S.c opaque, and P's implementation P0 gives S.c a body
-# that uses Axiom ax : False, so that thm, a proof of 0 = 1 from Outer.z,
-# rests on P0.S.ax. The report asks for trig := A2050.k first, then thm, in
-# one walk. A reader that met the bound inside Outer.P and fell back to
-# TP's S would keep that signature as Outer.P.S's implementation, and thm
-# would then name no axiom.
+# library below, which coqc writes, chains 500 applications of F (X : T) :
+# T := X down to A0 := Outer.P.S.Z. Each application nests two readings, so
+# reading A500 reaches Outer.P about 1000 readings deep, and Outer.P is an
+# alias at the end of a chain of 60 more: the bound of 1024 falls inside
+# that chain. Outer's signature TO declares P : TP, whose h is proj1_sig
+# S.c with S.c opaque, and P's implementation P0 gives S.c a body that uses
+# Axiom ax : False, so that thm, a proof of 0 = 1 from Outer.z, rests on
+# P0.S.ax. The report asks for trig := A500.k first, then thm, in one walk.
+# A reader that met the bound inside Outer.P and fell back to TP's S would
+# keep that signature as Outer.P.S's implementation, and thm would then
+# name no axiom.
 set -eu
 
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 
-n=2050
+n=500
 m=60
 {
   cat <<'EOF'

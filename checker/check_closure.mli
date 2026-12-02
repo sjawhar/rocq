@@ -71,21 +71,19 @@ END STATEMENT REPORT
     applications it names, and a functor parameter as the argument bound to
     it. For each object reached, every declaration of the implementation of
     the outermost sealed module ([Module X : T. ... End X.],
-    [Module X : T := E.], or an application whose head is or lies in one)
-    that it lies in, of each sealed module that the head of a module it lies
-    in is or lies in, and of each module inside them but functors, is
-    reached too: the kernel checked the signature in the environment of the
-    whole implementation, so the signature can rest on a declaration that no
-    term names. A functor parameter's type hides bodies as a seal does: for
-    a public constant with no body whose body the closure reads from an
-    implementation, every declaration of the outermost module of the
-    constant's user path is reached too, unless a walk above already covers
-    the constant's module. An object reached that lies in a module whose
-    implementation the checker cannot read (the application of a functor
-    whose body is not a module path, or a module whose reading cannot end,
-    which only a library written by other means than the kernel holds, or
-    that nests more than 4096 readings of aliases and applications), where
-    that module is sealed or lies in a sealed one, is an axiom too, a
+    [Module X : T := E.], an application of a functor that lies outside the
+    libraries the answer cannot write, or an application whose head is or lies
+    in a sealed module) that it lies in, of each sealed module that the head
+    of a module it lies in is or lies in, and of each module inside them but
+    functors, is reached too: the kernel checked the signature in the
+    environment of the whole implementation, and each argument against its
+    parameter's type, so the signature or the type can rest on a declaration
+    that no term names. An object reached that lies in a module whose
+    implementation the checker cannot read (a module whose reading cannot end,
+    which only a library written by other means than the kernel holds, or a
+    reading that nests more than 1024 readings of aliases and applications,
+    after which the module whose reading failed stays unread for the run),
+    where that module is sealed or lies in a sealed one, is an axiom too, a
     constant with a body or an inductive included. None of these rules holds
     for an object whose name lies in a library that [library] says the
     answer cannot write: such a library's sealed modules are not walked
