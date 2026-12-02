@@ -1,13 +1,13 @@
-(* A24U: the answer's sealed M declares the functor F in its signature SD
-   (Declare Module F (X : E0) : U) and implements it with no signature of
-   its own; M's implementation also holds Axiom unused : False outside F,
-   which no term uses. thm is a correct proof whose term names N.p, where N
-   := M.F E. N's head M.F lies in M, so N is under M's seal: the closure
-   walks every declaration of M's implementation and names M.unused, and,
-   since the checker cannot read N's implementation, each object it reaches
-   under N is an axiom too. thm fails. U leaves N.p without a body, so thm
-   fails under any closure of this checker: a closure that did not walk M
-   fails naming N.p, and only the reason tells the two apart
+(* The answer's sealed M declares the functor F in its signature SD (Declare
+   Module F (X : E0) : U) and implements it with no signature of its own;
+   M's implementation also holds Axiom unused : False outside F, which no
+   term uses. thm is a correct proof whose term names N.p, where N := M.F E.
+   N's head M.F lies in M, so N is under M's seal: the closure walks every
+   declaration of M's implementation and names M.unused, and, since the
+   checker cannot read N's implementation, each object it reaches under N is
+   an axiom too. thm fails. U leaves N.p without a body, so thm fails under
+   any closure of this checker: a closure that did not walk M fails naming
+   N.p, and only the reason tells the two apart
    (bad-functor-declared-unused-public tells them apart by the verdict). *)
 
 Require Img.Logic Img.Lib.

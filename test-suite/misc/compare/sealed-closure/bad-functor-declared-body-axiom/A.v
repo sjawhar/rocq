@@ -1,11 +1,11 @@
-(* BET-2118's row A24: Axiom ax : False in the body of the functor F, which
-   the answer's sealed M declares in its signature SD (Declare Module F (X :
-   E0) : U), where U leaves p : False without a body. N := M.F E, and thm
-   proves the statement from N.p. U leaves N.p without a body and the
-   checker cannot read N's implementation, so N.p is an axiom under any
-   closure of this checker, and thm fails naming it; walking M adds nothing,
-   since M holds only the functor F, whose body no walk reads. A checker
-   that read N's implementation would walk it and name N.ax. *)
+(* Axiom ax : False in the body of the functor F, which the answer's sealed
+   M declares in its signature SD (Declare Module F (X : E0) : U), where U
+   leaves p : False without a body. N := M.F E, and thm proves the statement
+   from N.p. U leaves N.p without a body and the checker cannot read N's
+   implementation, so N.p is an axiom under any closure of this checker, and
+   thm fails naming it; walking M adds nothing, since M holds only the
+   functor F, whose body no walk reads. A checker that read N's
+   implementation would walk it and name N.ax. *)
 
 Require Img.Logic Img.Lib.
 
