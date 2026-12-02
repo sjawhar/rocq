@@ -1278,15 +1278,10 @@ let () =
     A field of a [Module Type] is not a constant of the environment, so the
     walk over the environment's constants does not see it. Each challenge
     module type is compared with the answer's module type of the same path,
-    field by field. Inside the module type of a functor parameter, a field
-    only the answer's has is refused, and so is any transparent body that
-    the answer's gives a field the challenge's declares with none.
-    Elsewhere a field only the answer's has is not compared, and every
-    other body is refused only where [eq_const_body] refuses it outside a
-    parameter's type ([eq_signature]). [is_proposition] types a field of
-    the answer's in the answer's environment extended with the fields of
-    the module type, of each structure in it and of each of its functor
-    parameters ([add_fields], [enter_parameter]), which no table holds. *)
+    field by field. [is_proposition] types a field of the answer's in the
+    answer's environment extended with the fields of the module type, of
+    each structure in it and of each of its functor parameters
+    ([add_fields], [enter_parameter]), which no table holds. *)
 
 (* A structure can hold one label twice, once for an object (a constant, an
    inductive block, rewrite rules) and once for a module or a module type
@@ -1538,12 +1533,10 @@ and eq_modtype ~exact ~env ~subst ~mp2 m t1 t2 =
     (test-suite/modules/mod_decl.v). The implementation pass reaches each
     module of each structure it compares, those of the fields it gives a
     module expression included, and so compares each implementation once.
-    Each functor parameter's module type is compared exactly
-    ([eq_signature]): no field more, and no transparent body where the
-    challenge's has none. A module whose implementation is its type on both
-    sides and that is not hidden has its constants, inductive blocks and
-    module types compared by the walks of [compare_declarations] over the
-    environment, so only its submodules are visited. Two module expressions
+    A module whose implementation is its type on both sides and that is not
+    hidden has its constants, inductive blocks and module types compared by
+    the walks of [compare_declarations] over the environment, so only its
+    submodules are visited. Two module expressions
     ([Algebraic]), aliases or functor applications, are compared by their
     expressions, the modules they name in their own rows. Two declared
     modules ([Abstract]) have no implementation, but a module type can hold
@@ -1606,53 +1599,37 @@ and eq_modtype ~exact ~env ~subst ~mp2 m t1 t2 =
     functor gives no body to a field that the functor's body defines, and
     so hides a definition of what the challenge may leave open; one whose
     functor the walk does not read (below); and one of a shape the walk
-    does not read (a [with] constraint, more functor layers than the module
-    has, or a functor applied to more arguments than it takes, or left with
-    another number of parameters than the module's type has after the
-    expression's own).
+    does not read, which each function that reads a shape names
+    ([strip_layers], [decompose_apply], [apply_functor], [rename_layers]).
 
-    To read a module expression, the walk looks each path of it up on its
-    own side: first in the modules it entered on that side, each functor
-    parameter and each submodule, at any depth, of each structure
-    ([add_module]), and only then in that side's environment. The order
-    matters where a seal declares a module of the structure it seals: the
-    environment holds that module as the seal shows it, while the kernel
-    computed the expression from the module as the structure holds it. For
-    the same reason the inlining reads the constants of an argument the
-    walk entered as the walk holds them ([apply_functor]). A path found in
-    neither place, or a constant the inlining does not find, gives no
-    fields, so that the comparator fails closed; no file that the kernel
-    checked has one, since the kernel looks each path of an expression up.
+    The order in which the walk looks a path of an expression up on its
+    own side ([find_module]) matters where a seal declares a module of the
+    structure it seals: the environment holds that module as the seal
+    shows it, while the kernel computed the expression from the module as
+    the structure holds it. For the same reason the inlining reads the
+    constants of an argument the walk entered as the walk holds them
+    ([apply_functor]). A path that [find_module] does not find, or a
+    constant the inlining does not find, gives no fields, so that the
+    comparator fails closed; no file that the kernel checked has one, since
+    the kernel looks each path of an expression up.
 
     On the answer's side, each module the walk finds carries whether it
-    reached it through implementations alone. From a library root down, it
-    reached so each module of a structure that it compares in the
-    implementation pass where it reached that structure so: the structure
-    of a module whose implementation is its type, or a sealed module's
-    implementation, where it reached the module so; the fields of a module
-    expression it reached so whose head it reached so and whose head's
-    implementation is its type; and each submodule of such a module whose
-    implementation is its type. It reached through a type each other
-    submodule of a module, which is the module's type's (a seal's or a
-    declared module's specification of it, or the type that the kernel made
-    for a module expression) until the walk compares that module's
-    implementation; each functor parameter; each module of a declared
-    module's type; each module of the copy of a module whose implementation
-    is not its type; each module below one of these; and, in the answer's
-    environment, each module below a module that is not a structure that is
-    its type ([reached_in_env]), since the environment holds a module that a
-    seal declares as the seal shows it. The signature of a functor reached
+    reached it through implementations alone, and not through a type (a
+    seal's or a declared module's specification, a parameter's type, a
+    module type): [add_module], [reached_in_env], [expression_fields],
+    [implementation_fields], [parameters] and [modul] with [structure] set
+    that flag, each for its part. The signature of a functor reached
     through a type is that type's specification of the functor, which can
     leave open what the functor's implementation defines, so on the
     answer's side such a functor gives no fields: an answer could otherwise
     hide a definition behind a seal, which the closure reads. On the
     challenge's side the walk reads every functor whose implementation is
-    its type ([readable_head]), and reads no such flag: there a functor
-    that a type writes is the kernel's own meaning of the challenge's
-    module, which hides nothing from the answer, and refusing it would
-    refuse an honest answer that includes the same application. A module
-    that is no functor is read wherever the walk found it, since the kernel
-    copied it as it found it.
+    its type ([readable_head]), and reads no such flag: there a functor that
+    a type writes is the kernel's own meaning of the challenge's module,
+    which hides nothing from the answer, and refusing it would refuse an
+    honest answer that includes the same application. A module that is no
+    functor is read wherever the walk found it, since the kernel copied it
+    as it found it.
 
     [is_proposition] types a hidden field's type in the answer's
     environment extended with the constants, inductive blocks and rewrite
@@ -1748,8 +1725,7 @@ let rec add_module mods ~reached mp mb =
 
 (* [mods] with each submodule of the structure [struc] of the module [mp]
    ([add_module]), [reached] saying whether the walk reached [struc]
-   through implementations alone. Only the answer's side reads that flag:
-   the challenge's side adds its modules with [false]. *)
+   through implementations alone. *)
 and add_submodules mods ~reached mp struc =
   List.fold_left (fun mods (l, f) ->
       match f with
@@ -1772,9 +1748,7 @@ let rec reached_in_env env = function
 
 (* The module at [p] on one side, and whether the walk reached it through
    implementations alone: in [mods], the modules the walk entered on that
-   side, else in [env], that side's environment ([reached_in_env]). The
-   challenge's side enters its modules with [false], and only the answer's
-   side reads the flag ([readable_head], [expression_fields]). *)
+   side, else in [env], that side's environment ([reached_in_env]). *)
 let find_module ~env mods p =
   match ModPath.Map.find_opt p mods with
   | Some _ as found -> found
@@ -1887,9 +1861,8 @@ let readable_head ~read_types (mbp, reached) =
    type is [sign], their resolver, and, on the answer's side, whether the
    walk reached them through implementations alone: where it reached the
    module so ([reached]), the head of [e] so, and the head's implementation
-   is its type, as for a module's submodules ([add_module]); the
-   challenge's side passes and gets [false]. The fields are computed as
-   the kernel computed them when it made the module
+   is its type, as for a module's submodules ([add_module]). The fields are
+   computed as the kernel computed them when it made the module
    ([Mod_typing.translate_mse]), without its subtyping check; [None] where
    the walk does not read them ([readable_head], [read_types] as there).
    The functor layers of [e] are the module's own parameters, which the
@@ -1921,11 +1894,10 @@ let expression_fields ~env mods ~read_types ~reached mp sign e =
    through implementations alone, or [None] where it has none the walk can
    read (the comment of this section says which). [read_types] is as for
    [readable_head], [reached] says whether the walk reached [mb] through
-   implementations alone ([false] on the challenge's side), [b] is the
-   structure of its type under the parameters the walk entered, [mods] the
-   modules the walk entered on that side and [env] that side's environment.
-   A structure is reached as its module is, and a declared module's fields
-   are those of its type. *)
+   implementations alone, [b] is the structure of its type under the
+   parameters the walk entered, [mods] the modules the walk entered on that
+   side and [env] that side's environment. A structure is reached as its
+   module is, and a declared module's fields are those of its type. *)
 let implementation_fields ~env mods ~read_types ~reached mp mb b =
   match Mod_declarations.mod_expr mb with
   | Mod_declarations.FullStruct ->
@@ -1986,10 +1958,7 @@ let compare_implementations
      [implementation_prefix] in each of its reasons. [mods1] and [mods2]
      are the modules the walk entered on each side ([find_module]), and
      [reached] says whether it reached the answer's [mb2] through
-     implementations alone ([add_module]); the challenge's entries carry
-     [false], which nothing reads ([readable_head]). In a signature
-     [reached] is passed on and not read, since the walk reads no
-     implementation there. *)
+     implementations alone ([add_module]). *)
   let rec modul ~subst ~env ~mods1 ~mods2 ~reached ~hidden ~signature mp mb1
       mb2 =
     let name = ModPath.to_string mp in
@@ -2059,12 +2028,11 @@ let compare_implementations
      structure, [reached] saying whether the walk reached the answer's
      structure through implementations alone. Outside a signature, the
      submodules of each structure are added to the modules the walk
-     entered on its side ([add_submodules]), the challenge's with [false];
-     in a signature no implementation is read, so nothing reads them. A
-     structure that is not hidden is that of a module the environment holds
-     on both sides, whose constants, inductive blocks and module types the
-     walks of [compare_declarations] over the environment compare, so only
-     its modules are visited. *)
+     entered on its side ([add_submodules]). A structure that is not hidden
+     is that of a module the environment holds on both sides, whose
+     constants, inductive blocks and module types the walks of
+     [compare_declarations] over the environment compare, so only its
+     modules are visited. *)
   and structure ~signature ~subst ~env ~mods1 ~mods2 ~reached ~hidden mp b1
       reso2 b2 =
     let holder = ModPath.to_string mp in
