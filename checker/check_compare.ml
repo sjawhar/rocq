@@ -1413,24 +1413,35 @@ let prefixed pre f m =
 (* Two signatures, the answer's at the path [mp2] with the resolver
    [reso2], [subst] applied to the answer's. Each pair of parameters is
    entered ([enter_parameter]) before their module types are compared, the
-   answer's at the path of its parameter. A parameter's module type is what
-   the functor asks of its argument, so the two are compared exactly
-   ([exact] true): the answer's may ask no more than the challenge's, by a
-   field more ([eq_structure]) or by a transparent body where the
-   challenge's has none ([eq_const_body]). [exact] says whether the two
-   signatures lie in a parameter's module type, at any depth. *)
+   answer's at the path of its parameter. Every reason of the module types
+   of parameter [i], counted from 1, follows [parameter i: ] ([prefixed]),
+   as in [parameters]. A parameter's module type is what the functor asks
+   of its argument, so the two are compared exactly ([exact] true): the
+   answer's may ask no more than the challenge's, by a field more
+   ([eq_structure]) or by a transparent body where the challenge's has none
+   ([eq_const_body]). [exact] says whether the two signatures lie in a
+   parameter's module type, at any depth. *)
 let rec eq_signature ~exact ~env ~subst ~mp2 ~reso2 m s1 s2 =
-  match s1, s2 with
-  | NoFunctor b1, NoFunctor b2 ->
-    eq_structure ~exact ~env ~subst ~mp2 ~reso2 m b1 b2
-  | MoreFunctor (p1, t1, s1), MoreFunctor (p2, t2, s2) ->
-    let subst, env = enter_parameter ~env ~subst p1 t1 p2 t2 in
-    let m =
-      eq_modtype ~exact:true ~env ~subst ~mp2:(ModPath.MPbound p2) m t1 t2
-    in
-    eq_signature ~exact ~env ~subst ~mp2 ~reso2 m s1 s2
-  | NoFunctor _, MoreFunctor _ -> diff "a module type is a functor in the answer"
-  | MoreFunctor _, NoFunctor _ -> diff "a functor is not a functor in the answer"
+  (* The layers from parameter [i] on. *)
+  let rec layers ~env ~subst i m s1 s2 =
+    match s1, s2 with
+    | NoFunctor b1, NoFunctor b2 ->
+      eq_structure ~exact ~env ~subst ~mp2 ~reso2 m b1 b2
+    | MoreFunctor (p1, t1, s1), MoreFunctor (p2, t2, s2) ->
+      let subst, env = enter_parameter ~env ~subst p1 t1 p2 t2 in
+      let m =
+        prefixed ("parameter " ^ string_of_int i ^ ": ") (fun m ->
+            eq_modtype ~exact:true ~env ~subst ~mp2:(ModPath.MPbound p2)
+              m t1 t2)
+          m
+      in
+      layers ~env ~subst (i + 1) m s1 s2
+    | NoFunctor _, MoreFunctor _ ->
+      diff "a module type is a functor in the answer"
+    | MoreFunctor _, NoFunctor _ ->
+      diff "a functor is not a functor in the answer"
+  in
+  layers ~env ~subst 1 m s1 s2
 
 (* Where [exact], each field only the answer has is refused first; elsewhere
    such a field is not compared. Then each challenge field against the
