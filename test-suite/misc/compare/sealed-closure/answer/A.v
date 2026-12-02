@@ -32,7 +32,7 @@
 
    Each bad-<row>/A.v holds the task's G, the signature S1, real_proof, the
    modules of its row, and proofs of thm and thm2; its first comment says
-   why thm fails. *)
+   which of them fails, and why. *)
 
 Require Img.Logic Img.Lib.
 
