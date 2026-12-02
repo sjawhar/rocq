@@ -172,6 +172,14 @@ let register_opacified_constant env opac kn cb =
 
 exception BadConstant of Constant.t * Pp.t
 
+type registration_error =
+  | InconsistentPrimitiveRegistration of MutInd.t
+  | UnknownIndRegistration of MutInd.t
+  | UnknownConstRegistration of Constant.t
+  | IndRegistration of { declared : MutInd.t; stored : MutInd.t; prim : CPrimitives.prim_ind_ex }
+
+exception RegistrationError of registration_error
+
 (* The universe instance at which coqc gives a primitive its type
    ([Constant_typing.infer_primitive]): the abstract instance of the
    constant's universe context, a context of the size of the primitive's own
@@ -292,10 +300,9 @@ let check_primitive_operator env kn cb op =
    walk, when two visits consume them, and at [Safe_typing.import], which
    adds every stored entry and which rocqchk runs on the library once it
    is checked ([Safe_checking.import]). *)
-exception IndRegistration of { declared : MutInd.t; stored : MutInd.t; prim : CPrimitives.prim_ind_ex }
 
 let refuse_ind_registration declared (stored, _, prim) =
-  raise (IndRegistration { declared; stored; prim })
+  raise (RegistrationError (IndRegistration { declared; stored; prim }))
 
 (* The visit of an inductive block declared as [kn], given the entries of
    [kn]'s user name, consumes those whose canonical half is [kn]'s. It
@@ -554,8 +561,9 @@ let check_rewrite_rules_body env lab rrb =
     Fortunately, [mod_expr] cannot contain any [MEwith]. *)
 
 (* The module path of a module expression that the environment does not
-   hold, as the target of a module alias: the last [check_module] below
-   refuses the library with it ([UnknownModule]). *)
+   hold -- the target of a module alias, or the argument of a functor
+   application -- which the last [check_module] below refuses the library
+   with ([UnknownModule]). *)
 exception Unknown_module of ModPath.t
 
 let lookup_module mp env =
@@ -699,12 +707,15 @@ let rec check_mexpr env mse mp_mse res = match mse with
   | MEapply (f,mp) ->
     let sign, delta = check_mexpr env f mp_mse res in
     let farg_id, farg_b, fbody_b = Modops.destr_functor sign in
+    (* [Subtyping.check_subtypes] asserts false on an argument path the
+       environment does not hold; look it up first, so that [lookup_module]
+       refuses the library with it ([Unknown_module]) instead. *)
+    let arg_mb = lookup_module mp env in
     let state = (Environ.universes env, Conversion.checked_universes) in
     let _ : UGraph.t = Subtyping.check_subtypes state env mp (MPbound farg_id) farg_b in
     let mp_delta =
-      let mb = lookup_module mp env in
-      match mod_type mb with
-      | NoFunctor _ -> mod_delta mb
+      match mod_type arg_mb with
+      | NoFunctor _ -> mod_delta arg_mb
       | MoreFunctor _ -> Mod_subst.empty_delta_resolver mp
     in
     let subst = Mod_subst.map_mbid farg_id mp mp_delta in
@@ -961,7 +972,7 @@ let get_retroknowlege env retro =
     (* Tolerate redeclarations because the kernel allows it somehow *)
     let check_prm (CPrimitives.PIE prm') =
       if not (eq_prim_ind prm prm') then
-        CErrors.user_err Pp.(str "Inconsistent primitive registration for inductive " ++ MutInd.print ind ++ str ".")
+        raise (RegistrationError (InconsistentPrimitiveRegistration ind))
     in
     (* It is allowed to register inductives coming from another library, so we have
        to account for that. [Environ.mem_mind] looks up the user name, the key
@@ -1009,7 +1020,7 @@ let get_retroknowlege env retro =
       if not (KerName.equal (Constant.user cst) canonical) then
         raise (bad_registration cst prm
                  (str "the registration gives it another canonical name, " ++
-                  str (CheckNames.quote (KerName.to_string canonical))))
+                  str (CheckNames.quote_kn canonical)))
     in
     (env', imap, Cmap_env.add cst (CPrimitives.PTE prm) cmap, extind)
   in
@@ -1046,9 +1057,9 @@ let check_module env opac retro mp mb =
   | Some (_, { declared = Some kn; first; _ }), (None | Some _) ->
     refuse_ind_registration kn first
   | Some (ind, _), (None | Some _) ->
-    CErrors.user_err Pp.(str "Retroknowledge registration for unknown inductive " ++ MutInd.print ind ++ str ".")
+    raise (RegistrationError (UnknownIndRegistration ind))
   | None, Some (cst, _) ->
-    CErrors.user_err Pp.(str "Retroknowledge registration for unknown constant " ++ Constant.print cst ++ str ".")
+    raise (RegistrationError (UnknownConstRegistration cst))
   in
   collect_module_opaques env opac mp mb
 
