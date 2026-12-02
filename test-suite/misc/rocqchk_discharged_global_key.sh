@@ -184,8 +184,8 @@
 # per-lemma budget each bound. Without the chain gate alone, or without
 # the budget alone, rocqchk still checks Big in about the time of its stock
 # run; without both, it binds the twelve trees in every lemma and runs past
-# its backstop (the planning of dispatch://BET-2188: 749 of the 800 lemmas
-# rewritten before a kill at 600 s of CPU, against a stock run of 9.24 s).
+# its backstop (at the first head of the pull request of
+# dispatch://BET-2188, Big reached its backstop of 234 s).
 #
 # The next six files are about the cost of the binding itself. Each has
 # enough lemmas that a checker that misses what the file guards takes many
@@ -281,8 +281,13 @@
 # 4. Backstops only. The stock run runs under a CPU limit (ulimit -t) of
 #    T = 600 s, the fast run under max(60, ceil(5 x (R_f x stock + A))) s
 #    (misc/rocqchk_cpu_limit.bash: fast_backstop), and each compile under
-#    C = 600 s. Each is far above the time of a valid run, so none of them
-#    decides a valid run.
+#    C = 600 s. The fast run's backstop is five times its ratio limit, so
+#    it moves with the runner's speed as the ratio does. T and C are
+#    absolute: C is 30 times ShapeHeads' compile on a release build on an
+#    AMD EPYC 9B45 (19.9 s), and 5.8 times the slowest compile seen on CI,
+#    ShapeHeads' 103.38 s in job 142966255545. T is more than 50 times the
+#    slowest stock run seen on six GitHub runners, Big's 11.85 s
+#    (dispatch://BET-2188, plan.md, R1).
 # For each check the test prints a line. Where a rule fails, the line
 # starts with the first that fails, as "FAILURE (rule 3)" or
 # "FAILURE (rule 2)" ("FAILURE (row)" where the check has no valid row,
@@ -303,22 +308,29 @@
 # stock run stays at most 4.70 on ShapeHeads, 2.68 on Hyps and 2.20
 # elsewhere, on six GitHub runners and seven builds-bet passes.
 #
-# Each defect that a file above guards makes its check fail. The planning
-# of dispatch://BET-2188 measured each at 4e7a61e6, whose
-# checkDischarged.ml, checkDischargedKeys.ml and checkLibrary.ml have the
-# code of this head (comments aside), with the test before this change,
-# beside a stock run of the file:
-# - c' given the whole block: Hyps 136.58 s fast against 4.84 s stock
-#   (ratio 28);
-# - the chain gate removed: OneKey rewritten 2 where its row has stock 2;
-# - no cost record: ValueCost past 300 s against 4.08 s;
-# - the chain gate decided after the binding: ValueCost12 267.21 s against
-#   2.35 s;
-# - the gate's kept heads not counted: ShapeHeads 187.76 s against 3.17 s
-#   (ratio 59);
+# Each defect that a file above guards, put back into rocqchk alone, makes
+# the test fail. Measured at the first head of the pull request of
+# dispatch://BET-2188, dev builds with the cook cross-check on, in
+# builds-bet pods (AMD EPYC 7B13, 9B14 and 9B45):
+# - c' given the whole block: Hyps 139.30 s against a stock run of 5.67 s,
+#   ratio 24.57 (rule 2);
+# - the chain gate removed: OneKey and LemmaType rewritten 2 where their
+#   rows say otherwise (rule 3), and ValueCost12 at its backstop;
+# - no cost record: ValueCost at its backstop, 232 s;
+# - the chain gate decided after the binding: ValueCost12 at its backstop,
+#   133 s;
+# - the gate's kept heads not counted: ShapeHeads 174.26 s against 3.01 s,
+#   ratio 57.89 (rule 2);
 # - cast_gate's work not counted: CastSets rewritten 24 where its row has
-#   stock 24;
-# - no chain gate and no budget: Big killed at 600 s.
+#   stock 24 (rule 3);
+# - no budget: ShapeHeads ratio 70.71 (rule 2), CastSets rewritten 24
+#   (rule 3);
+# - no chain gate and no budget: Big at its backstop, 234 s, and ValueCost,
+#   ValueCost12 and ShapeHeads at theirs.
+# A valid run there, and on an Intel Xeon at 2.20 GHz, stayed, with no
+# other load, at most 3.39 times its stock run on ShapeHeads, 1.84 on Hyps
+# and 1.41 elsewhere, and beside six rocq compile loops at most 4.19, 1.77
+# and 1.98.
 #
 # Under make, every run has ROCQCHK_COOK_CROSS_CHECK=1, as
 # test-suite/Makefile sets it, so the ratio and the backstops also bound
