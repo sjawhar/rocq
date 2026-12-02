@@ -1,12 +1,13 @@
-(* The challenge of declared-functors: functors that a declared module's
-   type writes. A declared module has no implementation elsewhere, but on
-   the answer's side the comparator reads a functor's signature as its
-   implementation only where it reached the functor through implementations
-   alone, and the type of a declared module or of a sealed one, and the
-   copy that an alias makes of one, is no such place. answer/ is the honest
-   answer, the challenge with main proved; it must pass. Each bad-<row>/
-   writes one module in another form whose fields would come from such a
-   functor, and must be refused for that module's form:
+(* The challenge of declared-functors: functors that the type of a declared
+   module, or the seal of a sealed one, writes. A declared module has no
+   implementation elsewhere, but on the answer's side the comparator reads
+   a functor's signature as its implementation only where it reached the
+   functor through implementations alone, and the type of a declared
+   module or of a sealed one, and the copy that an alias makes of one, is
+   no such place. answer/ is the honest answer, the challenge with main
+   proved; it must pass. Each bad-<row>/ writes one module in another form
+   whose fields would come from such a functor, and must be refused for
+   that module's form:
    bad-alias-copy-declared-functor: N as the alias of the declared P, whose
    type SP writes H.R as the application G A;
    bad-alias-copy-sealed-functor: N as the alias of O, a module sealed by
