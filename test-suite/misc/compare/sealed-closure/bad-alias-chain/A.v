@@ -1,11 +1,14 @@
 (* bad-functor-declared-unused at the end of two chains of 40 aliases: G1 :=
-   M.F and Gk := G(k-1), with N := G40 E, and B1 := N and Bk := B(k-1). thm
-   is a correct proof whose term names N.p and B40.p. Each alias reads the
-   walks of the one before it once, so the chains cost the closure a time
-   linear in their length; a closure that read them twice at each step would
-   build lists of more than 2^39 entries and give no verdict. N's head G40
-   names M.F, which lies in M, so the closure walks M's implementation,
-   names M.unused, and thm fails. *)
+   M.F and Gk := G(k-1), with N := G40 E, and P1 := N and Pk := P(k-1). thm
+   is a correct proof whose term names N.p and P40.p. The G chain is reached
+   only as N's head, the P chain through the path of P40.p. Each alias reads
+   the walks of the one before it once, so the chains cost the closure a
+   time linear in their length; a closure that read them twice at each step
+   would build lists of more than 2^39 entries and give no verdict. N's head
+   G40 names M.F, which lies in M, so the closure walks M's implementation,
+   names M.unused, and thm fails. U leaves N.p and P40.p without a body, so
+   thm fails under any closure of this checker: a closure that did not walk
+   M fails naming N.p, and only the reason tells the two apart. *)
 
 Require Img.Logic Img.Lib.
 
@@ -92,46 +95,46 @@ Module G40 := G39.
 
 Module N := G40 E.
 
-Module B1 := N.
-Module B2 := B1.
-Module B3 := B2.
-Module B4 := B3.
-Module B5 := B4.
-Module B6 := B5.
-Module B7 := B6.
-Module B8 := B7.
-Module B9 := B8.
-Module B10 := B9.
-Module B11 := B10.
-Module B12 := B11.
-Module B13 := B12.
-Module B14 := B13.
-Module B15 := B14.
-Module B16 := B15.
-Module B17 := B16.
-Module B18 := B17.
-Module B19 := B18.
-Module B20 := B19.
-Module B21 := B20.
-Module B22 := B21.
-Module B23 := B22.
-Module B24 := B23.
-Module B25 := B24.
-Module B26 := B25.
-Module B27 := B26.
-Module B28 := B27.
-Module B29 := B28.
-Module B30 := B29.
-Module B31 := B30.
-Module B32 := B31.
-Module B33 := B32.
-Module B34 := B33.
-Module B35 := B34.
-Module B36 := B35.
-Module B37 := B36.
-Module B38 := B37.
-Module B39 := B38.
-Module B40 := B39.
+Module P1 := N.
+Module P2 := P1.
+Module P3 := P2.
+Module P4 := P3.
+Module P5 := P4.
+Module P6 := P5.
+Module P7 := P6.
+Module P8 := P7.
+Module P9 := P8.
+Module P10 := P9.
+Module P11 := P10.
+Module P12 := P11.
+Module P13 := P12.
+Module P14 := P13.
+Module P15 := P14.
+Module P16 := P15.
+Module P17 := P16.
+Module P18 := P17.
+Module P19 := P18.
+Module P20 := P19.
+Module P21 := P20.
+Module P22 := P21.
+Module P23 := P22.
+Module P24 := P23.
+Module P25 := P24.
+Module P26 := P25.
+Module P27 := P26.
+Module P28 := P27.
+Module P29 := P28.
+Module P30 := P29.
+Module P31 := P30.
+Module P32 := P31.
+Module P33 := P32.
+Module P34 := P33.
+Module P35 := P34.
+Module P36 := P35.
+Module P37 := P36.
+Module P38 := P37.
+Module P39 := P38.
+Module P40 := P39.
 
 Lemma real_proof : forall n : nat, n + 0 = n.
 Proof.
@@ -142,7 +145,7 @@ Qed.
 
 Theorem thm : forall n : nat, n + 0 = n.
 Proof.
-  exact ((fun (_ _ : True) => real_proof) N.p B40.p).
+  exact ((fun (_ _ : True) => real_proof) N.p P40.p).
 Qed.
 
 Theorem thm2 : forall n : nat, 0 + n = n.
