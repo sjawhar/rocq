@@ -649,8 +649,8 @@ let is_sealed mb ~head_has_seal ~own_head = match mod_expr mb with
    parameter and a module that cannot be found are not sealed. No object
    lies under a functor, so no seal of a path through one is read: a
    functor's body is reached only as an application, which is a module of
-   its own; and a functor's seal is never unread, though [fields_of_mp]
-   reads no unapplied functor. *)
+   its own; and a functor's seal is not unread because [fields_of_mp] reads
+   no unapplied functor, only because a head reading cannot end. *)
 let rec seal_of_path st mp =
   match ModPath.Map.find_opt mp st.seals with
   | Some seal -> seal
