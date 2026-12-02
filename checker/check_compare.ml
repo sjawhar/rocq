@@ -1412,14 +1412,8 @@ let prefixed pre f m =
 
 (* Two signatures, the answer's at the path [mp2] with the resolver
    [reso2], [subst] applied to the answer's. Each pair of parameters is
-   entered ([enter_parameter]) before their module types are compared, the
-   answer's at the path of its parameter. Every reason of the module types
-   of parameter [i], counted from 1, follows [parameter i: ] ([prefixed]),
-   as in [parameters]. A parameter's module type is what the functor asks
-   of its argument, so the two are compared exactly ([exact] true): the
-   answer's may ask no more than the challenge's, by a field more
-   ([eq_structure]) or by a transparent body where the challenge's has none
-   ([eq_const_body]). [exact] says whether the two signatures lie in a
+   entered ([enter_parameter]) before their module types are compared
+   ([eq_parameter]). [exact] says whether the two signatures lie in a
    parameter's module type, at any depth. *)
 let rec eq_signature ~exact ~env ~subst ~mp2 ~reso2 m s1 s2 =
   (* The layers from parameter [i] on. *)
@@ -1429,19 +1423,27 @@ let rec eq_signature ~exact ~env ~subst ~mp2 ~reso2 m s1 s2 =
       eq_structure ~exact ~env ~subst ~mp2 ~reso2 m b1 b2
     | MoreFunctor (p1, t1, s1), MoreFunctor (p2, t2, s2) ->
       let subst, env = enter_parameter ~env ~subst p1 t1 p2 t2 in
-      let m =
-        prefixed ("parameter " ^ string_of_int i ^ ": ") (fun m ->
-            eq_modtype ~exact:true ~env ~subst ~mp2:(ModPath.MPbound p2)
-              m t1 t2)
-          m
-      in
-      layers ~env ~subst (i + 1) m s1 s2
+      layers ~env ~subst (i + 1) (eq_parameter ~env ~subst i p2 t1 t2 m) s1 s2
     | NoFunctor _, MoreFunctor _ ->
       diff "a module type is a functor in the answer"
     | MoreFunctor _, NoFunctor _ ->
       diff "a functor is not a functor in the answer"
   in
   layers ~env ~subst 1 m s1 s2
+
+(* The module types [t1] and [t2] of the challenge's and the answer's
+   parameter [i], the answer's at the path of its parameter [p2]; the
+   caller has entered the pair ([enter_parameter]). A parameter's module
+   type is what the functor asks of its argument, so the two are compared
+   exactly ([exact] true): the answer's may ask no more than the
+   challenge's, by a field more ([eq_structure]) or by a transparent body
+   where the challenge's has none ([eq_const_body]). Each reason follows
+   [parameter <i>: ] ([prefixed]), with [i] the number of the parameter,
+   counted from 1. *)
+and eq_parameter ~env ~subst i p2 t1 t2 m =
+  prefixed ("parameter " ^ string_of_int i ^ ": ") (fun m ->
+      eq_modtype ~exact:true ~env ~subst ~mp2:(ModPath.MPbound p2) m t1 t2)
+    m
 
 (* Where [exact], each field only the answer has is refused first; elsewhere
    such a field is not compared. Then each challenge field against the
@@ -1547,9 +1549,9 @@ and eq_modtype ~exact ~env ~subst ~mp2 m t1 t2 =
     A module whose implementation is its type on both sides and that is not
     hidden has its constants, inductive blocks and module types compared by
     the walks of [compare_declarations] over the environment, so only its
-    submodules are visited. Two module expressions
-    ([Algebraic]), aliases or functor applications, are compared by their
-    expressions, the modules they name in their own rows. Two declared
+    submodules are visited. Two module expressions ([Algebraic]), aliases
+    or functor applications, are compared by their expressions, the modules
+    they name in their own rows. Two declared
     modules ([Abstract]) have no implementation, but a module type can hold
     a module with one (test-suite/modules/mod_decl.v), and the closure reads
     it as the declared module's ([fields_of_mb] in
@@ -1635,12 +1637,13 @@ and eq_modtype ~exact ~env ~subst ~mp2 m t1 t2 =
     answer's side such a functor gives no fields: an answer could otherwise
     hide a definition behind a seal, which the closure reads. On the
     challenge's side the walk reads every functor whose implementation is
-    its type ([readable_head]), and reads no such flag: there a functor that
-    a type writes is the kernel's own meaning of the challenge's module,
-    which hides nothing from the answer, and refusing it would refuse an
-    honest answer that includes the same application. A module that is no
-    functor is read wherever the walk found it, since the kernel copied it
-    as it found it.
+    its type ([readable_head]), and reads no such flag, which it gives as
+    [false] to every module it enters: there a functor that a type writes
+    is the kernel's own meaning of the challenge's module, which hides
+    nothing from the answer, and refusing it would refuse an honest answer
+    that includes the same application. The flag that the functions below
+    describe is thus the answer's. A module that is no functor is read
+    wherever the walk found it, since the kernel copied it as it found it.
 
     [is_proposition] types a hidden field's type in the answer's
     environment extended with the constants, inductive blocks and rewrite
@@ -1942,15 +1945,13 @@ let compare_implementations
      the parameters added ([add_module]), which the walk reaches through a
      type, and the two structures under the parameters. Each parameter is
      entered ([enter_parameter]) before its module type is compared,
-     exactly ([eq_signature]). [modul] has counted as many parameters on
+     exactly ([eq_parameter]). [modul] has counted as many parameters on
      both sides. *)
   let rec parameters ~name ~pre ~subst ~env ~mods1 ~mods2 i s1 s2 =
     match s1, s2 with
     | MoreFunctor (p1, t1, s1), MoreFunctor (p2, t2, s2) ->
       let subst, env = enter_parameter ~env ~subst p1 t1 p2 t2 in
-      step name (pre ^ "parameter " ^ string_of_int i ^ ": ") (fun m ->
-          eq_modtype ~exact:true ~env ~subst ~mp2:(ModPath.MPbound p2)
-            m t1 t2);
+      step name pre (eq_parameter ~env ~subst i p2 t1 t2);
       let mods1 = add_module mods1 ~reached:false (ModPath.MPbound p1)
           (Mod_declarations.module_body_of_type t1) in
       let mods2 = add_module mods2 ~reached:false (ModPath.MPbound p2)
