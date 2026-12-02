@@ -1061,10 +1061,12 @@ let is_proposition env (cb : constant_body) =
   | exception e when CErrors.noncritical e -> false
 
 (* The challenge's constant [cb1] and the answer's [cb2]. [exact] says that
-   they lie in a functor parameter's module type, where a body is a demand
-   on the argument ([Subtyping.check_constant]), not a proof: there no body
-   may fill what the challenge leaves open, whatever the sort of its
-   type. *)
+   they lie in a functor parameter's module type, where a transparent body
+   is a demand on the argument ([Subtyping.check_constant]), not a proof:
+   there no transparent body may fill what the challenge leaves open,
+   whatever the sort of its type. An opaque body there asks nothing of the
+   argument, which the same check reads as a parameter, so it follows the
+   rule outside a parameter's type. *)
 let eq_const_body ~env ~exact ~is_theorem m (cb1 : constant_body)
     (cb2 : constant_body) =
   map_relevance cb1.const_relevance cb2.const_relevance;
@@ -1073,7 +1075,8 @@ let eq_const_body ~env ~exact ~is_theorem m (cb1 : constant_body)
   match cb1.const_body, cb2.const_body with
   | Undef _, Undef _ -> m
   | Undef _, (Def _ | OpaqueDef _) ->
-    if (is_theorem || is_proposition env cb2) && not exact then m
+    if (is_theorem || is_proposition env cb2)
+    && (Declareops.is_opaque cb2 || not exact) then m
     else diff "the challenge leaves this declaration open and the answer defines it"
   | Undef _, _ -> diff "an assumption is a primitive or a symbol in the answer"
   (* An opaque body is never compared, but a proof stays a proof: a Qed in
@@ -1273,14 +1276,14 @@ let () =
     walk over the environment's constants does not see it. Each challenge
     module type is compared with the answer's module type of the same path,
     field by field. Inside the module type of a functor parameter, a field
-    only the answer's has is refused, and so is any body that the answer's
-    gives a field the challenge's declares with none. Elsewhere a field only
-    the answer's has is not compared, and such a body is refused only where
-    [eq_const_body] refuses it ([eq_signature]). [is_proposition] types a
-    field of the answer's in the answer's environment extended with the
-    fields of the module type, of each structure in it and of each of its
-    functor parameters ([add_fields], [enter_parameter]), which no table
-    holds. *)
+    only the answer's has is refused, and so is any transparent body that
+    the answer's gives a field the challenge's declares with none.
+    Elsewhere a field only the answer's has is not compared, and every
+    other body is refused only where [eq_const_body] refuses it outside a
+    parameter's type ([eq_signature]). [is_proposition] types a field of
+    the answer's in the answer's environment extended with the fields of
+    the module type, of each structure in it and of each of its functor
+    parameters ([add_fields], [enter_parameter]), which no table holds. *)
 
 (* A structure can hold one label twice, once for an object (a constant, an
    inductive block, rewrite rules) and once for a module or a module type
@@ -1415,9 +1418,9 @@ let prefixed pre f m =
    answer's at the path of its parameter. A parameter's module type is what
    the functor asks of its argument, so the two are compared exactly
    ([exact] true): the answer's may ask no more than the challenge's, by a
-   field more ([eq_structure]) or by a body where the challenge's has none
-   ([eq_object]). [exact] says whether the two signatures lie in a
-   parameter's module type, at any depth. *)
+   field more ([eq_structure]) or by a transparent body where the
+   challenge's has none ([eq_const_body]). [exact] says whether the two
+   signatures lie in a parameter's module type, at any depth. *)
 let rec eq_signature ~exact ~env ~subst ~mp2 ~reso2 m s1 s2 =
   match s1, s2 with
   | NoFunctor b1, NoFunctor b2 ->
@@ -1529,13 +1532,14 @@ and eq_modtype ~exact ~env ~subst ~mp2 m t1 t2 =
     implementation pass reaches each module of each structure it compares,
     those of the fields it gives a module expression included, and so
     compares each implementation once. Each functor parameter's module type
-    is compared exactly ([eq_signature]): no field more, and no body where
-    the challenge's has none. A module whose implementation is its type on
-    both sides and that is not hidden has its constants, inductive blocks
-    and module types compared by the walks of [compare_declarations] over
-    the environment, so only its submodules are visited. Two module
-    expressions ([Algebraic]), aliases or functor applications, are
-    compared by their expressions, the modules they name in their own rows.
+    is compared exactly ([eq_signature]): no field more, and no transparent
+    body where the challenge's has none. A module whose implementation is
+    its type on both sides and that is not hidden has its constants,
+    inductive blocks and module types compared by the walks of
+    [compare_declarations] over the environment, so only its submodules are
+    visited. Two module expressions ([Algebraic]), aliases or functor
+    applications, are compared by their expressions, the modules they name
+    in their own rows.
     Two declared modules ([Abstract]) have no implementation, but a module
     type can hold a module with one (test-suite/modules/mod_decl.v), and
     the closure reads it as the declared module's ([fields_of_mb] in
@@ -1559,17 +1563,18 @@ and eq_modtype ~exact ~env ~subst ~mp2 m t1 t2 =
     definition defined as that module's field
     ([Modops.strengthen_and_subst_module_body], as [check_mexpr] in
     checker/mod_checking.ml calls it); an alias or an application of a
-    functor whose implementation is its type ([FullStruct]), which the walk
-    reached through implementations alone (below), has the fields of that
-    functor's signature, each parameter it applies replaced by its argument
-    ([Mod_typing.translate_apply]). The expression's own functor layers
-    are the module's parameters, which the walk entered; a functor
-    that it names, or applies to fewer arguments than it takes, keeps its
-    other parameters, renamed to those of the module's type at the same
-    place. Of the module's type only those parameters are read, and
-    whether the module is sealed is not read. That a module is sealed is
-    recorded only in its algebraic type, the seal that a module body keeps
-    beside its expression (kernel/mod_declarations.mli), which rocqchk does
+    functor whose implementation is its type ([FullStruct]), which on the
+    answer's side the walk reached through implementations alone (below),
+    has the fields of that functor's signature, each parameter it applies
+    replaced by its argument ([Mod_typing.translate_apply]). The
+    expression's own functor layers are the module's parameters, which the
+    walk entered; a functor that it names, or applies to fewer arguments
+    than it takes, keeps its other parameters, renamed to those of the
+    module's type at the same place. Of the module's type only those
+    parameters are read, and whether the module is sealed is not read. That
+    a module is sealed is recorded only in its algebraic type, the seal
+    that a module body keeps beside its expression
+    (kernel/mod_declarations.mli), which rocqchk does
     not check: it checks only that the expression's fields are a subtype of
     the module's type. So a file could say that [Module M : S := P] is not
     sealed, and a walk that believed it would take the fields of the seal
@@ -1586,13 +1591,13 @@ and eq_modtype ~exact ~env ~subst ~mp2 m t1 t2 =
     a functor whose implementation is not its type (sealed, declared, a
     parameter or a module expression), since the signature of a sealed
     functor gives no body to a field that the functor's body defines, and
-    so hides a definition of what the challenge may leave open; one that
-    applies or names a functor that the walk did not reach through
-    implementations alone, for the same reason; and one of a shape the walk
-    does not read (a [with] constraint, more functor layers than the module
-    has, or a functor applied to more arguments than it takes, or left with
-    another number of parameters than the module's type has after the
-    expression's own).
+    so hides a definition of what the challenge may leave open; on the
+    answer's side, one that applies or names a functor that the walk did
+    not reach through implementations alone, for the same reason; and one
+    of a shape the walk does not read (a [with] constraint, more functor
+    layers than the module has, or a functor applied to more arguments than
+    it takes, or left with another number of parameters than the module's
+    type has after the expression's own).
 
     To read a module expression, the walk looks each path of it up on its
     own side: first in the modules it entered on that side, each functor
@@ -1627,8 +1632,14 @@ and eq_modtype ~exact ~env ~subst ~mp2 m t1 t2 =
     environment holds a module that a seal declares as the seal shows it.
     The signature of a functor reached through a type is that type's
     specification of the functor, which can leave open what the functor's
-    implementation defines. A module that is no functor is read wherever
-    the walk found it, since the kernel copied it as it found it.
+    implementation defines, so on the answer's side such a functor gives no
+    fields: an answer could otherwise hide a definition behind a seal,
+    which the closure reads. On the challenge's side the walk reads it
+    ([readable_head]): there it is the kernel's own meaning of the
+    challenge's module, which hides nothing from the answer, and refusing
+    it would refuse an honest answer that includes the same application. A
+    module that is no functor is read wherever the walk found it, since the
+    kernel copied it as it found it.
 
     [is_proposition] types a hidden field's type in the answer's
     environment extended with the constants, inductive blocks and rewrite
@@ -1845,13 +1856,15 @@ let rec rename_layers subst sign s =
 (* Whether the walk reads the fields of an expression whose head is the
    module [mbp], which it reached through implementations alone where
    [reached]: a module that is no functor, or a functor whose
-   implementation is its type ([FullStruct]) and that it reached so. An
+   implementation is its type ([FullStruct]) and that it reached so, or
+   that a type writes where [read_types] (the challenge's side). An
    application of a module that is no functor gets no fields from
    [apply_functor]. *)
-let readable_head (mbp, reached) =
+let readable_head ~read_types (mbp, reached) =
   match Mod_declarations.mod_type mbp with
   | NoFunctor _ -> true
-  | MoreFunctor _ -> reached && is_full_struct (Mod_declarations.mod_expr mbp)
+  | MoreFunctor _ ->
+    (read_types || reached) && is_full_struct (Mod_declarations.mod_expr mbp)
 
 (* The fields of the expression [e] of the module [mp] of one side, whose
    type is [sign], their resolver, and whether the walk reached them
@@ -1860,15 +1873,16 @@ let readable_head (mbp, reached) =
    implementation is its type, as for a module's submodules ([add_module]).
    The fields are computed as the kernel computed them when it made the
    module ([Mod_typing.translate_mse]), without its subtyping check; [None]
-   where the walk does not read them. The functor layers of [e] are the
-   module's own parameters, which the walk entered; a functor that [e]
-   names or applies to fewer arguments than it takes keeps the parameters
-   of [sign] that remain ([rename_layers]). *)
-let expression_fields ~env mods ~reached mp sign e =
+   where the walk does not read them ([readable_head], [read_types] as
+   there). The functor layers of [e] are the module's own parameters,
+   which the walk entered; a functor that [e] names or applies to fewer
+   arguments than it takes keeps the parameters of [sign] that remain
+   ([rename_layers]). *)
+let expression_fields ~env mods ~read_types ~reached mp sign e =
   let* (rest, e) = strip_layers sign e in
   let* (p, args) = decompose_apply [] e in
   let* (mbp, reached_head) =
-    Option.filter readable_head (find_module ~env mods p)
+    Option.filter (readable_head ~read_types) (find_module ~env mods p)
   in
   let reached =
     reached && reached_head
@@ -1889,19 +1903,22 @@ let expression_fields ~env mods ~reached mp sign e =
 (* The fields of the implementation of [mb], the module [mp] of one side,
    their resolver, and whether the walk reached them through
    implementations alone, or [None] where it has none the walk can read
-   (the comment of this section says which). [reached] says whether it
-   reached [mb] so, [b] is the structure of its type under the parameters
-   the walk entered, [mods] the modules the walk entered on that side and
-   [env] that side's environment. A structure is reached as its module is,
-   and a declared module's fields are those of its type. *)
-let implementation_fields ~env mods ~reached mp mb b =
+   (the comment of this section says which). [read_types] is true on the
+   challenge's side ([readable_head]), [reached] says whether the walk
+   reached [mb] through implementations alone, [b] is the structure of its
+   type under the parameters the walk entered, [mods] the modules the walk
+   entered on that side and [env] that side's environment. A structure is
+   reached as its module is, and a declared module's fields are those of
+   its type. *)
+let implementation_fields ~env mods ~read_types ~reached mp mb b =
   match Mod_declarations.mod_expr mb with
   | Mod_declarations.FullStruct ->
     Some (b, Mod_declarations.mod_delta mb, reached)
   | Mod_declarations.Abstract -> Some (b, Mod_declarations.mod_delta mb, false)
   | Mod_declarations.Struct (reso, s) -> Some (s, reso, reached)
   | Mod_declarations.Algebraic e ->
-    expression_fields ~env mods ~reached mp (Mod_declarations.mod_type mb) e
+    expression_fields ~env mods ~read_types ~reached mp
+      (Mod_declarations.mod_type mb) e
 
 (* The modules of the structure [struc]. *)
 let modules_of struc =
@@ -1997,15 +2014,16 @@ let compare_implementations
         | Mod_declarations.(Struct _ | FullStruct | Algebraic _ | Abstract), _ ->
           (* A sealed structure against a structure, or two forms: the
              fields of each, as in a hidden module, the answer's read only
-             where the challenge's are. *)
+             where the challenge's are. Only the challenge's side reads a
+             functor that a type writes. *)
           let fields =
             let* (s1, _, reached1) =
-              implementation_fields ~env:challenge_env mods1 ~reached:reached1
-                mp mb1 b1
+              implementation_fields ~env:challenge_env mods1 ~read_types:true
+                ~reached:reached1 mp mb1 b1
             in
             let* (s2, reso, reached2) =
-              implementation_fields ~env:answer_env mods2 ~reached:reached2
-                mp mb2 b2
+              implementation_fields ~env:answer_env mods2 ~read_types:false
+                ~reached:reached2 mp mb2 b2
             in
             Some (s1, reached1, s2, reso, reached2)
           in
