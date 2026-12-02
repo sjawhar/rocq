@@ -100,11 +100,11 @@ decision_rows=(
 # at most 9 digits and <R_f> is a whole number from 1 to 9999, the bounds
 # of decision_verdict and of R in ratio_limit
 # (misc/rocqchk_cpu_limit.bash). Where the arguments are not of the form
-# above, decision_rows has no such check, or its row is not of that form,
-# it prints nothing on stdout and on stderr a line that starts "no decision
-# row for", and returns 1. For a row that is not of that form, the line
-# starts "no decision row for <file> [vm]:" and names the element and the
-# form.
+# above, decision_rows has no such check, or its row is outside these
+# bounds, it prints nothing on stdout and on stderr a line that starts "no
+# decision row for", and returns 1. For a row outside these bounds, the
+# line starts "no decision row for <file> [vm]:" and names the element and
+# the form it must have.
 decisions() {
   local key row form='^[0-9]{1,9} [0-9]{1,9} [1-9][0-9]{0,3}$'
   if [ $# -lt 1 ] || [ $# -gt 2 ] || { [ $# -eq 2 ] && [ "$2" != vm ]; }; then

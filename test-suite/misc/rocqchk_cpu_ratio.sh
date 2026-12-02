@@ -244,8 +244,8 @@ A=1
 #   checker/checkDischarged.ml.
 # - F4: a refusal, with no trace line: the error of rocqchk -j 1 on an
 #   ill-typed proof, as misc/rocqchk_parallel.out holds it.
-# - F5: near-miss lines that hold words of the two trace forms, without the
-#   anchored prefix or trailing space that trace_counts matches.
+# - F5: lines that resemble the two trace forms but lack the anchored
+#   prefix or the trailing space that trace_counts matches.
 cat > "$d/F1.log" <<'EOF'
 rocqchk: the rewritten check accepted T.Hyps.L1
 rocqchk: the rewritten check accepted T.Hyps.L2
