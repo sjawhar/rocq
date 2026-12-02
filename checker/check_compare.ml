@@ -2009,11 +2009,11 @@ let compare_implementations
       let reso2 = Mod_declarations.mod_delta mb2 in
       (* The signature of the body: in a signature, the module's whole
          comparison; elsewhere, before the implementation, unless that is
-         the same structure (both sides [FullStruct]). No table holds a
-         hidden module's signature, so each of its fields is compared; the
-         tables hold the signature of a module that is not hidden, but no
-         functor in it ([Modops.add_module]), so only its modules are
-         visited. *)
+         the same structure (both sides [FullStruct]). The tables need not
+         hold a hidden module's signature, so each of its fields is
+         compared; they hold the signature of a module that is not hidden,
+         but no functor in it ([Modops.add_module]), so only its modules
+         are visited. *)
       if signature || not (is_full_struct x1 && is_full_struct x2) then
         structure ~signature:true ~subst ~env ~mods1 ~mods2 ~reached ~hidden
           mp b1 reso2 b2;
