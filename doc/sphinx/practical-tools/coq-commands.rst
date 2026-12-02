@@ -869,8 +869,9 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   around it, which does not enclose the functor's term, redeclares it;
   where the in-scope reading declares the reference without a body, through
   its public declaration where that has a body or the environment holds the
-  type; the implementation is read with that declaration unless the argument
-  is a plain structure, whose own body is its implementation.
+  type; the implementation is read with that declaration, a plain
+  structure's included, since a sealed submodule of it can hide a field's
+  implementation behind a manifest body.
   Where the walk cannot classify the argument's declaration, or the
   in-scope reading does not declare the reference, both that declaration
   and the environment's are read.

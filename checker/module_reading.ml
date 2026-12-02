@@ -794,9 +794,10 @@ let rec lookup_mind st view mind =
    application names the argument ([scoped]): its own body for a plain
    structure, its seal for a sealed module, its target for an alias, its
    functor's result for an application, its type for a declared module; the
-   implementation is read with it, naming what each reaches, unless the
-   argument is a plain structure ([declared st arg] is [Mod_impl.Structure]),
-   whose own body is that implementation. Where the walk cannot classify the
+   implementation is read with it, naming what each reaches, a plain
+   structure's ([declared st arg] is [Mod_impl.Structure]) included, since a
+   sealed submodule of it can hide a field's implementation behind a manifest
+   body. Where the walk cannot classify the
    argument's declaration ([Absent]) or the declaration in scope does not
    declare the reference ([in_scope obj] is [None]), it reads that
    declaration, the environment's and the implementation, and names each

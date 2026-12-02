@@ -113,10 +113,11 @@ END STATEMENT REPORT
     its seal or ascription for a sealed module, its target's declaration for
     an alias or an identity application, its functor's result for an
     application, its type for a declared module, and its own body for a
-    plain structure, never the parameter's type; and, unless the argument is
-    a plain structure, whose own body is its implementation, the
-    implementation is read with that declaration, so the report names what
-    each reaches (the implementation rule below). That declaration is the
+    plain structure, never the parameter's type; and the implementation is
+    read with that declaration, a plain structure's included, since a sealed
+    submodule of it can hide a field's implementation behind a manifest
+    body, so the report names what each reaches (the implementation rule
+    below). That declaration is the
     in-scope reading of the argument, read where the application names it, so
     a seal around the argument that redeclares it, which does not enclose the
     functor's term, is not in scope for it, and is read with the
