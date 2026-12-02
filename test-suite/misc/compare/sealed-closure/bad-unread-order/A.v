@@ -7,7 +7,11 @@
    proves 0 = 1 from S.X.c and S.u. The closure reaches S.u first and walks
    S, where the reading of S.X fails, so S.X stays unread: S.X.c is an
    axiom, and thm fails naming it. A closure that took S.X.c from TX's
-   opaque proof after the failure would name nothing and pass thm. *)
+   opaque proof after the failure would name nothing and pass thm. thm2
+   names Q1000.d, which lies on that failed head reading: read alone, Q1000
+   nests 1001 head readings, within the bound, so thm2 passes. A closure
+   that kept the seal of each module on a failed head reading as unread
+   would make Q1000.d an axiom and fail thm2. *)
 
 Require Img.Logic Img.Lib.
 
@@ -34,6 +38,7 @@ End TX.
 
 Module P0.
   Axiom ax : False.
+  Definition d : nat := 0.
   Module Z.
     Definition c : {n : nat | n = 0 \/ False} := exist _ 1 (or_intror ax).
   End Z.
@@ -1097,5 +1102,5 @@ Qed.
 
 Theorem thm2 : forall n : nat, 0 + n = n.
 Proof.
-  exact ((fun (_ : Img.Lib.LC.h = 1) (n : nat) => eq_refl n) Img.Lib.LC.u).
+  exact ((fun (_ : nat) (n : nat) => eq_refl n) Q1000.d).
 Qed.
