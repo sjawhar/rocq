@@ -1660,24 +1660,38 @@ let[@inline never] empty_match cooking current ctx (curr, data, ax2ty) oty kn =
 
 (* The matches on an axiom that a match on an empty type of the constant [kn],
    in a term walked in [cooking.view], is: one under each name the walk reads
-   [kn] under ([read_as]) whose declaration has no body, which [empty_match]
-   records, with one context for the two names of one axiom. Also whether
-   each name is such an axiom, so that the match is not walked as any other;
-   where one is not, the walk of the match reads its body. *)
+   [kn] under ([read_as]) whose declaration has no body, or, where that
+   declaration has one, under the implementation a declaration read in its
+   place leaves out ([replaced_impl]) where that implementation has none (the
+   environment's reading reads it), which [empty_match] records, with one
+   context for one axiom. Also whether each name is such an axiom, so that
+   the match is not walked as any other; where one is not, the walk of the
+   match reads its body. *)
 let[@inline never] empty_matches cooking current ctx accu oty kn =
   let n1, n2 = match cooking.view with
     | Public -> (kn, None)
     | Read reading -> with_public kn (read_as_con reading kn)
   in
   let axiom n = not (Declareops.constant_has_body (lookup_constant n)) in
+  let record seen n is_axiom accu =
+    let target =
+      if is_axiom then Some n
+      else match replaced_impl n (constant_source n) with
+        | Some (GlobRef.ConstRef r) when axiom r -> Some r
+        | Some _ | None -> None
+    in
+    match target with
+    | Some t when not (List.exists (Constant.UserOrd.equal (untag_con t)) seen) ->
+      (untag_con t :: seen, empty_match cooking current ctx accu oty t)
+    | Some _ | None -> (seen, accu)
+  in
   let a1 = axiom n1 in
-  let accu = if a1 then empty_match cooking current ctx accu oty n1 else accu in
+  let seen, accu = record [] n1 a1 accu in
   match n2 with
   | None -> (accu, a1)
   | Some n2 ->
     let a2 = axiom n2 in
-    let one_axiom = a1 && Constant.UserOrd.equal (untag_con n1) (untag_con n2) in
-    let accu = if a2 && not one_axiom then empty_match cooking current ctx accu oty n2 else accu in
+    let _, accu = record seen n2 a2 accu in
     (accu, a1 && a2)
 
 (* The [Var], [Const], [Ind] and [Construct] arms below and the empty-match
@@ -2297,8 +2311,10 @@ let install results =
     | None -> []
   in
   (* [true] once a node is known complete, [false] once known incomplete or
-     while its edges are being checked: the graph of objects has no cycle
-     other than through the members of one block, which are one node. *)
+     while its edges are being checked. The members of one block are one
+     node, whose edges to itself are skipped; any other node met again while
+     its edges are being checked (a cycle through the views of one name, see
+     [traverse_object]) counts as incomplete, which costs reuse only. *)
   let complete = ref M.empty in
   let check root =
     if not (M.mem root !complete) then begin
@@ -2409,6 +2425,9 @@ let merge_views l =
         if List.exists (other_view e) kept then kept else e :: kept) [] l in
     List.rev_map (fun (current, ctx, t) -> (untag_ref current, ctx, t)) kept
 
+(* The result of [traverse_raw] without tags: the views of one name are one
+   object, with the references of each, and with no body where one view has
+   none, so that each assumption of a view is reported. *)
 let untag_traverse_result (curr, data, ax2ty) =
   let curr = untag_set curr in
   let data =
@@ -2417,8 +2436,7 @@ let untag_traverse_result (curr, data, ax2ty) =
         let contents = Option.map untag_set contents in
         let merged = match GlobRef.Map_env.find_opt obj acc, contents with
           | None, v -> v
-          | Some None, v -> v
-          | Some (Some s1), None -> Some s1
+          | Some None, _ | Some (Some _), None -> None
           | Some (Some s1), Some s2 -> Some (GlobRef.Set_env.union s1 s2)
         in
         GlobRef.Map_env.add obj merged acc)
