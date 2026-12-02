@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Print Assumptions walks a chain of definitions in one frame per level, also
-# where the chain is read in a view other than the public one: the
+# Print Assumptions walks a long chain of definitions within an 8 MiB stack
+# also where the chain is read in a view other than the public one: the
 # implementation of a sealed module, or the declared type of a module, which
 # the walk reads under names of its own besides the public ones. Both files
 # are generated here, compiled with -R . P, with an 8 MiB stack (ulimit -s
@@ -14,8 +14,11 @@
 #   the chain, in K's declared type.
 # Each must print the axiom A, and nothing else. At 60,000 definitions the
 # kernel overflows the stack checking the modules, before any query, so 50,000
-# is about the deepest chain such a module can hold; a walk that takes more
-# stack per level in these views than in the public one overflows here.
+# is close to the deepest chain such a module can hold. The walk in these
+# views takes a little more stack per level than the walk of the public view
+# (it walks the first of a reference's two names by a call that is not a tail
+# call) and passes here; a walk that needs much more stack per level than the
+# public view's overflows here.
 #
 # OCaml 5 ignores ulimit -s (it runs OCaml code on its own stack): the files
 # are skipped there, rather than pass on a walk that cannot overflow.

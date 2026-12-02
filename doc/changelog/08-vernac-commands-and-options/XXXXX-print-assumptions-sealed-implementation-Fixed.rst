@@ -14,8 +14,7 @@
   outside that module where its own declaration has no body, is read as the
   field of :g:`P` is declared where the module is written, when that
   declaration has a body, with the names of :g:`P` it mentions read as the
-  module's own. Everything the final environment's reading reads
-  is still read, so these commands name each flag and axiom they named
-  before
+  module's own. Everything the final environment's reading reads is still
+  read, so these commands name each flag and axiom they named before
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).
