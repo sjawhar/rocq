@@ -855,7 +855,7 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   lies in a sealed module (``Module X : T. ... End X.``, ``Module X : T := E.``,
   or an application whose head is or lies in one), the report also lists what
   every declaration of the implementation of the outermost such module, and of
-  each sealed module that a head on the declaration's path is or lies in, and of
+  each sealed module that the head of a module it lies in is or lies in, and of
   each module inside them but functors, reaches: the kernel checks the signature
   in the environment of the whole implementation, so the signature can rest on a
   declaration that no term names. A declaration it reaches that lies in a module

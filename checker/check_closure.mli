@@ -72,9 +72,9 @@ END STATEMENT REPORT
     it. When an object reached lies in a sealed module ([Module X : T. ...
     End X.], [Module X : T := E.], or an application whose head is or lies
     in one), every declaration of the implementation of the outermost such
-    module, and of each sealed module that a head on the object's path is or
-    lies in, and of each module inside them but functors, is reached too:
-    the kernel checked the signature in the environment of the whole
+    module, and of each sealed module that the head of a module it lies in
+    is or lies in, and of each module inside them but functors, is reached
+    too: the kernel checked the signature in the environment of the whole
     implementation, so the signature can rest on a declaration that no term
     names. An object reached that lies in a module whose implementation the
     checker cannot read (the application of a functor whose body is not a

@@ -527,16 +527,16 @@ module FlagSet = Stdlib.Set.Make (struct
     no term records.
 
     So the closure walks every declaration of the implementation of the
-    outermost sealed module that each object it reaches lies in, and of
-    each module inside it but functors; an object lies in a module when its
-    user or its canonical name does ([seals]). The head of an application or
-    of an alias on that path is read through the aliases and applications it
-    names, and a functor parameter as the argument bound to it
-    ([head_seals]): each sealed module that the head is or lies in is walked
-    the same way, and an application whose head leads to one is sealed
-    itself, since its implementation is the head's body, which the kernel
-    checked against that module's signature. An object reached that lies in
-    a module whose implementation [fields_of_mp] cannot read (the
+    outermost sealed module that each object it reaches lies in, and of each
+    module inside it but functors; an object lies in a module when its user
+    or its canonical name does ([seals]). The head of an application or of
+    an alias that the object lies in is read through the aliases and
+    applications it names, and a functor parameter as the argument bound to
+    it ([head_seals]): each sealed module that the head is or lies in is
+    walked the same way, and an application whose head leads to one is
+    sealed itself, since its implementation is the head's body, which the
+    kernel checked against that module's signature. An object reached that
+    lies in a module whose implementation [fields_of_mp] cannot read (the
     application of a functor whose body is not a module path), where that
     module is sealed or lies in a sealed one, counts as an axiom: what the
     signature may rest on there cannot be walked. *)
