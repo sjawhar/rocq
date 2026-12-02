@@ -128,6 +128,11 @@ let max_reading_depth = 1024
    checker cannot read it. *)
 exception Unreadable
 
+(* The implementation of a module needed while it is read: the reading that
+   started it ([fields_of_mp]) cannot end, and none of the readings it made
+   on the way may fall back to a signature in its place. *)
+exception Cycle of ModPath.t
+
 let find_module fields label = Id.Map.find_opt label fields.modules
 let find_constant fields label = Id.Map.find_opt label fields.constants
 let find_mind fields label = Id.Map.find_opt label fields.minds
@@ -157,6 +162,8 @@ type state = {
   (* the seal of each module path looked up so far *)
   mutable sealing : ModPath.Set.t;
   (* the module paths whose seals are being computed *)
+  mutable reading : ModPath.Set.t;
+  (* the module paths whose implementations are being read ([fields_of_mp]) *)
   mutable depth : int;
   (* how many readings of modules nest now ([guarded]) *)
   mutable sealed_members : vref list ModPath.Map.t;
@@ -233,41 +240,49 @@ let rec lookup_module_in_impl st mp = match mp with
 and fields_of_mp st mp =
   match ModPath.Map.find_opt mp st.fields with
   | Some fields -> fields
+  | None when ModPath.Set.mem mp st.reading -> raise (Cycle mp)
   | None ->
-    let mb = lookup_module_in_impl st mp in
-    let raw_fields, inner_mp, subs = fields_of_mb st Mod_subst.empty_subst mp mb [] in
-    let delta, fields =
-      match mod_expr mb, ModPath.equal inner_mp mp with
-      | (Algebraic _, false) ->
-        let mp_from = inner_mp in
-        let source = lookup_module_in_impl st mp_from in
-        let alias = Modops.strengthen_and_subst_module_body mp_from source mp false in
-        let fields, inner_mp, subs =
-          fields_of_signature Mod_subst.empty_subst mp [] (mod_type alias) in
-        let subs =
-          if ModPath.equal inner_mp mp then subs
-          else Mod_subst.add_mp inner_mp mp (Mod_subst.empty_delta_resolver mp) subs
-        in
-        mod_delta alias, Modops.subst_structure subs mp fields
-      | _ ->
-        let subs =
-          if ModPath.equal inner_mp mp then subs
-          else if Mod_subst.has_root_delta_resolver mp (mod_delta mb) then
-            Mod_subst.add_mp inner_mp mp (mod_delta mb) subs
-          else Mod_subst.add_mp inner_mp mp (Mod_subst.empty_delta_resolver mp) subs
-        in
-        (* A [Struct] keeps its implementation's resolver apart: its
-           [mod_delta] is its signature's. [FullStruct] and [Abstract] have
-           one resolver; an [Algebraic] module takes the alias branch above. *)
-        let delta = match mod_expr mb with
-          | Struct (reso, _) -> reso
-          | Algebraic _ | Abstract | FullStruct -> mod_delta mb
-        in
-        delta, Modops.subst_structure subs mp raw_fields
-    in
-    let fields = index_fields delta fields in
-    st.fields <- ModPath.Map.add mp fields st.fields;
-    fields
+    st.reading <- ModPath.Set.add mp st.reading;
+    let done_reading () = st.reading <- ModPath.Set.remove mp st.reading in
+    match Fun.protect ~finally:done_reading (fun () -> read_fields st mp) with
+    | fields -> fields
+    | exception Cycle m when ModPath.equal m mp -> raise Not_found
+
+and read_fields st mp =
+  let mb = lookup_module_in_impl st mp in
+  let raw_fields, inner_mp, subs = fields_of_mb st Mod_subst.empty_subst mp mb [] in
+  let delta, fields =
+    match mod_expr mb, ModPath.equal inner_mp mp with
+    | (Algebraic _, false) ->
+      let mp_from = inner_mp in
+      let source = lookup_module_in_impl st mp_from in
+      let alias = Modops.strengthen_and_subst_module_body mp_from source mp false in
+      let fields, inner_mp, subs =
+        fields_of_signature Mod_subst.empty_subst mp [] (mod_type alias) in
+      let subs =
+        if ModPath.equal inner_mp mp then subs
+        else Mod_subst.add_mp inner_mp mp (Mod_subst.empty_delta_resolver mp) subs
+      in
+      mod_delta alias, Modops.subst_structure subs mp fields
+    | _ ->
+      let subs =
+        if ModPath.equal inner_mp mp then subs
+        else if Mod_subst.has_root_delta_resolver mp (mod_delta mb) then
+          Mod_subst.add_mp inner_mp mp (mod_delta mb) subs
+        else Mod_subst.add_mp inner_mp mp (Mod_subst.empty_delta_resolver mp) subs
+      in
+      (* A [Struct] keeps its implementation's resolver apart: its
+         [mod_delta] is its signature's. [FullStruct] and [Abstract] have
+         one resolver; an [Algebraic] module takes the alias branch above. *)
+      let delta = match mod_expr mb with
+        | Struct (reso, _) -> reso
+        | Algebraic _ | Abstract | FullStruct -> mod_delta mb
+      in
+      delta, Modops.subst_structure subs mp raw_fields
+  in
+  let fields = index_fields delta fields in
+  st.fields <- ModPath.Map.add mp fields st.fields;
+  fields
 
 and fields_of_mb st subs mp mb args = match mod_expr mb with
   | Algebraic me ->
@@ -973,7 +988,8 @@ let test_fault () =
 let closure_state ~library env access = {
   env; access; library; fields = ModPath.Map.empty;
   public_nodes = GlobRef.Map_env.empty; implementation_nodes = GlobRef.Map_env.empty;
-  seals = ModPath.Map.empty; sealing = ModPath.Set.empty; depth = 0;
+  seals = ModPath.Map.empty; sealing = ModPath.Set.empty; reading = ModPath.Set.empty;
+  depth = 0;
   sealed_members = ModPath.Map.empty; gen = 0;
   keys = Array.make cache_size Constr.mkProp; gens = Array.make cache_size (-1);
 }
