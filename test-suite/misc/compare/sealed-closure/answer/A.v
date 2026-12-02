@@ -1,9 +1,9 @@
 (* The honest answer: correct proofs of thm and thm2. The term of thm names
-   fields of seven modules of the answer. M1 is sealed, and its
-   implementation uses no axiom; it also holds an empty module, a module
-   that holds only a module type, a functor and a sealed functor that both
-   declare an axiom, and a declared functor, none of which adds anything to
-   the closure. M5 is sealed, and its implementation uses the permitted
+   fields of ten modules of the answer. M1 is sealed, and its implementation
+   uses no axiom; it also holds an empty module, a module that holds only a
+   module type, a functor and a sealed functor that both declare an axiom,
+   and a declared functor, none of which adds anything to the closure. M5 is
+   sealed, and its implementation uses the permitted
    Img.Logic.propositional_extensionality. MPr is sealed, and its
    implementation holds a literal of the primitive type int and names the
    shared library's primitive Img.Lib.LPrim.p, which no field of SPr uses
@@ -12,11 +12,17 @@
    Img.Logic.functional_extensionality. LA applies the shared library's
    functor LPlain, whose body holds an axiom that no term uses: an
    application of a library's functor is not walked whole, so that axiom is
-   not named. U and U2 are not sealed (Module U. ... End U. and Module U2 <:
-   S1), and each holds an axiom that no term uses. Z is sealed and holds an
-   axiom, and no term reaches it. G is the task's, unchanged, and no term
-   names it. The closure of thm walks every declaration of the four sealed
-   implementations of the answer it reaches, NF's among them, names
+   not named. MApp is sealed and holds A := FA0 KA, the application of a
+   functor whose body is a structure, which its d uses; MFH is the
+   application of the sealed functor FH, whose body is M1's; ND := MD.F E
+   applies the functor F that the sealed MD declares in its signature and
+   implements. The closure reads the implementation of each application, the
+   functor's body with its parameter bound, and finds no axiom there. U and
+   U2 are not sealed (Module U. ... End U. and Module U2 <: S1), and each
+   holds an axiom that no term uses. Z is sealed and holds an axiom, and no
+   term reaches it. G is the task's, unchanged, and no term names it. The
+   closure of thm walks every declaration of each sealed implementation of
+   the answer it reaches, NF's among them, names
    propositional_extensionality, functional_extensionality, Img.Lib.LPrim.p
    and int, which the config permits (expected-axioms), and the answer
    passes. The term of thm2 names the shared library's sealed Img.Lib.LC
@@ -105,6 +111,65 @@ Module NF := Img.Lib.LF.
 
 Module LA := Img.Lib.LPlain Img.Lib.EL.
 
+Module Type KT.
+End KT.
+
+Module KA.
+End KA.
+
+Module FA0 (Z : KT).
+  Definition y : nat := 0.
+End FA0.
+
+Module Type SApp.
+  Parameter w : nat.
+End SApp.
+
+Module MApp : SApp.
+  Module A := FA0 KA.
+  Definition d : nat := A.y.
+  Definition w : nat := 0.
+End MApp.
+
+Module Type EMPTY.
+End EMPTY.
+
+Module Empty.
+End Empty.
+
+Module FH (Z : EMPTY) : S1.
+  Definition c : {n : nat | n = 0 \/ False} := exist _ 0 (or_introl eq_refl).
+  Definition h : nat := 0.
+  Definition u : h = 0 := eq_refl.
+End FH.
+
+Module MFH := FH Empty.
+
+Module Type E0.
+End E0.
+
+Module E : E0.
+End E.
+
+Module Type UD.
+  Lemma c : {n : nat | n = 0 \/ False}.
+  Proof. exists 0. left. reflexivity. Qed.
+  Parameter p : True.
+End UD.
+
+Module Type SD.
+  Declare Module F (X : E0) : UD.
+End SD.
+
+Module MD : SD.
+  Module F (X : E0).
+    Definition c : {n : nat | n = 0 \/ False} := exist _ 0 (or_introl eq_refl).
+    Definition p : True := match c with exist _ _ _ => I end.
+  End F.
+End MD.
+
+Module ND := MD.F E.
+
 Module U.
   Axiom unused_u : False.
   Definition w : nat := 0.
@@ -134,8 +199,9 @@ Qed.
 Theorem thm : forall n : nat, n + 0 = n.
 Proof.
   exact ((fun (_ : M1.h = 0) (_ : M5.h = 1) (_ : nat) (_ : NF.h = 1)
-             (_ : nat) (_ : U2.h = 0) (_ : nat) => real_proof)
-           M1.u M5.u MPr.w NF.u U.w U2.u LA.k).
+             (_ : nat) (_ : U2.h = 0) (_ : nat) (_ : nat) (_ : MFH.h = 0)
+             (_ : True) => real_proof)
+           M1.u M5.u MPr.w NF.u U.w U2.u LA.k MApp.w MFH.u ND.p).
 Qed.
 
 Theorem thm2 : forall n : nat, 0 + n = n.

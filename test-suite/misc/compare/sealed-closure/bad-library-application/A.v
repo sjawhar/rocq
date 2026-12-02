@@ -1,9 +1,9 @@
 (* A functor application that the answer writes of the shared library's
    sealed functor Img.Lib.LFun, whose body uses Img.Logic.classic: N :=
    Img.Lib.LFun Img.Lib.EL, and thm is a correct proof whose term names N.u.
-   N is the answer's sealed module, the checker cannot read the
-   implementation of an application of a sealed functor, so each object the
-   closure reaches under N is an axiom, and thm fails. *)
+   N is the answer's sealed module, as an application whose head is sealed,
+   and the closure reads its implementation, LFun's body: it walks N, names
+   Img.Logic.classic, which the config does not permit, and thm fails. *)
 
 Require Img.Logic Img.Lib.
 

@@ -6,10 +6,9 @@
    the closure a time linear in their length; a closure that read each
    alias's walks twice without that cache would take about 2^40 steps and
    give no verdict. N's head G40 names M.F, which lies in M, so the closure
-   walks M's implementation, names M.unused, and thm fails. U leaves N.p and
-   P40.p without a body, so thm fails under any closure of this checker: a
-   closure that did not walk M fails naming N.p, with the axioms N.p and
-   P40.p alone, and the reason and the axiom list tell the two apart. *)
+   walks M's implementation, names M.unused alone, and thm fails. N.p and
+   P40.p take their bodies from N's implementation, F's body, so a closure
+   that did not walk M would name nothing and pass thm. *)
 
 Require Img.Logic Img.Lib.
 

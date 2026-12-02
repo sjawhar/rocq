@@ -1,12 +1,12 @@
-(* A module inside a sealed implementation that the checker cannot read: MN
-   : SN0 holds A := FN Empty, the application of a functor that is not
-   sealed, whose body declares Axiom ax : False and a c that uses it. SN0
-   declares A : SA0, where SA0 gives c an opaque body and h the body
-   proj1_sig c, and gives u : A.h = 1 no body; MN's u is eq_refl. The kernel
-   checked SN0 against MN in MN's environment, where A.h unfolds to FN's 1,
-   so MN.u rests on ax, and goal_proof proves 0 = 1 from MN.A.c and MN.u.
-   The checker cannot read A's implementation, so each declaration the
-   closure reaches under MN.A is an axiom, and thm fails. *)
+(* An application inside a sealed implementation: MN : SN0 holds A := FN
+   Empty, the application of a functor that is not sealed, whose body
+   declares Axiom ax : False and a c that uses it. SN0 declares A : SA0,
+   where SA0 gives c an opaque body and h the body proj1_sig c, and gives u
+   : A.h = 1 no body; MN's u is eq_refl. The kernel checked SN0 against MN
+   in MN's environment, where A.h unfolds to FN's 1, so MN.u rests on ax,
+   and goal_proof proves 0 = 1 from MN.A.c and MN.u. The closure walks MN's
+   implementation and reads A's, FN's body: it names Top.A.MN.A.ax, and thm
+   fails. *)
 
 Require Img.Logic Img.Lib.
 

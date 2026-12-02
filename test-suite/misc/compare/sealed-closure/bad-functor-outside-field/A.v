@@ -1,7 +1,6 @@
 (* bad-functor-outside's M with a correct proof of thm whose term names N.u,
-   where N := M.F E: the checker cannot read N's implementation, so each
-   object the closure reaches under N is an axiom, N.c (through N.h's public
-   body) first, and thm fails. *)
+   where N := M.F E: N is sealed, the closure walks its implementation, F's
+   body, names Top.A.N.ax, and thm fails. *)
 
 Require Img.Logic Img.Lib.
 

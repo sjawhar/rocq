@@ -1,8 +1,9 @@
 (* bad-signature-check's route through the application of a sealed functor:
    FA (Z : EMPTY) : SA holds bad-signature-check's implementation, MFA := FA
-   Empty, and goal_proof proves 0 = 1 from MFA.c and MFA.u. The checker
-   cannot read the implementation of an application, so each declaration the
-   closure reaches under MFA is an axiom, and thm fails. *)
+   Empty, and goal_proof proves 0 = 1 from MFA.c and MFA.u. MFA is sealed,
+   as an application whose head FA is sealed, and the closure reads its
+   implementation, FA's body: it walks MFA, names Top.A.MFA.ax, and thm
+   fails. *)
 
 Require Img.Logic Img.Lib.
 

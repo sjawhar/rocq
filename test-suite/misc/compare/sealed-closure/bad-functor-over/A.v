@@ -1,9 +1,8 @@
 (* bad-signature-check's route through a module sealed over the application
    of a functor that is not sealed: GA (Z : EMPTY) holds
    bad-signature-check's implementation, MGA : SA := GA Empty, and
-   goal_proof proves 0 = 1 from MGA.c and MGA.u. The checker cannot read the
-   implementation of an application, so each declaration the closure reaches
-   under MGA is an axiom, and thm fails. *)
+   goal_proof proves 0 = 1 from MGA.c and MGA.u. The closure reads MGA's
+   implementation, GA's body, walks it, names Top.A.MGA.ax, and thm fails. *)
 
 Require Img.Logic Img.Lib.
 

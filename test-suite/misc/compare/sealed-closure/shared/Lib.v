@@ -68,6 +68,21 @@ Module LPlain (X : EMPTYL).
   Definition k : nat := 0.
 End LPlain.
 
+(* A functor of a library root whose body applies its functor parameter:
+   an application that the answer writes of it is read through that
+   parameter to the argument bound to it. *)
+
+Module Type FTL.
+  Parameter p : nat.
+End FTL.
+
+Module Type F2L (A : FTL) (B : FTL).
+  Lemma c : nat.
+  Proof. exact 0. Qed.
+End F2L.
+
+Module LSwap (X : F2L) (A : FTL) (B : FTL) := X B A.
+
 (* A sealed module of a library root whose signature exports the primitive
    p, which the config permits. *)
 
