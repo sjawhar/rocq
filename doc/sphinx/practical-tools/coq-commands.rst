@@ -859,9 +859,10 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   functors, reaches: the kernel checks the signature in the environment of the
   whole implementation, so the signature can rest on a declaration that no
   term names.
-  A declaration it reaches under a module whose implementation ``rocqchk``
-  cannot read (the application of a functor whose body is not a module path),
-  where that module is sealed or lies in a sealed one, is listed as an axiom.
+  A declaration it reaches whose user or canonical name lies under a module
+  whose implementation ``rocqchk`` cannot read (the application of a functor
+  whose body is not a module path), where that module is sealed or lies in a
+  sealed one, is listed as an axiom.
   The sealed modules of a library that ``rocqchk`` reads from its own library
   roots (Corelib's ``theories`` and ``user-contrib``) are not walked whole: the
   report follows only the terms it reaches there, unless a library read from

@@ -127,11 +127,12 @@ let find_mind fields label = Id.Map.find_opt label fields.minds
    [walks], those and the ones that the head of its last module's
    expression leads to ([expr_heads]); and [unread], whether a module on it,
    from the outermost sealed one inward, has an implementation that
-   [fields_of_mp] cannot read. *)
+   [fields_of_mp] cannot read. The walks are sets, so a chain of modules
+   whose seals each hold the one before shares them. *)
 type seal = {
   sealed : bool;
-  path : ModPath.t list;
-  walks : ModPath.t list;
+  path : ModPath.Set.t;
+  walks : ModPath.Set.t;
   unread : bool;
 }
 
@@ -540,11 +541,12 @@ module FlagSet = Stdlib.Set.Make (struct
     ([head_seals]): each sealed module that the head is or lies in is walked
     the same way, and an application whose head leads to one is sealed
     itself, since its implementation is the head's body, which the kernel
-    checked against that module's signature. An object reached under a
-    module whose implementation [fields_of_mp] cannot read (the application
-    of a functor whose body is not a module path), where that module is
-    sealed or lies in a sealed one, counts as an axiom: what the signature
-    may rest on there cannot be walked. *)
+    checked against that module's signature. An object reached whose user
+    or canonical name lies under a module whose implementation
+    [fields_of_mp] cannot read (the application of a functor whose body is
+    not a module path), where that module is sealed or lies in a sealed one,
+    counts as an axiom: what the signature may rest on there cannot be
+    walked. *)
 
 (* A module expression without its functor parameters: the body of [Module
    F (X : T) := E] is [E]. *)
@@ -579,20 +581,23 @@ let rec seal_of_path st mp =
   | None ->
     let unread () = match fields_of_mp st mp with _ -> false | exception Not_found -> true in
     let seal = match mp with
-      | MPfile _ | MPbound _ -> { sealed = false; path = []; walks = []; unread = false }
+      | MPfile _ | MPbound _ ->
+        { sealed = false; path = ModPath.Set.empty; walks = ModPath.Set.empty; unread = false }
       | MPdot (parent, _) ->
         let parent = seal_of_path st parent in
         let mb = match lookup_module_in_impl st mp with
           | mb -> Some mb
           | exception Not_found -> None
         in
-        let own = Option.cata (expr_heads st []) [] mb in
+        let own = Option.cata (expr_heads st []) ModPath.Set.empty mb in
         let sealed =
           parent.sealed
-          || Option.cata (is_sealed ~head_has_seal:(not (List.is_empty own))) false mb
+          || Option.cata (is_sealed ~head_has_seal:(not (ModPath.Set.is_empty own))) false mb
         in
-        let path = if sealed && not parent.sealed then mp :: parent.walks else parent.walks in
-        { sealed; path; walks = List.rev_append own path;
+        let path =
+          if sealed && not parent.sealed then ModPath.Set.add mp parent.walks else parent.walks
+        in
+        { sealed; path; walks = ModPath.Set.union own path;
           unread = sealed && (parent.unread || unread ()) }
     in
     st.seals <- ModPath.Map.add mp seal st.seals;
@@ -610,16 +615,16 @@ and head_seals st subs args = function
     if List.is_empty args then seal.walks
     else
       (match lookup_module_in_impl st mp with
-       | mb -> List.rev_append seal.path (expr_heads st args mb)
+       | mb -> ModPath.Set.union seal.path (expr_heads st args mb)
        | exception Not_found -> seal.path)
-  | MEwith _ -> []
+  | MEwith _ -> ModPath.Set.empty
 
 (* The sealed modules that the head of a module's own expression, applied to
    [args], leads to. *)
 and expr_heads st args mb = match mod_expr mb with
   | Algebraic fe ->
     head_body st Mod_subst.empty_subst args (Modops.annotate_module_expression fe (mod_type mb))
-  | Struct _ | Abstract | FullStruct -> []
+  | Struct _ | Abstract | FullStruct -> ModPath.Set.empty
 
 and head_body st subs args = function
   | NoFunctor me -> head_seals st subs args me
@@ -629,7 +634,7 @@ and head_body st subs args = function
       (* A functor applied to fewer arguments than it has parameters, such
          as [PA := Swap Fst], has no object of its own: its heads are read
          where it is applied to all of them ([head_seals]). *)
-      []
+      ModPath.Set.empty
     | mp :: args -> head_body st (bind_parameter mbid mp subs) args e
 
 let rec library_of = function
@@ -732,10 +737,9 @@ let closure st root =
         in
         let walked, todo =
           List.fold_left (fun (walked, todo) s ->
-              List.fold_left (fun (walked, todo) root ->
-                  if ModPath.Set.mem root walked then walked, todo
-                  else ModPath.Set.add root walked, List.rev_append (sealed_members st root) todo)
-                (walked, todo) s.walks)
+              ModPath.Set.fold (fun root (walked, todo) ->
+                  ModPath.Set.add root walked, List.rev_append (sealed_members st root) todo)
+                (ModPath.Set.diff s.walks walked) (walked, todo))
             (walked, todo) obj_seals
         in
         loop public_seen implementation_seen walked axioms flags (List.rev_append n.refs todo)
