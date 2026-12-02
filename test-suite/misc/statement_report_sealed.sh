@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 
 # rocqchk -statement-report walks every declaration of the implementation of
-# each sealed module that the closure reaches. StmtSealed.Sealed.goal_proof
+# each sealed module that the closure reaches in a library outside the
+# checker's own roots (here bound with -Q). StmtSealed.Sealed.goal_proof
 # proves 0 = 1 from M.c and M.u, and only the kernel's check of M's signature
 # reaches M's axiom ax: the report names it whether the library is checked,
 # loaded with -norec, or admitted. A lemma of a reached sealed implementation
