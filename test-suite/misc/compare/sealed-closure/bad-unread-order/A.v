@@ -1,6 +1,6 @@
 (* A module whose reading fails stays unread for the run. The answer's
    sealed S : TS implements X : TX as Y.Z, where Y is the end of a chain of
-   1023 aliases down to P0, whose Z.c uses Axiom ax : False; TS gives h the
+   1024 aliases down to P0, whose Z.c uses Axiom ax : False; TS gives h the
    body proj1_sig X.c and u : h = 1 no body, and S's u is eq_refl. Read
    alone, Y nests 1024 readings, within the bound; read inside S.X, it nests
    one more, past it. goal_proof proves 0 = 1 from S.X.c and S.u. The
