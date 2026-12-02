@@ -163,7 +163,7 @@
 # included. The cast holds no key, only y and y', whose let-in values do:
 # rocqchk binds nothing in a body where a VM cast reaches a key through the
 # binders above it, with the VM on. The file is checked with the VM on
-# only, as the review that found this case ran it.
+# only.
 #
 # Big: path, tree and grow x k p, a tree of 2^k leaves leaf x p' with
 # distinct p', before the section; then Variable n, NB = 12 definitions
@@ -184,22 +184,13 @@
 # per-lemma budget each bound. Without the chain gate alone, or without
 # the budget alone, rocqchk still checks Big in about the time of its stock
 # run; without both, it binds the twelve trees in every lemma and runs past
-# its backstop (at the first head of the pull request of
-# dispatch://BET-2188, Big reached its backstop of 234 s).
+# its backstop (Big reached its backstop of 234 s).
 #
 # The next six files are about the cost of the binding itself. Each has
 # enough lemmas that a checker that misses what the file guards takes many
 # times the CPU time of rocqchk's stock check on the same file, or decides
-# otherwise than its row (misc/rocqchk_discharged_decisions.bash).
-# An earlier version of this change missed four of them: it gave the
-# constant c' of a key the whole block as section hypotheses (Hyps), bound
-# keys that form no chain (OneKey), kept no record of what reading a value
-# cost (ValueCost), and did not count the work of cast_gate against the
-# budget (CastSets). A later one decided the chain gate only once it had
-# unfolded and scanned the values of the keys of a proof (ValueCost12),
-# and the next one did not count against the budget what the gate reads
-# of the values that it has kept (ShapeHeads).
-# Hyps, OneKey, ValueCost and ValueCost12 use the trees of Big.
+# otherwise than its row (misc/rocqchk_discharged_decisions.bash). Hyps,
+# OneKey, ValueCost and ValueCost12 use the trees of Big.
 # - Hyps: HV = 18000 variables x1 .. x18000 : nat, c := x1, d := c + c,
 #   and HL = 2 lemmas exists t : tree, True, each using every variable
 #   and proved with grow d HD top (HD = 14), computed by cbv: 16384 leaves
@@ -248,9 +239,9 @@
 #   past each binder above it, SB + 1 times SV moves for each proof; that
 #   work counts against the budget, which runs out
 #   (checker/checkDischargedKeys.ml: cast_gate).
-#   (A cast whose type mentions SB binders above it instead, as in the
-#   review that found this, would make rocq compile slower than rocqchk:
-#   it elaborates such binders in a time that grows as their square too.)
+#   (A cast whose type mentions SB binders above it instead would make
+#   rocq compile slower than rocqchk: it elaborates such binders in a time
+#   that grows as their square too.)
 #
 # Each file is compiled by rocq compile, and each check runs rocqchk -j 1
 # -norec on its file twice, with the harness of
@@ -286,8 +277,7 @@
 #    absolute: C is 30 times ShapeHeads' compile on a release build on an
 #    AMD EPYC 9B45 (19.9 s), and 5.8 times the slowest compile seen on CI,
 #    ShapeHeads' 103.38 s in job 142966255545. T is more than 50 times the
-#    slowest stock run seen on six GitHub runners, Big's 11.85 s
-#    (dispatch://BET-2188, plan.md, R1).
+#    slowest stock run seen on six GitHub runners, Big's 11.85 s.
 # For each check the test prints a line. Where a rule fails, the line
 # starts with the first that fails, as "FAILURE (rule 3)" or
 # "FAILURE (rule 2)" ("FAILURE (row)" where decisions gives the check no
@@ -301,18 +291,12 @@
 # backstop. The test also fails, with a line that starts "FAILURE (rows)",
 # unless it ran as many checks as decision_rows has rows.
 #
-# Why: the old fixed CPU limit of 60 s, measured on a release build on an
-# AMD EPYC 9B45, met a dev build on a GitHub runner (job 142966255545,
-# sjawhar/rocq#15) where rocqchk reached 59.68 s on Hyps, about 20 times
-# the release figure. The dev profile costs rocqchk up to about 2x on these
-# files (1.86x on Hyps), the machine about 4x, and that runner another 2.6x
-# (dispatch://BET-2188, plan.md, R1). The ratio of a valid fast run to its
-# stock run stays at most 4.70 on ShapeHeads, 2.68 on Hyps and 2.20
-# elsewhere, on six GitHub runners and seven builds-bet passes.
+# Why: rocqchk's CPU time on these files changes by about 20x with the
+# build profile (about 2x), the machine (about 4x) and the runner (about
+# 2.6x), so no absolute CPU limit separates a valid run from a regression.
 #
 # Each defect that a file above guards, put back into rocqchk alone, makes
-# the test fail. Measured at the first head of the pull request of
-# dispatch://BET-2188, dev builds with the cook cross-check on, in
+# the test fail. Measured on dev builds with the cook cross-check on, in
 # builds-bet pods (AMD EPYC 7B13, 9B14 and 9B45):
 # - c' given the whole block: Hyps 139.30 s against a stock run of 5.67 s,
 #   ratio 24.57 (rule 2);
@@ -709,26 +693,7 @@ counted() {
 }
 
 # check <file> <-|vm>: the nth check, of T.<file> without option (-) or
-# with -bytecode-compiler yes (vm). In this order, it reads the check's row
-# with decisions, which refuses a row that is not of its form (two whole
-# numbers with at most 9 digits, then an R_f from 1 to 9999); runs the
-# stock run, rocqchk -j 1 with ROCQ_VM_BINNUM_STATS=1, under T, with its
-# output in $d/<file>.<n>.stock.log, and compares its counts with the row
-# (rule 3); computes the fast run's backstop from the stock run's CPU time
-# (rule 4); runs the fast run, the same rocqchk without
-# ROCQ_VM_BINNUM_STATS, under that backstop, with its output in
-# $d/<file>.<n>.log; compares its counts with the row (rule 3); and
-# compares its CPU time with the stock run's (rule 2). It stops at the
-# first that fails, prints "FAILURE (<label>): <check>: <reason>", and
-# returns 1: <label> is row, rule 3, no backstop or rule 2; <check> is the
-# check's name, after "the stock run of " where the stock run's counts
-# fail; <reason> is the line of decisions, decision_verdict (or
-# trace_counts), fast_backstop or ratio_verdict (with the counts before it
-# and the backstop after it). For a run that exits with a non-zero code,
-# it prints the case that cpu_limit_or_refusal prints. It also returns 1
-# where a run leaves no CPU time, as timed_under prints. Otherwise it
-# prints one line with the counts, both CPU times, the ratio, the limit
-# and the backstop.
+# with -bytecode-compiler yes (vm).
 n=0
 check() {
   local f=$1 mode=$2

@@ -229,27 +229,23 @@ A=1
 # checker/mod_checking.ml: check_constant_declaration sends every opaque
 # body to CheckDischarged.check).
 #
-# The fixtures F1 and F2 are logs of rocqchk on T.Hyps, a file of
-# misc/rocqchk_discharged_global_key.sh, captured with the suite's
-# ROCQCHK_COOK_CROSS_CHECK=1 and kept in
-# gs://theorem-build-io/results/BET-2188/bet2188-r1-mut3-20261202T0318Z/capture-logs.tgz.
-# The stock run is
+# The fixtures F1 and F2 are lines of the logs that rocqchk printed for
+# T.Hyps, a file of misc/rocqchk_discharged_global_key.sh, captured with
+# the suite's ROCQCHK_COOK_CROSS_CHECK=1. The stock run is
 #   env ROCQ_VM_BINNUM_STATS=1 ROCQCHK_DISCHARGED_TRACE=1 OCAMLRUNPARAM= \
 #     rocqchk -silent -j 1 -R <dir> T -norec T.Hyps
 # under timed_under, which writes stdout and stderr to one log; the fast run
 # is the same without ROCQ_VM_BINNUM_STATS=1.
-# - F1: the fast run, the whole of the member cap/cap.Hyps.48.log (sha256
-#   4562b67a241570bfad8adee3cb0395306223d5d884ce6eda77b322fa9c6293a5).
-# - F2: the stock run, the first three lines and the last line of the 396
-#   lines of the member cap/cap.Hyps.47.log (sha256
-#   27f41f985f53f78bb4c6fba1f0f055ffeb9179a66ccad70277bbbef50fb95799): the
-#   two trace lines, and one line of each form (routine, near-miss) that
-#   ROCQ_VM_BINNUM_STATS=1 prints at exit.
+# - F1: the whole fast-run log.
+# - F2: the two trace lines of the stock run and one line of each form
+#   (routine, near-miss) that ROCQ_VM_BINNUM_STATS=1 prints at exit.
 # - F3: F1 and one line of the leaf-gate form, which no check of that test
 #   prints: the form is the one that check prints in
 #   checker/checkDischarged.ml.
 # - F4: a refusal, with no trace line: the error of rocqchk -j 1 on an
 #   ill-typed proof, as misc/rocqchk_parallel.out holds it.
+# - F5: near-miss lines that hold words of the two trace forms, without the
+#   anchored prefix or trailing space that trace_counts matches.
 cat > "$d/F1.log" <<'EOF'
 rocqchk: the rewritten check accepted T.Hyps.L1
 rocqchk: the rewritten check accepted T.Hyps.L2
@@ -265,12 +261,21 @@ EOF
   echo 'rocqchk: the stock check ran for T.Hyps.L3 (the leaf gate)'
 } > "$d/F3.log"
 echo 'Fatal Error: Type error: ActualType' > "$d/F4.log"
+cat > "$d/F5.log" <<'EOF'
+x rocqchk: the stock check ran for T.X
+x rocqchk: the rewritten check accepted T.X
+rocqchk: the rewritten check accepted
+rocqchk: the stock check ran for
+Anomaly: the rewritten body differs
+the stock check ran for T.Y
+EOF
 : > "$d/empty.log"
 
 counts 15 0 2 0 "$d/F1.log"
 counts 16 0 0 2 "$d/F2.log"
 counts 17 0 2 1 "$d/F3.log"
 counts 18 0 0 0 "$d/F4.log"
+counts 18 0 0 0 "$d/F5.log"
 counts 19 0 0 0 "$d/empty.log"
 # No log: both counts are the empty string, which is no number.
 counts 20 1 '' '' "$d/none.log"
