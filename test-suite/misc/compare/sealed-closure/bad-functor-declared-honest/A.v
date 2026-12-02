@@ -1,8 +1,10 @@
 (* BET-2118's row H12: bad-functor-declared-unused's route with no axiom.
-   thm is a correct proof whose term names N.p, where N := M.F E. N is under
-   M's seal, the checker cannot read its implementation, so N.p is an axiom
-   and thm fails, as for every application under a seal that the checker
-   cannot read. *)
+   thm is a correct proof whose term names N.p, where N := M.F E. U leaves
+   N.p without a body and the checker cannot read N's implementation, so N.p
+   is an axiom under any closure of this checker, and thm fails. A checker
+   that read N's implementation would find N.p's body there, name nothing,
+   and pass thm (bad-functor-declared-honest-public is the same answer
+   through N.c). *)
 
 Require Img.Logic Img.Lib.
 

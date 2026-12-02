@@ -1,6 +1,7 @@
 (* bad-functor-declared-alias-unused with a proof whose term names N.c,
    which U gives an opaque body: N is under M's seal through FG, the closure
-   names M.unused, and thm fails. *)
+   names M.unused, and thm fails. A closure that did not follow FG to M.F
+   would read N.c's public body, name nothing, and pass thm. *)
 
 Require Img.Logic Img.Lib.
 

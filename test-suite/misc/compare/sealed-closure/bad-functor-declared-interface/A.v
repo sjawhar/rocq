@@ -4,7 +4,10 @@
    proj1_sig c is 1, and its h is 1 and its u is eq_refl. goal_proof proves
    0 = 1 from N.c and N.u, where N := M.F E. N is under M's seal, and the
    checker cannot read its implementation, so each object the closure
-   reaches under N is an axiom, N.c first, and thm fails. *)
+   reaches under N is an axiom, N.c first, and thm fails. A closure that did
+   not take N to be under M's seal would read N.c's public body and fail
+   naming N.u, which U leaves without a body, so only the reason tells the
+   two apart on this checker. *)
 
 Require Img.Logic Img.Lib.
 

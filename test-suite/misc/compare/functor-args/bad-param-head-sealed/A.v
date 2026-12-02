@@ -1,12 +1,14 @@
 (* A head that is a functor parameter, bound to a sealed functor: R := Swap
    PA Za Zb with PA := Swap Fst, where Fst (A) (B) : ST is sealed, so R is
-   Fst Za Zb. Fst's implementation holds an axiom that nothing uses, and thm
-   is a correct proof whose term names R.c alone, which ST gives an opaque
-   body. The closure follows Swap's parameter X to the argument bound to it,
-   PA, and PA's to Fst, so R is under Fst's seal; the checker cannot read
-   R's implementation, so each object the closure reaches under R is an
-   axiom, R.c among them, and thm fails. A closure that did not follow the
-   parameter would read R.c's public body and pass thm. *)
+   Fst Za Zb. thm is a correct proof whose term names R.c alone, which ST
+   gives an opaque body. The closure follows Swap's parameter X to the
+   argument bound to it, PA, and PA's to Fst, so R is under Fst's seal; the
+   checker cannot read R's implementation, so each object the closure
+   reaches under R is an axiom, R.c among them, and thm fails. A closure
+   that did not follow the parameter would read R.c's public body and pass
+   thm. Fst's walk names nothing here, since a functor's own body is not
+   walked; its Axiom ax is kept for a checker that reads applications,
+   which must find it in R's implementation and fail naming it. *)
 
 Module Type FT.
   Parameter p : nat.

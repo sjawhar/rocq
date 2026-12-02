@@ -1,6 +1,8 @@
 (* A26U: bad-functor-declared-unused through an alias of the functor: FG :=
    M.F and N := FG E. N's head FG names M.F, which lies in M, so N is under
-   M's seal, the closure names M.unused, and thm fails. *)
+   M's seal, the closure names M.unused, and thm fails. A closure that did
+   not follow FG to M.F fails naming N.p, which U leaves without a body;
+   only the reason tells the two apart. *)
 
 Require Img.Logic Img.Lib.
 

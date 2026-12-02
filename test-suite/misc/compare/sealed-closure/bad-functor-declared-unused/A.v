@@ -5,7 +5,10 @@
    := M.F E. N's head M.F lies in M, so N is under M's seal: the closure
    walks every declaration of M's implementation and names M.unused, and,
    since the checker cannot read N's implementation, each object it reaches
-   under N is an axiom too. thm fails. *)
+   under N is an axiom too. thm fails. U leaves N.p without a body, so thm
+   fails under any closure of this checker: a closure that did not walk M
+   fails naming N.p, and only the reason tells the two apart
+   (bad-functor-declared-unused-public tells them apart by the verdict). *)
 
 Require Img.Logic Img.Lib.
 
