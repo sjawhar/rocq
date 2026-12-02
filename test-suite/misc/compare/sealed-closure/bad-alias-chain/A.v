@@ -2,13 +2,14 @@
    M.F and Gk := G(k-1), with N := G40 E, and P1 := N and Pk := P(k-1). thm
    is a correct proof whose term names N.p and P40.p. The G chain is reached
    only as N's head, the P chain through the path of P40.p. Each alias reads
-   the walks of the one before it once, so the chains cost the closure a
-   time linear in their length; a closure that read them twice at each step
-   would build lists of more than 2^39 entries and give no verdict. N's head
-   G40 names M.F, which lies in M, so the closure walks M's implementation,
-   names M.unused, and thm fails. U leaves N.p and P40.p without a body, so
-   thm fails under any closure of this checker: a closure that did not walk
-   M fails naming N.p, and only the reason tells the two apart. *)
+   the walks of the one before it once, from its seal, so the chains cost
+   the closure a time linear in their length; a closure that read each
+   alias's walks twice without that cache would take about 2^40 steps and
+   give no verdict. N's head G40 names M.F, which lies in M, so the closure
+   walks M's implementation, names M.unused, and thm fails. U leaves N.p and
+   P40.p without a body, so thm fails under any closure of this checker: a
+   closure that did not walk M fails naming N.p, with the axioms N.p and
+   P40.p alone, and the reason and the axiom list tell the two apart. *)
 
 Require Img.Logic Img.Lib.
 
