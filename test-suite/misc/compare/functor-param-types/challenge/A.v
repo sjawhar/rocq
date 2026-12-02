@@ -4,7 +4,7 @@
    argument: an answer ParamExtra whose parameter has a field y : 0 = 1
    could prove the false g_false from it. answer/ is the honest answer,
    which keeps each parameter's module type; it must pass. Each
-   bad-<row>/ changes the parameter of one functor, or of one functor
+   bad-<row>/ changes one parameter of one functor, or of one functor
    module type, which nothing applies, and must be refused. *)
 
 Module Type T.
