@@ -2,13 +2,15 @@
    type writes. A declared module has no implementation elsewhere, but on
    the answer's side the comparator reads a functor's signature as its
    implementation only where it reached the functor through implementations
-   alone, and the type of a declared module, and the copy that an alias
-   makes of one, is no such place. answer/ is the honest answer, the challenge with main proved; it
-   must pass. Each bad-<row>/ writes one module in another form whose
-   fields would come from such a functor, and must be refused for that
-   module's form:
+   alone, and the type of a declared module or of a sealed one, and the
+   copy that an alias makes of one, is no such place. answer/ is the honest
+   answer, the challenge with main proved; it must pass. Each bad-<row>/
+   writes one module in another form whose fields would come from such a
+   functor, and must be refused for that module's form:
    bad-alias-copy-declared-functor: N as the alias of the declared P, whose
    type SP writes H.R as the application G A;
+   bad-alias-copy-sealed-functor: N as the alias of O, a module sealed by
+   SP, whose own G defines k;
    bad-declared-type-functor: the type S of the declared D writes R as the
    application G X;
    bad-declared-implemented-application: D2 declared with S2, which writes

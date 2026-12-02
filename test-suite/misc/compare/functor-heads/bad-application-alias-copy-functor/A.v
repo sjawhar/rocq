@@ -20,8 +20,13 @@ Module Type TA.
   Module G (B : T).
     Parameter k : nat.
     Parameter k7 : k = 7.
+    Parameter j : nat.
   End G.
 End TA.
+
+Module Type SK.
+  Parameter k : nat.
+End SK.
 
 Module F (A : TA).
   Module M : S.
@@ -32,6 +37,7 @@ Module F (A : TA).
   Module M2.
     Include A.G X.
   End M2.
+  Module M3 : SK := A.G X.
 End F.
 
 Module Type SP.

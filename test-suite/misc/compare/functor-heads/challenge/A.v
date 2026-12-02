@@ -2,8 +2,8 @@
    that their signature is the type's specification of the functor and not
    its implementation. On the answer's side the comparator reads the
    signature of a functor as its implementation only where it reached the
-   functor through implementations alone. answer/ is the honest answer, the challenge with
-   main proved; it must pass.
+   functor through implementations alone. answer/ is the honest answer,
+   the challenge with main proved; it must pass.
    bad-application-parameter-functor: F's M is the application A.G X of a
    functor that the parameter's type TA writes, where the challenge's M
    leaves k open.
@@ -14,7 +14,10 @@
    F's M2 is the application A.G X in the challenge and a structure that
    includes it in the honest answer: on the challenge's side the comparator
    reads a functor that a type writes, since those fields are what the
-   kernel gave the challenge's module, so the honest answer passes. *)
+   kernel gave the challenge's module, so the honest answer passes.
+   bad-sealed-type-functor-defines: F's M3, the application A.G X sealed
+   by SK, which hides G's j, written as a structure that defines j; the
+   comparator must refuse j. *)
 
 Module Type T.
   Parameter x : nat.
@@ -33,8 +36,13 @@ Module Type TA.
   Module G (B : T).
     Parameter k : nat.
     Parameter k7 : k = 7.
+    Parameter j : nat.
   End G.
 End TA.
+
+Module Type SK.
+  Parameter k : nat.
+End SK.
 
 Module F (A : TA).
   Module M : S.
@@ -43,6 +51,7 @@ Module F (A : TA).
     Proof. Admitted.
   End M.
   Module M2 := A.G X.
+  Module M3 : SK := A.G X.
 End F.
 
 Module Type SP.
