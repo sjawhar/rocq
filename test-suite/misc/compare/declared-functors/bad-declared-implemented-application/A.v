@@ -1,7 +1,8 @@
 (* bad-declared-implemented-application: the honest answer with D2
-   implemented as a structure sealed by S2, whose R is a structure sealed
-   by SR, where the challenge declares D2 with S2, which writes R as the
-   application G X of the functor G that S2 writes. *)
+   declared with S2, which writes R as the application G X of the functor G
+   that S2 writes, where the challenge implements D2 as a structure whose R
+   is a structure sealed by SR. The answer's side reads no functor that a
+   type writes. *)
 
 Module Type T.
   Parameter x : nat.
@@ -58,14 +59,7 @@ Module Type S2.
   Module R := G X.
 End S2.
 
-Module D2 : S2.
-  Module G (A : T).
-    Parameter k : nat.
-  End G.
-  Module R : SR.
-    Parameter k : nat.
-  End R.
-End D2.
+Declare Module D2 : S2.
 
 Theorem main : True.
 Proof. exact I. Qed.

@@ -1,16 +1,16 @@
 (* The challenge of functor-heads: functors that a module type writes, so
    that their signature is the type's specification of the functor and not
-   its implementation. The comparator reads the signature of a functor as
-   its implementation only where it reached the functor through
-   implementations alone. answer/ is the honest answer, the challenge with
+   its implementation. On the answer's side the comparator reads the
+   signature of a functor as its implementation only where it reached the
+   functor through implementations alone. answer/ is the honest answer, the challenge with
    main proved; it must pass.
    bad-application-parameter-functor: F's M is the application A.G X of a
    functor that the parameter's type TA writes, where the challenge's M
    leaves k open.
-   bad-application-alias-copy-functor: R is a structure that defines k,
-   where the challenge's R is the application N.FF X, and N is the copy of
-   P.Sub, a module that the seal SP writes, with its functor FF. Each must
-   be refused for the form of its module.
+   bad-application-alias-copy-functor: R is the application N.FF X, where N
+   is the copy of P.Sub, a module that the seal SP writes, with its functor
+   FF, and the challenge's R is a structure that leaves k open. Each must be
+   refused for the form of its module.
    F's M2 is the application A.G X in the challenge and a structure that
    includes it in the honest answer: on the challenge's side the comparator
    reads a functor that a type writes, since those fields are what the
@@ -66,7 +66,11 @@ End P.
 
 Module N := P.Sub.
 
-Module R := N.FF X.
+Module R.
+  Parameter k : nat.
+  Lemma k7 : k = 7.
+  Proof. Admitted.
+End R.
 
 Theorem main : True.
 Proof.

@@ -51,7 +51,11 @@ End P.
 
 Module N := P.Sub.
 
-Module R := N.FF X.
+Module R.
+  Parameter k : nat.
+  Lemma k7 : k = 7.
+  Proof. Admitted.
+End R.
 
 Theorem main : True.
 Proof. exact I. Qed.

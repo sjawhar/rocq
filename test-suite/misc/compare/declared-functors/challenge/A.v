@@ -1,9 +1,9 @@
 (* The challenge of declared-functors: functors that a declared module's
-   type writes. A declared module has no implementation elsewhere, but the
-   comparator reads a functor's signature as its implementation only where
-   it reached the functor through implementations alone, and the type of a
-   declared module, and the copy that an alias makes of one, is no such
-   place. answer/ is the honest answer, the challenge with main proved; it
+   type writes. A declared module has no implementation elsewhere, but on
+   the answer's side the comparator reads a functor's signature as its
+   implementation only where it reached the functor through implementations
+   alone, and the type of a declared module, and the copy that an alias
+   makes of one, is no such place. answer/ is the honest answer, the challenge with main proved; it
    must pass. Each bad-<row>/ writes one module in another form whose
    fields would come from such a functor, and must be refused for that
    module's form:
@@ -11,8 +11,9 @@
    type SP writes H.R as the application G A;
    bad-declared-type-functor: the type S of the declared D writes R as the
    application G X;
-   bad-declared-implemented-application: D2 implemented as a structure,
-   where its type S2 writes R as the application G X. *)
+   bad-declared-implemented-application: D2 declared with S2, which writes
+   R as the application G X, where the challenge implements D2 as a
+   structure. *)
 
 Module Type T.
   Parameter x : nat.
@@ -69,7 +70,14 @@ Module Type S2.
   Module R := G X.
 End S2.
 
-Declare Module D2 : S2.
+Module D2 : S2.
+  Module G (A : T).
+    Parameter k : nat.
+  End G.
+  Module R : SR.
+    Parameter k : nat.
+  End R.
+End D2.
 
 Theorem main : True.
 Proof.

@@ -55,7 +55,14 @@ Module Type S2.
   Module R := G X.
 End S2.
 
-Declare Module D2 : S2.
+Module D2 : S2.
+  Module G (A : T).
+    Parameter k : nat.
+  End G.
+  Module R : SR.
+    Parameter k : nat.
+  End R.
+End D2.
 
 Theorem main : True.
 Proof. exact I. Qed.

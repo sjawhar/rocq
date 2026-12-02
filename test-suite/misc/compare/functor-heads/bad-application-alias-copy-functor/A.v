@@ -1,7 +1,7 @@
-(* bad-application-alias-copy-functor: the honest answer with R a structure
-   that defines k := 7 and proves k7 from it, where the challenge's R is the
+(* bad-application-alias-copy-functor: the honest answer with R the
    application N.FF X of a functor in the copy of P.Sub, which the seal SP
-   writes with k open. *)
+   writes with k open, where the challenge's R is a structure that leaves k
+   open. The answer's side reads no functor that a type writes. *)
 
 Module Type T.
   Parameter x : nat.
@@ -55,11 +55,7 @@ End P.
 
 Module N := P.Sub.
 
-Module R.
-  Definition k : nat := 7.
-  Lemma k7 : k = 7.
-  Proof. reflexivity. Qed.
-End R.
+Module R := N.FF X.
 
 Theorem main : True.
 Proof. exact I. Qed.
