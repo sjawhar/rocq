@@ -13,17 +13,15 @@
    axioms and sections variables on which a given term depends
    in a context (expectingly the Global context) *)
 
-(* Initial author: Arnaud Spiwack
-   Module-traversing code: Pierre Letouzey *)
+(* Initial author: Arnaud Spiwack *)
 
 open Util
 open Names
 open Declarations
-open Mod_declarations
 
 module NamedDecl = Context.Named.Declaration
 
-(* The readings of the names a term mentions ([read_as], [with_constant],
+(* The readings of the names a term mentions ([walk_ref], [with_constant_read],
    [lookup_mind], ...) are [AssumptionsRead]'s; this file walks the terms. *)
 open AssumptionsRead
 
@@ -40,7 +38,7 @@ let[@inline never] expand_case_sub_terms f n acc m case =
   Array.fold_left (f n) (f n (Constr.fold_invert (f n) (f n acc p) iv) c) bl
 
 (* The sub-terms of the match [c], expanded through the block of its inductive
-   that [view] reads: through each of the two blocks [read_as] reads where
+   that [view] reads: through each of the two blocks [walk_ref] reads where
    there are two. *)
 let[@inline never] case_sub_terms view f n acc c =
   match Constr.kind c with
@@ -94,11 +92,11 @@ let fold_with_full_binders view g f n acc c =
       very set [data] holds);
     - for a constant without a body (axiom, parameter, primitive, symbol,
       [Admitted] lemma), the references in its type, and the implementation
-      [replaced_impl] gives it, which the walk visits but does not keep: the
+      [replaced_of] gives it, which the walk visits but does not keep: the
       entry stores no set and a replay collects them again
-      ([fold_refs_of_type], [replaced_impl]) from the declaration that
-      [with_constant] finds, in the view the constant is read in, as the walk
-      does;
+      ([fold_refs_of_type], [replaced_of]) from the declaration that
+      [with_constant_read] finds, in the view the constant is read in, as the
+      walk does;
     - for a member of a mutual block, the block's direct references plus
       every inductive and constructor of the block.
     An object is never recorded when its walk, including every walk nested in
@@ -128,12 +126,13 @@ let fold_with_full_binders view g f n acc c =
     {!assumptions}, a fold over them.
 
     An object is its name and the view it was read in. A term typed inside a
-    module's implementation names a reference that [read_as] reads from the
+    module's implementation names a reference that [walk_ref] reads from the
     implementation's declaration, from the type that module gave it, or from
     the environment; the first two are named by the reference's own names under
-    a label no source writes ([tag_kn_impl], [tag_kn_decl]), so [data], the
-    entries and the directory keep the views of one reference apart. The
-    output of {!assumptions} and the result of {!traverse} carry no such label.
+    a label no source writes ([AssumptionsRead]'s tags, which [untag_ref]
+    removes), so [data], the entries and the directory keep the views of one
+    reference apart. The output of {!assumptions} and the result of
+    {!traverse} carry no such label.
 
     Entries hold for one environment, compared by physical equality of
     [Global.env ()], plus the current module path, the opaque-proof
@@ -204,12 +203,12 @@ let memo_key : (Environ.env * ModPath.t * Global.indirect_accessor * int) option
 
 let memo_factor = 2
 
-(* [f] over the name or names [read_as] gives the reference [r] in [view]. *)
+(* [f] over the name or names [walk_ref] gives the reference [r] in [view]. *)
 let fold_read view f r acc =
   match view with
   | Public -> f r acc
   | Read reading ->
-    match read_as reading r with
+    match walk_ref reading r with
     | r, None -> f r acc
     | r1, Some r2 -> f r2 (f r1 acc)
 
@@ -229,19 +228,15 @@ let rec fold_refs_of_type view f acc t =
   | Constr.Construct (cst, _) -> fold_read view f (ConstructRef cst) acc
   | _ -> fold_with_full_binders view (fun _ () -> ()) (fun () acc t -> fold_refs_of_type view f acc t) () acc t
 
-
 module ViewKeyMap = Stdlib.Map.Make (struct
     type t = view_key
-    let rank = function Public_key -> 0 | Unplaced_key -> 1 | Impl_key _ -> 2 | Decl_key _ -> 3
-    let compare a b = match a, b with
-      | Impl_key p, Impl_key q | Decl_key p, Decl_key q -> ModPath.compare p q
-      | _ -> Int.compare (rank a) (rank b)
+    let compare = compare_view_key
   end)
 
 (** The entries and their weight (see the invariant), in one immutable value
     that is assigned once per update: an interrupted update leaves the entries
     and the weight as they were. [verified] is not part of that atomicity: it
-    holds, for each view ([view_key]), a table of the types of constants
+    holds, for each view ([view_key_of_object]), a table of the types of constants
     without a body read in that view whose references all have an entry, one
     key being what {!WalkedTerm.Tbl} says (the same references in the same
     structure). Entries are never replaced, so that stays true until the value
@@ -262,7 +257,7 @@ let memo = ref (fresh_memo ())
 (* The table of [memo.verified] for the view [obj] is read in, made when there
    is none. *)
 let verified_table_of obj =
-  let tables = !memo.verified and key = view_key (view_of_object obj) in
+  let tables = !memo.verified and key = view_key_of_object obj in
   match ViewKeyMap.find_opt key !tables with
   | Some tbl -> tbl
   | None ->
@@ -319,7 +314,7 @@ let sync_memo access =
 (* [Map_env] compares user names only: the entry is [obj]'s when the
    canonical names agree too, since the value the walk gives a constant with
    no body in the environment is looked up through its canonical name
-   ([public_constant]). Module aliases, functor applications and
+   ([lookup_constant]). Module aliases, functor applications and
    [Include] do reach objects whose canonical names differ under one user
    name, but no input is known where an entry under the other canonical name
    would change the output, so the check is a precaution. It only costs
@@ -470,11 +465,10 @@ let replay_into data0 obj data =
               let () = replay_weight := !replay_weight + size in
               loop pushed data (GlobRef.Set_env.fold (fun r todo -> r :: todo) refs todo)
             | Type_of kn ->
-              let todo = with_constant (fun cb source ->
-                  let todo =
-                    fold_refs_of_type (view_of_source source) push todo cb.Declarations.const_type in
-                  match replaced_impl kn source with
-                  | Some r -> push r todo
+              let todo = with_constant_read (fun cb view replaced ->
+                  let todo = fold_refs_of_type view push todo cb.Declarations.const_type in
+                  match replaced with
+                  | Some r -> push (GlobRef.ConstRef r) todo
                   | None -> todo)
                   kn
               in
@@ -567,6 +561,25 @@ let cooking_with_view view =
   | Read _ -> { no_cooking with view }
 
 let[@inline never] cooking_of obj = cooking_with_view (view_of_object obj)
+
+(* The cooking of the body [body] of [obj], walked in [obj]'s view: a node
+   cooked at [ctx] has [Context.Rel.length ctx - length uncooked_context] real
+   binders above it; what the discharge newly generalizes sits past them, in
+   [uncooked_context] (see [cook_at_ctx]). When there is no discharge to cook
+   for, nothing is cooked. Not inlined, and called after the walk of the
+   context, so that [body_prelude] holds nothing for it across that walk. *)
+let[@inline never] body_cooking body obj =
+  let view = view_of_object obj in
+  let expand = body.Global.uncooked_expand in
+  if expand == id_expand then cooking_with_view view
+  else
+    let m = Context.Rel.length body.Global.uncooked_context in
+    let cook_oty =
+      (* with no context to abstract over, the discharge generalizes no
+         reference to a variable: it does not depend on the depth *)
+      if Int.equal m 0 then (fun ctx t -> (ctx, expand t))
+      else (fun ctx t -> (ctx, cook_at_ctx expand (Context.Rel.length ctx - m) t)) in
+    { cook_oty; stays_const = (fun c -> Constr.isConst (expand c)); view }
 
 let get_constant_body access kn =
   let cb = lookup_constant kn in
@@ -769,9 +782,9 @@ let[@inline never] empty_match cooking current ctx (curr, data, ax2ty) oty kn =
 
 (* The matches on an axiom that a match on an empty type of the constant [kn],
    in a term walked in [cooking.view], is: one under each name the walk reads
-   [kn] under ([read_as]) whose declaration has no body, or, where that
+   [kn] under ([walk_con]) whose declaration has no body, or, where that
    declaration has one, under the implementation a declaration read in its
-   place leaves out ([replaced_impl]) where that implementation has none (the
+   place leaves out ([replaced_of]) where that implementation has none (the
    environment's reading reads it), which [empty_match] records, with one
    context for one axiom. Also whether each name is such an axiom, so that
    the match is not walked as any other; where one is not, the walk of the
@@ -786,7 +799,7 @@ let[@inline never] empty_matches cooking current ctx accu oty kn =
     let target =
       if is_axiom then Some n
       else match replaced_of (GlobRef.ConstRef n) with
-        | Some (GlobRef.ConstRef r) when axiom r -> Some r
+        | Some r when axiom r -> Some r
         | Some _ | None -> None
     in
     match target with
@@ -859,14 +872,14 @@ and[@inline never] empty_match_or_walk access gen bound cooking current ctx accu
       Context.Rel.add (traverse access gen bound cooking current) ctx accu t
 
 (* A reference of a term walked in [view]: under its own name in the public
-   view, else under the name or names [read_as] gives it. Not inlined, so
+   view, else under the name or names [walk_ref] gives it. Not inlined, so
    that [traverse_node] keeps the frame it has without views. Where there are
    two names, the walk of the first is not a tail call. *)
 and[@inline never] traverse_in_view access view accu r =
   match view with
   | Public -> (traverse_ref [@ocaml.tailcall]) access accu r
   | Read reading ->
-    match read_as reading r with
+    match walk_ref reading r with
     | r, None -> (traverse_ref [@ocaml.tailcall]) access accu r
     | r1, Some r2 ->
       let accu = traverse_ref access accu r1 in
@@ -922,7 +935,7 @@ and walk_axiom access curr data ax2ty obj mark =
     (curr, data, ax2ty)
 
 (* The end of the walk of a constant without a body: the implementation a
-   declaration read in its place leaves out ([replaced_impl]), also where
+   declaration read in its place leaves out ([replaced_of]), also where
    that declaration's body cannot be read (vok mode), then the entry. That
    implementation is an edge the type does not give, so the entry is made
    only once the implementation has one (a replay pushes it, [replay_into]).
@@ -934,6 +947,7 @@ and[@inline never] axiom_replaced access curr obj mark (type_refs, data, ax2ty) 
     let () = record mark None type_refs obj in
     (curr, data, ax2ty)
   | Some r ->
+    let r = GlobRef.ConstRef r in
     let edges, data, ax2ty = traverse_ref access (type_refs, data, ax2ty) r in
     let () = if !shallow || has_entry r then record mark None edges obj in
     (curr, data, ax2ty)
@@ -952,38 +966,22 @@ and walk_body access curr data ax2ty body obj mark =
 (* What the walk of a body starts from: a fresh number for this term, so that a
    node is only ever skipped under the [bound] it was walked with; the
    variables the discharge binds; [cooking], which cooks the one node that
-   is printed verbatim; and the accumulator after the context the discharge
-   abstracts over, whose declarations are dependencies too (it becomes the
-   binders of the cooked term). It is a function of its own, and not inlined,
-   so that the frame [walk_body] holds across the walk of the term is only what
-   it needs after it. *)
+   is printed verbatim ([body_cooking]); and the accumulator after the
+   context the discharge abstracts over, whose declarations are dependencies
+   too (it becomes the binders of the cooked term). It is a function of its
+   own, and not inlined, so that the frame [walk_body] holds across the walk
+   of the term is only what it needs after it. The context is walked first,
+   as the base does, so that this frame holds across that walk only [body],
+   [obj] and [gen]. *)
 and[@inline never] body_prelude access body obj data ax2ty =
-  let bound = body.Global.uncooked_bound in
   let gen = fresh_gen () in
   (* The walk of the body starts at [ctx = uncooked_context], the binders the
      discharge would have put around it, so that the contexts [empty_match]
-     stores share their tail with the walk's own, as stock's do. A node cooked
-     at [ctx] has [Context.Rel.length ctx - length uncooked_context] real
-     binders above it; what the discharge newly generalizes sits past them, in
-     [uncooked_context] (see [cook_at_ctx]). When there is no discharge to
-     cook for, nothing is cooked. *)
-  let context = body.Global.uncooked_context in
-  let view = view_of_object obj in
-  let cooking =
-    let expand = body.Global.uncooked_expand in
-    if expand == id_expand then cooking_with_view view
-    else
-      let m = Context.Rel.length context in
-      let cook_oty =
-        (* with no context to abstract over, the discharge generalizes no
-           reference to a variable: it does not depend on the depth *)
-        if Int.equal m 0 then (fun ctx t -> (ctx, expand t))
-        else (fun ctx t -> (ctx, cook_at_ctx expand (Context.Rel.length ctx - m) t)) in
-      { cook_oty; stays_const = (fun c -> Constr.isConst (expand c)); view } in
-  let accu =
-    traverse_discharged_context access gen bound view obj
-      (GlobRef.Set_env.empty, data, ax2ty) context in
-  (gen, bound, cooking, context, accu)
+     stores share their tail with the walk's own, as stock's do. *)
+  let _, accu =
+    traverse_discharged_context access gen body.Global.uncooked_bound obj
+      (GlobRef.Set_env.empty, data, ax2ty) body.Global.uncooked_context in
+  (gen, body.Global.uncooked_bound, body_cooking body obj, body.Global.uncooked_context, accu)
 
 (* The end of the walk of a body: the type of a constant too (it may mention
    unrelated references that depend on axioms even if they convert to
@@ -998,14 +996,14 @@ and[@inline never] finish_body access curr obj mark accu =
   (body_replaced [@ocaml.tailcall]) access curr obj mark accu
 
 (* The end of the walk of an object with a body: the implementation a
-   declaration read in its place leaves out ([replaced_impl]), as a
+   declaration read in its place leaves out ([replaced_of]), as a
    dependency of the object, then the entry. Not inlined, and entered by a
    tail call, so that [finish_body] holds across the walk of the type only
    what it holds without it, and its frame is not live across the walk of
    the implementation. *)
 and[@inline never] body_replaced access curr obj mark (contents, data, ax2ty) =
   let contents, data, ax2ty = match replaced_of obj with
-    | Some r -> traverse_ref access (contents, data, ax2ty) r
+    | Some r -> traverse_ref access (contents, data, ax2ty) (GlobRef.ConstRef r)
     | None -> (contents, data, ax2ty)
   in
   let () = record mark (Some contents) contents obj in
@@ -1097,16 +1095,18 @@ and[@inline never] traverse_context_own access gen obj ctx accu ctxt =
 
 (** The context a discharge abstracts over, walked as the binders of the
     discharged term, in the order [fold_with_full_binders] walks them (a [let]'s
-    body, then its type), its references read in [view]. Its declarations are
-    already cooked, so nothing in them is cooked again. *)
-and traverse_discharged_context access gen bound view current accu ctxt =
-  let cooking = cooking_with_view view in
-  snd (Context.Rel.fold_outside (fun decl (ctx, accu) ->
+    body, then its type), its references read in [current]'s view. Its
+    declarations are already cooked, so nothing in them is cooked again. The
+    fold is entered by a tail call, and its result is the pair it ends with,
+    so that this function holds no frame across the walk of the context. *)
+and traverse_discharged_context access gen bound current accu ctxt =
+  let cooking = cooking_of current in
+  Context.Rel.fold_outside (fun decl (ctx, accu) ->
     let traverse = traverse access gen bound cooking current ctx in
     let accu = match decl with
      | Context.Rel.Declaration.LocalDef (_,c,t) -> traverse (traverse accu c) t
      | Context.Rel.Declaration.LocalAssum (_,t) -> traverse accu t in
-    (Context.Rel.add decl ctx, accu)) ctxt ~init:(Context.Rel.empty, accu))
+    (Context.Rel.add decl ctx, accu)) ctxt ~init:(Context.Rel.empty, accu)
 
 (** Collects references in a rel_context. *)
 and traverse_context access gen bound cooking current ctx accu ctxt =
@@ -1518,10 +1518,11 @@ let traverse_raw access grs =
     ) (GlobRef.Set_env.empty, GlobRef.Map_env.empty, GlobRef.Map_env.empty) grs
   with
   | (curr, data, ax2ty) ->
-    cache_clear (); (curr, data, GlobRef.Map_env.map merge_views ax2ty)
+    cache_clear (); AssumptionsRead.release ();
+    (curr, data, GlobRef.Map_env.map merge_views ax2ty)
   | exception e ->
     let e = Exninfo.capture e in
-    cache_clear ();
+    cache_clear (); AssumptionsRead.release ();
     Exninfo.iraise e
 
 let untag_set s =
@@ -1666,6 +1667,9 @@ let assumptions ?(add_opaque=false) ?(add_transparent=false) access st grs =
       accu
   in
   let map = GlobRef.Map_env.fold fold graph ContextObjectMap.empty in
+  (* the fold reads declarations again ([lookup_constant]): what it made for
+     this query goes with it *)
+  let () = AssumptionsRead.release () in
   let theory = {
     has_impredicative_set = !has_impredicative_set;
     has_rewrite_rules = !has_rewrite_rules;

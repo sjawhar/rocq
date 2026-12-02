@@ -10,9 +10,11 @@
 
 (* How Print Assumptions reads the constants and inductives a term names: the
    records of modules, the views a name is read in and their tags, the
-   declaration in scope for each reference ([read_as]), and the declaration
+   declaration in scope for each reference ([walk_ref]), and the declaration
    each name reads ([with_constant], [with_mind]). [Assumptions] walks the
    terms. *)
+
+(* Module-traversing code: Pierre Letouzey *)
 
 open Util
 open Names
@@ -27,7 +29,7 @@ open Mod_declarations
     The environment's declaration of a constant or an inductive of such a
     module can also differ in its body or its typing flags from the one in
     scope where a term that names it was typed: the module's implementation,
-    or a type in scope there. [read_as] reads each reference of a term from
+    or a type in scope there. [walk_ref] reads each reference of a term from
     the declaration in scope and under its public name, which the
     environment's reading reads; where the walk reads a declaration in place
     of the implementation the environment's reading reads ([replaced_impl]),
@@ -105,6 +107,12 @@ let outsidecache = ref (OutsideMap.empty : constant_body OutsideMap.t)
 (* Forgets the records and the readings made for the previous query. *)
 let reset () =
   modcache := ModPath.Map.empty;
+  declcache := ModPath.Map.empty;
+  outsidecache := OutsideMap.empty
+
+(* Forgets what only the query that ends could use: the indexes of declared
+   signatures below a module and the declarations [as_module] substituted. *)
+let release () =
   declcache := ModPath.Map.empty;
   outsidecache := OutsideMap.empty
 
@@ -391,13 +399,15 @@ let untag_ref r = match r with
 
 (* The index of the signature the implementation of [root]'s parent gives
    [root], followed down the modules [rest]: the record's, or, below [root],
-   one made once per query. *)
+   one made once per query, keyed by the declared view's own path
+   ([root.<declared>.rest], as [tag_kn_decl] names its fields), which tells
+   [(root, rest)] apart from every other split of the same modules. *)
 let declared_signature root rest =
   match (memoize_fields_of_mp root).mr_decl, rest with
   | None, _ -> raise Not_found
   | Some idx, [] -> idx
   | Some idx, _ :: _ ->
-    let mp = extend_path root rest in
+    let mp = extend_path (MPdot (root, decl_label)) rest in
     match ModPath.Map.find_opt mp !declcache with
     | Some idx -> idx
     | None ->
@@ -482,8 +492,6 @@ let unknown_mind mind =
   CErrors.anomaly
     Pp.(str "Print Assumption: unknown inductive " ++ MutInd.print mind ++ str ".")
 
-(** Where the references of a term walked in a view other than the public one
-    are read from. *)
 type reading =
   | Inside of mod_record
       (** a term of the implementation of [r.mr_path], typed inside the
@@ -598,24 +606,21 @@ let module_delta env mp =
   | mb -> Mod_declarations.mod_global_delta mb
   | exception Not_found -> None
 
-(* The name the field with the label of [c] has in the module [target_p]. *)
-let redirect_con target_p c =
+(* The name the field with the label of [r] has in the module [target_p]:
+   [make1], [mem], [of_delta] and [label] are the constant's or the block's. *)
+let redirect make1 mem of_delta label target_p r =
   let env = Global.env () in
-  let kn = KerName.make target_p (Constant.label c) in
-  let c' = Constant.make1 kn in
-  if not (Environ.mem_constant c' env) then c'
+  let kn = KerName.make target_p (label r) in
+  let r' = make1 kn in
+  if not (mem r' env) then r'
   else match module_delta env target_p with
-    | Some delta -> Mod_subst.constant_of_delta_kn delta kn
-    | None -> c'
+    | Some delta -> of_delta delta kn
+    | None -> r'
 
-let redirect_mind target_p m =
-  let env = Global.env () in
-  let kn = KerName.make target_p (MutInd.label m) in
-  let m' = MutInd.make1 kn in
-  if not (Environ.mem_mind m' env) then m'
-  else match module_delta env target_p with
-    | Some delta -> Mod_subst.mind_of_delta_kn delta kn
-    | None -> m'
+let redirect_con =
+  redirect Constant.make1 Environ.mem_constant Mod_subst.constant_of_delta_kn Constant.label
+let redirect_mind =
+  redirect MutInd.make1 Environ.mem_mind Mod_subst.mind_of_delta_kn MutInd.label
 
 let env_has_body c =
   match Environ.lookup_constant_opt c (Global.env ()) with
@@ -647,7 +652,7 @@ type 'a scope =
    the walk reads no record of [p]; for [UseImpl] and [UseBoth], the
    implementation is read only where the public reading can differ from it
    ([held]: [held_con], or a block the environment holds). *)
-let read_names held tag_impl tag_decl redirect reading p r =
+let scope_in held tag_impl tag_decl redirect reading p r =
   match decide reading p with
   | UsePublic -> Public_decl
   | UseImpl when not (held r) -> Public_decl
@@ -660,11 +665,11 @@ let read_names held tag_impl tag_decl redirect reading p r =
   | UseRedirect target_p -> Scoped (redirect target_p r)
   | UseBoth -> if held r then Undecided (tag_impl r) else Public_decl
 
-let read_as_con reading c =
-  read_names held_con tag_con_impl tag_con_decl redirect_con reading (Constant.modpath c) c
+let scope_con reading c =
+  scope_in held_con tag_con_impl tag_con_decl redirect_con reading (Constant.modpath c) c
 
-let read_as_mind reading m =
-  read_names held_mind tag_mind_impl tag_mind_decl redirect_mind reading (MutInd.modpath m) m
+let scope_mind reading m =
+  scope_in held_mind tag_mind_impl tag_mind_decl redirect_mind reading (MutInd.modpath m) m
 
 (* The names the walk reads the reference [r] under: the declaration in scope's
    and, besides it, [r] itself, the public name. So the walk reads everything
@@ -675,21 +680,32 @@ let walk_names r = function
   | Scoped n -> (n, Some r)
   | Undecided n -> (r, Some n)
 
-let walk_con reading c = walk_names c (read_as_con reading c)
-let walk_mind reading m = walk_names m (read_as_mind reading m)
+let walk_con reading c = walk_names c (scope_con reading c)
+let walk_mind reading m = walk_names m (scope_mind reading m)
 
-(** Where the declaration of a walked object was read: the environment, the
-    implementation of a module (with its record), or the signature the
-    implementation of a module's parent gives it. *)
+(* The one name the declaration in scope for [r] is read under, for a reading
+   that places one declaration ([lead], [read_outside]); [None] where it is
+   undecided. *)
+let scoped_name r = function
+  | Public_decl -> Some r
+  | Scoped n -> Some n
+  | Undecided _ -> None
+
 type decl_source =
   | FromPublic
   | FromImpl of mod_record
   | FromDecl of ModPath.t
 
-(* As [public_constant], the implementation's declaration first, found
-   through the user name, then through the canonical name. *)
+(* The implementation's declaration of the constant [c], found through the
+   user name, then through the canonical name, with that implementation's
+   record. *)
+let impl_constant_of c =
+  impl_of_names impl_constant (Constant.user c) (Constant.canonical c)
+
+(* As [public_constant], the implementation's declaration first
+   ([impl_constant_of]). *)
 let impl_constant_first k env c =
-  match impl_of_names impl_constant (Constant.user c) (Constant.canonical c) with
+  match impl_constant_of c with
   | Some (cb, r) -> k cb (FromImpl r)
   | None ->
     match Environ.lookup_constant_opt c env with
@@ -768,7 +784,7 @@ and with_constant k cst =
          | Some target -> lead k root target cb
          | None -> k cb (FromDecl root))
       | cb ->
-        match impl_of_names impl_constant (Constant.user c0) (Constant.canonical c0) with
+        match impl_constant_of c0 with
         | Some (icb, r) -> read_outside k (Some root) c0 icb r
         | None -> k cb (FromDecl root)
 
@@ -779,10 +795,9 @@ and lead k root target cb =
   match parent_record root with
   | None -> k cb (FromDecl root)
   | Some parent ->
-    match read_as_con (Declared (root, parent)) target with
-    | Public_decl -> with_constant k target
-    | Scoped c -> with_constant k c
-    | Undecided _ -> k cb (FromDecl root)
+    match scoped_name target (scope_con (Declared (root, parent)) target) with
+    | Some c -> with_constant k c
+    | None -> k cb (FromDecl root)
 
 (* [k] applied to the declaration a term outside the module of [r] (and
    outside [root], where given) reads for the field named [c], which the
@@ -806,11 +821,7 @@ and read_outside k root c cb r =
     let c' = redirect_con (extend_path p labs) c in
     let named = match parent_record a.mr_path with
       | None -> Some c'
-      | Some writer ->
-        match read_as_con (Inside writer) c' with
-        | Public_decl -> Some c'
-        | Scoped n -> Some n
-        | Undecided _ -> None
+      | Some writer -> scoped_name c' (scope_con (Inside writer) c')
     in
     match named with
     | None -> k cb (FromImpl r)
@@ -864,8 +875,6 @@ let with_mind k mind =
 let lookup_mind mind = with_mind (fun mib _ -> mib) mind
 let mind_source mind = with_mind (fun _ source -> source) mind
 
-(** The view a term is walked in: [Public] for a root or a declaration the
-    environment gives. *)
 type view =
   | Public
   | Read of reading
@@ -906,7 +915,7 @@ let replaced_impl kn source =
       let can = Constant.canonical c in
       let mp, lab = KerName.repr can in
       match impl_constant mp lab with
-      | Some _ -> Some (GlobRef.ConstRef (tag_con_impl (Constant.make1 can)))
+      | Some _ -> Some (tag_con_impl (Constant.make1 can))
       | None -> None
 
 (* [replaced_impl] for the object [obj], read from its own source. *)
@@ -914,9 +923,14 @@ let replaced_of = function
   | GlobRef.ConstRef kn -> replaced_impl kn (constant_source kn)
   | GlobRef.VarRef _ | GlobRef.IndRef _ | GlobRef.ConstructRef _ -> None
 
+(* [k] applied to the declaration the constant [kn] reads, the view of its
+   references and the implementation [replaced_impl] gives it. *)
+let with_constant_read k kn =
+  with_constant (fun cb source -> k cb (view_of_source source) (replaced_impl kn source)) kn
+
 (* The name or names under which a term read in [reading] reads [r]
    ([walk_names]). *)
-let read_as reading r =
+let walk_ref reading r =
   match r with
   | GlobRef.VarRef _ -> (r, None)
   | GlobRef.ConstRef c ->
@@ -930,9 +944,6 @@ let read_as reading r =
     (GlobRef.ConstructRef ((m1, i), j),
      Option.map (fun m -> GlobRef.ConstructRef ((m, i), j)) m2)
 
-(** The view a type's references are read in, as [memo.verified] keys it: a
-    declaration in the declared view of [root] reads them as the record of
-    [root]'s parent says, so the root alone stands for the view. *)
 type view_key =
   | Public_key
   | Unplaced_key
@@ -944,3 +955,11 @@ let view_key = function
   | Read Unplaced -> Unplaced_key
   | Read (Inside r) -> Impl_key r.mr_path
   | Read (Declared (root, _)) -> Decl_key root
+
+let view_key_of_object obj = view_key (view_of_object obj)
+
+let compare_view_key a b =
+  let rank = function Public_key -> 0 | Unplaced_key -> 1 | Impl_key _ -> 2 | Decl_key _ -> 3 in
+  match a, b with
+  | Impl_key p, Impl_key q | Decl_key p, Decl_key q -> ModPath.compare p q
+  | (Public_key | Unplaced_key | Impl_key _ | Decl_key _), _ -> Int.compare (rank a) (rank b)

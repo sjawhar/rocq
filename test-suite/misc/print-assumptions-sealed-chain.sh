@@ -20,6 +20,11 @@
 # call) and passes here; a walk that needs much more stack per level than the
 # public view's overflows here.
 #
+# The files are a script of their own, not cases of
+# print-assumptions-memo-limits.sh, so that they run beside it and leave that
+# script's output as it is: the output tests compare that output with the
+# base's.
+#
 # OCaml 5 ignores ulimit -s (it runs OCaml code on its own stack): the files
 # are skipped there, rather than pass on a walk that cannot overflow.
 
