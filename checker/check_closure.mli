@@ -67,23 +67,27 @@ END STATEMENT REPORT
     conditions from being replaced by an independent signature proof.
     Literal and array terms also reach their registered primitive type. When
     an object reached lies in a sealed module ([Module X : T. ... End X.],
-    [Module X : T := E.], or an application whose head lies in a sealed
-    module), every declaration of the outermost such module's implementation
-    is reached too, and of each module inside it but functors, and so is
-    every declaration of the implementation of each sealed module that the
-    head of an application or an alias on the object's path lies in: the
-    kernel checked the signature in the environment of the whole
-    implementation, so the signature can rest on a declaration that no term
-    names. An object reached under a module whose implementation the checker
+    [Module X : T := E.], or an application whose head is or lies in a
+    sealed module), every declaration of the implementation of the outermost
+    such module, and of each module inside it but functors, is reached too.
+    So is every declaration of the implementation, and of each module inside
+    it but functors, of each sealed module that the head of an application
+    or of an alias on the object's path is or lies in; the head is read
+    through the aliases and applications it names, and a head that is a
+    functor parameter is read as the argument bound to it. The kernel
+    checked the signature in the environment of the whole implementation,
+    so the signature can rest on a declaration that no term names.
+    An object reached under a module whose implementation the checker
     cannot read (the application of a functor whose body is not a module
     path), where that module is sealed or lies in a sealed one, is an axiom
     too, a constant with a body or an inductive included. Neither sentence
     holds for an object whose name lies in a library that [library] says the
     answer cannot write: such a library's sealed modules are not walked
     whole, and the closure follows only the terms it reaches there. An
-    alias, an [Include] or a functor application that the answer writes
-    names a library's sealed module under the answer's own path, and is
-    walked. The flags are the relaxed typing conditions of what they reach:
+    alias, an [Include] or a functor application that the answer writes of
+    a library's sealed module, or of a module that lies in one, names it
+    under the answer's own path, and that sealed module is walked whole. The
+    flags are the relaxed typing conditions of what they reach:
     [type-in-type], [unsafe-fixpoint], [unchecked-eliminations],
     [assumed-positive], [uip] and [indices-not-mattering]. Statements keep
     request order; axioms and flags are sorted.
