@@ -15,15 +15,14 @@
 # ratio_verdict).
 #
 # The counts were the same on six GitHub runners, with OCaml 4.14.2
-# flambda and with OCaml 5, and on a dev and a release build
-# (dispatch://BET-2188, plan.md). Those of Big, Hyps, OneKey, ValueCost,
-# ValueCost12, ShapeHeads and CastSets are the numbers of lemmas that the
-# test gives these files (BL, HL, CL, CL12, GL and SL). Each R_f is at
-# least 5 times the largest ratio of fast to stock that a valid run was
-# measured at. R_f is 24 for ShapeHeads, whose fast path spends a whole
-# budget of work on each of its 3,300 lemmas, by design (valid up to 4.70
-# on a GitHub runner); 14 for Hyps (valid up to 2.68 on one builds-bet
-# pod); and 12 elsewhere (valid at most 2.20).
+# flambda and with OCaml 5, and on a dev and a release build. Those of Big,
+# Hyps, OneKey, ValueCost, ValueCost12, ShapeHeads and CastSets are the
+# numbers of lemmas that the test gives these files (BL, HL, CL, CL12, GL
+# and SL). Each R_f is at least 5 times the largest ratio of fast to stock
+# that a valid run was measured at. R_f is 24 for ShapeHeads, whose fast
+# path spends a whole budget of work on each of its 3,300 lemmas, by design
+# (valid up to 4.70 on a GitHub runner); 14 for Hyps (valid up to 2.68 on
+# one builds-bet pod); and 12 elsewhere (valid at most 2.20).
 #
 # misc/rocqchk_discharged_global_key.sh compiles each of files, runs the
 # checks that checks prints in that order, and reads the row of each with
@@ -97,10 +96,9 @@ decision_rows=(
 # check of T.<file>, with -bytecode-compiler yes where vm is given and
 # without option otherwise: the rest of the first element of decision_rows
 # that starts "<file> vm " where vm is given, "<file> - " otherwise. It
-# returns that row only if it is of the form
-# ^[0-9]{1,9} [0-9]{1,9} [1-9][0-9]{0,3}$: <rewritten> and <stock> whole
-# numbers with at most 9 digits, and <R_f> a whole number from 1 to 9999,
-# the bounds of decision_verdict and of R in ratio_limit
+# returns that row only if <rewritten> and <stock> are whole numbers with
+# at most 9 digits and <R_f> is a whole number from 1 to 9999, the bounds
+# of decision_verdict and of R in ratio_limit
 # (misc/rocqchk_cpu_limit.bash). Where the arguments are not of the form
 # above, decision_rows has no such check, or its row is not of that form,
 # it prints nothing on stdout and on stderr a line that starts "no decision
