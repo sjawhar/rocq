@@ -55,3 +55,13 @@ val resolve_path : Closure_types.state -> Names.ModPath.t -> Names.ModPath.t
     kernel's own strengthening aliases are. It is a dedup key, never a name
     the report prints; [Check_closure.named_once] dedups the report's
     declarations by it. *)
+
+val copies_type : Closure_types.state -> Names.ModPath.t -> bool
+(** Whether the module at [mp] is the application of a functor that a copy of
+    a type holds ([Mod_impl.applies_copied_type]) and the walk reads a functor
+    body for it. [Module N := O.Sub], with [O : U] sealed and [U] writing the
+    functor [Sub.FF], holds [N.FF] as the abstract functor [U] writes, while
+    the walk reads [O]'s hidden implementation for [N.FF A]. r-join (c): the
+    report then names each field [U] leaves without a body as an assumption,
+    as the base names it, beside what the hidden implementation reaches.
+    [Check_closure.union_closure] keeps such a field of the base's reading. *)

@@ -828,6 +828,66 @@ let declared env mp =
      | NoFunctor _, Algebraic _ | MoreFunctor _, _ -> Expression)
   | exception Stop _ -> Absent
 
+(* Whether the module at [mp] is the application of a functor that a copy of
+   a type holds (dispatch://BET-1404/comment/0f5f3f28-9b79-460d-a2f3-f82256dc384f,
+   r-join (c)): [Module N := O.Sub], with [O : U] sealed and [U] writing the
+   functor [Sub.FF], copies the type [U], so the environment holds [N.FF] as
+   the abstract functor [U] writes, a functor declared with no implementation
+   ([Abstract]), with no link to [O]'s own [Sub.FF], while [resolve] reads a
+   functor body for the application [N.FF A] through [O]'s hidden
+   implementation. The field [U] leaves [N.FF A] without a body is then named
+   as an assumption, as the base names it, beside what the hidden
+   implementation reaches.
+   Three things hold, read in the environment and with [resolve], and told
+   apart from an ordinary functor's application so:
+   - the applied functor [f] = [N.FF] has no implementation in the
+     environment ([MoreFunctor], [Abstract]): the functor a copy of a type
+     holds; an unsealed module's own functor ([Au := Nu.FF Z], [Nu := Ou.Sub]
+     with [Ou] not sealed) has one ([Struct] or [FullStruct]), so it is not
+     one;
+   - [f]'s enclosing module [N] is reached through an alias, an identity
+     application or an ascription of a module, which [resolve] answers with
+     the source module it copies ([Module source]): a functor declared in a
+     sealed module and applied directly ([M := Ps.F Z], [Ps : PT] sealed), or
+     a functor of a genuine application's body ([Sb := Rb.G A],
+     [Rb := Mb.F A]), is not reached so ([resolve] answers [No_body] or
+     [Functor_body] for its enclosing module), so it is not one;
+   - the source module [N] copies ([O.Sub]) has no implementation in the
+     environment either ([Abstract]): a declared submodule of a sealed
+     parent, whose functor is purely a type. An identity application of a
+     directly sealed module ([Rc := Mi.F A], [Mi := IdS Mc], [Mc : TSc]
+     sealed) copies a module whose implementation the environment holds
+     ([Struct]): there [Mi.F] keeps its link to [Mc]'s own [F], so it is not
+     one. *)
+let applies_copied_type env mp =
+  let abstract_functor f = match lookup_module env f with
+    | Some fmb ->
+      (match mod_type fmb, mod_expr fmb with
+       | MoreFunctor _, Abstract -> true
+       | (NoFunctor _ | MoreFunctor _), (Abstract | Struct _ | FullStruct | Algebraic _) -> false)
+    | None -> false
+  in
+  let copies_from encl =
+    match resolve env encl with
+    | Module source, _ ->
+      (match lookup_module env source with
+       | Some smb -> (match mod_expr smb with
+                      | Abstract -> true
+                      | Struct _ | FullStruct | Algebraic _ -> false)
+       | None -> false)
+    | (Functor_body _ | No_body), _ -> false
+    | exception Stop _ -> false
+  in
+  match lookup_module env mp with
+  | None -> false
+  | Some mb ->
+    match mod_expr mb with
+    | Algebraic (MENoFunctor me) ->
+      (match unapply [] me with
+       | Some (MPdot (encl, _) as f, _ :: _) -> abstract_functor f && copies_from encl
+       | Some ((MPfile _ | MPbound _), _) | Some (MPdot _, []) | None -> false)
+    | Algebraic (MEMoreFunctor _) | Struct _ | FullStruct | Abstract -> false
+
 (* The -o summary's walk, kept for the last environment it asked about. *)
 let summary = ref None
 

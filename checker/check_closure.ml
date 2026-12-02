@@ -294,7 +294,14 @@ let closure ?stop st root =
    dropped only when its implementation reading gives it a body
    ([lookup_constant] reads the implementation view and finds one): that is
    the false axiom this issue removes, and the head names what the
-   implementation reaches in its place. The union re-adds every head axiom,
+   implementation reaches in its place. One field is kept though its
+   implementation reading gives it a body: a field that a functor a copy of a
+   type holds leaves without a body, which the application reads through the
+   sealed source's hidden implementation ([Module_reading.copies_type],
+   r-join (c)). The base names it, and the kernel's term can rest on the
+   abstract functor the type writes, so the union keeps it as an assumption
+   beside what the hidden implementation reaches, and fails closed whichever
+   reading the term rests on. The union re-adds every head axiom,
    so a dropped constant the head still names stays named. A real assumption
    the base reaches has no implementation body ([Undef] there), so it is
    kept, whether the base reached it directly or through an implementation
@@ -313,7 +320,9 @@ let union_closure ?stop st root =
     let kept = function
       | GlobRef.ConstRef c ->
         (match Module_reading.lookup_constant st Implementation c with
-         | Some (Implementation, cb) -> not (Declareops.constant_has_body cb)
+         | Some (Implementation, cb) ->
+           not (Declareops.constant_has_body cb)
+           || Module_reading.copies_type st (Constant.modpath c)
          | Some ((Public | Scope _), _) | None -> true)
       | GlobRef.IndRef _ | GlobRef.ConstructRef _ | GlobRef.VarRef _ -> true
     in

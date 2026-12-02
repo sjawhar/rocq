@@ -362,6 +362,22 @@ let application_of st p =
    or under one, or lies below such a module. *)
 let through_application st p = Option.has_some (application_of st p)
 
+(* Whether the module at [mp] is the application of a functor that a copy of
+   a type holds ([Mod_impl.applies_copied_type]) and the walk reads a functor
+   body for it. [Module N := O.Sub], with [O : U] sealed and [U] writing the
+   functor [Sub.FF], holds [N.FF] as the abstract functor [U] writes, with no
+   link to [O]'s own [Sub.FF] (dispatch://BET-1404/comment/0f5f3f28-9b79-460d-a2f3-f82256dc384f),
+   while [resolution] reads [O]'s hidden implementation for [N.FF A]. By
+   r-join (c), the report then names each field [U] leaves without a body as
+   an assumption, as the base names it (the union keeps it), beside what the
+   hidden implementation reaches. An unsealed module's own functor (its
+   environment declaration has an implementation) is not one. *)
+let copies_type st mp =
+  Mod_impl.applies_copied_type st.env mp
+  && (match resolution st mp with
+      | Mod_impl.Functor_body _ -> true
+      | Mod_impl.Module _ | Mod_impl.No_body -> false)
+
 (* [Mod_impl.declared] at [q], cached for the state. *)
 let declared st q =
   match ModPath.Map.find_opt q st.declared with

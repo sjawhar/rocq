@@ -270,11 +270,23 @@ END STATEMENT REPORT
     implementation the head's reading resolves: that is the false axiom this
     issue removes, and the head names what its implementation reaches in its
     place. The base's reading is the earlier closure [rocqchk -compare] walks,
-    the base's code with only the cycle guard and the step bound; a constant
-    the base names is dropped only when the head does not name it and its
-    implementation reading gives it a body, and a flag, never a sealed
-    parameter, is always kept. Where the base's reading gives up it names the
-    sealed parameter, which the union keeps (fail closed). A
+   the base's code with only the cycle guard and the step bound; a constant
+   the base names is dropped only when the head does not name it and its
+   implementation reading gives it a body, and a flag, never a sealed
+   parameter, is always kept. One field is kept though the head reads a
+   body for it: a field that a functor a copy of a type holds leaves
+   without a body. [Module N := O.Sub], with [O : U] sealed and [U] writing
+   the functor [Sub.FF], holds [N.FF] as the abstract functor [U] writes,
+   with no link to [O]'s own [Sub.FF], while an application of [N.FF] reads
+   [O]'s hidden implementation through the alias (an identity application or
+   an ascription of [O.Sub] alike): the environment declares [N.FF] with no
+   implementation, where an unsealed module's own functor has one. The base
+   names the field the type leaves without a body, and the kernel's term can
+   rest on the abstract functor; so the union keeps it as an assumption
+   beside what the hidden implementation reaches, and the answer fails closed
+   whichever reading the term rests on (r-join (c)). Where the base's reading
+   gives up it names the sealed parameter, which the union keeps (fail
+   closed). A
     declaration that the
     closure reaches under two names that name it once the aliases and
     identity applications on their module paths are resolved to the module

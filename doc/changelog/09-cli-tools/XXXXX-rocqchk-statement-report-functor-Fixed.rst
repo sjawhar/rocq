@@ -134,6 +134,17 @@
   constructor. A declaration reached
   under an alias's name and under its target's is listed once, under the
   target's.
+  Where an alias, an identity application or an ascription copies a module
+  type that holds a functor, ``Module N := O.Sub``, with ``O : U`` sealed
+  and ``U`` writing the functor ``Sub.FF``, the environment holds ``N.FF``
+  as the abstract functor ``U`` writes, with no link to ``O``'s own
+  ``Sub.FF``; an application of ``N.FF`` is read through ``O``'s hidden
+  implementation, and each field ``U`` leaves without a body is listed as
+  an assumption as well, so the report lists no fewer names than a reading
+  that compares ``N.FF`` by ``U``'s text and fails closed whichever reading
+  the term rests on. An unsealed module's own functor, which the
+  environment holds with an implementation, is read through that
+  implementation alone.
   With ``-d statement-report-walk``, each module path read this way prints
   what the walk found and the steps it took, and a path that leads to a
   module implemented by an expression has that module read too, with a

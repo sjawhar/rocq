@@ -928,6 +928,16 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   Assumptions`` lists is not listed; a field it leaves without a body is
   read in the application's body. On the way, an alias or an application
   that reaches another module is replaced by the module it reaches.
+  Where an alias, an identity application or an ascription copies a module
+  type that holds a functor -- ``Module N := O.Sub``, with ``O : U`` sealed
+  and ``U`` writing the functor ``Sub.FF`` -- the environment holds ``N.FF``
+  as the abstract functor ``U`` writes, with no link to ``O``'s own
+  ``Sub.FF``. An application of ``N.FF`` is read through ``O``'s hidden
+  implementation, and each field ``U`` leaves without a body is listed as an
+  assumption as well, so the answer lists no fewer names than a reading that
+  compares ``N.FF`` by ``U``'s text. An unsealed module's own functor, which
+  the environment holds with an implementation, is read through that
+  implementation alone.
   Applications are read with
   the walk of ``-o``, started anew for each module path, with its bounds: an
   application read inside 64 nested applications, or a walk that would take
