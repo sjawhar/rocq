@@ -64,38 +64,38 @@ END STATEMENT REPORT
     declaration in the final environment; a bodyless public declaration uses
     its module implementation, and its dependencies continue in that
     implementation view. This keeps an implementation proof's typing
-    conditions from being replaced by an independent signature proof.
-    Literal and array terms also reach their registered primitive type. An
-    object lies in a module when its user or its canonical name does. A head
-    of an application or of an alias is read through the aliases and
-    applications it names, and a functor parameter as the argument bound to
-    it. For each object reached, every declaration of the implementation of
-    the outermost sealed module ([Module X : T. ... End X.],
-    [Module X : T := E.], an application whose head leads to a module, or to a
-    functor whose body is no module expression, that lies outside the
-    libraries the answer cannot write, or an application whose head is or lies
-    in a sealed module) that it lies in, of each sealed module that the head
+    conditions from being replaced by an independent signature proof. Literal
+    and array terms also reach their registered primitive type. An object lies
+    in a module when its user or its canonical name does. A head of an
+    application or of an alias is read through the aliases and applications it
+    names, and a functor parameter as the argument bound to it. For each
+    object reached, every declaration of the implementation of the outermost
+    sealed module ([Module X : T. ... End X.], [Module X : T := E.], or a
+    sealed application) that it lies in, of each sealed module that the head
     of a module it lies in is or lies in, and of each module inside them but
     functors, is reached too: the kernel checked the signature in the
     environment of the whole implementation, and each argument against its
     parameter's type, so the signature or the type can rest on a declaration
-    that no term names. An object reached that lies in a module whose
-    implementation the checker cannot read (a module whose reading cannot end,
-    which only a library written by other means than the kernel holds, or a
-    reading that nests more than 1024 readings of aliases and applications,
-    after which the module whose reading failed stays unread for the run),
-    where that module is sealed or lies in a sealed one, is an axiom too, a
-    constant with a body or an inductive included. None of these rules holds
-    for an object whose name lies in a library that [library] says the
-    answer cannot write: such a library's sealed modules are not walked
-    whole, and the closure follows only the terms it reaches there. An
-    alias, an [Include] or a functor application that the answer writes of a
+    that no term names. An application is sealed when the module, or the
+    functor whose body is no module expression, that its head leads to lies
+    outside the libraries the answer cannot write, or when its head or a head
+    it leads to is or lies in a sealed module. An object reached that lies in
+    a module whose implementation the checker cannot read (a module whose
+    reading cannot end, which only a library written by other means than the
+    kernel holds, or a reading that nests more than 1024 readings of aliases
+    and applications, after which the module whose reading failed stays unread
+    for the run), where that module is sealed or lies in a sealed one, is an
+    axiom too, a constant with a body or an inductive included. None of these
+    rules holds for an object whose name lies in a library that [library] says
+    the answer cannot write: such a library's sealed modules are not walked
+    whole, and the closure follows only the terms it reaches there. An alias,
+    an [Include] or a functor application that the answer writes of a
     library's sealed module, or of a module that lies in one, names it under
     the answer's own path, and that sealed module is walked whole. The flags
     are the relaxed typing conditions of what they reach: [type-in-type],
-    [unsafe-fixpoint], [unchecked-eliminations], [assumed-positive], [uip]
-    and [indices-not-mattering]. Statements keep request order; axioms and
-    flags are sorted.
+    [unsafe-fixpoint], [unchecked-eliminations], [assumed-positive], [uip] and
+    [indices-not-mattering]. Statements keep request order; axioms and flags
+    are sorted.
 
     The names on [axiom] and [flag] lines are printed names, not identities:
     the constant [g] of a module [Q] of the library [R.P] and the constant

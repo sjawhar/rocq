@@ -198,17 +198,15 @@ and node = {
    instead, and once a composition passes [max_composition_leaves]
    (kernel/mod_subst.ml) its flattening keeps the older binding of a
    parameter bound twice. The binding carries the argument's resolver, as
-   kernel/mod_typing.ml's [translate_apply] does, so that a field of the
-   argument keeps its canonical name, an [Include]'s source for one. *)
+   kernel/mod_typing.ml's [translate_apply] does through [discr_resolver]
+   (its inlining aside), so that a field of the argument keeps its
+   canonical name, an [Include]'s source for one. *)
 let bind_parameter st mbid mpa subs =
   let reso = match Environ.lookup_module mpa st.env with
-    | mb ->
-      (match mod_type mb with
-       | NoFunctor _ -> mod_delta mb
-       | MoreFunctor _ -> Mod_subst.empty_delta_resolver mpa)
-    | exception Not_found -> Mod_subst.empty_delta_resolver mpa
+    | mb -> mod_global_delta mb
+    | exception Not_found -> None
   in
-  Mod_subst.add_mbid mbid mpa reso subs
+  Mod_subst.add_mbid mbid mpa (Option.default (Mod_subst.empty_delta_resolver mpa) reso) subs
 
 (* The fields of a functor applied to [args], each argument already read at
    its application site ([fields_of_expr]), so that it names no parameter,
@@ -265,40 +263,31 @@ and fields_of_mp st mp =
 
 and read_fields st mp =
   let mb = lookup_module_in_impl st mp in
-  let raw_fields, inner_mp, subs, reso = fields_of_mb st Mod_subst.empty_subst mp mb [] in
-  (* An expression that leads to another module reads that module's
-     signature, strengthened to [mp]; one that applies a functor whose body
-     is a structure reads that structure, its parameters bound ([subs]). *)
-  let source = match mod_expr mb with
-    | Algebraic _ when not (ModPath.equal inner_mp mp) ->
-      let source = lookup_module_in_impl st inner_mp in
-      (match mod_type source with NoFunctor _ -> Some source | MoreFunctor _ -> None)
-    | Algebraic _ | Struct _ | Abstract | FullStruct -> None
-  in
+  let struc, inner_mp, subs, reso = fields_of_mb st Mod_subst.empty_subst mp mb [] in
+  (* A structure of [mp]'s own is read as it is. An expression that leads to
+     another module reads that module's signature, strengthened to [mp]. One
+     that applies a functor whose body is a structure reads that structure,
+     with its resolver and each submodule's moved from the functor's path to
+     [mp] and its parameters bound to their arguments, as kernel/modops.ml's
+     [include_applied_structure] moves an applied structure, which it does not
+     strengthen either. *)
   let delta, fields =
-    match source with
-    | Some source ->
-      let mp_from = inner_mp in
-      let alias = Modops.strengthen_and_subst_module_body mp_from source mp false in
-      let fields, inner_mp, subs, _ =
-        fields_of_signature st (mod_delta alias) Mod_subst.empty_subst mp [] (mod_type alias) in
-      let subs =
-        if ModPath.equal inner_mp mp then subs
-        else Mod_subst.add_mp inner_mp mp (Mod_subst.empty_delta_resolver mp) subs
-      in
-      mod_delta alias, Modops.subst_structure subs mp fields
-    | None when ModPath.equal inner_mp mp -> reso, raw_fields
-    | None ->
-      (* The functor's body at [inner_mp], read as [mp]: its implementation's
-         resolver and its structure, each submodule's included, are moved
-         to [mp] and its parameters to their arguments, as kernel/modops.ml
-         moves a structure ([strengthen_and_subst_module_body]). *)
-      let delta =
-        Mod_subst.subst_dom_codom_delta_resolver
-          (Mod_subst.add_mp inner_mp mp (Mod_subst.empty_delta_resolver mp) subs) reso
-      in
-      let subs = Mod_subst.add_mp inner_mp mp delta subs in
-      delta, Mod_declarations.subst_structure Mod_declarations.subst_dom_codom subs inner_mp raw_fields
+    if ModPath.equal inner_mp mp then reso, struc
+    else
+      let source = lookup_module_in_impl st inner_mp in
+      match mod_type source with
+      | NoFunctor _ ->
+        let alias = Modops.strengthen_and_subst_module_body inner_mp source mp false in
+        (match mod_type alias with
+         | NoFunctor struc -> mod_delta alias, struc
+         | MoreFunctor _ -> raise Not_found)
+      | MoreFunctor _ ->
+        let delta =
+          Mod_subst.subst_dom_codom_delta_resolver
+            (Mod_subst.add_mp inner_mp mp (Mod_subst.empty_delta_resolver mp) subs) reso
+        in
+        let subs = Mod_subst.add_mp inner_mp mp delta subs in
+        delta, Mod_declarations.subst_structure Mod_declarations.subst_dom_codom subs inner_mp struc
   in
   let fields = index_fields delta fields in
   st.fields <- ModPath.Map.add mp (Some fields) st.fields;
@@ -608,21 +597,20 @@ module FlagSet = Stdlib.Set.Make (struct
     So the closure walks every declaration of the implementation of the
     outermost sealed module that each object it reaches lies in, and of each
     module inside it but functors; an object lies in a module when its user or
-    its canonical name does ([seals]). An application is sealed when its head,
-    read through the aliases and applications it names and a functor parameter
-    as the argument bound to it, leads to a module, or to a functor whose body
-    is no module expression, that lies outside the libraries the answer cannot
-    write: the kernel checked each argument against its parameter's type,
-    which hides bodies as a signature does ([is_sealed]). The head of an
-    application or of an alias that the object lies in is read through the
-    aliases and applications it names, and a functor parameter as the argument
-    bound to it ([head_seals]): each sealed module that the head is or lies in
-    is walked the same way, and an application whose head leads to one is
-    sealed itself, since its implementation is the head's body, which the
-    kernel checked against that module's signature. An object reached that
-    lies in a module whose implementation [fields_of_mp] cannot read (a module
-    whose reading cannot end, which only a library written by other means than
-    the kernel holds, or a reading that nests more than [max_reading_depth]
+    its canonical name does ([seals]). The head of an application or of an
+    alias that the object lies in is read through the aliases and applications
+    it names, and a functor parameter as the argument bound to it
+    ([head_seals]): each sealed module that a head on the way is or lies in is
+    walked the same way. An application is sealed itself when a head on the
+    way is or lies in a sealed module, since its implementation is that head's
+    body, which the kernel checked against the module's signature; and when
+    the module, or the functor whose body is no module expression, that its
+    head leads to lies outside the libraries the answer cannot write, since
+    the kernel checked each argument against its parameter's type, which hides
+    bodies as a signature does ([is_sealed]). An object reached that lies in a
+    module whose implementation [fields_of_mp] cannot read (a module whose
+    reading cannot end, which only a library written by other means than the
+    kernel holds, or a reading that nests more than [max_reading_depth]
     readings: [Unreadable]; the module whose reading failed stays unread for
     the run), where that module is sealed or lies in a sealed one, counts as
     an axiom: what the signature may rest on there cannot be walked. *)
@@ -661,7 +649,8 @@ let is_sealed mb ~head_has_seal ~own_head = match mod_expr mb with
    parameter and a module that cannot be found are not sealed. No object
    lies under a functor, so no seal of a path through one is read: a
    functor's body is reached only as an application, which is a module of
-   its own. *)
+   its own; and a functor's seal is never unread, though [fields_of_mp]
+   reads no unapplied functor. *)
 let rec seal_of_path st mp =
   match ModPath.Map.find_opt mp st.seals with
   | Some seal -> seal
@@ -699,12 +688,7 @@ let rec seal_of_path st mp =
           let path =
             if sealed && not parent.sealed then ModPath.Set.add mp parent.walks else parent.walks
           in
-          (* A functor holds no object, and [fields_of_mp] reads no
-             unapplied functor: its seal is never unread. *)
-          let functor_ = match mb with
-            | Some mb -> (match mod_type mb with MoreFunctor _ -> true | NoFunctor _ -> false)
-            | None -> false
-          in
+          let functor_ = Option.cata (fun mb -> Modops.is_functor (mod_type mb)) false mb in
           { sealed; walks = ModPath.Set.union own path;
             unread = sealed && not functor_ && (parent.unread || unread ()) }
     in

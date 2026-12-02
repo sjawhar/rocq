@@ -844,36 +844,37 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   model`` then elaborates depends on the context it is written in, which
   ``rocqchk`` does not see. It also lists the
   axioms and relaxed typing conditions that its selected proof witness reaches.
-  A public declaration uses the environment; a bodyless public declaration
-  uses its module implementation and then follows references in that
-  implementation view. This prevents an independent signature proof from
-  hiding a relaxed implementation proof. Integer, float and string literals
-  and arrays also reach their registered primitive type. A declaration lies in a
-  module when its user or its canonical name does. A head of an application or
-  of an alias is read through the aliases and applications it names, and a
-  functor parameter as the argument bound to it. For each declaration it
-  reaches, the report also lists what every declaration of the implementation of
-  the outermost sealed module (``Module X : T. ... End X.``,
-  ``Module X : T := E.``, an application whose head leads to a module, or to a
-  functor whose body is no module expression, that lies outside ``rocqchk``'s
-  own library roots, or an application whose head is or lies in a sealed module)
-  that it lies in, of each sealed module that the head of a module it lies in is
-  or lies in, and of each module inside them but functors, reaches: the kernel
-  checks the signature in the environment of the whole implementation, and each
-  argument against its parameter's type, so the signature or the type can rest
-  on a declaration that no term names. A declaration it reaches that lies in a
-  module whose implementation ``rocqchk`` cannot read (a module whose reading
-  cannot end, which only a library written by other means than the kernel holds,
-  or a reading that nests more than 1024 readings of aliases and applications,
-  after which the module whose reading failed stays unread for the run), where
-  that module is sealed or lies in a sealed one, is listed as an axiom. The
-  sealed modules of a library that ``rocqchk`` reads from its own library roots
-  (Corelib's ``theories`` and ``user-contrib``) are not walked whole: the report
-  follows only the terms it reaches there, unless a library read from elsewhere
-  writes an alias, an ``Include`` or a functor application of one of them or of
-  a module that lies in one. A run that grades an untrusted library must keep
-  those roots out of that library's reach: a file written there is read as one
-  of ``rocqchk``'s own.
+  A public declaration uses the environment; a bodyless public declaration uses
+  its module implementation and then follows references in that implementation
+  view. This prevents an independent signature proof from hiding a relaxed
+  implementation proof. Integer, float and string literals and arrays also reach
+  their registered primitive type. A declaration lies in a module when its user
+  or its canonical name does. A head of an application or of an alias is read
+  through the aliases and applications it names, and a functor parameter as the
+  argument bound to it. For each declaration it reaches, the report also lists
+  what every declaration of the implementation of the outermost sealed module
+  (``Module X : T. ... End X.``, ``Module X : T := E.``, or a sealed
+  application) that it lies in, of each sealed module that the head of a module
+  it lies in is or lies in, and of each module inside them but functors,
+  reaches: the kernel checks the signature in the environment of the whole
+  implementation, and each argument against its parameter's type, so the
+  signature or the type can rest on a declaration that no term names. An
+  application is sealed when the module, or the functor whose body is no module
+  expression, that its head leads to lies outside ``rocqchk``'s own library
+  roots, or when its head or a head it leads to is or lies in a sealed module. A
+  declaration it reaches that lies in a module whose implementation ``rocqchk``
+  cannot read (a module whose reading cannot end, which only a library written
+  by other means than the kernel holds, or a reading that nests more than 1024
+  readings of aliases and applications, after which the module whose reading
+  failed stays unread for the run), where that module is sealed or lies in a
+  sealed one, is listed as an axiom. The sealed modules of a library that
+  ``rocqchk`` reads from its own library roots (Corelib's ``theories`` and
+  ``user-contrib``) are not walked whole: the report follows only the terms it
+  reaches there, unless a library read from elsewhere writes an alias, an
+  ``Include`` or a functor application of one of them or of a module that lies
+  in one. A run that grades an untrusted library must keep those roots out of
+  that library's reach: a file written there is read as one of ``rocqchk``'s
+  own.
   The report is printed between the lines ``STATEMENT REPORT`` and
   ``END STATEMENT REPORT``, one line per statement, axiom and condition:
 
