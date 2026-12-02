@@ -783,10 +783,12 @@ and lead k root target cb =
    implementation that declares [a] reads it, or as a public name where the
    walk reads no record of that implementation; so the field, [a.l1...lk.l],
    is read as [P.l1...lk.l] is read there: that declaration, with its
-   source, where it is the environment's or a signature's and has a body.
-   Everywhere else the field is [cb], read in the implementation of [r]:
-   where [P]'s field is itself read in an implementation (the one [cb] was
-   renamed from), has no body, or is read under two names. *)
+   source, where it is the environment's or a signature's and has a body,
+   under [a]'s path, as the term wrote it (its names of [P] are [a]'s, as an
+   alias's copy names them). Everywhere else the field is [cb], read in the
+   implementation of [r]: where [P]'s field is itself read in an
+   implementation (the one [cb] was renamed from), has no body, or is read
+   under two names. *)
 and read_outside k root c cb r =
   match sealed_ident_above root r with
   | None -> k cb (FromImpl r)
@@ -801,7 +803,9 @@ and read_outside k root c cb r =
     | c', None ->
       with_constant (fun cb' source ->
           match source with
-          | (FromPublic | FromDecl _) when Declareops.constant_has_body cb' -> k cb' source
+          | (FromPublic | FromDecl _) when Declareops.constant_has_body cb' ->
+            let as_a = Mod_subst.map_mp p a.mr_path (Mod_subst.empty_delta_resolver a.mr_path) in
+            k (Declareops.subst_const_body as_a cb') source
           | FromPublic | FromDecl _ | FromImpl _ -> k cb (FromImpl r))
         c'
 
