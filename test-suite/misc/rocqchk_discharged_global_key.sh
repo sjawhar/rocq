@@ -290,10 +290,12 @@
 #    (dispatch://BET-2188, plan.md, R1).
 # For each check the test prints a line. Where a rule fails, the line
 # starts with the first that fails, as "FAILURE (rule 3)" or
-# "FAILURE (rule 2)" ("FAILURE (row)" where the check has no valid row,
-# "FAILURE (no backstop)" where rule 4 gives none), names the check, and
-# quotes the line of the function that decided, which gives the reason;
-# for a run that exits with a non-zero code, it is the case that
+# "FAILURE (rule 2)" ("FAILURE (row)" where decisions gives the check no
+# row: decision_rows has none for it, or decisions refuses its row, as not
+# of the form of two whole numbers with at most 9 digits and an R_f from 1
+# to 9999; "FAILURE (no backstop)" where rule 4 gives none), names the
+# check, and quotes the line of the function that decided, which gives the
+# reason; for a run that exits with a non-zero code, it is the case that
 # misc/rocqchk_cpu_limit.bash: cpu_limit_or_refusal prints. Otherwise the
 # line gives the counts, both CPU times, the ratio, the limit and the
 # backstop. The test also fails, with a line that starts "FAILURE (rows)",
@@ -708,30 +710,31 @@ counted() {
 
 # check <file> <-|vm>: the nth check, of T.<file> without option (-) or
 # with -bytecode-compiler yes (vm). In this order, it reads the check's row
-# (decisions) and refuses a row that is not three whole numbers, the last
-# above 0; runs the stock run, rocqchk -j 1 with ROCQ_VM_BINNUM_STATS=1,
-# under T, with its output in $d/<file>.<n>.stock.log, and compares its
-# counts with the row (rule 3); computes the fast run's backstop from the
-# stock run's CPU time (rule 4); runs the fast run, the same rocqchk
-# without ROCQ_VM_BINNUM_STATS, under that backstop, with its output in
+# with decisions, which refuses a row that is not of its form (two whole
+# numbers with at most 9 digits, then an R_f from 1 to 9999); runs the
+# stock run, rocqchk -j 1 with ROCQ_VM_BINNUM_STATS=1, under T, with its
+# output in $d/<file>.<n>.stock.log, and compares its counts with the row
+# (rule 3); computes the fast run's backstop from the stock run's CPU time
+# (rule 4); runs the fast run, the same rocqchk without
+# ROCQ_VM_BINNUM_STATS, under that backstop, with its output in
 # $d/<file>.<n>.log; compares its counts with the row (rule 3); and
 # compares its CPU time with the stock run's (rule 2). It stops at the
 # first that fails, prints "FAILURE (<label>): <check>: <reason>", and
 # returns 1: <label> is row, rule 3, no backstop or rule 2; <check> is the
 # check's name, after "the stock run of " where the stock run's counts
-# fail; <reason> is the line of decisions (or a line on the row's form),
-# decision_verdict (or trace_counts), fast_backstop or ratio_verdict (with
-# the counts before it and the backstop after it). For a run that exits
-# with a non-zero code, it prints the case that cpu_limit_or_refusal
-# prints. It also returns 1 where a run leaves no CPU time, as timed_under
-# prints. Otherwise it prints one line with the counts, both CPU times,
-# the ratio, the limit and the backstop.
+# fail; <reason> is the line of decisions, decision_verdict (or
+# trace_counts), fast_backstop or ratio_verdict (with the counts before it
+# and the backstop after it). For a run that exits with a non-zero code,
+# it prints the case that cpu_limit_or_refusal prints. It also returns 1
+# where a run leaves no CPU time, as timed_under prints. Otherwise it
+# prints one line with the counts, both CPU times, the ratio, the limit
+# and the backstop.
 n=0
 check() {
   local f=$1 mode=$2
   n=$((n + 1))
   local name="T.$f" slog="$d/$f.$n.stock.log" log="$d/$f.$n.log" opts=()
-  local key=("$f") form='^[0-9]+ [0-9]+ [1-9][0-9]*$'
+  local key=("$f")
   local row row_rewritten row_stock r_f stock_cpu backstop verdict counts ratio
   if [ "$mode" = vm ]; then
     opts=(-bytecode-compiler yes)
@@ -743,10 +746,6 @@ check() {
   if [ "$mode" != - ]; then key+=("$mode"); fi
   if ! row=$(decisions "${key[@]}" 2>&1); then
     echo "FAILURE (row): $name: $row"
-    return 1
-  fi
-  if ! [[ $row =~ $form ]]; then
-    echo "FAILURE (row): $name: its row is '$row', not '<rewritten> <stock> <R_f>', three whole numbers with R_f above 0."
     return 1
   fi
   read -r row_rewritten row_stock r_f <<< "$row"
