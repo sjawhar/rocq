@@ -29,6 +29,9 @@ Module F (A : TA).
     Lemma k7 : k = 7.
     Proof. Admitted.
   End M.
+  Module M2.
+    Include A.G X.
+  End M2.
 End F.
 
 Module Type SP.

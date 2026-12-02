@@ -25,6 +25,9 @@ End TA.
 
 Module F (A : TA).
   Module M := A.G X.
+  Module M2.
+    Include A.G X.
+  End M2.
 End F.
 
 Module Type SP.

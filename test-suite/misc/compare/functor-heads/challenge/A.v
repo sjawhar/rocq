@@ -10,7 +10,11 @@
    bad-application-alias-copy-functor: R is a structure that defines k,
    where the challenge's R is the application N.FF X, and N is the copy of
    P.Sub, a module that the seal SP writes, with its functor FF. Each must
-   be refused for the form of its module. *)
+   be refused for the form of its module.
+   F's M2 is the application A.G X in the challenge and a structure that
+   includes it in the honest answer: on the challenge's side the comparator
+   reads a functor that a type writes, since those fields are what the
+   kernel gave the challenge's module, so the honest answer passes. *)
 
 Module Type T.
   Parameter x : nat.
@@ -38,6 +42,7 @@ Module F (A : TA).
     Lemma k7 : k = 7.
     Proof. Admitted.
   End M.
+  Module M2 := A.G X.
 End F.
 
 Module Type SP.

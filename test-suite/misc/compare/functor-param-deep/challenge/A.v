@@ -9,7 +9,10 @@
    bad-param-modtype-extra: the module type Inner inside the parameter's
    type has a field y more.
    bad-param-functor-extra: the body type of the declared functor G inside
-   the parameter's type has a field y more. *)
+   the parameter's type has a field y more.
+   ParamPropProved: the answer's TQ proves the lemma q that the
+   challenge's leaves admitted. An opaque proof in a parameter's type asks
+   nothing of the argument, so the honest answer passes. *)
 
 Module Type T.
   Parameter x : nat.
@@ -45,6 +48,15 @@ End TG.
 Module ParamFunctorExtra (A : TG).
   Definition k : nat := 0.
 End ParamFunctorExtra.
+
+Module Type TQ.
+  Lemma q : True \/ True.
+  Proof. Admitted.
+End TQ.
+
+Module ParamPropProved (A : TQ).
+  Definition k : nat := 0.
+End ParamPropProved.
 
 Theorem main : True.
 Proof.

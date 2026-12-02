@@ -43,5 +43,14 @@ Module ParamFunctorExtra (A : TG).
   Definition k : nat := 0.
 End ParamFunctorExtra.
 
+Module Type TQ.
+  Lemma q : True \/ True.
+  Proof. left. exact I. Qed.
+End TQ.
+
+Module ParamPropProved (A : TQ).
+  Definition k : nat := 0.
+End ParamPropProved.
+
 Theorem main : True.
 Proof. exact I. Qed.
