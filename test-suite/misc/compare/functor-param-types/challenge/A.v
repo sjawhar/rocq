@@ -5,7 +5,8 @@
    could prove the false g_false from it. answer/ is the honest answer,
    which keeps each parameter's module type; it must pass. Each
    bad-<row>/ changes one parameter of one functor, or of one functor
-   module type, which nothing applies, and must be refused. *)
+   module type, which nothing applies (bad-param-extra also proves g_false
+   from it), and must be refused. *)
 
 Module Type T.
   Parameter x : nat.

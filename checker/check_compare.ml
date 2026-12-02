@@ -1411,10 +1411,8 @@ let prefixed pre f m =
   | exception Undecided d -> raise (Undecided (pre ^ d))
 
 (* Two signatures, the answer's at the path [mp2] with the resolver
-   [reso2], [subst] applied to the answer's. Each pair of parameters is
-   entered ([enter_parameter]) before their module types are compared
-   ([eq_parameter]). [exact] says whether the two signatures lie in a
-   parameter's module type, at any depth. *)
+   [reso2], [subst] applied to the answer's. [exact] says whether the two
+   signatures lie in a parameter's module type, at any depth. *)
 let rec eq_signature ~exact ~env ~subst ~mp2 ~reso2 m s1 s2 =
   (* The layers from parameter [i] on. *)
   let rec layers ~env ~subst i m s1 s2 =
@@ -1551,15 +1549,15 @@ and eq_modtype ~exact ~env ~subst ~mp2 m t1 t2 =
     the walks of [compare_declarations] over the environment, so only its
     submodules are visited. Two module expressions ([Algebraic]), aliases
     or functor applications, are compared by their expressions, the modules
-    they name in their own rows. Two declared
-    modules ([Abstract]) have no implementation, but a module type can hold
-    a module with one (test-suite/modules/mod_decl.v), and the closure reads
-    it as the declared module's ([fields_of_mb] in
-    checker/check_closure.ml): so the modules of the two types are compared
-    each by its implementation, by these rules, at each depth. Every other
-    field of the types is not compared there: the signature pass compared
-    it where the declared module is hidden, and where it is not the walks
-    of [compare_declarations] over the environment compare its constants,
+    they name in their own rows. Two declared modules ([Abstract]) have no
+    implementation, but a module type can hold a module with one
+    (test-suite/modules/mod_decl.v), and the closure reads it as the
+    declared module's ([fields_of_mb] in checker/check_closure.ml): so the
+    modules of the two types are compared each by its implementation, by
+    these rules, at each depth. Every other field of the types is not
+    compared there: the signature pass compared it where the declared
+    module is hidden, and where it is not the walks of
+    [compare_declarations] over the environment compare its constants,
     inductive blocks and module types, and a block of rewrite rules reaches
     a verdict through the config's rewrite_rules switch ([same_rewritten]).
     Any other pair, a sealed structure ([Struct]) against a structure
@@ -1943,10 +1941,8 @@ let compare_implementations
   (* Parameter [i] of the module [name] and the ones after it; returns the
      substitution, the environment, the modules entered on each side with
      the parameters added ([add_module]), which the walk reaches through a
-     type, and the two structures under the parameters. Each parameter is
-     entered ([enter_parameter]) before its module type is compared,
-     exactly ([eq_parameter]). [modul] has counted as many parameters on
-     both sides. *)
+     type, and the two structures under the parameters. [modul] has counted
+     as many parameters on both sides. *)
   let rec parameters ~name ~pre ~subst ~env ~mods1 ~mods2 i s1 s2 =
     match s1, s2 with
     | MoreFunctor (p1, t1, s1), MoreFunctor (p2, t2, s2) ->
