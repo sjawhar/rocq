@@ -104,17 +104,18 @@ module OutsideMap = Stdlib.Map.Make (struct
 
 let outsidecache = ref (OutsideMap.empty : constant_body OutsideMap.t)
 
-(* Forgets the records and the readings made for the previous query. *)
-let reset () =
-  modcache := ModPath.Map.empty;
-  declcache := ModPath.Map.empty;
-  outsidecache := OutsideMap.empty
-
-(* Forgets what only the query that ends could use: the indexes of declared
-   signatures below a module and the declarations [as_module] substituted. *)
+(* Forgets the indexes of declared signatures below a module and the
+   declarations [as_module] substituted, which only the query that made them
+   reads; called when that query has read its last declaration. *)
 let release () =
   declcache := ModPath.Map.empty;
   outsidecache := OutsideMap.empty
+
+(* Forgets the records of modules and the readings made for the previous
+   query. *)
+let reset () =
+  modcache := ModPath.Map.empty;
+  release ()
 
 let prefixes_no_root mp =
   let rec aux acc = function
@@ -329,13 +330,17 @@ type kn_view =
 let tag_kn_impl kn =
   KerName.make (MPdot (KerName.modpath kn, impl_label)) (KerName.label kn)
 
+(* The declared view of [root], followed down the modules [rest]:
+   [root.<declared>.rest]. *)
+let decl_path root rest = extend_path (MPdot (root, decl_label)) rest
+
 let tag_kn_decl root kn =
   let mp = KerName.modpath kn in
   let root, rest = match labels_below root mp with
     | Some rest -> root, rest
     | None -> mp, []
   in
-  KerName.make (extend_path (MPdot (root, decl_label)) rest) (KerName.label kn)
+  KerName.make (decl_path root rest) (KerName.label kn)
 
 let rec has_decl_label = function
   | MPdot (mp, l) -> Id.equal l decl_label || has_decl_label mp
@@ -376,7 +381,7 @@ let tag_mind_impl m = map_mind tag_kn_impl m
    [root.rest.l] there: an identity application leads to its target, so the
    name is the target's, not the path the reference was written through. *)
 let tag_decl_names make root rest user canonical =
-  make (KerName.make (extend_path (MPdot (root, decl_label)) rest) (KerName.label user))
+  make (KerName.make (decl_path root rest) (KerName.label user))
     (tag_kn_decl root canonical)
 
 let tag_con_decl root rest c =
@@ -400,14 +405,14 @@ let untag_ref r = match r with
 (* The index of the signature the implementation of [root]'s parent gives
    [root], followed down the modules [rest]: the record's, or, below [root],
    one made once per query, keyed by the declared view's own path
-   ([root.<declared>.rest], as [tag_kn_decl] names its fields), which tells
+   ([decl_path root rest], as [tag_kn_decl] names its fields), which tells
    [(root, rest)] apart from every other split of the same modules. *)
 let declared_signature root rest =
   match (memoize_fields_of_mp root).mr_decl, rest with
   | None, _ -> raise Not_found
   | Some idx, [] -> idx
   | Some idx, _ :: _ ->
-    let mp = extend_path (MPdot (root, decl_label)) rest in
+    let mp = decl_path root rest in
     match ModPath.Map.find_opt mp !declcache with
     | Some idx -> idx
     | None ->
@@ -652,7 +657,7 @@ type 'a scope =
    the walk reads no record of [p]; for [UseImpl] and [UseBoth], the
    implementation is read only where the public reading can differ from it
    ([held]: [held_con], or a block the environment holds). *)
-let scope_in held tag_impl tag_decl redirect reading p r =
+let scope_in held tag_impl tag_decl in_target reading p r =
   match decide reading p with
   | UsePublic -> Public_decl
   | UseImpl when not (held r) -> Public_decl
@@ -662,7 +667,7 @@ let scope_in held tag_impl tag_decl redirect reading p r =
      | Some _ -> Scoped (tag_impl r)
      | None -> Undecided (tag_impl r))
   | UseDecl (root, rest) -> Scoped (tag_decl root rest r)
-  | UseRedirect target_p -> Scoped (redirect target_p r)
+  | UseRedirect target_p -> Scoped (in_target target_p r)
   | UseBoth -> if held r then Undecided (tag_impl r) else Public_decl
 
 let scope_con reading c =
@@ -691,6 +696,9 @@ let scoped_name r = function
   | Scoped n -> Some n
   | Undecided _ -> None
 
+(* Where the declaration of a walked object was read: the environment, the
+   implementation of a module (with its record), or the signature the
+   implementation of a module's parent gives it. *)
 type decl_source =
   | FromPublic
   | FromImpl of mod_record

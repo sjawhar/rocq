@@ -970,17 +970,17 @@ and walk_body access curr data ax2ty body obj mark =
    context the discharge abstracts over, whose declarations are dependencies
    too (it becomes the binders of the cooked term). It is a function of its
    own, and not inlined, so that the frame [walk_body] holds across the walk
-   of the term is only what it needs after it. The context is walked first,
-   as the base does, so that this frame holds across that walk only [body],
-   [obj] and [gen]. *)
+   of the term is only what it needs after it. The context is walked before
+   the body's cooking is made, so that this frame holds across that walk only
+   [body], [obj] and [gen]. *)
 and[@inline never] body_prelude access body obj data ax2ty =
   let gen = fresh_gen () in
-  (* The walk of the body starts at [ctx = uncooked_context], the binders the
-     discharge would have put around it, so that the contexts [empty_match]
-     stores share their tail with the walk's own, as stock's do. *)
   let _, accu =
     traverse_discharged_context access gen body.Global.uncooked_bound obj
       (GlobRef.Set_env.empty, data, ax2ty) body.Global.uncooked_context in
+  (* The walk of the body starts at [ctx = uncooked_context], the binders the
+     discharge would have put around it, so that the contexts [empty_match]
+     stores share their tail with the walk's own, as stock's do. *)
   (gen, body.Global.uncooked_bound, body_cooking body obj, body.Global.uncooked_context, accu)
 
 (* The end of the walk of a body: the type of a constant too (it may mention
@@ -1098,15 +1098,19 @@ and[@inline never] traverse_context_own access gen obj ctx accu ctxt =
     body, then its type), its references read in [current]'s view. Its
     declarations are already cooked, so nothing in them is cooked again. The
     fold is entered by a tail call, and its result is the pair it ends with,
-    so that this function holds no frame across the walk of the context. *)
+    so that this function holds no frame across the walk of the context. An
+    empty context, that of every body outside a section, reads no view. *)
 and traverse_discharged_context access gen bound current accu ctxt =
-  let cooking = cooking_of current in
-  Context.Rel.fold_outside (fun decl (ctx, accu) ->
-    let traverse = traverse access gen bound cooking current ctx in
-    let accu = match decl with
-     | Context.Rel.Declaration.LocalDef (_,c,t) -> traverse (traverse accu c) t
-     | Context.Rel.Declaration.LocalAssum (_,t) -> traverse accu t in
-    (Context.Rel.add decl ctx, accu)) ctxt ~init:(Context.Rel.empty, accu)
+  match ctxt with
+  | [] -> (Context.Rel.empty, accu)
+  | _ :: _ ->
+    let cooking = cooking_of current in
+    (Context.Rel.fold_outside [@ocaml.tailcall]) (fun decl (ctx, accu) ->
+      let traverse = traverse access gen bound cooking current ctx in
+      let accu = match decl with
+       | Context.Rel.Declaration.LocalDef (_,c,t) -> traverse (traverse accu c) t
+       | Context.Rel.Declaration.LocalAssum (_,t) -> traverse accu t in
+      (Context.Rel.add decl ctx, accu)) ctxt ~init:(Context.Rel.empty, accu)
 
 (** Collects references in a rel_context. *)
 and traverse_context access gen bound cooking current ctx accu ctxt =
@@ -1518,7 +1522,7 @@ let traverse_raw access grs =
     ) (GlobRef.Set_env.empty, GlobRef.Map_env.empty, GlobRef.Map_env.empty) grs
   with
   | (curr, data, ax2ty) ->
-    cache_clear (); AssumptionsRead.release ();
+    cache_clear ();
     (curr, data, GlobRef.Map_env.map merge_views ax2ty)
   | exception e ->
     let e = Exninfo.capture e in
@@ -1548,7 +1552,9 @@ let untag_traverse_result (curr, data, ax2ty) =
   (curr, data, ax2ty)
 
 let traverse access grs =
-  untag_traverse_result (traverse_raw access grs)
+  let result = traverse_raw access grs in
+  let () = AssumptionsRead.release () in
+  untag_traverse_result result
 
 (** Hopefully bullet-proof function to recover the type of a constant. It just
     ignores all the universe stuff. There are many issues that can arise when
@@ -1667,8 +1673,8 @@ let assumptions ?(add_opaque=false) ?(add_transparent=false) access st grs =
       accu
   in
   let map = GlobRef.Map_env.fold fold graph ContextObjectMap.empty in
-  (* the fold reads declarations again ([lookup_constant]): what it made for
-     this query goes with it *)
+  (* the fold reads declarations ([lookup_constant]) through the readings the
+     walk made: they go once it ends *)
   let () = AssumptionsRead.release () in
   let theory = {
     has_impredicative_set = !has_impredicative_set;

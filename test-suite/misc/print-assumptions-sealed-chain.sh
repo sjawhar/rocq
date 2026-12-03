@@ -2,9 +2,10 @@
 # Print Assumptions walks a long chain of definitions within an 8 MiB stack
 # also where the chain is read in a view other than the public one: the
 # implementation of a sealed module, or the declared type of a module, which
-# the walk reads under names of its own besides the public ones. Both files
-# are generated here, compiled with -R . P, with an 8 MiB stack (ulimit -s
-# 8192):
+# the walk reads under names of its own besides the public ones; and where
+# each link of the chain is in the context a section's discharge abstracts
+# over. The files are generated here, compiled with -R . P, with an 8 MiB
+# stack (ulimit -s 8192):
 # - SealedChain50000: Definition x(k) := S x(k-1) over Axiom A, in
 #   Module Type T (with Parameter z) and in Module M : T (with z := x50000),
 #   queried with Print Assumptions M.z, which reads M's implementation.
@@ -12,18 +13,23 @@
 #   the implementation of K : T inside Module O : OS, where OS declares K : T;
 #   queried with Print Assumptions O.y for y := K.z, which reads K.z, and so
 #   the chain, in K's declared type.
+# - SectionChain30000: Lemma L0 := A, then for each k up to 30,000 a
+#   Section S(k) with Let y := L(k-1) and Lemma L(k) := y; queried with
+#   Print Assumptions L30000. The discharge of L(k) abstracts over y := L(k-1),
+#   so the walk of L(k)'s body reaches L(k-1) through that context.
 # Each must print the axiom A, and nothing else. At 60,000 definitions the
 # kernel overflows the stack checking the modules, before any query, so 50,000
 # is close to the deepest chain such a module can hold. The walk in these
 # views takes a little more stack per level than the walk of the public view
 # (it walks the first of a reference's two names by a call that is not a tail
 # call) and passes here; a walk that needs much more stack per level than the
-# public view's overflows here.
+# public view's overflows here. The walk of a section's context holds no frame
+# of its own across the walk of each link (its fold is entered by a tail
+# call), and passes at 38,000 sections; a walk that kept that frame (a [snd]
+# around the fold) and a larger frame for the body overflowed at 30,000.
 #
 # The files are a script of their own, not cases of
-# print-assumptions-memo-limits.sh, so that they run beside it and leave that
-# script's output as it is: the output tests compare that output with the
-# base's.
+# print-assumptions-memo-limits.sh, so that they run beside it.
 #
 # OCaml 5 ignores ulimit -s (it runs OCaml code on its own stack): the files
 # are skipped there, rather than pass on a walk that cannot overflow.
@@ -74,13 +80,23 @@ decl() {
   echo "Print Assumptions O.y."
 }
 
+section() {
+  echo "Axiom A : nat."
+  echo "Lemma L0 : nat. Proof. exact A. Qed."
+  for ((k = 1; k <= $1; k++)); do
+    echo "Section S$k. Let y : nat := L$((k - 1)). Lemma L$k : nat. Proof. exact y. Qed. End S$k."
+  done
+  echo "Print Assumptions L$1."
+}
+
 sealed 50000 > SealedChain50000.v
 decl 50000 > DeclChain50000.v
+section 30000 > SectionChain30000.v
 
 want="Axioms:
 A : nat"
 status=0
-for f in SealedChain50000 DeclChain50000; do
+for f in SealedChain50000 DeclChain50000 SectionChain30000; do
   (ulimit -s 8192; rocq c -q -R . P "$f.v" > "$f.v.log" 2>&1) || true
   got=$(cat "$f.v.log")
   if [ "$got" != "$want" ]; then

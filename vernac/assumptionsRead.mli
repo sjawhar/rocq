@@ -34,7 +34,10 @@ type view =
     query; called at the start of each query. *)
 val reset : unit -> unit
 
-(** Forgets what only the query that ends could use; called when it ends. *)
+(** Forgets the indexes of declared signatures and the declarations read
+    under a module's path, which only the query that made them reads; called
+    when that query has read its last declaration. The records of modules
+    stay until the next [reset]. *)
 val release : unit -> unit
 
 (** The declaration that the name of a constant reads, in the view its tag
