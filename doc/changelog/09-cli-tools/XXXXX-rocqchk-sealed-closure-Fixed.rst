@@ -16,34 +16,35 @@
   head or a head it leads to is or lies in a sealed module, and, outside the
   libraries the answer cannot write, when its type leaves a constant without a
   body, or opaque, that its implementation defines, or drops a constant, an
-  inductive or a module that its implementation declares, in it or in a module
-  inside it, or when its implementation cannot be read. The walk followed terms
-  only, so with a signature that gives ``c`` an opaque body, ``h`` the body
-  ``proj1_sig c`` and ``u : h = 1`` no body, and an implementation whose ``c``
-  uses ``Axiom ax : False``, a proof of ``0 = 1`` from ``M.c`` and ``M.u`` was
-  found to rest on no axiom; it now rests on ``M.ax``. A declaration the walk
-  reaches through a name outside the libraries that the answer cannot write that
-  lies in a module whose implementation it cannot read (a module whose reading
-  cannot end, which only a library written by other means than the kernel holds,
-  or a reading that nests more than 1024 readings of aliases and applications,
-  after which the module whose reading failed stays unread for the run; or a
-  module of such a library that applies a functor whose body is a structure),
-  where that module is sealed or lies in a sealed one, is now an axiom itself. A
-  module whose head reading cannot end (a cycle, more than 1024 nested readings,
-  or a head whose seal is unread) is taken as sealed and unread, also when its
-  own implementation can be read, and a declaration whose seals walk a sealed
-  implementation whose walk cannot end (more than 65536 modules, or modules
-  nested more than 1024 deep) is an axiom too. The implementation of an
-  application of a functor whose body is a structure is now read, unless the
-  module lies in a library that the answer cannot write; it was taken from the
-  signature. The sealed modules of a library that the answer cannot write (for
-  ``-compare``, a pre-checked or shared one; for ``-statement-report``, one read
-  from the checker's own library roots) are not walked whole, unless the answer
-  writes an alias, an ``Include`` or a functor application of one of them or of
-  a module that lies in one; such a sealed module that applies a functor whose
-  body is a structure is then unread. The module that a functor application
-  names is now the module the kernel names: an argument is read where the
-  application is written, so a functor entered again with its arguments in
-  another order no longer reads another argument's module
+  inductive, a module or a rewrite rule that its implementation declares, in it
+  or in a module inside it, or when its implementation cannot be read. The walk
+  followed terms only, so with a signature that gives ``c`` an opaque body,
+  ``h`` the body ``proj1_sig c`` and ``u : h = 1`` no body, and an
+  implementation whose ``c`` uses ``Axiom ax : False``, a proof of ``0 = 1``
+  from ``M.c`` and ``M.u`` was found to rest on no axiom; it now rests on
+  ``M.ax``. A declaration the walk reaches through a name outside the libraries
+  that the answer cannot write that lies in a module whose implementation it
+  cannot read (a module whose reading cannot end, which only a library written
+  by other means than the kernel holds, or a reading that nests more than 1024
+  readings of aliases and applications, after which the module whose reading
+  failed stays unread for the run; or a module of such a library that applies a
+  functor whose body is a structure), where that module is sealed or lies in a
+  sealed one, is now an axiom itself. A module whose head reading cannot end (a
+  cycle, more than 1024 nested readings, or a head whose seal is unread) is
+  taken as sealed and unread, also when its own implementation can be read, and
+  a declaration whose seals walk a sealed implementation whose walk cannot end
+  (more than 65536 modules, or modules nested more than 1024 deep) is an axiom
+  too. The implementation of an application of a functor whose body is a
+  structure is now read, unless the module lies in a library that the answer
+  cannot write; it was taken from the signature. The sealed modules of a library
+  that the answer cannot write (for ``-compare``, a pre-checked or shared one;
+  for ``-statement-report``, one read from the checker's own library roots) are
+  not walked whole, unless the answer writes an alias, an ``Include`` or a
+  functor application of one of them or of a module that lies in one; such a
+  sealed module that applies a functor whose body is a structure is then unread.
+  The module that a functor application names is now the module the kernel
+  names: an argument is read where the application is written, so a functor
+  entered again with its arguments in another order no longer reads another
+  argument's module
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).

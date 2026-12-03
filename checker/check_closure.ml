@@ -642,22 +642,22 @@ module FlagSet = Stdlib.Set.Make (struct
     the answer cannot write, when its type hides what its implementation gives,
     in it or in a module inside it (a constant that the type leaves without a
     body, or opaque, and that the implementation defines, or a constant, an
-    inductive or a module that the implementation declares and the type drops),
-    or when its implementation cannot be read ([hides]), since the kernel
-    checked each argument against its parameter's type, and a functor's body
-    against the functor's type, as it checks a signature ([is_sealed]). An
-    object reached that lies in a module whose implementation [fields_of_mp]
-    cannot read (a module whose reading cannot end, which only a library written
-    by other means than the kernel holds, or a reading that nests more than
-    [max_reading_depth] readings: [Unreadable]; the module whose reading failed
-    stays unread for the run; or, for an object reached through a name outside a
-    library the answer cannot write, a module of that library that applies a
-    functor whose body is a structure, which [read_fields] does not read), where
-    that module is sealed or lies in a sealed one, counts as an axiom: what the
-    signature may rest on there cannot be walked. A module whose head reading
-    cannot end is taken as sealed and unread, also when its own implementation
-    can be read ([seal_of_path]), and an object whose seals walk a sealed
-    implementation whose walk cannot end is an axiom ([closure]). *)
+    inductive, a module or a rewrite rule that the implementation declares and
+    the type drops), or when its implementation cannot be read ([hides]), since
+    the kernel checked each argument against its parameter's type, and a
+    functor's body against the functor's type, as it checks a signature
+    ([is_sealed]). An object reached that lies in a module whose implementation
+    [fields_of_mp] cannot read (a module whose reading cannot end, which only a
+    library written by other means than the kernel holds, or a reading that
+    nests more than [max_reading_depth] readings: [Unreadable]; the module whose
+    reading failed stays unread for the run; or, for an object reached through a
+    name outside a library the answer cannot write, a module of that library
+    that applies a functor whose body is a structure, which [read_fields] does
+    not read), where that module is sealed or lies in a sealed one, counts as an
+    axiom: what the signature may rest on there cannot be walked. A module whose
+    head reading cannot end is taken as sealed and unread, also when its own
+    implementation can be read ([seal_of_path]), and an object whose seals walk
+    a sealed implementation whose walk cannot end is an axiom ([closure]). *)
 
 (* A module expression without its functor parameters: the body of [Module
    F (X : T) := E] is [E]. *)
@@ -667,17 +667,17 @@ let rec unfunctorized = function
 
 (* Whether the type [sign] of the module [mp] hides what the implementation of
    [mp] gives: a constant that the type leaves without a body, or opaque, and
-   that the implementation defines, or a constant, an inductive or a module that
-   the implementation declares and the type drops, in [mp] or in a module inside
-   it. The kernel checked that implementation against the type in the
-   environment of the whole implementation, so a field of the type can rest on
-   what it hides through a conversion that no term records. An implementation
-   that [fields_of_mp] cannot read may hide anything. A module of a library the
-   answer cannot write hides nothing: it is read as at the base, where a term
-   reaches its fields as the environment declares them, and only a head on the
-   way seals it. The check reads at most [max_walked_modules] modules, nested at
-   most [max_reading_depth] deep ([walk_one]); past either, the type may hide
-   anything. *)
+   that the implementation defines or lacks, or a constant, an inductive, a
+   module or a rewrite rule that the implementation declares and the type drops,
+   in [mp] or in a module inside it. The kernel checked that implementation
+   against the type in the environment of the whole implementation, so a field
+   of the type can rest on what it hides through a conversion that no term
+   records. An implementation that [fields_of_mp] cannot read may hide anything.
+   A module of a library the answer cannot write hides nothing: it is read as at
+   the base, where a term reaches its fields as the environment declares them,
+   and only a head on the way seals it. The check reads at most
+   [max_walked_modules] modules, nested at most [max_reading_depth] deep
+   ([walk_one]); past either, the type may hide anything. *)
 let hides st mp sign =
   let budget = ref max_walked_modules in
   let rec go depth mp sign =
@@ -693,9 +693,9 @@ let hides st mp sign =
             Id.Set.empty struc
         in
         List.exists (fun (label, field) -> match field with
-            | SFBconst _ | SFBmind _ | SFBmodule _ ->
+            | SFBconst _ | SFBmind _ | SFBmodule _ | SFBrules _ ->
               not (Id.Set.mem label in_type)
-            | SFBrules _ | SFBmodtype _ -> false)
+            | SFBmodtype _ -> false)
           fields.structure
         || List.exists (fun (label, field) -> match field with
             | SFBconst cb ->
@@ -704,7 +704,7 @@ let hides st mp sign =
                | Undef _ | OpaqueDef _ | Primitive _ | Symbol _ ->
                  match find_constant fields label with
                  | Some impl -> (match impl.const_body with Def _ -> true | _ -> false)
-                 | None -> false)
+                 | None -> true)
             | SFBmodule mb -> go (depth + 1) (MPdot (mp, label)) (mod_type mb)
             | SFBmind _ | SFBrules _ | SFBmodtype _ -> false)
           struc
