@@ -53,10 +53,10 @@ type state = {
      inside ([typed_inside]), and each argument bound to a non-functor
      parameter they were typed against ([arguments]), which only the state
      that has an [earlier] state fills, as [resolutions] *)
-  mutable applications : ModPath.t option ModPath.Map.t;
-  (* [application_of]'s answer for each module path it was asked about so
-     far, which only the state that has an [earlier] state fills, as
-     [resolutions] *)
+  mutable applications : bool ModPath.Map.t;
+  (* whether the implementation of each module path asked about so far is
+     read through a functor application ([through_application]), which only
+     the state that has an [earlier] state fills, as [resolutions] *)
   mutable declared : Mod_impl.declared ModPath.Map.t;
   (* [Mod_impl.declared]'s answer for each module path [typed_inside] asked
      about so far, which only the state that has an [earlier] state fills,
@@ -76,9 +76,8 @@ type state = {
      those of a view [Scope m] under [m] *)
   earlier : state option;
   (* the state of the reading that does not enter functor applications
-     ([Earlier]), whose fields are those that reading gives and whose nodes
-     those of the closure before it read functor applications; [None] for
-     that state itself *)
+     ([Earlier]), whose fields and nodes are those that reading gives; [None]
+     for that state itself *)
   mutable reading : reading;
   (* what [Earlier] is reading, for its guards; it changes only in the
      earlier state, the one [Earlier] reads with *)

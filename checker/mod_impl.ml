@@ -169,6 +169,11 @@ let rec unapply args = function
   | MEapply (me, arg) -> unapply (arg :: args) me
   | MEwith _ -> None
 
+(* The body of a functor expression, below its [MEMoreFunctor] parameters. *)
+let rec strip_functor = function
+  | MEMoreFunctor fe -> strip_functor fe
+  | MENoFunctor me -> me
+
 (* [subst] with the parameter [mbid] bound to the argument [arg]. *)
 let bind_param subst mbid arg =
   Mod_subst.add_mbid mbid arg (Mod_subst.empty_delta_resolver arg) subst
@@ -829,17 +834,20 @@ let declared env mp =
   | exception Stop _ -> Absent
 
 (* Whether the module at [mp] is the application of a functor that a copy of
-   a type holds (dispatch://BET-1404/comment/0f5f3f28-9b79-460d-a2f3-f82256dc384f,
-   r-join (c)): [Module N := O.Sub], with [O : U] sealed and [U] writing the
+   a type holds: [Module N := O.Sub], with [O : U] sealed and [U] writing the
    functor [Sub.FF], copies the type [U], so the environment holds [N.FF] as
    the abstract functor [U] writes, a functor declared with no implementation
-   ([Abstract]), with no link to [O]'s own [Sub.FF], while [resolve] reads a
+   ([Abstract]), with no link to [O]'s own [Sub.FF], while the walk reads a
    functor body for the application [N.FF A] through [O]'s hidden
    implementation. The field [U] leaves [N.FF A] without a body is then named
-   as an assumption, as the base names it, beside what the hidden
-   implementation reaches.
-   Three things hold, read in the environment and with [resolve], and told
-   apart from an ordinary functor's application so:
+   as an assumption, beside what the hidden implementation reaches.
+   The decision is at the functor the walk actually applies, following the
+   functor aliases and the functor expressions the walk follows ([applied]):
+   [FA := Ni.FF] with [Ra := FA Z], and [Module G (X : FT) := Ni.FF X] with
+   [Rg := G Z], both reach [Ni.FF]. A link back to a functor already followed,
+   which only a crafted library holds, ends there. Three things hold, read in
+   the environment and with [resolve], and told apart from an ordinary
+   functor's application so:
    - the applied functor [f] = [N.FF] has no implementation in the
      environment ([MoreFunctor], [Abstract]): the functor a copy of a type
      holds; an unsealed module's own functor ([Au := Nu.FF Z], [Nu := Ou.Sub]
@@ -858,8 +866,10 @@ let declared env mp =
      directly sealed module ([Rc := Mi.F A], [Mi := IdS Mc], [Mc : TSc]
      sealed) copies a module whose implementation the environment holds
      ([Struct]): there [Mi.F] keeps its link to [Mc]'s own [F], so it is not
-     one. *)
-let applies_copied_type env mp =
+     one.
+   [resolve] gives the enclosing module's resolution, passed in so it is the
+   walk's own and cached with it. *)
+let applies_copied_type resolve env mp =
   let abstract_functor f = match lookup_module env f with
     | Some fmb ->
       (match mod_type fmb, mod_expr fmb with
@@ -868,15 +878,26 @@ let applies_copied_type env mp =
     | None -> false
   in
   let copies_from encl =
-    match resolve env encl with
-    | Module source, _ ->
+    match resolve encl with
+    | Module source ->
       (match lookup_module env source with
        | Some smb -> (match mod_expr smb with
                       | Abstract -> true
                       | Struct _ | FullStruct | Algebraic _ -> false)
        | None -> false)
-    | (Functor_body _ | No_body), _ -> false
-    | exception Stop _ -> false
+    | Functor_body _ | No_body -> false
+  in
+  let rec reached seen f =
+    if ModPath.Set.mem f seen then f
+    else match lookup_module env f with
+      | Some fmb ->
+        (match mod_type fmb, mod_expr fmb with
+         | MoreFunctor _, Algebraic fe ->
+           (match unapply [] (strip_functor fe) with
+            | Some (f', _) -> reached (ModPath.Set.add f seen) f'
+            | None -> f)
+         | (NoFunctor _ | MoreFunctor _), _ -> f)
+      | None -> f
   in
   match lookup_module env mp with
   | None -> false
@@ -884,8 +905,11 @@ let applies_copied_type env mp =
     match mod_expr mb with
     | Algebraic (MENoFunctor me) ->
       (match unapply [] me with
-       | Some (MPdot (encl, _) as f, _ :: _) -> abstract_functor f && copies_from encl
-       | Some ((MPfile _ | MPbound _), _) | Some (MPdot _, []) | None -> false)
+       | Some (head, _ :: _) ->
+         (match reached ModPath.Set.empty head with
+          | MPdot (encl, _) as f -> abstract_functor f && copies_from encl
+          | MPfile _ | MPbound _ -> false)
+       | Some (_, []) | None -> false)
     | Algebraic (MEMoreFunctor _) | Struct _ | FullStruct | Abstract -> false
 
 (* The -o summary's walk, kept for the last environment it asked about. *)

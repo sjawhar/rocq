@@ -886,6 +886,10 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   term was typed inside it, is read alone; a reference outside every module
   that encloses the term keeps its public declaration. Where no application
   is read, the reading is unchanged.
+  The report also names every axiom, assumption and relaxed typing flag
+  that a reading that does not enter functor applications names, except a
+  sealed parameter whose implementation this reading resolves, so it never
+  names fewer real assumptions than that reading.
   Integer, float and string literals and arrays also reach their registered
   primitive type. A declaration reached under an alias's name and under its
   target's is listed once, under the target's.

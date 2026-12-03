@@ -61,7 +61,7 @@ val copies_type : Closure_types.state -> Names.ModPath.t -> bool
     a type holds ([Mod_impl.applies_copied_type]) and the walk reads a functor
     body for it. [Module N := O.Sub], with [O : U] sealed and [U] writing the
     functor [Sub.FF], holds [N.FF] as the abstract functor [U] writes, while
-    the walk reads [O]'s hidden implementation for [N.FF A]. r-join (c): the
-    report then names each field [U] leaves without a body as an assumption,
-    as the base names it, beside what the hidden implementation reaches.
-    [Check_closure.union_closure] keeps such a field of the base's reading. *)
+    the walk reads [O]'s hidden implementation for [N.FF A]. The report then
+    names each field [U] leaves without a body as an assumption, beside what
+    the hidden implementation reaches. [Check_closure.union_closure] keeps
+    such a field of the reading that does not enter functor applications. *)

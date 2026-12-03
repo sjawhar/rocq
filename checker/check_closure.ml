@@ -34,8 +34,8 @@ open Closure_types
    view rule, which this file reaches through [lookup_constant],
    [lookup_mind] and [reference_views], in module_reading.ml
    ([Module_reading]); and the reading that does not enter functor
-   applications, which -compare's stop reads with, in earlier.ml
-   ([Earlier]). *)
+   applications, which the union closure walks for every statement and every
+   theorem, in earlier.ml ([Earlier]). *)
 
 (** {6 The objects a declaration mentions} *)
 
@@ -284,40 +284,46 @@ let closure ?stop st root =
   } in
   loop seen GlobRef.Set_env.empty Printed_names.FlagSet.empty [Public, root]
 
-(* The union guard (dispatch://BET-1404/comment/8b35637d-7da0-4ddc-9fc9-5188178d4332):
-   the axioms and flags of [closure] together with every axiom, assumption and
-   flag the base's reading names, except a sealed parameter whose
-   implementation the head's reading resolves. The base's reading is the
-   earlier closure that -compare already walks ([st.earlier], the base's code
-   with the cycle guard and the step bound); it is walked once per statement
-   and shares [st.earlier]'s caches across a run. A base-named constant is
-   dropped only when its implementation reading gives it a body
-   ([lookup_constant] reads the implementation view and finds one): that is
-   the false axiom this issue removes, and the head names what the
-   implementation reaches in its place. One field is kept though its
-   implementation reading gives it a body: a field that a functor a copy of a
-   type holds leaves without a body, which the application reads through the
-   sealed source's hidden implementation ([Module_reading.copies_type],
-   r-join (c)). The base names it, and the kernel's term can rest on the
-   abstract functor the type writes, so the union keeps it as an assumption
-   beside what the hidden implementation reaches, and fails closed whichever
-   reading the term rests on. The union re-adds every head axiom,
-   so a dropped constant the head still names stays named. A real assumption
-   the base reaches has no implementation body ([Undef] there), so it is
-   kept, whether the base reached it directly or through an implementation
-   the head read a declaration in place of (the same class as the rule above
-   fixes); and the report never names fewer real assumptions than the
-   base. A flag is never a sealed parameter, so every flag the base names is
-   kept. Where the base's reading gives up it names the sealed parameter,
-   which the union keeps (fail closed). The cost is at most the base's plus
-   the head's, and one walk of the enclosing module ([Mod_impl.resolve]) for
-   each field of an application the base names and the union drops. *)
-let union_closure ?stop st root =
+(* The union guard: the axioms and flags of [closure] together with every
+   axiom, assumption and flag that the reading that does not enter functor
+   applications names, except a sealed parameter whose implementation the
+   head's reading resolves. That reading is the earlier closure that -compare
+   already walks ([st.earlier], with the cycle guard and the step bound); it
+   is walked once per statement and shares [st.earlier]'s caches across a run.
+   A constant it names is dropped only when its implementation reading gives
+   it a body ([lookup_constant] reads the implementation view and finds one):
+   the head names what the implementation reaches in its place. One field is
+   kept though its implementation reading gives it a body: a field that a
+   functor a copy of a type holds leaves without a body, which the
+   application reads through the sealed source's hidden implementation
+   ([Module_reading.copies_type]). The earlier reading names it, and the
+   kernel's term can rest on the abstract functor the type writes, so the
+   union keeps it as an assumption beside what the hidden implementation
+   reaches, and fails closed whichever reading the term rests on. The union
+   re-adds every head axiom, so a dropped constant the head still names stays
+   named. A real assumption the earlier reading reaches has no implementation
+   body ([Undef] there), so it is kept, whether it was reached directly or
+   through an implementation the head read a declaration in place of; and the
+   report never names fewer real assumptions than that reading. A flag is
+   never a sealed parameter, so every flag it names is kept. Where that
+   reading gives up through [Not_found] ([in_impl]'s [None]) it keeps the
+   public declaration and names the sealed parameter, which the union keeps
+   (fail closed); where it gives up through [Earlier.Guarded], [closure]
+   counts the node as none, so it names nothing there and the union keeps
+   nothing from it. The cost is at most that reading's plus the head's, and
+   one walk of the enclosing module ([Mod_impl.resolve]) for each field of an
+   application the earlier reading names and the union drops. *)
+let union_closure ?stop ?base st root =
   let head_axioms, head_flags = closure ?stop st root in
   match st.earlier with
-  | None -> head_axioms, head_flags
+  | None ->
+    CErrors.anomaly
+      (Pp.str "the union closure runs on a state that has no earlier reading")
   | Some e ->
-    let base_axioms, base_flags = closure e root in
+    let base_axioms, base_flags = match base with
+      | Some base -> base
+      | None -> closure e root
+    in
     let kept = function
       | GlobRef.ConstRef c ->
         (match Module_reading.lookup_constant st Implementation c with
@@ -341,8 +347,8 @@ let union_closure ?stop st root =
    identity application, which gives its own fields a fresh canonical name,
    so a declaration reached through a second link, an alias or an identity
    application of a submodule of an identity application, is reached under
-   two canonical names that this resolution, not the kernel's, tells are one
-   (dispatch://BET-1404: defect A through a second link). The report names it
+   two canonical names that this resolution, not the kernel's, tells are one.
+   The report names it
    once, where Print Assumptions can name it under each name. The name kept
    is the one that is its canonical name, the target's, where one of them is,
    as on F37, and else the first by user name. -compare's stop asks the
@@ -411,8 +417,7 @@ let named_once st (axioms, flags) =
    A release lane's release_toolchain.py ([checker_verdicts]) reads the
    verdicts a statement line can carry from the string literals of this
    top-level definition and of [print], in this file, and from the fifth
-   field of [print]'s "statement ..." format strings (dispatch://BET-1404:
-   round 9 broke it by moving [type_verdict] out of this file); a test of
+   field of [print]'s "statement ..." format strings; a test of
    that lane pins the tokens it reads. Keep both definitions here, with
    their verdicts written as literals. *)
 let type_verdict env model trusted =
@@ -534,9 +539,15 @@ type closure_state = state
    states (check_closure.mli). *)
 let axioms_and_flags st ?permitted kn =
   let root = GlobRef.ConstRef kn in
+  let e = match st.earlier with
+    | Some e -> e
+    | None ->
+      CErrors.anomaly
+        (Pp.str "the comparator closure runs on a state that has no earlier reading")
+  in
+  let base = closure e root in
   let stop = Option.map (fun permitted ->
-      let e = Option.default st st.earlier in
-      let earlier_axioms, _ = closure e root in
+      let earlier_axioms, _ = base in
       (* The earlier state's node for [c] in [view], each of its
          implementation-view references read in the view [reference_views]
          of this closure gives it, as the declaration of [c], in [c]'s
@@ -603,7 +614,7 @@ let axioms_and_flags st ?permitted kn =
                 | None | exception Earlier.Guarded -> Some (bodyless ())))
       permitted
   in
-  let axioms, flags = named_once st (union_closure st ?stop root) in
+  let axioms, flags = named_once st (union_closure st ?stop ~base root) in
   let axioms =
     List.map (fun obj -> Printed_names.name_of obj, obj) (GlobRef.Set_env.elements axioms) in
   let flags =

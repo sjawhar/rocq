@@ -321,33 +321,29 @@ let link st p =
   | Struct _ | FullStruct | Abstract -> No_link
   | exception Not_found -> No_link
 
-(* The innermost functor application that the module at [p] is read
-   through: [p] itself where its link is an application; where [p] is an
-   alias, an identity application or a chain of them, the one its source
-   or a module enclosing that source is read through; else the one of the
-   module that encloses [p], found the same way. So a module below an
-   alias whose source lies under an application is read through that
-   application too: [C.x] with [C := R.Sub], [R := F A] and [Sub := X] in
-   [F]'s body, although [C]'s link and [C.x]'s, followed to their end, reach
-   [A] and [A.x]. A link that leads back to a module the chain has already
-   followed, a cycle that only a crafted library holds, counts as an
-   application there, as [Mod_impl.resolve] stops on it. [None] where [p]
-   is read through none. The answer is kept for the state: [reference_views]
-   asks it of the module of each reference it reads. *)
-let application_of st p =
+(* Whether the implementation of the module at [p] is read through a functor
+   application: [p] is at or under one, or is an alias, an identity
+   application or a chain of them whose source lies at or under one, or lies
+   below such a module. So a module below an alias whose source lies under an
+   application is read through that application too: [C.x] with [C := R.Sub],
+   [R := F A] and [Sub := X] in [F]'s body, although [C]'s link and [C.x]'s,
+   followed to their end, reach [A] and [A.x]. A link that leads back to a
+   module the chain has already followed, a cycle that only a crafted library
+   holds, counts as an application there, as [Mod_impl.resolve] stops on it.
+   The answer is kept for the state: [reference_views] asks it of the module
+   of each reference it reads. *)
+let through_application st p =
   let rec through seen p =
-    match own seen p with
-    | Some _ as found -> found
-    | None ->
-      (match p with
-       | MPdot (enclosing, _) -> through seen enclosing
-       | MPfile _ | MPbound _ -> None)
+    own seen p
+    || (match p with
+        | MPdot (enclosing, _) -> through seen enclosing
+        | MPfile _ | MPbound _ -> false)
   and own seen p =
-    if ModPath.Set.mem p seen then Some p
+    if ModPath.Set.mem p seen then true
     else match link st p with
       | Source target -> through (ModPath.Set.add p seen) target
-      | Application -> Some p
-      | No_link -> None
+      | Application -> true
+      | No_link -> false
   in
   match ModPath.Map.find_opt p st.applications with
   | Some found -> found
@@ -356,24 +352,17 @@ let application_of st p =
     st.applications <- ModPath.Map.add p found st.applications;
     found
 
-(* Whether the implementation of the module at [p] is read through a
-   functor application ([application_of]): [p] is at or under one, or is an
-   alias, an identity application or a chain of them whose source lies at
-   or under one, or lies below such a module. *)
-let through_application st p = Option.has_some (application_of st p)
-
 (* Whether the module at [mp] is the application of a functor that a copy of
    a type holds ([Mod_impl.applies_copied_type]) and the walk reads a functor
    body for it. [Module N := O.Sub], with [O : U] sealed and [U] writing the
    functor [Sub.FF], holds [N.FF] as the abstract functor [U] writes, with no
-   link to [O]'s own [Sub.FF] (dispatch://BET-1404/comment/0f5f3f28-9b79-460d-a2f3-f82256dc384f),
-   while [resolution] reads [O]'s hidden implementation for [N.FF A]. By
-   r-join (c), the report then names each field [U] leaves without a body as
-   an assumption, as the base names it (the union keeps it), beside what the
+   link to [O]'s own [Sub.FF], while [resolution] reads [O]'s hidden
+   implementation for [N.FF A]. The report then names each field [U] leaves
+   without a body as an assumption, which the union keeps, beside what the
    hidden implementation reaches. An unsealed module's own functor (its
    environment declaration has an implementation) is not one. *)
 let copies_type st mp =
-  Mod_impl.applies_copied_type st.env mp
+  Mod_impl.applies_copied_type (fun encl -> resolution st encl) st.env mp
   && (match resolution st mp with
       | Mod_impl.Functor_body _ -> true
       | Mod_impl.Module _ | Mod_impl.No_body -> false)
@@ -625,10 +614,11 @@ let parameter_fields st m p =
 
 (* The argument that [parameter_fields] places [p] at or below: the module
    bound to the parameter a term of [m] names [p] through. [None] where [p]
-   lies below no such argument. Whether that module is a plain structure,
-   or sealed, aliased, applied or declared, decides whether its own
-   declaration is read in scope ([Scope mp]) or as the environment holds
-   it. *)
+   lies below no such argument. A reference below the argument is read in the
+   view [Scope m], where [scoped] reads the argument's own declaration; only
+   whether the walk classifies the argument ([Mod_impl.Absent] or not) and
+   whether the declaration in scope gives the reference a body decide which
+   views it is read in. *)
 let parameter_argument st m p =
   let arguments = (implementation st m).arguments in
   List.find_map (fun arg -> Option.map (fun _ -> arg) (labels_below arg p)) arguments
@@ -682,12 +672,16 @@ let rec no_constant c = match Constr.kind c with
 (* The field [kn] names in the implementation of the source module that the
    alias or the identity application [kn]'s module leads to ([resolution]),
    whose own implementation a ground manifest that link's type gives [kn]
-   stands in place of. The source must lie under no functor application
-   ([through_application]): where it does, its implementation is the
-   functor's body, which this reading does not enter, so the module keeps the
-   answer it gave before #13 read functor applications (F51's class). [None]
-   where [kn]'s module is no such link, where it leads to no module or to one
-   under an application, or where that implementation does not declare [kn]. *)
+   stands in place of. The source must lie under no functor application:
+   where it does, its implementation is the functor's body, which this
+   reading does not enter. [None] where [kn]'s module is no such link, where
+   it leads to no module or to one under an application, or where that
+   implementation does not declare [kn]. [lookup_constant] reads this behind
+   the manifest only inside a reading that went through a functor
+   application: where [kn]'s own module is read through one (the
+   implementation view), or where [kn] is read in the scope of a module read
+   through one (a view [Scope _] an application's reading made); a reference
+   read under no application keeps its public manifest. *)
 let manifest_source st kn =
   let mp, lab = KerName.repr kn in
   if not (algebraic st mp) then None
@@ -719,12 +713,14 @@ let rec lookup_constant st view kn =
     | Some cb as found ->
       (* A ground manifest ([no_constant]) that an alias or an identity
          application's type gives [kn] stands in place of the source module's
-         implementation; read that implementation, which it hides, so the
-         view names what it reaches (check_closure.mli, the read-implementation
-         rule). The source is read where [resolution] places it, a true alias
-         or identity application whose name [resolve_path] keeps. *)
+         implementation; where [kn]'s module is read through a functor
+         application, read that implementation, which it hides, so the view
+         names what it reaches (check_closure.mli, the read-implementation
+         rule). The source is read where [resolution] places it. *)
       (match cb.const_body with
-       | Def c when algebraic st (KerName.modpath (Constant.user kn)) && no_constant c ->
+       | Def c
+         when algebraic st (KerName.modpath (Constant.user kn)) && no_constant c
+              && through_application st (KerName.modpath (Constant.user kn)) ->
          (match manifest_source st (Constant.user kn) with Some _ as src -> src | None -> found)
        | _ -> found)
     | None -> None
@@ -746,7 +742,16 @@ let rec lookup_constant st view kn =
   | Some _, Scope m ->
     let mp, lab = KerName.repr (Constant.user kn) in
     match Option.bind (scoped st m mp) (fun (fields, _) -> find_constant fields lab) with
-    | Some cb when Declareops.constant_has_body cb -> Some (view, cb)
+    | Some cb when Declareops.constant_has_body cb ->
+      (* where [m] is read through a functor application and the scoped
+         declaration is a ground manifest an alias's type gives [kn], read the
+         source implementation it hides, as the implementation view does. *)
+      (match cb.const_body with
+       | Def c when algebraic st mp && no_constant c && through_application st m ->
+         (match manifest_source st (Constant.user kn) with
+          | Some src -> Some (view, src)
+          | None -> Some (view, cb))
+       | _ -> Some (view, cb))
     | Some cb ->
       (match impl () with
        | Some cb -> Some (Implementation, cb)
@@ -775,9 +780,7 @@ let rec lookup_mind st view mind =
 
 (* The views the references [refs] of the declaration of an object of the
    module at [mp], selected in [declaration_view], are read in, by the rule
-   check_closure.mli states
-   (dispatch://BET-1404/comment/53ca9bf1-75d2-4d15-b7e6-639062222f43 and
-   dispatch://BET-1404/comment/41166c5d-a03a-4e91-a972-d16601cc18a4):
+   check_closure.mli states:
    [lookup_constant] and [lookup_mind] then read each reference in each view
    this gives it, and a reference can be given two views, so the walk names
    what each reaches. A reference of a declaration read in the implementation
@@ -804,7 +807,7 @@ let rec lookup_mind st view mind =
    (fail closed). A reference of a declaration read in the public view of a
    module an application reads ([through_application]) takes that same
    argument reading where the application makes it through a parameter, and
-   keeps the public view otherwise, the base reading, since no application is
+   keeps the public view otherwise, since no application is
    read at it. Any other reference of a declaration read in the implementation
    view, below a module that encloses the term, takes the declaration in scope
    ([Scope mp]) where [scoped] places it, with the implementation, and with the
@@ -829,7 +832,7 @@ let reference_views st declaration_view mp refs =
        ([through_application]) is analysed too, but only a reference the
        application makes through a parameter (the argument's manifest) takes
        the implementation with the declaration; every other reference keeps
-       the public view, the base reading, since no application is read at it. *)
+       the public view, since no application is read at it. *)
     let public_decl = match view with Public -> true | Implementation | Scope _ -> false in
     let typing = lazy (typing_modules st m) in
     let declaration_read = lazy (through_application st m) in
@@ -910,11 +913,14 @@ let reference_views st declaration_view mp refs =
                scope does not declare [obj] ([None]), the declaration, the
                environment's and the implementation are all read (fail
                closed). *)
-            (match declared st arg, in_scope obj with
-             | Mod_impl.Absent, _ | _, None -> Scope m :: with_impl (outside ())
-             | (Mod_impl.Structure | Mod_impl.Sealed | Mod_impl.Alias _
-                | Mod_impl.Expression), Some (has_body, _) ->
-               if has_body then with_impl [Scope m] else with_impl (outside ()))
+            (match in_scope obj with
+             | None -> Scope m :: with_impl (outside ())
+             | Some (has_body, _) ->
+               (match declared st arg with
+                | Mod_impl.Absent -> Scope m :: with_impl (outside ())
+                | Mod_impl.Structure | Mod_impl.Sealed | Mod_impl.Alias _
+                | Mod_impl.Expression ->
+                  if has_body then with_impl [Scope m] else with_impl (outside ())))
           | None ->
             if public_decl then [view]
             else if not anchored then outside ()

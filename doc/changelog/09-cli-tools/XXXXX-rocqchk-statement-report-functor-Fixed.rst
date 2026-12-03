@@ -9,21 +9,24 @@
   started anew for each module path, with its two bounds (64 nested
   applications, 100000 steps) and its stops; where it stops, the
   statement lists the sealed parameter, as before, and the other
-  statements are unchanged. For each theorem that permits an axiom,
-  ``rocqchk -compare`` first walks the closure it walked before it read
-  functor applications, with each functor argument bound where its
-  application writes it, so that a functor entered again with its
-  arguments in another order no longer captures one; at a permitted,
-  task-declared constant that this
-  earlier closure names as an axiom, or that the environment declares
-  without a body or does not declare, the closure takes the earlier
-  closure's node, reading the constant as that closure reads it and never
-  through a functor application; where the earlier reading gives up on a
-  constant the environment declares without a body or does not declare, or
-  finds no declaration of one it does not declare and the earlier closure
-  does not name, the constant's declaration stands for it without its
-  body, an axiom. So the closure never hides what it read at a permitted
-  constant before it read functor applications. At a permitted constant
+  statements are unchanged. The report, and ``rocqchk -compare`` for every
+  theorem, also names every axiom, assumption and relaxed typing flag that
+  the reading that does not enter functor applications names, except a
+  sealed parameter whose implementation the new reading resolves, so it
+  never names fewer real assumptions than that reading. A theorem that
+  permits an axiom also uses that reading for a stop: with each functor
+  argument bound where its application writes it, so that a functor entered
+  again with its arguments in another order no longer captures one; at a
+  permitted, task-declared constant that this earlier closure names as an
+  axiom, or that the environment declares without a body or does not
+  declare, the closure takes the earlier closure's node, reading the
+  constant as that closure reads it and never through a functor
+  application; where the earlier reading gives up on a constant the
+  environment declares without a body or does not declare, or finds no
+  declaration of one it does not declare and the earlier closure does not
+  name, the constant's declaration stands for it without its body, an
+  axiom. So the closure never hides what the earlier reading named at a
+  permitted constant. At a permitted constant
   that the earlier closure reached and at which it stops, the closure
   takes the earlier closure's node, except where the walk's step bound
   stands in front of it: the statement then lists the sealed parameter at

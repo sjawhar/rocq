@@ -8,10 +8,11 @@
 (*         *     (see LICENSE file for the text of the license)         *)
 (************************************************************************)
 
-(** The module reading the closure of [rocqchk -compare] had before it read
-    functor applications, with its guards (earlier.ml says what it keeps and
-    what it adds). [Check_closure] reads with it in the state that has no
-    [earlier] state, for the stop of its [axioms_and_flags]. *)
+(** A module reading that does not enter functor applications, with its
+    guards (earlier.ml says what it keeps and what it adds). [Check_closure]
+    reads with it in the state that has no [earlier] state: the union closure
+    walks it for every statement and every theorem, and [axioms_and_flags]
+    reads its stop with it too. *)
 
 exception Guarded
 (** A guard of this reading ended it: a cycle of modules or of expressions,

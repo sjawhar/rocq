@@ -103,8 +103,7 @@ END STATEMENT REPORT
     in, in a functor declared in that functor's body or in a module an
     identity application in it reaches. Any other reference takes the
     declaration that was in scope where the term was typed, never the
-    final environment's where they differ
-    (dispatch://BET-1404/comment/41166c5d-a03a-4e91-a972-d16601cc18a4); a
+    final environment's where they differ; a
     seal that encloses the term's own declaration is not in scope for it.
     A reference that a term of a functor's body, or of a functor's result
     type, makes through one of that functor's parameters, read at the
@@ -172,8 +171,9 @@ END STATEMENT REPORT
     [axioms_and_flags] takes a node of the earlier reading, which this
     rule does not reach, and asks it in the implementation view where the
     closure reached the constant through the declaration in scope, since
-    the closure before this rule read every reference of an implementation
-    declaration in that view: the closure reads each implementation-view
+    the reading that does not enter functor applications reads every
+    reference of an implementation declaration in that view: the closure
+    reads each implementation-view
     reference of that node in the view this rule gives it, the module of
     the node's constant standing for the term's (rows C55 and C56). The
     node the stop builds from a declaration with no body keeps the view of
@@ -195,7 +195,8 @@ END STATEMENT REPORT
     field, read where the term was typed inside it -- is read alone, and a
     reference outside every module that encloses the term keeps its public
     declaration, since the term cannot rest on its implementation. Where no
-    application is read, the base's reading stays.
+    application is read, the reading that does not enter functor applications
+    stays.
 
     The implementation of a functor application,
     [Module R := F A] or [Module R : T := F A], is F's body with F's
@@ -265,29 +266,31 @@ END STATEMENT REPORT
     they reach: [type-in-type], [unsafe-fixpoint], [unchecked-eliminations],
     [assumed-positive], [uip] and [indices-not-mattering]. Statements keep
     request order; axioms and flags are sorted.
-    The report never names fewer real assumptions than the base. It names the
-    union of what the reading above reaches and every axiom, assumption and
-    flag the base's reading names, except a sealed parameter whose
-    implementation the head's reading resolves: that is the false axiom this
-    issue removes, and the head names what its implementation reaches in its
-    place. The base's reading is the earlier closure [rocqchk -compare] walks,
-    the base's code with only the cycle guard and the step bound; a constant the
-    base names is dropped only when the head does not name it and its
-    implementation reading gives it a body, and a flag, never a sealed
-    parameter, is always kept. One field is kept though the head reads a body
-    for it: a field that a functor a copy of a type holds leaves without a body.
-    [Module N := O.Sub], with [O : U] sealed and [U] writing the functor
-    [Sub.FF], holds [N.FF] as the abstract functor [U] writes, with no link to
-    [O]'s own [Sub.FF], while an application of [N.FF] reads [O]'s hidden
-    implementation through the alias (an identity application or an ascription
-    of [O.Sub] alike): the environment declares [N.FF] with no implementation,
-    where an unsealed module's own functor has one. The base names the field the
-    type leaves without a body, and the kernel's term can rest on the abstract
-    functor; so the union keeps it as an assumption beside what the hidden
-    implementation reaches, and the answer fails closed whichever reading the
-    term rests on (r-join (c)). Where the base's reading gives up it names the
-    sealed parameter, which the union keeps (fail closed). A
-    declaration that the
+    The report never names fewer real assumptions than the reading that does
+    not enter functor applications. It names the union of what the reading
+    above reaches and every axiom, assumption and flag that reading names,
+    except a sealed parameter whose implementation the head's reading
+    resolves, where the head names what its implementation reaches in its
+    place. That reading is the earlier closure [rocqchk -compare] walks, with
+    only the cycle guard and the step bound; a constant it names is dropped
+    only when the head does not name it and its implementation reading gives
+    it a body, and a flag, never a sealed parameter, is always kept. One
+    field is kept though the head reads a body for it: a field that a functor
+    a copy of a type holds leaves without a body. [Module N := O.Sub], with
+    [O : U] sealed and [U] writing the functor [Sub.FF], holds [N.FF] as the
+    abstract functor [U] writes, with no link to [O]'s own [Sub.FF], while an
+    application of [N.FF] reads [O]'s hidden implementation through the alias
+    (an identity application or an ascription of [O.Sub] alike): the
+    environment declares [N.FF] with no implementation, where an unsealed
+    module's own functor has one. The earlier reading names the field the
+    type leaves without a body, and the kernel's term can rest on the
+    abstract functor; so the union keeps it as an assumption beside what the
+    hidden implementation reaches, and the answer fails closed whichever
+    reading the term rests on. Where that reading gives up through [Not_found]
+    it keeps the public declaration and names the sealed parameter, which the
+    union keeps (fail closed); where it gives up through [Earlier.Guarded] it
+    names nothing there, and the union keeps nothing from it. A declaration
+    that the
     closure reaches under two names that name it once the aliases and
     identity applications on their module paths are resolved to the module
     each names, of any number of links, is named once, under the target's
@@ -297,8 +300,7 @@ END STATEMENT REPORT
     fields a fresh canonical name, so a declaration reached through a second
     link, an alias or an identity application of a submodule of an identity
     application, is reached under two canonical names that this resolution,
-    not the kernel's, tells are one (dispatch://BET-1404: defect A through a
-    second link).
+    not the kernel's, tells are one.
 
     The names on [axiom] and [flag] lines are printed names, not identities:
     the constant [g] of a module [Q] of the library [R.P] and the constant
@@ -332,12 +334,10 @@ val axioms_and_flags :
     statement report walks: through a sealed module's implementation, with
     a bodyless constant, a primitive and a symbol each counting as an
     axiom. With [permitted], the closure that does not enter functor
-    applications, the one the closure had before it
-    read them, with each functor argument bound where its application
-    writes it, as [Print Assumptions] binds it with the fix of
-    dispatch://BET-1707 (row P59), is walked first, in a state of its own,
-    a node whose reading gives up (see above) counting as none: no axiom,
-    no flag, no reference.
+    applications, with each functor argument bound where its application
+    writes it, as [Print Assumptions] binds it (row P59), is walked first, in
+    a state of its own, a node whose reading gives up through [Earlier.Guarded]
+    counting as none: no axiom, no flag, no reference.
     Then the closure stops at each constant [c] it reaches, in the view [v]
     that reaches it, where [permitted c] holds and either that earlier walk
     names [c] as an axiom, or the environment declares [c] without a body,
@@ -353,17 +353,16 @@ val axioms_and_flags :
     the earlier walk does not name, [c]'s declaration with no body stands
     for it, an axiom whose type is read: the environment's, or else the one
     this closure reads; where the environment gives [c] a body, [c] is then
-    no stop. So the stop never hides what the closure read at a permitted
-    constant before it read functor applications. The verdict follows from
+    no stop. So the stop never hides what the reading that does not enter
+    functor applications read at a permitted constant. The verdict follows from
     this rule; the rows of misc/statement_report_functor.sh named here are
     examples. At a permitted constant that the earlier closure reached and
     at which it stops, the closure takes the earlier reading's node for it,
     except where the walk's bound stands in front of it: the closure then
     names the sealed parameter at the bound, as the report does, so a pass
     can turn into a fail (row C42), and a fail into a pass at a parameter
-    that an answer can place there, as it could re-implement one before
-    rocqchk read
-    functor applications (rows C40 and C41). From that node's references
+    that an answer can place there, as it could re-implement one (rows C40
+    and C41). From that node's references
     on, as everywhere else, the verdict follows what this closure names.
     Where it reads differently from the earlier reading (an application, an
     alias whose source lies under one, or the declaration the rule above
@@ -375,6 +374,6 @@ val axioms_and_flags :
     in the declared type of a permitted constant (rows C30b and C46); from
     fail to pass where the earlier reading named an axiom or a flag that the
     comparator refuses and this closure names none (rows C1, C4 and C47).
-    Everything else is read as the statement report reads it. Only
-    [permitted] walks the earlier closure: without it, the closure is the
-    statement report's. *)
+    Everything else is read as the statement report reads it. Every theorem
+    walks the earlier closure, for the union the report also builds; with
+    [permitted] it uses that closure for the stop as well. *)

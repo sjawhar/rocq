@@ -200,15 +200,18 @@ val declared : Environ.env -> Names.ModPath.t -> declared
     functor's body, an alias where it leads). It reads with a walk of its
     own, as [resolve] does. *)
 
-val applies_copied_type : Environ.env -> Names.ModPath.t -> bool
+val applies_copied_type :
+  (Names.ModPath.t -> resolution) -> Environ.env -> Names.ModPath.t -> bool
 (** Whether the module at this path is the application of a functor that a
     copy of a type holds: [Module N := O.Sub], with [O : U] sealed and [U]
     writing the functor [Sub.FF], holds [N.FF] as the abstract functor [U]
     writes, declared with no implementation, while [resolve] reads a functor
-    body for [N.FF A] through [O]'s hidden implementation (r-join (c)). The
-    application of an unsealed module's own functor, whose environment
-    declaration has an implementation, is not one. Reads the environment
-    alone; the caller pairs it with [resolve]. *)
+    body for [N.FF A] through [O]'s hidden implementation. The application of
+    an unsealed module's own functor, whose environment declaration has an
+    implementation, is not one. The decision is at the functor the walk
+    applies, following the functor aliases and expressions the walk follows.
+    The first argument gives the enclosing module's resolution, so the walk's
+    own and cached with it. *)
 
 val debug_counts : Environ.env -> unit
 (** With [-d checker-summary], print how many steps the walk took for this

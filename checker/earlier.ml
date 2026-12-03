@@ -10,40 +10,33 @@
 
 (** {6 The reading that does not enter functor applications}
 
-    [Earlier] is the module reading the closure had before it read functor
-    applications, its code kept word for word but for three changes, and two
-    of its comments corrected. The third change is the arm that
-    [lookup_constant] and [lookup_mind] give the view [Scope], which the
-    type of views now has: the earlier reading never meets that view, since
-    only the later state makes one, and the stop of [axioms_and_flags] asks
-    the earlier state in the implementation view where the later closure
-    reached a constant in it. Its guards
-    ([reading_fields], [reading_expression]) end it with [Guarded]: at a
-    cycle of modules or of expressions and at an expression that binds more
+    [Earlier] is a module reading that does not enter functor applications.
+    Its [lookup_constant] and [lookup_mind] give an arm to the view [Scope]
+    that the reading never meets, since only the later state makes that view,
+    and the stop of [axioms_and_flags] asks the earlier state in the
+    implementation view where the later closure reached a constant in it. Its
+    guards ([reading_fields], [reading_expression]) end it with [Guarded]: at
+    a cycle of modules or of expressions and at an expression that binds more
     parameters than its module's type, shapes that only a crafted library
     holds, past [Mod_impl.max_steps] steps of nested reads that take
     arguments, where the -o walk stops too, and past its budget. And its
-    [fields_of_expr] binds each functor argument where the application
-    writes it, as Print Assumptions does with the fix of
-    dispatch://BET-1707: the reading walked a functor under the
-    substitution in scope, onto which [fields_of_functor] joins each
-    argument's binding ([Mod_subst.join]), and that captures an argument
-    when a functor is entered again with its arguments in another order,
-    so that the stop of [rocqchk -compare] at a permitted constant could
-    take a node that hides an axiom the proof rests on (row P59 of
-    misc/statement_report_functor.sh). It reads an application of a
-    functor that an expression defines, such as an identity functor,
-    through to the module that expression reaches; at an application of a
-    functor that a structure or a declaration implements, it raises
-    [Not_found], and a module under the application is taken from the
-    environment ([lookup_module_in_impl]). Only the closure of a state with
-    no [earlier] state, which [rocqchk -compare] alone walks, for its stop
-    ([axioms_and_flags]), reads with it, through its [lookup_constant] and
-    [lookup_mind]. The statement report reads applications through
-    [Mod_impl.resolve] and [Mod_impl.implementation] instead, and never
-    with [Earlier]. This tree's Print
-    Assumptions still walks a functor under the substitution in scope, and
-    names nothing at rows F53 and F59 for that reason. *)
+    [fields_of_expr] binds each functor argument where the application writes
+    it, as Print Assumptions does: a reading that joined each argument's
+    binding onto the substitution in scope captures an argument when a functor
+    is entered again with its arguments in another order, so that the stop of
+    [rocqchk -compare] at a permitted constant could take a node that hides an
+    axiom the proof rests on (row P59 of misc/statement_report_functor.sh). It
+    reads an application of a functor that an expression defines, such as an
+    identity functor, through to the module that expression reaches; at an
+    application of a functor that a structure or a declaration implements, it
+    raises [Not_found], and a module under the application is taken from the
+    environment ([lookup_module_in_impl]). The union closure walks it for
+    every statement of [rocqchk -statement-report] and for every
+    [rocqchk -compare] theorem, through its [lookup_constant] and
+    [lookup_mind]; with a permitted list the comparator reads its stop
+    ([axioms_and_flags]) with it too. This tree's Print Assumptions still
+    walks a functor under the substitution in scope, and names nothing at
+    rows F53 and F59 for that reason. *)
 
 open Util
 open Names
@@ -92,10 +85,10 @@ let no_reading =
    deeper than the stack holds ends with [Stack_overflow], and rocqchk with
    no verdict. Each nested read here adds this guard's frames
    ([reading_expression], [while_reading], [Fun.protect]) to those of the
-   reading the closure had before it read functor applications, which
-   [Earlier] keeps: a flat chain of aliases deep enough to exhaust the
-   stack here but not there gets no verdict where that reading gave one,
-   in [rocqchk -compare] with a permitted list. *)
+   reading that does not enter functor applications, which [Earlier] keeps:
+   a flat chain of aliases deep enough to exhaust the stack here but not
+   there gets no verdict where that reading gave one, in
+   [rocqchk -statement-report] or [rocqchk -compare]. *)
 let reading_fields st mp f =
   let r = st.reading in
   if ModPath.Set.mem mp r.fields_computed then raise Guarded;
@@ -229,7 +222,7 @@ and fields_of_expr st subs mp0 args = function
        parameters and paths already resolved. Under [subs], a functor
        entered again would bind its parameters anew, and an argument that
        names one of them would resolve through that new binding, not through
-       the caller's (dispatch://BET-1707). A resolved path names no
+       the caller's. A resolved path names no
        parameter that [subs] binds, so resolving it again changes nothing. *)
     let mp = Mod_subst.subst_mp subs mp in
     let args = List.map (Mod_subst.subst_mp subs) args in
