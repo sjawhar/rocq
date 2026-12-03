@@ -25,9 +25,9 @@
 # has no body to read, so the depth bound does not apply to it: the walk
 # reads R.N...N, 64 times N, as FE bound to A, and lists R.N...N.hidden.
 # DeclAlias.v: Deep's chain whose innermost application applies Da.G, the
-# alias G := F0 in the type of the declared module Da. The walk reads it
-# through that alias, in F0's body, so it stops there, inside 64
-# applications, as on Deep.
+# alias G := F0 in the type of the declared module Da. The walk does not
+# find Da.G, so it reads the application as one of a functor declared with
+# no body, follows no alias into F0's body, and lists no axiom.
 #
 # Wide.v: each Fi (i = 1..5) applies F(i-1) in ten modules N0..N9, and
 # R := F5 A holds 111111 applications, each of which costs two steps: its
@@ -127,7 +127,7 @@ for lib in Deep Short Declared DeclAlias Wide Inner Apply; do
 done
 
 n64=$(printf '.N%.0s' $(seq 64))
-for lib in Deep DeclAlias; do
+for lib in Deep; do
   expected="the walk of the module implementations stopped at the application Bound.$lib.R$n64 := Bound.$lib.F0 Bound.$lib.A, which is read inside 64 nested applications, the most it reads."
   got=$(refusal "$d/$lib-o.log" -bytecode-compiler yes -Q "$d" Bound -norec "Bound.$lib")
   if [ "$got" != "$expected" ]; then
@@ -142,6 +142,9 @@ lists "$d/short.log" "Bound.Short.R$(printf '.N%.0s' $(seq 63)).hidden" \
 
 lists "$d/declared.log" "Bound.Declared.R$n64.hidden" \
   -bytecode-compiler yes -Q "$d" Bound -norec Bound.Declared
+
+lists "$d/declalias.log" "" \
+  -bytecode-compiler yes -Q "$d" Bound -norec Bound.DeclAlias
 
 got=$(refusal "$d/wide.log" -bytecode-compiler yes -Q "$d" Bound -norec Bound.Wide)
 if ! printf '%s\n' "$got" | grep -q -x -E 'the walk of the module implementations stopped at the application Bound\.Wide\.R(\.N[0-9])+ := Bound\.Wide\.F[0-4] Bound\.Wide\.A, which would take it past 100000 steps, the most it takes for one summary\.'; then

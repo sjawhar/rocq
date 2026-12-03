@@ -225,13 +225,18 @@ let rec functor_result = function
    the libraries ([library_fields]). *)
 type walk = {
   env : Environ.env;
+  (* whether [applied] reads a module the walk does not find from a declared
+     module's type or the environment: the statement report's and
+     [-compare]'s walk does; [-o]'s summary walk does not, so [-o] answers
+     [unread] there and refuses as an unread application refuses *)
+  read_declared : bool;
   mutable read : fields ModPath.Map.t;
   mutable steps : int;
   mutable reading : ModPath.Set.t;
 }
 
-let fresh_walk env =
-  { env; read = ModPath.Map.empty; steps = 0; reading = ModPath.Set.empty }
+let fresh_walk ?(read_declared = false) env =
+  { env; read_declared; read = ModPath.Map.empty; steps = 0; reading = ModPath.Set.empty }
 
 let start_reading w mp = w.reading <- ModPath.Set.add mp w.reading
 
@@ -542,7 +547,11 @@ let rec read_module w read ctx mb =
    gives the functor, in that module's context ([declared_at]), even where
    a sealing type hides the module; else the type the environment holds for
    it, as [fields_of_mb] in vernac/assumptions.ml reads a declared module
-   from its type. A functor that such a type, or the environment, declares
+   from its type. The walk reads a module it does not find this way, from a
+   declared module's type or the environment, only in the statement report's
+   and [-compare]'s walk ([read_declared]); [-o]'s summary walk answers
+   [unread] there and does not read that type. A functor that
+   such a type, or the environment, declares
    with a body or an expression, such as [Module G := F] in a declared
    module's type, is read as one the walk finds is ([functor_at]): its
    body, or the functor its expression names, followed in turn, as
@@ -603,13 +612,19 @@ and applied : type a. a reading -> walk -> ModPath.t -> context -> context ->
     | None ->
       (match reading, args with
        | Resolution, [] -> Module f
+       | _, _ when not w.read_declared ->
+         (* the statement report's and [-compare]'s walk reads a module the
+            walk does not find from a declared module's type or the
+            environment ([read_declared]); [-o]'s summary walk does not, and
+            answers [unread] *)
+         unread reading no_fields.ctx [] outer
        | _, _ ->
          let declared = match declared_at w f with
            | Some _ as found -> found
            | None -> Option.map (fun mb -> mb, root_context f) (lookup_module w.env f)
          in
-         match Option.map (fun (mb, ctx) -> mod_type mb, mod_expr mb, ctx) declared with
          (* the type of a functor the walk does not find is read, not listed *)
+         match Option.map (fun (mb, ctx) -> mod_type mb, mod_expr mb, ctx) declared with
          | Some ((MoreFunctor _ as sign), Abstract, ctx) -> no_body ctx sign outer
          | Some ((MoreFunctor _ as sign), impl, ctx) -> functor_at ctx sign impl
          | Some (NoFunctor _, _, _) | None -> unread reading no_fields.ctx [] outer)
@@ -774,7 +789,7 @@ and read_reached w f ctx mb =
     | Algebraic (MENoFunctor (MEwith _) | MEMoreFunctor _) | Struct _ | FullStruct | Abstract -> ()
 
 let resolve env mp =
-  let w = fresh_walk env in
+  let w = fresh_walk ~read_declared:true env in
   let answer =
     match module_at w mp with
     | None -> No_body
@@ -802,7 +817,7 @@ type 'a implementation = {
    non-functor parameter that what it reads was typed against ([params]),
    as denoted where it is read. *)
 let implementation env mp =
-  let fields = fields_in_implementation (fresh_walk env) mp in
+  let fields = fields_in_implementation (fresh_walk ~read_declared:true env) mp in
   let ctx = fields.ctx in
   if ctx.depth > 0 then
     let declaring =
@@ -822,7 +837,7 @@ type declared = Structure | Sealed | Alias of ModPath.t | Expression | Absent
 (* How the implementation that declares the module at [mp] declares it,
    as the walk finds it ([module_at]). *)
 let declared env mp =
-  match module_at (fresh_walk env) mp with
+  match module_at (fresh_walk ~read_declared:true env) mp with
   | None -> Absent
   | Some (mb, ctx) ->
     (match mod_type mb, mod_expr mb with

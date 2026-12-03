@@ -69,9 +69,11 @@
   environment holds it, where the environment holds that functor, and the
   statement lists the sealed parameter, as before, where it holds none.
   A functor that such a type
-  declares with a body or an expression, such as ``Module G := F``, is
-  read in that body, or where that expression leads, as
-  ``Print Assumptions`` reads it, in ``rocqchk -o`` too. A
+  declares with a body or an expression, such as ``Module G := F``, is read
+  in that body, or where that expression leads, as ``Print Assumptions``
+  reads it, in the statement report and ``rocqchk -compare``; ``rocqchk -o``
+  does not follow a module the walk does not find, and reads, counts and
+  refuses as before. A
   module that an
   alias or an identity application reaches is read in the body of the
   application that holds the alias, where one does, as

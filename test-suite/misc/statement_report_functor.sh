@@ -455,8 +455,11 @@
 #       also needs the warning that names the opaque body it cannot read.
 #   S1 to S13  one forged copy of misc/rocqchk-walk-stop/Stops.v (S1 to
 #       S8, S12), misc/rocqchk-functor-loop/Loop.v (S9) or this test's Cyc.v
-#       (S10, S11, S13), written by that test's forge.ml, whose rocqchk -o must
-#       still refuse with that shape's own stop. The statement runs beside
+#       (S10, S11, S13), written by that test's forge.ml, whose rocqchk -o
+#       still refuses with that shape's own stop, except S13, whose cycle is
+#       an alias in a declared module's type that rocqchk -o does not read, so
+#       its -o prints a summary where the report's walk stops. The statement
+#       runs beside
 #       F1's, under -d statement-report-walk: the report checks above (not
 #       Print Assumptions or -compare), the walk line's stop text, and F1's
 #       lines equal to those of F1 alone. S12's functor applies itself to a
@@ -580,10 +583,11 @@
 #       pre-checked, its statement the theorem, with one sealed parameter
 #       permitted (cb_permit), which the environment declares without a
 #       body: the verdict records the table's axioms, and is pass where they
-#       are that parameter alone, else fail. C31, C32 and C35 pass, as before
-#       rocqchk read functor applications; C35's Rq is a sealed alias of an
-#       application R whose walk stops at the step bound, an input where the
-#       earlier reading of Rq gives up. C37 to C39 fail, as before: C37 and
+#       are that parameter alone, else fail. C31, C32 and C35 pass, as a
+#       reading that does not enter functor applications passes them; C35's
+#       Rq is a sealed alias of an application R whose walk stops at the step
+#       bound, an input where the earlier reading of Rq gives up. C37 to C39
+#       fail, as that reading fails them: C37 and
 #       C38 on the axiom behind a chain that the earlier reading reads
 #       through, and C39 on an axiom that the type of the permitted
 #       parameter rests on, where that reading gives up.
@@ -1484,7 +1488,7 @@ S11 Cyc identity-cycle T.Cyc.s11 T.Cyc.Ping.p
 S12 Stops argument-growth T.Stops.s6 T.Stops.RE.ax
 S13 Cyc declared-alias-cycle T.Cyc.s13 T.Cyc.Rd.p'
 
-declare -A flib fshape fstmt fparam stop_fixed stop_re o_stop_re
+declare -A flib fshape fstmt fparam stop_fixed stop_re o_stop_re o_accepts
 L=T.Stops
 stop_fixed[S1]="the alias $L.Self := $L.Self, whose target it is already reading: the aliases form a cycle"
 stop_fixed[S2]="the alias $L.Pong := $L.Ping, whose target it is already reading: the aliases form a cycle"
@@ -1503,6 +1507,11 @@ stop_fixed[S11]="the module T.Cyc.Ping, $cycle_why"
 stop_fixed[S13]="the alias T.Cyc.D.E := T.Cyc.D.E, whose target it is already reading: the aliases form a cycle"
 o_stop_re[S10]="the application T\.Cyc\.R := T\.Cyc\.(Id T\.Cyc\.)?R$steps_bound"
 o_stop_re[S11]="the application T\.Cyc\.(Ping|Pong) := T\.Cyc\.(Id T\.Cyc\.)?(Ping|Pong)$steps_bound"
+# S13's cycle is an alias in a declared module's type; -o does not read a
+# module the walk does not find from such a type, so it does not follow the
+# alias into the cycle and prints a summary, where the statement report's
+# walk follows it and stops.
+o_accepts[S13]=1
 
 sealed_field='Module Type SQ. Parameter q : unit. End SQ.'
 mkdir "$w/Stops" "$w/Loop" "$w/Cyc"
@@ -1571,18 +1580,24 @@ while read -r c lb shape st param; do
     show "$d/forge.out"
     continue
   fi
-  if ! got=$(refusal "$w/out/$c.o-refusal" -Q "$d" T -admit "T.$lb"); then
+  if [ -n "${o_accepts[$c]:-}" ]; then
+    rco=0
+    timeout 120 "$BIN"rocqchk -silent -o -Q "$d" T -admit "T.$lb" > "$w/out/$c.o-refusal" 2>&1 || rco=$?
+    if [ "$rco" != 0 ] || ! grep -q 'CONTEXT SUMMARY' "$w/out/$c.o-refusal"; then
+      broken[$c]="rocqchk -o did not accept the forged copy ($shape)"
+    fi
+  elif ! got=$(refusal "$w/out/$c.o-refusal" -Q "$d" T -admit "T.$lb"); then
     broken[$c]="rocqchk -o did not refuse the forged copy ($shape)"
-    continue
+  else
+    re=${o_stop_re[$c]:-${stop_re[$c]:-}}
+    if [ -n "$re" ]; then
+      printf '%s\n' "$got" | grep -qxE -- "the walk of the module implementations stopped at $re\." \
+        || broken[$c]="rocqchk -o refused the forged copy ($shape) with another stop"
+    elif [ "$got" != "the walk of the module implementations stopped at ${stop_fixed[$c]}." ]; then
+      broken[$c]="rocqchk -o refused the forged copy ($shape) with another stop"
+    fi
+    [ -z "${broken[$c]:-}" ] || printf '    | %s\n' "$got"
   fi
-  re=${o_stop_re[$c]:-${stop_re[$c]:-}}
-  if [ -n "$re" ]; then
-    printf '%s\n' "$got" | grep -qxE -- "the walk of the module implementations stopped at $re\." \
-      || broken[$c]="rocqchk -o refused the forged copy ($shape) with another stop"
-  elif [ "$got" != "the walk of the module implementations stopped at ${stop_fixed[$c]}." ]; then
-    broken[$c]="rocqchk -o refused the forged copy ($shape) with another stop"
-  fi
-  [ -z "${broken[$c]:-}" ] || printf '    | %s\n' "$got"
   [ -n "${broken[Rep]:-}" ] || cp "$lib/Rep.vo" "$d/"
 done <<< "$forged"
 
