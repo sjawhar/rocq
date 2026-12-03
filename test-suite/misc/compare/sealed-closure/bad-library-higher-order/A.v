@@ -3,10 +3,11 @@
    : FSAL) (Y : EMPTYL) := H Y and the answer's F0 (X : EMPTYL) := K. FSAL
    gives c an opaque body, h the body proj1_sig c and u : h = 1 no body; K's
    c uses Axiom ax : False. goal_proof proves 0 = 1 from R.c and R.u. R's
-   head LW lies in the shared library, but it leads, through H bound to F0,
-   to K, which lies in the answer: R is sealed, the closure walks R's
+   type, FSAL's, hides the bodies that its implementation, read through H
+   bound to F0, gives: K's c and u. So R is sealed, the closure walks R's
    implementation, K's, names Top.A.K.ax, and thm fails. A closure that
-   looked only at the head R names, LW, would name nothing and pass thm. *)
+   looked only at the head R names, LW, which lies in the shared library,
+   would name nothing and pass thm. *)
 
 Require Img.Logic Img.Lib.
 

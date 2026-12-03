@@ -625,30 +625,31 @@ module FlagSet = Stdlib.Set.Make (struct
     So the closure walks every declaration of the implementation of the
     outermost sealed module that each object it reaches lies in, and of each
     module inside it but functors; an object lies in a module when its user or
-    its canonical name does ([seals]). The head of an application or of an
-    alias that the object lies in is read through the aliases and applications
-    it names, and a functor parameter as the argument bound to it
-    ([head_seals]): each sealed module that a head on the way is or lies in is
-    walked the same way. An application is sealed itself when a head on the
-    way is or lies in a sealed module, since its implementation is that head's
-    body, which the kernel checked against the module's signature; and when
-    the module, or the functor whose body is no module expression, that its
-    head leads to lies outside the libraries the answer cannot write, since
-    the kernel checked each argument against its parameter's type, which hides
-    bodies as a signature does ([is_sealed]). An object reached that lies in a
-    module whose implementation [fields_of_mp] cannot read (a module whose
-    reading cannot end, which only a library written by other means than the
-    kernel holds, or a reading that nests more than [max_reading_depth]
-    readings: [Unreadable]; the module whose reading failed stays unread for
-    the run; or, for an object reached through a name outside a library the
-    answer cannot write, a module of that library that applies a functor
-    whose body is a structure, which [read_fields] does not read), where that
-    module is sealed or lies in a sealed one, counts as an axiom: what the
-    signature may rest on there cannot be walked. A module whose head reading
-    cannot end is taken as sealed and unread, also when its own
-    implementation can be read ([seal_of_path]), and an object whose seals
-    walk a sealed implementation whose walk cannot end is an axiom
-    ([closure]). *)
+    its canonical name does ([seals]). The head of an application or of an alias
+    that the object lies in is read through the aliases and applications it
+    names, and a functor parameter as the argument bound to it ([head_seals]):
+    each sealed module that a head on the way is or lies in is walked the same
+    way. An application is sealed itself when a head on the way is or lies in a
+    sealed module, since its implementation is that head's body, which the
+    kernel checked against the module's signature; and, outside the libraries
+    the answer cannot write, when its type hides a body that its implementation
+    gives, in it or in a module inside it (a constant that the type leaves
+    without a body, or opaque, and that the implementation defines), or when its
+    implementation cannot be read ([hides]), since the kernel checked each
+    argument against its parameter's type, and a functor's body against the
+    functor's type, as it checks a signature ([is_sealed]). An object reached
+    that lies in a module whose implementation [fields_of_mp] cannot read (a
+    module whose reading cannot end, which only a library written by other means
+    than the kernel holds, or a reading that nests more than [max_reading_depth]
+    readings: [Unreadable]; the module whose reading failed stays unread for the
+    run; or, for an object reached through a name outside a library the answer
+    cannot write, a module of that library that applies a functor whose body is
+    a structure, which [read_fields] does not read), where that module is sealed
+    or lies in a sealed one, counts as an axiom: what the signature may rest on
+    there cannot be walked. A module whose head reading cannot end is taken as
+    sealed and unread, also when its own implementation can be read
+    ([seal_of_path]), and an object whose seals walk a sealed implementation
+    whose walk cannot end is an axiom ([closure]). *)
 
 (* A module expression without its functor parameters: the body of [Module
    F (X : T) := E] is [E]. *)
@@ -656,26 +657,65 @@ let rec unfunctorized = function
   | MENoFunctor me -> me
   | MEMoreFunctor fe -> unfunctorized fe
 
+(* Whether the type [sign] of the module [mp] hides a body that the
+   implementation of [mp] gives: a constant that the type leaves without a
+   body, or opaque, and that the implementation defines, in [mp] or in a
+   module inside it. The kernel checked that implementation against the type
+   in the environment of the whole implementation, so a field of the type can
+   rest on the hidden body through a conversion that no term records. An
+   implementation that [fields_of_mp] cannot read may hide anything. A module
+   of a library the answer cannot write hides nothing: it is read as at the
+   base, where a term reaches its fields as the environment declares them,
+   and only a head on the way seals it. The check reads at most
+   [max_walked_modules] modules, nested at most [max_reading_depth] deep;
+   past either, the type may hide anything. *)
+let hides st mp sign =
+  let budget = ref max_walked_modules in
+  let rec go depth mp sign =
+    if depth >= max_reading_depth || !budget <= 0 then raise Unreadable;
+    decr budget;
+    match sign with
+    | MoreFunctor _ -> false
+    | NoFunctor struc ->
+      match fields_of_mp st mp with
+      | exception Not_found -> true
+      | fields ->
+        List.exists (fun (label, field) -> match field with
+            | SFBconst cb ->
+              (match cb.const_body with
+               | Def _ -> false
+               | Undef _ | OpaqueDef _ | Primitive _ | Symbol _ ->
+                 match find_constant fields label with
+                 | Some impl -> (match impl.const_body with Def _ -> true | _ -> false)
+                 | None -> false)
+            | SFBmodule mb -> go (depth + 1) (MPdot (mp, label)) (mod_type mb)
+            | SFBmind _ | SFBrules _ | SFBmodtype _ -> false)
+          struc
+  in
+  not (in_library st mp)
+  && (match go 0 mp sign with
+      | hidden -> hidden
+      | exception Unreadable -> true)
+
 (* Whether a module, as its parent's implementation holds it, is sealed: the
    kernel checked an implementation against a signature it declares. So it is
    for [Module X : T. ... End X.] and [Module X : T := E.]; and for [Module X
    := F A ...] when [head_seals] finds a sealed module for its head
    ([head_has_seal]), or, for a module and not a partial application, when
-   the head that [F A ...] leads to lies outside the libraries the answer
-   cannot write ([own_head]). The kernel checked each argument against its
-   parameter's type, which can hide the argument's bodies as a signature
-   does, and an application of a functor parameter in a functor's body,
-   [Module N := H Y.], makes a module whose type is that parameter's and
-   whose implementation is the argument's. [Module X. ... End X.] and
-   [Declare Module X : T.] have no such check; the canonical names of the
-   fields of an alias [Module X := Y.] are [Y]'s, whose path [seal_of_path]
-   reads. *)
-let is_sealed mb ~head_has_seal ~own_head = match mod_expr mb with
+   its type hides a body that its implementation gives ([hides]). The kernel
+   checked each argument against its parameter's type, which can hide the
+   argument's bodies as a signature does, and an application of a functor
+   parameter in a functor's body, [Module N := H Y.], makes a module whose
+   type is that parameter's and whose implementation is the argument's.
+   [Module X. ... End X.] and [Declare Module X : T.] have no such check; the
+   canonical names of the fields of an alias [Module X := Y.] are [Y]'s, whose
+   path [seal_of_path] reads. *)
+let is_sealed mb ~head_has_seal ~hides = match mod_expr mb with
   | Struct _ -> true
   | Algebraic fe ->
     Option.has_some (mod_type_alg mb)
     || (match unfunctorized fe, mod_type mb with
-        | MEapply _, NoFunctor _ -> head_has_seal || own_head
+        | MEapply _, NoFunctor _ -> head_has_seal || hides ()
         | MEapply _, MoreFunctor _ -> head_has_seal
         | (MEident _ | MEwith _), _ -> false)
   | Abstract | FullStruct -> false
@@ -706,7 +746,7 @@ let rec seal_of_path st mp =
         let done_sealing () = st.sealing <- ModPath.Set.remove mp st.sealing in
         let heads () = match Option.bind mb (expr_heads st []) with
           | Some heads -> heads
-          | None -> ModPath.Set.empty, false
+          | None -> ModPath.Set.empty
         in
         match Fun.protect ~finally:done_sealing (fun () -> guarded st.head_depth heads) with
         | exception Unreadable when ModPath.Set.is_empty st.sealing ->
@@ -715,11 +755,13 @@ let rec seal_of_path st mp =
              and unread, so each object under it counts as an axiom, and the
              seal is kept for the run, as a failed reading is. *)
           { sealed = true; walks = parent.walks; unread = true }
-        | own, own_head ->
+        | own ->
           let sealed =
             parent.sealed
-            || Option.cata
-                 (is_sealed ~head_has_seal:(not (ModPath.Set.is_empty own)) ~own_head) false mb
+            || Option.cata (fun mb ->
+                is_sealed mb ~head_has_seal:(not (ModPath.Set.is_empty own))
+                  ~hides:(fun () -> hides st mp (mod_type mb)))
+              false mb
           in
           let path =
             if sealed && not parent.sealed then ModPath.Set.add mp parent.walks else parent.walks
@@ -733,9 +775,7 @@ let rec seal_of_path st mp =
 
 (* The sealed modules walked for the head of a module expression applied to
    [args]: the head's walks, and those that its own expression leads to,
-   sealed or not, read through its parameters bound to [args]; and whether
-   the head it leads to, a module or a functor whose body is not a module
-   expression, lies outside the libraries the answer cannot write. With no
+   sealed or not, read through its parameters bound to [args]. With no
    argument, the head's walks hold them, and a head whose seal is unread
    fails the reading. *)
 and head_seals st subs args = function
@@ -743,16 +783,15 @@ and head_seals st subs args = function
   | MEident mp ->
     let mp = Mod_subst.subst_mp subs mp in
     let seal = seal_of_path st mp in
-    let here () = seal.walks, not (in_library st mp) in
-    if List.is_empty args then (if seal.unread then raise Unreadable else here ())
+    if List.is_empty args then (if seal.unread then raise Unreadable else seal.walks)
     else
       (match lookup_module_in_impl st mp with
        | mb ->
          (match guarded st.head_depth (fun () -> expr_heads st args mb) with
-          | Some (walks, own_head) -> ModPath.Set.union seal.walks walks, own_head
-          | None -> here ())
-       | exception Not_found -> here ())
-  | MEwith _ -> ModPath.Set.empty, false
+          | Some walks -> ModPath.Set.union seal.walks walks
+          | None -> seal.walks)
+       | exception Not_found -> seal.walks)
+  | MEwith _ -> ModPath.Set.empty
 
 (* What the head of a module's own expression, applied to [args], leads to
    ([head_seals]); [None] for a module whose implementation is no module
@@ -770,7 +809,7 @@ and head_body st subs args = function
       (* A functor applied to fewer arguments than it has parameters, such
          as [PA := Swap Fst], has no object of its own: its heads are read
          where it is applied to all of them ([head_seals]). *)
-      ModPath.Set.empty, false
+      ModPath.Set.empty
     | mp :: args -> head_body st (bind_parameter st mbid mp subs) args e
 
 (* The seals of an object's name: on the path of its user name and, where it

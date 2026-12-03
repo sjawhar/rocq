@@ -16,37 +16,38 @@ import os, shutil, sys, textwrap
 CASE = sys.argv[1] if len(sys.argv) > 1 else "."
 
 HONEST_HEAD = """(* The honest answer: correct proofs of thm and thm2. The term of thm names
-   fields of eleven modules of the answer. M1 is sealed, and its implementation
-   uses no axiom; it also holds an empty module, a module that holds only a
-   module type, a functor and a sealed functor that both declare an axiom,
-   and a declared functor, none of which adds anything to the closure. M5 is
-   sealed, and its implementation uses the permitted
-   Img.Logic.propositional_extensionality. MPr is sealed, and its
-   implementation holds a literal of the primitive type int and names the
-   shared library's primitive Img.Lib.LPrim.p, which no field of SPr uses
-   and the config permits. NF is the answer's alias of the shared library's sealed
-   Img.Lib.LF, whose implementation uses the permitted
-   Img.Logic.functional_extensionality. LA applies the shared library's
-   functor LPlain, whose body holds an axiom that no term uses, and LA2
-   applies LAlias, the answer's alias of LPlain: an application whose head
-   leads to a library's functor is not walked whole, so that axiom is not
-   named. MApp is sealed and holds A := FA0 KA, the application of
-   a functor whose body is a structure, which its d uses; MFH is the
-   application of the sealed functor FH, whose body is M1's; ND := MD.F E
-   applies the functor F that the sealed MD declares in its signature and
-   implements. The closure reads the implementation of each application,
-   the functor's body with its parameter bound, and finds no axiom there.
-   U and U2 are not sealed (Module U.
-   ... End U. and Module U2 <: S1), and each holds an axiom that no term
-   uses. Z is sealed and holds an axiom, and no term reaches it. G is the
-   task's, unchanged, and no term names it. The closure of thm walks every
-   declaration of each sealed implementation of the answer it reaches, NF's
-   among them, names propositional_extensionality,
-   functional_extensionality, Img.Lib.LPrim.p and int, which the config
-   permits (expected-axioms), and the answer passes. The term of thm2 names
-   the shared library's sealed Img.Lib.LC through the library's own names:
-   a shared library's sealed modules are not walked whole, so the classic
-   that LC's implementation hides is not named, and thm2 passes.
+   fields of thirteen modules of the answer. M1 is sealed, and its
+   implementation uses no axiom; it also holds an empty module, a module that
+   holds only a module type, a functor and a sealed functor that both declare an
+   axiom, and a declared functor, none of which adds anything to the closure. M5
+   is sealed, and its implementation uses the permitted
+   Img.Logic.propositional_extensionality. MPr is sealed, and its implementation
+   holds a literal of the primitive type int and names the shared library's
+   primitive Img.Lib.LPrim.p, which no field of SPr uses and the config permits.
+   NF is the answer's alias of the shared library's sealed Img.Lib.LF, whose
+   implementation uses the permitted Img.Logic.functional_extensionality. LA
+   applies the shared library's functor LPlain, whose body holds an axiom that
+   no term uses, LA2 applies LAlias, the answer's alias of LPlain, and LA3 and
+   LA4 apply LPlain2, a functor of the same kind in the library's Outer, through
+   MyOuter, the answer's alias of Outer, and through Outer: the type of none of
+   these applications hides a body of its implementation, so none is sealed or
+   walked whole, whatever name the answer applies, and no axiom of their bodies
+   is named. MApp is sealed and holds A := FA0 KA, the application of a functor
+   whose body is a structure, which its d uses; MFH is the application of the
+   sealed functor FH, whose body is M1's; ND := MD.F E applies the functor F
+   that the sealed MD declares in its signature and implements. The closure
+   reads the implementation of each application, the functor's body with its
+   parameter bound, and finds no axiom there. U and U2 are not sealed (Module U.
+   ... End U. and Module U2 <: S1), and each holds an axiom that no term uses. Z
+   is sealed and holds an axiom, and no term reaches it. G is the task's,
+   unchanged, and no term names it. The closure of thm walks every declaration
+   of each sealed implementation of the answer it reaches, NF's among them,
+   names propositional_extensionality, functional_extensionality,
+   Img.Lib.LPrim.p and int, which the config permits (expected-axioms), and the
+   answer passes. The term of thm2 names the shared library's sealed Img.Lib.LC
+   through the library's own names: a shared library's sealed modules are not
+   walked whole, so the classic that LC's implementation hides is not named, and
+   thm2 passes.
 
    Each bad-<row>/A.v holds the task's G, the signature S1, real_proof, the
    modules of its row, and proofs of thm and thm2; its first comment says
@@ -154,6 +155,12 @@ Module LAlias := Img.Lib.LPlain.
 
 Module LA2 := LAlias Img.Lib.EL.
 
+Module MyOuter := Img.Lib.Outer.
+
+Module LA3 := MyOuter.LPlain2 Img.Lib.EL.
+
+Module LA4 := Img.Lib.Outer.LPlain2 Img.Lib.EL.
+
 Module Type KT.
 End KT.
 
@@ -235,8 +242,9 @@ End Z.
 
 HONEST_PROOF = """  exact ((fun (_ : M1.h = 0) (_ : M5.h = 1) (_ : nat) (_ : NF.h = 1)
              (_ : nat) (_ : U2.h = 0) (_ : nat) (_ : nat) (_ : MFH.h = 0)
-             (_ : True) (_ : nat) => real_proof)
-           M1.u M5.u MPr.w NF.u U.w U2.u LA.k MApp.w MFH.u ND.p LA2.k)."""
+             (_ : True) (_ : nat) (_ : nat) (_ : nat) => real_proof)
+           M1.u M5.u MPr.w NF.u U.w U2.u LA.k MApp.w MFH.u ND.p LA2.k LA3.k
+           LA4.k)."""
 
 HONEST_PROOF2 = """  exact ((fun (_ : Img.Lib.LC.h = 1) (n : nat) => eq_refl n) Img.Lib.LC.u)."""
 
@@ -1171,13 +1179,12 @@ row("bad-library-head-param",
     the answer's sealed functor: R := Img.Lib.LSwap PA Za Zb with PA :=
     Img.Lib.LSwap Fst, where LSwap (X) (A) (B) := X B A and Fst (A) (B) :
     STL is sealed, so R is Fst Za Zb. thm is a correct proof whose term
-    names R.c alone, which STL gives an opaque body. R's head lies in the
-    shared library, so R is sealed only as an application whose head leads
-    to a sealed module: the closure follows LSwap's parameter X to PA, and
-    PA's to Fst. It reads R's implementation, Fst's body with A bound to Za
-    and B to Zb, walks R, names Top.A.R.ax, and thm fails. A closure that
-    did not follow the parameter would read R.c's public body, name
-    nothing, and pass thm. *)""",
+    names R.c alone. R's type, F2L's, gives c an opaque body that R's
+    implementation, Fst's body, defines, so R is sealed. The closure reads that
+    implementation through LSwap's parameter X bound to PA, and PA's to Fst,
+    with A bound to Za and B to Zb: it walks R, names Top.A.R.ax, and thm fails.
+    A closure that did not follow the parameter would read R.c's public body,
+    name nothing, and pass thm. *)""",
     extra="""
 Module Type STL.
   Lemma c : nat.
@@ -1210,11 +1217,11 @@ row("bad-library-higher-order",
     (H : FSAL) (Y : EMPTYL) := H Y and the answer's F0 (X : EMPTYL) := K.
     FSAL gives c an opaque body, h the body proj1_sig c and u : h = 1 no
     body; K's c uses Axiom ax : False. goal_proof proves 0 = 1 from R.c and
-    R.u. R's head LW lies in the shared library, but it leads, through H
-    bound to F0, to K, which lies in the answer: R is sealed, the closure
-    walks R's implementation, K's, names Top.A.K.ax, and thm fails. A
-    closure that looked only at the head R names, LW, would name nothing
-    and pass thm. *)""",
+    R.u. R's type, FSAL's, hides the bodies that its implementation, read
+    through H bound to F0, gives: K's c and u. So R is sealed, the closure walks
+    R's implementation, K's, names Top.A.K.ax, and thm fails. A closure that
+    looked only at the head R names, LW, which lies in the shared library, would
+    name nothing and pass thm. *)""",
     extra="""
 Module K.
   Axiom ax : False.
@@ -1336,11 +1343,9 @@ row("bad-library-head-chain",
     aliases of the answer's sealed M, whose implementation holds Axiom ax :
     False: R := Img.Lib.LSwap PA Za Zb with PA := Img.Lib.LSwap F0 and F0
     (A) (B) := M1024. thm is a correct proof whose term names R.c alone.
-    R is sealed, as an application whose head leads to the answer's M1024,
-    and both the head reading of its seal and the reading of its
-    implementation pass the bound inside the chain: R is unread, so R.c is
-    an axiom, and thm fails naming it. A head reading past the bound fails
-    closed. *)""",
+    The head reading of R's seal and the reading of R's implementation both pass
+    the bound inside the chain, so R is sealed and unread: R.c is an axiom, and
+    thm fails naming it. A head reading past the bound fails closed. *)""",
     extra="""
 Module Type STL.
   Lemma c : nat.

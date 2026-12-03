@@ -1,11 +1,10 @@
 (* A head that leads, through a library's functor, to a chain of 1024
    aliases of the answer's sealed M, whose implementation holds Axiom ax :
    False: R := Img.Lib.LSwap PA Za Zb with PA := Img.Lib.LSwap F0 and F0 (A)
-   (B) := M1024. thm is a correct proof whose term names R.c alone. R is
-   sealed, as an application whose head leads to the answer's M1024, and
-   both the head reading of its seal and the reading of its implementation
-   pass the bound inside the chain: R is unread, so R.c is an axiom, and thm
-   fails naming it. A head reading past the bound fails closed. *)
+   (B) := M1024. thm is a correct proof whose term names R.c alone. The head
+   reading of R's seal and the reading of R's implementation both pass the
+   bound inside the chain, so R is sealed and unread: R.c is an axiom, and
+   thm fails naming it. A head reading past the bound fails closed. *)
 
 Require Img.Logic Img.Lib.
 

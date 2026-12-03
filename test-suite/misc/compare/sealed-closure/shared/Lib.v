@@ -68,6 +68,17 @@ Module LPlain (X : EMPTYL).
   Definition k : nat := 0.
 End LPlain.
 
+(* A module of a library root that holds a functor of the same kind: an
+   application that the answer writes of it is not walked whole, whether the
+   answer names it through its own alias of Outer or through Outer. *)
+
+Module Outer.
+  Module LPlain2 (X : EMPTYL).
+    Axiom unused_o : False.
+    Definition k : nat := 0.
+  End LPlain2.
+End Outer.
+
 (* A functor of a library root whose body applies its functor parameter:
    an application that the answer writes of it is read through that
    parameter to the argument bound to it. *)
@@ -84,9 +95,9 @@ End F2L.
 Module LSwap (X : F2L) (A : FTL) (B : FTL) := X B A.
 
 (* A functor of a library root whose body is the application of its functor
-   parameter: an application that the answer writes of it, given a functor
-   of the answer's, is the answer's sealed module, since its head leads to
-   that functor's body. *)
+   parameter: an application that the answer writes of it, given a functor of
+   the answer's, is the answer's sealed module where its type, FSAL, hides a
+   body that the answer's functor gives. *)
 
 Module Type FSAL (X : EMPTYL).
   Lemma c : {n : nat | n = 0 \/ False}.
