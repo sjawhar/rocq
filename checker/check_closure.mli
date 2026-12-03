@@ -84,23 +84,24 @@ END STATEMENT REPORT
     (a module whose reading cannot end, which only a library written by other
     means than the kernel holds, or a reading that nests more than 1024
     readings of aliases and applications, after which the module whose reading
-    failed stays unread for the run; or a module of a library the answer cannot
-    write that applies a functor whose body is a structure), where that module
-    is sealed or lies in a sealed one, is an axiom too, a constant with a body
-    or an inductive included. None of these rules holds for an object whose
-    name lies in a library that [library] says the answer cannot write: such a
-    library's sealed modules are not walked whole, and the closure follows only
-    the terms it reaches there. A module of such a library that applies a
-    functor whose body is a structure is not read: a term that names one of
-    its fields reaches the field as the environment declares it. An alias, an
-    [Include] or a functor application that the answer writes of a library's
-    sealed module, or of a module that lies in one, names it under the
-    answer's own path, and that sealed module is walked whole, or is unread
-    where it applies a functor whose body is a structure. The flags are the
-    relaxed typing conditions of what they reach: [type-in-type],
-    [unsafe-fixpoint], [unchecked-eliminations], [assumed-positive], [uip] and
-    [indices-not-mattering]. Statements keep request order; axioms and flags
-    are sorted.
+    failed stays unread for the run; or, for an object reached through a name
+    outside it, a module of a library the answer cannot write that applies a
+    functor whose body is a structure), where that module is sealed or lies in
+    a sealed one, is an axiom too, a constant with a body or an inductive
+    included. None of these rules holds for an object whose name lies in a
+    library that [library] says the answer cannot write: such a library's
+    sealed modules are not walked whole, and the closure follows only the
+    terms it reaches there. A module of such a library that applies a functor
+    whose body is a structure is not read: a term that names one of its fields
+    reaches the field as the environment declares it, or as an axiom where the
+    environment holds none. An alias, an [Include] or a functor application
+    that the answer writes of a library's sealed module, or of a module that
+    lies in one, names it under the answer's own path, and that sealed module
+    is walked whole, or is unread where it applies a functor whose body is a
+    structure. The flags are the relaxed typing conditions of what they reach:
+    [type-in-type], [unsafe-fixpoint], [unchecked-eliminations],
+    [assumed-positive], [uip] and [indices-not-mattering]. Statements keep
+    request order; axioms and flags are sorted.
 
     The names on [axiom] and [flag] lines are printed names, not identities:
     the constant [g] of a module [Q] of the library [R.P] and the constant

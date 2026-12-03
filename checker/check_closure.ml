@@ -281,7 +281,7 @@ and read_fields st mp =
      strengthen either. A module of a library the answer cannot write that
      applies a functor whose body is a structure is not read: a term that
      names one of its fields reaches the field as the environment declares
-     it. *)
+     it, or as an axiom where the environment holds none. *)
   let delta, fields =
     if ModPath.equal inner_mp mp then reso, struc
     else
@@ -616,10 +616,11 @@ module FlagSet = Stdlib.Set.Make (struct
     reading cannot end, which only a library written by other means than the
     kernel holds, or a reading that nests more than [max_reading_depth]
     readings: [Unreadable]; the module whose reading failed stays unread for
-    the run; or a module of a library the answer cannot write that applies a
-    functor whose body is a structure, which [read_fields] does not read),
-    where that module is sealed or lies in a sealed one, counts as an axiom:
-    what the signature may rest on there cannot be walked. *)
+    the run; or, for an object reached through a name outside a library the
+    answer cannot write, a module of that library that applies a functor
+    whose body is a structure, which [read_fields] does not read), where that
+    module is sealed or lies in a sealed one, counts as an axiom: what the
+    signature may rest on there cannot be walked. *)
 
 (* A module expression without its functor parameters: the body of [Module
    F (X : T) := E] is [E]. *)
