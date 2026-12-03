@@ -2,12 +2,12 @@
    type of a declared module defines as an alias of a functor with a body,
    whose p is its axiom hax: Ra : T1 := Da.G Ma2, G := Fh in DTa, Fh
    unsealed, and Rs : T1 := Ds.G Ma2, G := Fs in DTs, Fs sealed by T1. The
-   walk of the implementations does not find G, and reads the application
-   through the alias, in the body of the functor it names, as Print
-   Assumptions does: the summary lists Ra.hax and Rs.hax, and not the
-   sealed parameters Ra.p and Rs.p (misc/statement_report_functor/PAlFun.v
-   reads the same shape, rows F119, F120 and F140 of
-   misc/statement_report_functor.sh). *)
+   -o summary's walk does not find G and does not read the type of a
+   declared module, so it lists the sealed parameters Ra.p and Rs.p, where
+   the statement report reads the application through the alias, in the
+   body of the functor it names, and names Ra.hax and Rs.hax, as Print
+   Assumptions does (misc/statement_report_functor/PAlFun.v, rows F119,
+   F120 and F140 of misc/statement_report_functor.sh). *)
 Module Type T0. Parameter x : nat. End T0.
 Module Type T1. Parameter p : nat. End T1.
 Module Fh (X : T0). Axiom hax : nat. Definition p := hax. End Fh.

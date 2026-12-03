@@ -7,8 +7,8 @@ CONTEXT SUMMARY
 * Theory: Rewrite rules are not allowed
   
 * Axioms:
-    PAlFun.Ra.hax
-    PAlFun.Rs.hax
+    PAlFun.Rs.p
+    PAlFun.Ra.p
   
 * Constants/Inductives relying on type-in-type: <none>
   
