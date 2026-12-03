@@ -2,9 +2,9 @@
    are applications of the answer's sealed functors FThM and G18, so the
    closure walks their whole implementations, the modules Inner and A that
    the bodies hold included. Neither holds an axiom, so both theorems pass
-   with no axiom. At 00625198 the reading of A1's and of RG's implementation
-   stopped rocqchk with "Anomaly: assert failure" (kernel/mod_subst.ml) and
-   no verdict. *)
+   with no axiom. An earlier version of this reader stopped rocqchk with
+   "Anomaly: assert failure" (kernel/mod_subst.ml) and no verdict on the
+   reading of A1's and of RG's implementation. *)
 
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.

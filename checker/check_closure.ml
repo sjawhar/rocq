@@ -278,10 +278,10 @@ and read_fields st mp =
      with its resolver and each submodule's moved from the functor's path to
      [mp] and its parameters bound to their arguments, as kernel/modops.ml's
      [include_applied_structure] moves an applied structure, which it does not
-     strengthen either. A module of a library the answer cannot write is read
-     as at the base, which reads no such application: its implementation is
-     not read, so a term that names a field of it reaches the field as the
-     environment declares it. *)
+     strengthen either. A module of a library the answer cannot write that
+     applies a functor whose body is a structure is not read: a term that
+     names one of its fields reaches the field as the environment declares
+     it. *)
   let delta, fields =
     if ModPath.equal inner_mp mp then reso, struc
     else
@@ -616,8 +616,10 @@ module FlagSet = Stdlib.Set.Make (struct
     reading cannot end, which only a library written by other means than the
     kernel holds, or a reading that nests more than [max_reading_depth]
     readings: [Unreadable]; the module whose reading failed stays unread for
-    the run), where that module is sealed or lies in a sealed one, counts as
-    an axiom: what the signature may rest on there cannot be walked. *)
+    the run; or a module of a library the answer cannot write that applies a
+    functor whose body is a structure, which [read_fields] does not read),
+    where that module is sealed or lies in a sealed one, counts as an axiom:
+    what the signature may rest on there cannot be walked. *)
 
 (* A module expression without its functor parameters: the body of [Module
    F (X : T) := E] is [E]. *)
