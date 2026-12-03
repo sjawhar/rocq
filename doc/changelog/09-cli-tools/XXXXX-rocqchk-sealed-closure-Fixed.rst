@@ -1,23 +1,24 @@
 - **Fixed:**
   the axioms and relaxed typing conditions that ``rocqchk -compare`` and
   ``rocqchk -statement-report`` find for a constant now include those of every
-  declaration of the implementation of each sealed module of the answer that
-  the walk reaches, and of each module inside it but functors. A declaration
-  lies in a module when its user or its canonical name does, and a head of an
+  declaration of the implementation of each sealed module of the answer that the
+  walk reaches, and of each module inside it but functors. A declaration lies in
+  a module when its user or its canonical name does, and a head of an
   application or of an alias is read through the aliases and applications it
   names, and a functor parameter as the argument bound to it. The walk reaches
   the outermost sealed module (``Module X : T. ... End X.``,
   ``Module X : T := E.``, or a sealed application) that a walked declaration
   lies in, and each sealed module that the head of a module it lies in, or a
-  head it leads to, is or lies in. The kernel checks a sealed module's
-  signature in the environment of its whole implementation, and each argument
-  of an application against its parameter's type, so the signature or the type
-  can rest on a declaration that no term names. An application is sealed when
-  its head or a head it leads to is or lies in a sealed module, and, outside the
+  head it leads to, is or lies in. The kernel checks a sealed module's signature
+  in the environment of its whole implementation, and each argument of an
+  application against its parameter's type, so the signature or the type can
+  rest on a declaration that no term names. An application is sealed when its
+  head or a head it leads to is or lies in a sealed module, and, outside the
   libraries the answer cannot write, when its type leaves a constant without a
-  body, or opaque, that its implementation defines, in it or in a module inside
-  it, or when its implementation cannot be read. The walk followed terms only,
-  so with a signature that gives ``c`` an opaque body, ``h`` the body
+  body, or opaque, that its implementation defines, or drops a constant, an
+  inductive or a module that its implementation declares, in it or in a module
+  inside it, or when its implementation cannot be read. The walk followed terms
+  only, so with a signature that gives ``c`` an opaque body, ``h`` the body
   ``proj1_sig c`` and ``u : h = 1`` no body, and an implementation whose ``c``
   uses ``Axiom ax : False``, a proof of ``0 = 1`` from ``M.c`` and ``M.u`` was
   found to rest on no axiom; it now rests on ``M.ax``. A declaration the walk

@@ -68,24 +68,25 @@ END STATEMENT REPORT
     and array terms also reach their registered primitive type. An object lies
     in a module when its user or its canonical name does. A head of an
     application or of an alias is read through the aliases and applications it
-    names, and a functor parameter as the argument bound to it. For each
-    object reached, every declaration of the implementation of the outermost
-    sealed module ([Module X : T. ... End X.], [Module X : T := E.], or a
-    sealed application) that it lies in, of each sealed module that the head
-    of a module it lies in, or a head it leads to, is or lies in, and of each
-    module inside them but functors, is reached too: the kernel checked the
-    signature in the environment of the whole implementation, and each
-    argument against its parameter's type, so the signature or the type can
-    rest on a declaration that no term names. An application is sealed when its
-    head or a head it leads to is or lies in a sealed module, and, outside the
-    libraries the answer cannot write, when its type leaves a constant without a
-    body, or opaque, that its implementation defines, in it or in a module
-    inside it, or when its implementation cannot be read. An object reached that
-    lies in a module whose implementation the checker cannot read (a module
-    whose reading cannot end, which only a library written by other means than
-    the kernel holds, or a reading that nests more than 1024 readings of aliases
-    and applications, after which the module whose reading failed stays unread
-    for the run; or, for an object reached through a name outside a library the
+    names, and a functor parameter as the argument bound to it. For each object
+    reached, every declaration of the implementation of the outermost sealed
+    module ([Module X : T. ... End X.], [Module X : T := E.], or a sealed
+    application) that it lies in, of each sealed module that the head of a
+    module it lies in, or a head it leads to, is or lies in, and of each module
+    inside them but functors, is reached too: the kernel checked the signature
+    in the environment of the whole implementation, and each argument against
+    its parameter's type, so the signature or the type can rest on a declaration
+    that no term names. An application is sealed when its head or a head it
+    leads to is or lies in a sealed module, and, outside the libraries the
+    answer cannot write, when its type leaves a constant without a body, or
+    opaque, that its implementation defines, or drops a constant, an inductive
+    or a module that its implementation declares, in it or in a module inside
+    it, or when its implementation cannot be read. An object reached that lies
+    in a module whose implementation the checker cannot read (a module whose
+    reading cannot end, which only a library written by other means than the
+    kernel holds, or a reading that nests more than 1024 readings of aliases and
+    applications, after which the module whose reading failed stays unread for
+    the run; or, for an object reached through a name outside a library the
     answer cannot write, a module of that library that applies a functor whose
     body is a structure), where that module is sealed or lies in a sealed one,
     is an axiom too, a constant with a body or an inductive included. A module

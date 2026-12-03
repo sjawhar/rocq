@@ -862,27 +862,28 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   application is sealed when its head or a head it leads to is or lies in a
   sealed module, and, outside ``rocqchk``'s own library roots, when its type
   leaves a constant without a body, or opaque, that its implementation defines,
-  in it or in a module inside it, or when its implementation cannot be read. A
-  declaration it reaches through a name outside ``rocqchk``'s own library roots
-  that lies in a module whose implementation ``rocqchk`` cannot read (a module
-  whose reading cannot end, which only a library written by other means than the
-  kernel holds, or a reading that nests more than 1024 readings of aliases and
-  applications, after which the module whose reading failed stays unread for the
-  run; or a module of a library read from those roots that applies a functor
-  whose body is a structure), where that module is sealed or lies in a sealed
-  one, is listed as an axiom. A module whose head reading cannot end (a cycle,
-  more than 1024 nested readings, or a head whose seal is unread) is taken as
-  sealed and unread, also when its own implementation can be read, and a
-  declaration whose seals walk a sealed implementation whose walk cannot end
-  (more than 65536 modules, or modules nested more than 1024 deep) is listed as
-  an axiom too. The sealed modules of a library that ``rocqchk`` reads from its
-  own library roots (Corelib's ``theories`` and ``user-contrib``) are not walked
-  whole: the report follows only the terms it reaches there, unless a library
-  read from elsewhere writes an alias, an ``Include`` or a functor application
-  of one of them or of a module that lies in one. A module of such a library
-  that applies a functor whose body is a structure is not read: a term that
-  names one of its fields reaches the field as the environment declares it, or
-  as an axiom where the environment holds none, and such a sealed module is
+  or drops a constant, an inductive or a module that its implementation
+  declares, in it or in a module inside it, or when its implementation cannot be
+  read. A declaration it reaches through a name outside ``rocqchk``'s own
+  library roots that lies in a module whose implementation ``rocqchk`` cannot
+  read (a module whose reading cannot end, which only a library written by other
+  means than the kernel holds, or a reading that nests more than 1024 readings
+  of aliases and applications, after which the module whose reading failed stays
+  unread for the run; or a module of a library read from those roots that
+  applies a functor whose body is a structure), where that module is sealed or
+  lies in a sealed one, is listed as an axiom. A module whose head reading
+  cannot end (a cycle, more than 1024 nested readings, or a head whose seal is
+  unread) is taken as sealed and unread, also when its own implementation can be
+  read, and a declaration whose seals walk a sealed implementation whose walk
+  cannot end (more than 65536 modules, or modules nested more than 1024 deep) is
+  listed as an axiom too. The sealed modules of a library that ``rocqchk`` reads
+  from its own library roots (Corelib's ``theories`` and ``user-contrib``) are
+  not walked whole: the report follows only the terms it reaches there, unless a
+  library read from elsewhere writes an alias, an ``Include`` or a functor
+  application of one of them or of a module that lies in one. A module of such a
+  library that applies a functor whose body is a structure is not read: a term
+  that names one of its fields reaches the field as the environment declares it,
+  or as an axiom where the environment holds none, and such a sealed module is
   unread where a library read from elsewhere writes an alias, an ``Include`` or
   a functor application of it or of a module that lies in it. A run that grades
   an untrusted library must keep those roots out of that library's reach: a file

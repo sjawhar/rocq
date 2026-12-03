@@ -123,23 +123,25 @@ let index_fields delta fields =
    writes deeper than the bound is unread too, and fails closed. *)
 let max_reading_depth = 1024
 
-(* The most modules that the walk of one sealed implementation reads, nested
-   or side by side ([implementation_members]). A library written by other
-   means than the kernel can make each module it reads hold more modules to
-   read, and the bound ends that; past it, the walk fails closed. *)
+(* The most modules that the walk of one sealed implementation
+   ([implementation_members]), or the check of what a module's type hides
+   ([hides]), reads, nested or side by side ([walk_one]). A library written
+   by other means than the kernel can make each module it reads hold more
+   modules to read, and the bound ends that; past it, the walk or the check
+   fails closed. *)
 let max_walked_modules = 1 lsl 16
 
 (* A reading or a walk that cannot end. Each place that raises it:
    [fields_of_mp], for a module it is reading, or one whose reading failed
-   before; [guarded], past [max_reading_depth] nested readings; [annotate],
-   for an expression with more parameters than its type; [seal_of_path], for
-   a seal that needs itself; [head_seals], for a head whose seal is unread;
-   and [implementation_members], past [max_walked_modules] modules or
-   [max_reading_depth] nested ones. It fails the whole reading or walk it is
-   part of, with no fallback to a signature on the way, so that nothing read
-   below it is kept. The outermost module whose reading failed stays unread
-   for the run ([fields_of_mp]); a module whose head reading failed is taken
-   as sealed and unread, also when its own implementation can be read
+   before; [guarded], past [max_reading_depth] nested readings; [annotate], for
+   an expression with more parameters than its type; [seal_of_path], for a seal
+   that needs itself; [head_seals], for a head whose seal is unread; and
+   [implementation_members], past [max_walked_modules] modules or
+   [max_reading_depth] nested ones ([walk_one]). It fails the whole reading or
+   walk it is part of, with no fallback to a signature on the way, so that
+   nothing read below it is kept. The outermost module whose reading failed
+   stays unread for the run ([fields_of_mp]); a module whose head reading failed
+   is taken as sealed and unread, also when its own implementation can be read
    ([seal_of_path]); and an object whose seals walk a sealed implementation
    whose walk failed is an axiom ([closure]). *)
 exception Unreadable
@@ -251,6 +253,11 @@ let guarded depth f =
   incr depth;
   Fun.protect f ~finally:(fun () -> decr depth)
 
+(* One more module of a walk, [depth] deep, taken from [budget]: [false]
+   past [max_walked_modules] modules or [max_reading_depth] deep. *)
+let walk_one budget depth =
+  depth < max_reading_depth && !budget > 0 && (decr budget; true)
+
 let rec library_of = function
   | MPfile dp -> Some dp
   | MPdot (mp, _) -> library_of mp
@@ -282,7 +289,9 @@ and fields_of_mp st mp =
       st.reading <- ModPath.Set.add mp st.reading;
       let done_reading () = st.reading <- ModPath.Set.remove mp st.reading in
       match Fun.protect ~finally:done_reading (fun () -> read_fields st mp) with
-      | fields -> fields
+      | fields ->
+        st.fields <- ModPath.Map.add mp (Read fields) st.fields;
+        fields
       | exception Not_found ->
         st.fields <- ModPath.Map.add mp Absent st.fields;
         raise Not_found
@@ -325,9 +334,7 @@ and read_fields st mp =
         let subs = Mod_subst.add_mp inner_mp mp delta subs in
         delta, Mod_declarations.subst_structure Mod_declarations.subst_dom_codom subs inner_mp struc
   in
-  let fields = index_fields delta fields in
-  st.fields <- ModPath.Map.add mp (Read fields) st.fields;
-  fields
+  index_fields delta fields
 
 (* The structure that the implementation of [mp] applied to [args] leads to,
    the module path it lies at, the substitution of the parameters bound on the
@@ -632,24 +639,25 @@ module FlagSet = Stdlib.Set.Make (struct
     way. An application is sealed itself when a head on the way is or lies in a
     sealed module, since its implementation is that head's body, which the
     kernel checked against the module's signature; and, outside the libraries
-    the answer cannot write, when its type hides a body that its implementation
-    gives, in it or in a module inside it (a constant that the type leaves
-    without a body, or opaque, and that the implementation defines), or when its
-    implementation cannot be read ([hides]), since the kernel checked each
-    argument against its parameter's type, and a functor's body against the
-    functor's type, as it checks a signature ([is_sealed]). An object reached
-    that lies in a module whose implementation [fields_of_mp] cannot read (a
-    module whose reading cannot end, which only a library written by other means
-    than the kernel holds, or a reading that nests more than [max_reading_depth]
-    readings: [Unreadable]; the module whose reading failed stays unread for the
-    run; or, for an object reached through a name outside a library the answer
-    cannot write, a module of that library that applies a functor whose body is
-    a structure, which [read_fields] does not read), where that module is sealed
-    or lies in a sealed one, counts as an axiom: what the signature may rest on
-    there cannot be walked. A module whose head reading cannot end is taken as
-    sealed and unread, also when its own implementation can be read
-    ([seal_of_path]), and an object whose seals walk a sealed implementation
-    whose walk cannot end is an axiom ([closure]). *)
+    the answer cannot write, when its type hides what its implementation gives,
+    in it or in a module inside it (a constant that the type leaves without a
+    body, or opaque, and that the implementation defines, or a constant, an
+    inductive or a module that the implementation declares and the type drops),
+    or when its implementation cannot be read ([hides]), since the kernel
+    checked each argument against its parameter's type, and a functor's body
+    against the functor's type, as it checks a signature ([is_sealed]). An
+    object reached that lies in a module whose implementation [fields_of_mp]
+    cannot read (a module whose reading cannot end, which only a library written
+    by other means than the kernel holds, or a reading that nests more than
+    [max_reading_depth] readings: [Unreadable]; the module whose reading failed
+    stays unread for the run; or, for an object reached through a name outside a
+    library the answer cannot write, a module of that library that applies a
+    functor whose body is a structure, which [read_fields] does not read), where
+    that module is sealed or lies in a sealed one, counts as an axiom: what the
+    signature may rest on there cannot be walked. A module whose head reading
+    cannot end is taken as sealed and unread, also when its own implementation
+    can be read ([seal_of_path]), and an object whose seals walk a sealed
+    implementation whose walk cannot end is an axiom ([closure]). *)
 
 (* A module expression without its functor parameters: the body of [Module
    F (X : T) := E] is [E]. *)
@@ -657,30 +665,39 @@ let rec unfunctorized = function
   | MENoFunctor me -> me
   | MEMoreFunctor fe -> unfunctorized fe
 
-(* Whether the type [sign] of the module [mp] hides a body that the
-   implementation of [mp] gives: a constant that the type leaves without a
-   body, or opaque, and that the implementation defines, in [mp] or in a
-   module inside it. The kernel checked that implementation against the type
-   in the environment of the whole implementation, so a field of the type can
-   rest on the hidden body through a conversion that no term records. An
-   implementation that [fields_of_mp] cannot read may hide anything. A module
-   of a library the answer cannot write hides nothing: it is read as at the
-   base, where a term reaches its fields as the environment declares them,
-   and only a head on the way seals it. The check reads at most
-   [max_walked_modules] modules, nested at most [max_reading_depth] deep;
-   past either, the type may hide anything. *)
+(* Whether the type [sign] of the module [mp] hides what the implementation of
+   [mp] gives: a constant that the type leaves without a body, or opaque, and
+   that the implementation defines, or a constant, an inductive or a module that
+   the implementation declares and the type drops, in [mp] or in a module inside
+   it. The kernel checked that implementation against the type in the
+   environment of the whole implementation, so a field of the type can rest on
+   what it hides through a conversion that no term records. An implementation
+   that [fields_of_mp] cannot read may hide anything. A module of a library the
+   answer cannot write hides nothing: it is read as at the base, where a term
+   reaches its fields as the environment declares them, and only a head on the
+   way seals it. The check reads at most [max_walked_modules] modules, nested at
+   most [max_reading_depth] deep ([walk_one]); past either, the type may hide
+   anything. *)
 let hides st mp sign =
   let budget = ref max_walked_modules in
   let rec go depth mp sign =
-    if depth >= max_reading_depth || !budget <= 0 then raise Unreadable;
-    decr budget;
-    match sign with
+    not (walk_one budget depth)
+    || match sign with
     | MoreFunctor _ -> false
     | NoFunctor struc ->
       match fields_of_mp st mp with
       | exception Not_found -> true
       | fields ->
+        let in_type =
+          List.fold_left (fun labels (label, _) -> Id.Set.add label labels)
+            Id.Set.empty struc
+        in
         List.exists (fun (label, field) -> match field with
+            | SFBconst _ | SFBmind _ | SFBmodule _ ->
+              not (Id.Set.mem label in_type)
+            | SFBrules _ | SFBmodtype _ -> false)
+          fields.structure
+        || List.exists (fun (label, field) -> match field with
             | SFBconst cb ->
               (match cb.const_body with
                | Def _ -> false
@@ -692,30 +709,26 @@ let hides st mp sign =
             | SFBmind _ | SFBrules _ | SFBmodtype _ -> false)
           struc
   in
-  not (in_library st mp)
-  && (match go 0 mp sign with
-      | hidden -> hidden
-      | exception Unreadable -> true)
+  not (in_library st mp) && go 0 mp sign
 
 (* Whether a module, as its parent's implementation holds it, is sealed: the
    kernel checked an implementation against a signature it declares. So it is
-   for [Module X : T. ... End X.] and [Module X : T := E.]; and for [Module X
-   := F A ...] when [head_seals] finds a sealed module for its head
-   ([head_has_seal]), or, for a module and not a partial application, when
-   its type hides a body that its implementation gives ([hides]). The kernel
-   checked each argument against its parameter's type, which can hide the
-   argument's bodies as a signature does, and an application of a functor
-   parameter in a functor's body, [Module N := H Y.], makes a module whose
-   type is that parameter's and whose implementation is the argument's.
-   [Module X. ... End X.] and [Declare Module X : T.] have no such check; the
-   canonical names of the fields of an alias [Module X := Y.] are [Y]'s, whose
-   path [seal_of_path] reads. *)
-let is_sealed mb ~head_has_seal ~hides = match mod_expr mb with
+   for [Module X : T. ... End X.] and [Module X : T := E.]; and for
+   [Module X := F A ...] when [head_seals] finds a sealed module for its head
+   ([head_has_seal]), or, for a module and not a partial application, when its
+   type hides what its implementation gives ([hides]). The kernel checked each
+   argument against its parameter's type, which can hide the argument's bodies
+   as a signature does, and an application of a functor parameter in a functor's
+   body, [Module N := H Y.], makes a module whose type is that parameter's and
+   whose implementation is the argument's. [Module X. ... End X.] and
+   [Declare Module X : T.] have no such check; the canonical names of the fields
+   of an alias [Module X := Y.] are [Y]'s, whose path [seal_of_path] reads. *)
+let is_sealed st mp mb ~head_has_seal = match mod_expr mb with
   | Struct _ -> true
   | Algebraic fe ->
     Option.has_some (mod_type_alg mb)
     || (match unfunctorized fe, mod_type mb with
-        | MEapply _, NoFunctor _ -> head_has_seal || hides ()
+        | MEapply _, NoFunctor _ -> head_has_seal || hides st mp (mod_type mb)
         | MEapply _, MoreFunctor _ -> head_has_seal
         | (MEident _ | MEwith _), _ -> false)
   | Abstract | FullStruct -> false
@@ -756,12 +769,10 @@ let rec seal_of_path st mp =
              seal is kept for the run, as a failed reading is. *)
           { sealed = true; walks = parent.walks; unread = true }
         | own ->
+          let head_has_seal = not (ModPath.Set.is_empty own) in
           let sealed =
             parent.sealed
-            || Option.cata (fun mb ->
-                is_sealed mb ~head_has_seal:(not (ModPath.Set.is_empty own))
-                  ~hides:(fun () -> hides st mp (mod_type mb)))
-              false mb
+            || Option.cata (is_sealed st mp ~head_has_seal) false mb
           in
           let path =
             if sealed && not parent.sealed then ModPath.Set.add mp parent.walks else parent.walks
@@ -853,8 +864,7 @@ let seals st obj =
    nested at most [max_reading_depth] deep, from [budget] and [depth]; past
    either it cannot end ([Unreadable]). *)
 let rec implementation_members st budget depth mp acc =
-  if depth >= max_reading_depth || !budget <= 0 then raise Unreadable;
-  decr budget;
+  if not (walk_one budget depth) then raise Unreadable;
   match fields_of_mp st mp with
   | exception Not_found -> acc
   | fields ->
