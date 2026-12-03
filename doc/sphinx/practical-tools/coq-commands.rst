@@ -877,9 +877,10 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   that applies a functor whose body is a structure is not read: a term that
   names one of its fields reaches the field as the environment declares it,
   and such a sealed module is unread where a library read from elsewhere
-  writes an alias, an ``Include`` or a functor application of it. A run that
-  grades an untrusted library must keep those roots out of that library's
-  reach: a file written there is read as one of ``rocqchk``'s own.
+  writes an alias, an ``Include`` or a functor application of it or of a
+  module that lies in it. A run that grades an untrusted library must keep
+  those roots out of that library's reach: a file written there is read as one
+  of ``rocqchk``'s own.
   The report is printed between the lines ``STATEMENT REPORT`` and
   ``END STATEMENT REPORT``, one line per statement, axiom and condition:
 
