@@ -8,8 +8,10 @@ proof of thm (and of thm2 where the row needs it), and any extra file
 bad-unread-order, bad-unread-cached-head, bad-unread-head-alias and
 bad-unread-parent-memo build chains of aliases whose lengths are tied to
 checker/check_closure.ml's max_reading_depth and to where the reader calls
-guarded, and bad-deep-implementation nests modules as deep as the walk of a
-sealed implementation reads: a change of either needs new lengths here.
+guarded, and bad-deep-implementation and bad-unread-application nest
+modules and readings as deep as the walk of a sealed implementation and the
+reading of an implementation read: a change of either needs new lengths
+here.
 """
 import os, shutil, sys, textwrap
 
@@ -1396,6 +1398,47 @@ End MD.
 """ + goal_proof("MD"),
     proof=FALSE_PROOF,
     reasons=[thm_fails(r"Top\.A\.MD\.c"), THM2_PASSES])
+
+row("bad-unread-application",
+    """(* An application of the answer's whose implementation the checker cannot
+    read, while its head reading ends: R := WA F0 EA, where WA (H : FTC) (Y :
+    E0A) := H Y, F0 (X : E0A) := Q1024, and Q1024 is the end of a chain of
+    1024 aliases down to P0. FTC gives c the body 0, as P0 does, so R's type
+    hides no body and drops nothing. thm is a correct proof that names
+    Q1000.d, whose closure caches the seals of the chain from Q1000 down, so
+    the head reading of R's seal ends. thm2 is a correct proof whose term
+    names R.c. The reading of R's implementation nests more than 1024
+    readings and fails, so R is sealed and unread: R.c is an axiom, and thm2
+    fails naming it. A closure that took an implementation it cannot read as
+    hiding nothing would read R.c's public body, 0, and pass thm2. *)""",
+    extra="""
+Module Type E0A.
+End E0A.
+
+Module EA : E0A.
+End EA.
+
+Module Type FTC (X : E0A).
+  Definition c : nat := 0.
+End FTC.
+
+Module P0.
+  Definition c : nat := 0.
+  Definition d : nat := 0.
+End P0.
+
+Module Q1 := P0.
+""" + "".join(f"Module Q{k} := Q{k - 1}.\n" for k in range(2, 1025)) + """
+Module F0 (X : E0A) := Q1024.
+
+Module WA (H : FTC) (Y : E0A) := H Y.
+
+Module R := WA F0 EA.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) Q1000.d).""",
+    proof2="""  exact ((fun (_ : nat) (n : nat) => eq_refl n) R.c).""",
+    reasons=[r'"name":"Top\.A\.thm","verdict":"pass"',
+             r'"name":"Top\.A\.thm2","verdict":"fail","reason":"the axiom Top\.A\.R\.c is not permitted"'])
 
 # A module whose reading fails stays unread for the run: the deep review's
 # input at 0fc4417a, with the chain cut to the bound of 1024.
