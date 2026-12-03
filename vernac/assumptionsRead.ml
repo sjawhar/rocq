@@ -104,18 +104,12 @@ module OutsideMap = Stdlib.Map.Make (struct
 
 let outsidecache = ref (OutsideMap.empty : constant_body OutsideMap.t)
 
-(* Forgets the indexes of declared signatures below a module and the
-   declarations [as_module] substituted, which only the query that made them
-   reads; called when that query has read its last declaration. *)
-let release () =
-  declcache := ModPath.Map.empty;
-  outsidecache := OutsideMap.empty
-
-(* Forgets the records of modules and the readings made for the previous
-   query. *)
+(* Forgets the records of modules and the readings of a query; called when a
+   query starts and once it has read its last declaration. *)
 let reset () =
   modcache := ModPath.Map.empty;
-  release ()
+  declcache := ModPath.Map.empty;
+  outsidecache := OutsideMap.empty
 
 let prefixes_no_root mp =
   let rec aux acc = function

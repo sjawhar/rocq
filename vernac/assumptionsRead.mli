@@ -30,15 +30,9 @@ type view =
   | Public
   | Read of reading
 
-(** Forgets the records of modules and the readings made for the previous
-    query; called at the start of each query. *)
+(** Forgets the records of modules and the readings of a query; called when a
+    query starts and once it has read its last declaration. *)
 val reset : unit -> unit
-
-(** Forgets the indexes of declared signatures and the declarations read
-    under a module's path, which only the query that made them reads; called
-    when that query has read its last declaration. The records of modules
-    stay until the next [reset]. *)
-val release : unit -> unit
 
 (** The declaration that the name of a constant reads, in the view its tag
     gives it. *)
