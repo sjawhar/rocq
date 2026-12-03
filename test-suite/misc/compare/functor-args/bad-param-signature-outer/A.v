@@ -1,11 +1,11 @@
-(* bad-param-signature with R.u reached only in an implementation: Outer,
-   sealed by TO, gives v the body R.u, and goal_proof proves 0 = 1 from
-   R.c and Outer.v. The closure reads R.u through Outer's implementation.
-   R is an application of the answer's functor W, so it is sealed: the
-   closure walks R's implementation, which holds K's, names Top.A.K.ax,
-   and thm fails. A closure that walked R only for a public constant with
-   no body would read R.c's opaque public body, walk Outer, read R.u's
-   body eq_refl, name nothing, and pass thm. *)
+(* bad-param-signature with R.u reached only in an implementation: Outer, sealed
+   by TO, gives v the body R.u, and goal_proof proves 0 = 1 from R.c and
+   Outer.v. The closure reads R.u through Outer's implementation. R's type hides
+   the bodies that its implementation gives, so R is sealed: the closure walks
+   R's implementation, which holds K's, names Top.A.K.ax, and thm fails. A
+   closure that walked R only for a public constant with no body would read
+   R.c's opaque public body, walk Outer, read R.u's body eq_refl, name nothing,
+   and pass thm. *)
 
 Module Type E0.
 End E0.

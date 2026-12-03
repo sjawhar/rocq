@@ -1,11 +1,11 @@
-(* bad-param-signature-resealed-include with W's application included
-   rather than named: M includes W F0 E, where W (H : FSA) (Y : E0) holds
-   N := H Y, and S : SUBSIG := M.N.Sub. M's implementation holds that N
-   with H bound to F0 and Y to E, N := F0 E, an application of the
-   answer's functor F0, so M.N is sealed: the closure walks its
-   implementation, which holds K's, names Top.A.K.ax, and thm fails. A
-   closure that walked only the outermost modules of S.u's user and
-   canonical names, S and KU, would name nothing and pass thm. *)
+(* bad-param-signature-resealed-include with W's application included rather
+   than named: M includes W F0 E, where W (H : FSA) (Y : E0) holds N := H Y, and
+   S : SUBSIG := M.N.Sub. M's implementation holds that N with H bound to F0 and
+   Y to E, N := F0 E, whose type hides the bodies that K gives, so M.N is
+   sealed: the closure walks its implementation, which holds K's, names
+   Top.A.K.ax, and thm fails. A closure that walked only the outermost modules
+   of S.u's user and canonical names, S and KU, would name nothing and pass thm.
+   *)
 
 Module Type E0.
 End E0.

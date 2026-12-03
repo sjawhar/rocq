@@ -1,12 +1,11 @@
-(* A head that is a functor parameter, bound to a sealed functor: R :=
-   Swap PA Za Zb with PA := Swap Fst, where Fst (A) (B) : ST is sealed, so
-   R is Fst Za Zb. thm is a correct proof whose term names R.c alone,
-   which ST gives an opaque body. R is sealed, as an application of the
-   answer's functor Swap, and as one whose head the closure follows,
-   through Swap's parameter X bound to PA and PA's to Fst, to the sealed
-   Fst. The closure reads R's implementation, Fst's body with A bound to
-   Za and B to Zb: it walks R, names Top.A.R.ax, and thm fails. A closure
-   that read R.c's public body alone would pass thm. *)
+(* A head that is a functor parameter, bound to a sealed functor: R := Swap PA
+   Za Zb with PA := Swap Fst, where Fst (A) (B) : ST is sealed, so R is Fst Za
+   Zb. thm is a correct proof whose term names R.c alone, which ST gives an
+   opaque body. R is sealed: its head leads, through Swap's parameter X bound to
+   PA and PA's to Fst, to the sealed Fst, and its type gives c an opaque body
+   that Fst's body defines. The closure reads R's implementation, Fst's body
+   with A bound to Za and B to Zb: it walks R, names Top.A.R.ax, and thm fails.
+   A closure that read R.c's public body alone would pass thm. *)
 
 Module Type FT.
   Parameter p : nat.

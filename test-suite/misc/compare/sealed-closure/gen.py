@@ -937,9 +937,9 @@ row("bad-functor-outside",
     """(* A functor that the answer's sealed M declares (Declare Module F (X :
     E0) : SA in SMF), whose body holds bad-signature-check's implementation,
     applied outside M: N := M.F E, and goal_proof proves 0 = 1 from N.c and
-    N.u. N is sealed, as an application of the answer's functor, and the
-    closure reads its implementation, F's body: it walks N, names
-    Top.A.N.ax, and thm fails. *)""",
+    N.u. N is sealed (its head lies in the sealed M, and its type hides the
+    bodies that F's body gives), and the closure reads its implementation, F's
+    body: it walks N, names Top.A.N.ax, and thm fails. *)""",
     extra=SA + SMF + """
 Module N := M.F E.
 """ + goal_proof("N"),
@@ -1059,11 +1059,11 @@ row("bad-functor-declared-interface",
     content. U gives c an opaque body, h the body proj1_sig c and u : h = 1
     no body; F declares Axiom ax : False and a c that uses it, so that
     proj1_sig c is 1, and its h is 1 and its u is eq_refl. goal_proof proves
-    0 = 1 from N.c and N.u, where N := M.F E. N is sealed, as an application
-    of the answer's functor, and the closure reads its implementation, F's
-    body: it walks N, names Top.A.N.ax, and thm fails. A closure that did
-    not walk N would read N.c's public body and N.u's body eq_refl, name
-    nothing, and pass thm. *)""",
+    0 = 1 from N.c and N.u, where N := M.F E. N is sealed (its head lies in the
+    sealed M, and its type hides the bodies that F's body gives), and the
+    closure reads its implementation, F's body: it walks N, names Top.A.N.ax,
+    and thm fails. A closure that did not walk N would read N.c's public body
+    and N.u's body eq_refl, name nothing, and pass thm. *)""",
     extra=declared(U25, F25, after=APPLIED) + goal_proof("N"),
     proof=FALSE_PROOF,
     reasons=[thm_fails(r"Top\.A\.N\.ax")])

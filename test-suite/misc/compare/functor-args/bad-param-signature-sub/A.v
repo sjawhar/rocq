@@ -1,10 +1,10 @@
 (* bad-param-signature with h and u in a module Sub of FSA, where Sub.h is
-   proj1_sig c of the outer c. R.Sub.u has no public body, and the closure
-   takes it from K.Sub's u; the check of F0 against FSA unfolds K.c, which
-   lies outside K.Sub. R is sealed as an application of the answer's
-   functor W, so the closure walks R's implementation, which holds K's,
-   names Top.A.K.ax, and thm fails. A closure that walked only R.Sub would
-   name nothing and pass thm. *)
+   proj1_sig c of the outer c. R.Sub.u has no public body, and the closure takes
+   it from K.Sub's u; the check of F0 against FSA unfolds K.c, which lies
+   outside K.Sub. R's type hides the bodies that its implementation gives, so R
+   is sealed, and the closure walks R's implementation, which holds K's, names
+   Top.A.K.ax, and thm fails. A closure that walked only R.Sub would name
+   nothing and pass thm. *)
 
 Module Type E0.
 End E0.

@@ -1,10 +1,10 @@
-(* bad-param-signature-sub with R.Sub sealed again: S : SUBSIG := R.Sub,
-   where SUBSIG gives h the body proj1_sig R.c and u : h = 1 no body, and
-   goal_proof proves 0 = 1 from R.c and S.u. S's head R.Sub lies in R,
-   which is an application of the answer's functor W and so is sealed: the
-   closure walks R's implementation, which holds K's, names Top.A.K.ax,
-   and thm fails. A closure that walked only S, the module of S.u's own
-   path, would read K.Sub's fields alone, name nothing, and pass thm. *)
+(* bad-param-signature-sub with R.Sub sealed again: S : SUBSIG := R.Sub, where
+   SUBSIG gives h the body proj1_sig R.c and u : h = 1 no body, and goal_proof
+   proves 0 = 1 from R.c and S.u. S's head R.Sub lies in R, whose type hides the
+   bodies that its implementation gives, so R is sealed: the closure walks R's
+   implementation, which holds K's, names Top.A.K.ax, and thm fails. A closure
+   that walked only S, the module of S.u's own path, would read K.Sub's fields
+   alone, name nothing, and pass thm. *)
 
 Module Type E0.
 End E0.

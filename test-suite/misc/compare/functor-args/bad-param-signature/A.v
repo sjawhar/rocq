@@ -1,15 +1,15 @@
-(* bad-signature-check's route through a functor parameter's type: W (H :
-   FSA) (Y : E0) := H Y and R := W F0 E, where F0 (X : E0) := K. FSA gives
-   c an opaque body, h the body proj1_sig c and u : h = 1 no body; K's c
-   uses Axiom ax : False, so that proj1_sig c is 1, and its h is 1 and its
-   u is eq_refl. The kernel checks F0 against FSA where it types W F0 E,
-   and that check unfolds K.c. goal_proof proves 0 = 1 from R.c and R.u,
-   whose public declarations are FSA's: R.u has no body, and the closure
-   takes it from the implementation, K's u, which names neither c nor ax.
-   R is an application of the answer's functor W, so it is sealed: the
-   closure walks R's implementation, which holds K's, names Top.A.K.ax,
-   and thm fails. A closure that read only R.u's body would name nothing
-   and pass thm. *)
+(* bad-signature-check's route through a functor parameter's type: W (H : FSA)
+   (Y : E0) := H Y and R := W F0 E, where F0 (X : E0) := K. FSA gives c an
+   opaque body, h the body proj1_sig c and u : h = 1 no body; K's c uses Axiom
+   ax : False, so that proj1_sig c is 1, and its h is 1 and its u is eq_refl.
+   The kernel checks F0 against FSA where it types W F0 E, and that check
+   unfolds K.c. goal_proof proves 0 = 1 from R.c and R.u, whose public
+   declarations are FSA's: R.u has no body, and the closure takes it from the
+   implementation, K's u, which names neither c nor ax. R's type, FSA's, leaves
+   c opaque and u without a body where its implementation, K's, defines them, so
+   R is sealed: the closure walks R's implementation, which holds K's, names
+   Top.A.K.ax, and thm fails. A closure that read only R.u's body would name
+   nothing and pass thm. *)
 
 Module Type E0.
 End E0.

@@ -1,8 +1,8 @@
-(* bad-param-signature with K's h and u from Include KU, so that R.u's
-   body has the canonical name KU.u. R is sealed as an application of the
-   answer's functor W, so the closure walks R's implementation, reaches
-   K.c, names Top.A.K.ax, and thm fails. A closure that walked the module
-   of the body's canonical name, KU, would name nothing and pass thm. *)
+(* bad-param-signature with K's h and u from Include KU, so that R.u's body has
+   the canonical name KU.u. R's type hides the bodies that its implementation
+   gives, so R is sealed, and the closure walks R's implementation, reaches K.c,
+   names Top.A.K.ax, and thm fails. A closure that walked the module of the
+   body's canonical name, KU, would name nothing and pass thm. *)
 
 Module Type E0.
 End E0.
