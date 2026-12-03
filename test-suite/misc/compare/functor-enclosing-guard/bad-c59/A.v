@@ -4,8 +4,7 @@
    is an opaque lemma, while Impl's body defines f0 as a fixpoint whose guard
    check is bypassed. x0 in Ms was typed against I as Impl A, and typechecks
    only by unfolding that fixpoint, so the closure reads Ms.I.f0 as Impl's
-   body gives it, the declaration in scope where x0 was typed
-   (dispatch://BET-1404/comment/41166c5d-a03a-4e91-a972-d16601cc18a4), and
+   body gives it, the declaration in scope where x0 was typed, and
    thm fails on the flag unsafe-fixpoint on Ms.I.f0, which the config does
    not tolerate. A reading that takes TS's I for Ms.I.f0 reads the opaque
    lemma, names no flag and no axiom, and passes. *)

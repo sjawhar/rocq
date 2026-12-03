@@ -1,9 +1,9 @@
 (* Rows F53 to F58 of misc/statement_report_functor.sh, in the library
-   T.Shapes: the module shapes of dispatch://BET-1671/artifact/pa-shapes-txt,
+   T.Shapes: the module shapes of the comparison,
    each in a module of its own, S3 (f53), S2 (f54), S2b (f55), S2i (f56), S4
    (f57) and S5 (f58); its S1 is row F22. In S3 a functor is entered again
    with its arguments in another order, and Print Assumptions names nothing
-   there (dispatch://BET-1707), where the report names Za.a. *)
+   there, where the report names Za.a. *)
 Set Printing Fully Qualified.
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.

@@ -8,8 +8,7 @@
    the alias leads to the argument Mm itself; Print Assumptions reads Mm's
    implementation there, under C5, and names T.AlSrc.C5.ax: F107 is in
    F51's class, an alias under no application whose source the environment
-   holds with a definition (the architect,
-   dispatch://BET-1404/comment/acee5f77-fb23-4963-914c-b9f012fb9c13). F108:
+   holds with a definition. F108:
    C6 : TY := R6.Sub, Sub a structure of F6's body whose y is A.x; F109:
    C7 : TY := Id6 R6.Sub; F110: C8 : TY := R8.Sub, with F8 sealed. On F108
    to F110 Print Assumptions is closed too. *)

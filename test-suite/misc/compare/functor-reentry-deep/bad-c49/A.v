@@ -1,8 +1,8 @@
 (* C49: each thmn through Cn.x, permitted and the task's, whose
    implementation Pn.Sub.x rests on the axiom of Gax's body that
    Za := Gax Z0 holds, which the config does not permit to thmn. The
-   -compare stop at Cn.x takes the node of the reading the closure had
-   before rocqchk read functor applications; that reading binds each
+   -compare stop at Cn.x takes the node of the reading that does not enter
+   functor applications; that reading binds each
    functor argument where its application writes it, each read of a
    module starting from no substitution, so it reads Pn as Za, as on P59,
    and each thmn fails on Top.A.Pn.Sub.ax. A reading that keeps the
@@ -12,7 +12,7 @@
    entered again gets an old binding of its parameters back; with 61 and
    59 wrappers the flatten falls on Swap's second entry, and that reading
    passes thm61 and thm59. Print Assumptions does not end on these
-   theorems in this tree (dispatch://BET-1707), so this file prints
+   theorems in this tree, so this file prints
    none. *)
 
 Module Type SubT. Parameter x : nat. End SubT.

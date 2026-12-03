@@ -13,7 +13,7 @@
    T.S4_2465020.M4.M1.Sub0.x0, as on F37. The tested patch read the two names
    as two declarations and named both; this round resolves aliases and
    identity applications, of any number of links, so the report names it
-   once (dispatch://BET-1404: defect A through a second link). *)
+   once. *)
 Set Printing Fully Qualified.
 Module Type MT0. Parameter x0 : nat. End MT0.
 Module Type MTS0. Declare Module Sub0 : MT0. End MTS0.

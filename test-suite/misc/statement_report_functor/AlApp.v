@@ -5,7 +5,7 @@
    against Sub's declaration in scope in M's implementation, R's type FT0:
    the report is closed, where Print Assumptions names T.AlApp.ax
    (pinned). M's type is a seal that encloses y, which is not in scope for
-   it (dispatch://BET-1404/comment/41166c5d-a03a-4e91-a972-d16601cc18a4). *)
+   it. *)
 Set Printing Fully Qualified.
 Axiom ax : nat.
 Module Type T0. End T0.

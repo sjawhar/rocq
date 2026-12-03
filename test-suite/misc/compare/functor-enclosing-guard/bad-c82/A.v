@@ -3,8 +3,8 @@
    := Parameter f : nat, reads X.f; the argument A's own declaration gives
    f no body, and Ms's type TS declares A again with KT2, which gives f an
    opaque lemma with a closed proof. R := F A in Ms; thm is proved with
-   the witness Ms.R.q. thm must fail on an axiom or a flag: the base names
-   the sealed parameter Ms.R.q. A reading that takes KT2's lemma for
+   the witness Ms.R.q. thm must fail on an axiom or a flag: a checker that
+   does not read the application names the sealed parameter Ms.R.q. A reading that takes KT2's lemma for
    Ms.A.f names nothing and passes. *)
 
 Module Type T0. End T0.

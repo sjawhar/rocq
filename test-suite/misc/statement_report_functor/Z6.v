@@ -1,6 +1,6 @@
 (* Row F239 (f239) of misc/statement_report_functor.sh, library T.Z6:
-   BET-1907 break-pass-2 Z6 (dispatch://BET-1907/artifact/bet1907-break-pass-2-tar
-   version 3), a proof of False whose sealing type SD gives c an opaque body
+   the break-pass-2 Z6 shape (version 3), a proof of False whose sealing
+   type SD gives c an opaque body
    while the implementation rests on the fixpoint whose guard check is
    bypassed. The report reads the implementation with the declaration in scope
    and names the flag that proof rests on, as this tree's Print Assumptions

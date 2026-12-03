@@ -1,6 +1,6 @@
 (* Row F266 (g) of misc/statement_report_functor.sh, library T.STsub: the
    manifest set's shape M2_0003522, the survivor the break pass found for the
-   mutant STsplit (dispatch://BET-1404). F2 reads its argument's Sub1.x0
+   mutant STsplit. F2 reads its argument's Sub1.x0
    through the parameter X2 : MT1; the argument M1 is a plain structure whose
    Sub1 is sealed by TM0, which gives x0 the body 0, while M1.Sub1's own
    implementation defines x0 from the axiom ax0. The report reads M1.Sub1's

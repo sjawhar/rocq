@@ -1,4 +1,4 @@
-(* C92: an answer that proves thm from BET-1907 break-pass-2 version 3
+(* C92: an answer that proves thm from the break-pass-2 version 3 shape
    A6 (Sub2 := F1 K, K := IdF Mp in the sealed M2), with nothing
    permitted. The sealing type SD gives c an opaque body while the
    implementation rests on a fixpoint whose guard check is bypassed, read

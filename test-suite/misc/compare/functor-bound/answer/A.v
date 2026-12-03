@@ -4,10 +4,10 @@
    applying the one below it to its parameter, W0 is the identity functor,
    and B40.x rests on the axiom ax40, which the config does not permit. A
    read of a W<i> costs 317 steps (one, and one for each name in its path),
-   so the reading the closure had before rocqchk read functor applications
+   so the reading that does not enter functor applications
    gives up at its 316th read, at 100172 steps, past Mod_impl.max_steps
    (100000): the stop at R25.x takes R25.x's declaration, and thm40 passes,
-   where the base reads the chain through to ax40 and fails. thm42 through
+   where a checker that reads the chain through to ax40 would fail. thm42 through
    R42.x, whose implementation reads Cp.y, permitted: pass. The chain is
    nested, not 50001 functors at the top of the file at 2 steps each,
    because a case's files are written out in full: this one is about 22 KB

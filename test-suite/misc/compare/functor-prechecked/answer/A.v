@@ -4,16 +4,16 @@
    implementation reaches the permitted Pre.Shared.O21.C.x, a parameter of
    the sealed alias C of O21.RG.A; the environment holds neither C nor
    RG. C34: thm34 through Pre.Shared.O21.y, as thm21, and through Rd.x:
-   the closure as it was before rocqchk read functor applications reads
+   the closure that does not enter functor applications reads
    Rd's 65 nested applications through to Bd, whose x is 0, and names the
    permitted O21.C.x, where the closure stops. C36: thm36 through O36.y,
    whose implementation reaches P36.L.M.x, which the environment defines
    from Pre.Shared.O21.y, as Print Assumptions reads it; O21.y reaches the
    permitted O21.C.x, which the environment does not declare and the
-   closure before rocqchk read functor applications did not reach, where
+   closure that does not enter functor applications did not reach, where
    the closure stops. C43: thm43 through Pre.Shared.O21P.y, whose
    implementation reaches the permitted O21P.C.x, whose type P21 rests on
-   the axiom b21; the closure before rocqchk read functor applications
+   the axiom b21; the closure that does not enter functor applications
    names O21P.C.x as an axiom and reads no type for it, and the closure
    stops there with that node. thm44, thm45 and thm46 hold by 0 (bad-c44,
    bad-c45 and bad-c46 go through the rows' constants). *)

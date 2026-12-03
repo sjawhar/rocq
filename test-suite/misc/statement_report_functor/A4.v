@@ -1,5 +1,5 @@
 (* Row F244 (f244) of misc/statement_report_functor.sh, library T.A4:
-   BET-1907 break-pass-2 version 3, K := IdF RG.A in O, RG := G A0 at the top level: a proof
+   the break-pass-2 version 3 shape, K := IdF RG.A in O, RG := G A0 at the top level: a proof
    of False whose sealing type SD gives c an opaque body while the
    implementation rests on a fixpoint whose guard check is bypassed, read
    through an identity application. The report reads that implementation with

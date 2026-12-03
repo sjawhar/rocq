@@ -1,5 +1,5 @@
 (* Row F245 (f245) of misc/statement_report_functor.sh, library T.A6:
-   BET-1907 break-pass-2 version 3, Sub2 := F1 K, K := IdF Mp in the sealed M2: a proof
+   the break-pass-2 version 3 shape, Sub2 := F1 K, K := IdF Mp in the sealed M2: a proof
    of False whose sealing type SD gives c an opaque body while the
    implementation rests on a fixpoint whose guard check is bypassed, read
    through an identity application. The report reads that implementation with

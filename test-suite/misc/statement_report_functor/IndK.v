@@ -3,8 +3,7 @@
    constructor c of a block whose type rests on ax, c : (fun _ => nat) ax -> t,
    while the type of the module that holds y gives that block as KT2, whose c
    has the type nat -> t. y was typed against the block that rests on ax, so
-   the report names T.IndK.ax on all three, by the rule of
-   dispatch://BET-1404/comment/41166c5d-a03a-4e91-a972-d16601cc18a4, where
+   the report names T.IndK.ax on all three, by the view rule, where
    Print Assumptions is closed
    (pinned): K : KT in the body of the sealed functor Outer, read through
    O1 := Outer A (F188); I := Impl A in the plain sealed module Ms, whose

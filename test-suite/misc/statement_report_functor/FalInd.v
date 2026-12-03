@@ -3,7 +3,7 @@
    application RG := G A, whose sealing type ISIG gives c the type
    (fun _ => nat) ax_sig -> t while G's body gives it nat -> t. The environment
    holds RG.t as ISIG declares it, and Print Assumptions names T.FalInd.ax_sig,
-   as rocqchk did before it read functor applications: the report names it
+   as the reading that does not enter functor applications does: the report names it
    too. *)
 Set Printing Fully Qualified.
 Axiom ax_sig : nat.

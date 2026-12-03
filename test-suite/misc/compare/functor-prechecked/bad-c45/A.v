@@ -1,7 +1,7 @@
 (* C45: thm45 through Pre.Shared.Oi.y, whose implementation reaches
    Oi.Inner.x, which the config permits to thm45 alone and the environment
    does not declare, defined from the axiom Oi.Inner.bax. The closure
-   before rocqchk read functor applications reads Oi's implementation and
+   that does not enter functor applications reads Oi's implementation and
    finds Inner.x with its body; the closure stops at Inner.x with that
    node, and reaches bax, which the config does not permit. *)
 

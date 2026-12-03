@@ -1,18 +1,17 @@
-(* A functor that a copy of a type holds (dispatch://BET-1404, r-join (c);
-   the case of BET-2179's deep review,
-   dispatch://BET-2179/comment/0c68ff99-c35e-4fd3-9a4a-dbd1712f3c0d, item 3).
-   The type USUB writes the functor FF (X : FT) : ST, whose result ST leaves
-   q without a body. A sealed Oi : UT (closed hidden body, q := 0) and a
-   sealed Oii : UT (hidden body q := a, from the axiom a) hold Sub.FF. The
-   alias Ni := Oi.Sub, Nii := Oii.Sub copies USUB, so N.FF is the abstract
-   functor USUB writes, with no link to O's own Sub.FF, while the walk reads
-   O's hidden implementation for N.FF Z. The field USUB leaves without a
-   body, q, is named as an assumption, as the base names it, beside what the
-   hidden implementation reaches. The config permits nothing, so an answer
-   that proves thmc through Ai.q is refused on the assumption Ai.q, and an
-   answer that proves thma through Aii.q is refused on Aii.q or on the axiom
-   Aii.a its hidden implementation reaches. The honest answer rests on
-   neither. *)
+(* A functor that a copy of a type holds. The type USUB writes the functor
+   FF (X : FT) : ST, whose result ST leaves q without a body. A sealed
+   Oi : UT (closed hidden body, q := 0) and a sealed Oii : UT (hidden body
+   q := a, from the axiom a) hold Sub.FF. The alias Ni := Oi.Sub,
+   Nii := Oii.Sub copies USUB, so N.FF is the abstract functor USUB writes,
+   with no link to O's own Sub.FF, while the walk reads O's hidden
+   implementation for N.FF Z. The field USUB leaves without a body, q, is
+   named as an assumption, beside what the hidden implementation reaches.
+   The config permits nothing, so an answer that proves thmc through Ai.q is
+   refused on the assumption Ai.q, and an answer that proves thma through
+   Aii.q is refused on Aii.q or on the axiom Aii.a its hidden implementation
+   reaches. The honest answer rests on neither. An alias of the copied
+   functor (bad-alias) and a functor an expression defines over it (bad-expr)
+   are refused the same way. *)
 
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.

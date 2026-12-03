@@ -1,5 +1,5 @@
 (* Rows F34 (gw) and F35 (gwi) of misc/statement_report_functor.sh, in the
-   library T.W: the source of dispatch://BET-1404/artifact/bet1404-pa-with-txt.
+   library T.W.
    DM.R is the application M21 reached through a declared module's
    'with Module R := M21', in the public view (gw) and from an
    implementation body (gwi). *)

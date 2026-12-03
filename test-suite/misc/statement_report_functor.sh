@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # rocqchk -statement-report and rocqchk -compare read the implementation of a
-# sealed functor application (dispatch://BET-1404): for a statement whose
+# sealed functor application: for a statement whose
 # closure goes through FThZ := FTh Z, they name the axioms and relaxed typing
 # flags that FTh's body reaches, as coqc's Print Assumptions does, not the
 # sealed parameter FThZ.q. Where the walk of the module implementations
@@ -46,18 +46,18 @@
 #       defines its field; F50 (Al.v) reads a constant that the environment
 #       defines in a module of an application, and F52 one it defines in
 #       the application itself. F53 to F58 (Shapes.v) are the module shapes
-#       of dispatch://BET-1671/artifact/pa-shapes-txt, applications of
+#       of the generated comparison, applications of
 #       functors passed as arguments, partially applied or entered again
 #       with their arguments in another order; for F53 Print Assumptions
-#       is closed (dispatch://BET-1707), while the report names
+#       is closed, while the report names
 #       T.Shapes.S3.Za.a. F60 and F61 (Eid.v) read the submodule Sub of a
 #       sealed identity application of an application, EB : HT := Id B:
 #       Sub.x has a body in B's functor body, so the report names no sealed
 #       parameter, as Print Assumptions does. F59 (Cap.v) reads, through a
 #       sealed alias under no application, the submodule Sub of an
 #       application P that F53's swap makes Za: the report names
-#       T.Cap.Za.Sub.ax, while Print Assumptions is closed, as on F53
-#       (dispatch://BET-1707). F62 and F63 (Deep.v) read, through a sealed
+#       T.Cap.Za.Sub.ax, while Print Assumptions is closed, as on F53. F62
+#       and F63 (Deep.v) read, through a sealed
 #       alias under no application, a module below an alias of an
 #       application (F62: M22.X, M22 := M21) and, one module deeper than
 #       F59, P.Sub.Deep (F63): the report names the axiom of the body of the
@@ -171,8 +171,7 @@
 #       Assumptions reads it. F126 and F127 (PIn.v) read, through a sealed
 #       alias of a submodule of an application, a constant of the module
 #       being read that the alias's type defines, and one of a module below
-#       it: inside the module being read the implementation view stays
-#       (dispatch://BET-1404/comment/dd990b07-7daf-44ea-943c-acb07d8d0245),
+#       it: inside the module being read the implementation view stays,
 #       so the report names the axiom that implementation reads, where
 #       Print Assumptions is closed. F128 to F134 read a field that an
 #       argument's type defines through a functor application, as Print
@@ -280,7 +279,7 @@
 #       names the axiom, as Print Assumptions does; and the generated
 #       opaque shapes O2_0007299 and O3_0649795 (F175, F176), where the
 #       report names the flag and Print Assumptions is closed (pinned).
-#       F177 to F187 are the tester's shapes of the round after F172: a
+#       F177 to F187 read a
 #       module inside the module a term was typed inside, which the term
 #       reads through the module's own type or link, while the type of the
 #       enclosing module gives its f an opaque lemma. They are an
@@ -294,7 +293,7 @@
 #       IdBody.v), and the alias beside the term's submodule there (F187,
 #       AlSub.v); and a module K : KT and an alias K := G in a plain sealed
 #       module inside an unsealed functor's body (F185, SealW.v; F186,
-#       AlW.v), where the base names the flag. Each proves False through a
+#       AlW.v), where no application is read. Each proves False through a
 #       fixpoint whose guard check is bypassed: the report names the flag,
 #       where Print Assumptions is closed (pinned). F188 to F190 (IndK.v) are
 #       the same reading for an inductive block: y matches on the
@@ -368,8 +367,8 @@
 #       through two sealed identity applications in a chain, M1b := Id1 M1
 #       and M1 := Id1 M0: the report resolves both links and names
 #       T.ChnII.M4.M0.Sub0.x0 once, where Print Assumptions names it under
-#       M4.M1b.Sub0.x0 (pinned). F214 to F225 are the tester's shapes of
-#       round 5: a reference that a functor's body makes through its
+#       M4.M1b.Sub0.x0 (pinned). F214 to F225 read a reference that a
+#       functor's body makes through its
 #       parameter, whose type PT gives the field a transparent body the
 #       term rests on by conversion, read at a plain structure A, whose own
 #       body is that field's, which the enclosing seal declares again with
@@ -385,10 +384,10 @@
 #       rows prove False through a fixpoint whose guard
 #       check is bypassed and name the flag; the Ax rows through an axiom of
 #       False under the field's body and name the axiom. Print Assumptions
-#       is closed on each (pinned). F230 to F242 are round 7's shapes, read
+#       is closed on each (pinned). F230 to F242 are shapes, read
 #       with the stricter rule that reads an object's implementation wherever
-#       a reading #13 adds takes a declaration in its place
-#       (dispatch://BET-1404/comment/83cb125b). F230 to F237 are the tester's
+#       a reading that enters a functor application takes a declaration in
+#       its place. F230 to F237 are the
 #       trials19 shapes (RdAx, RdFix, RdAsm, RdDecl, and the same four in the
 #       body of a sealed functor Outer (Y : T0) : TS read through O1 := Outer
 #       A0: RdOAx, RdOFix, RdOAsm, RdODecl): F (X : PT0) reads X.f, PT0 giving
@@ -399,16 +398,16 @@
 #       RdOAsm) or the field of a declared module (RdDecl, RdODecl). The
 #       report reads A's implementation with the redeclaration and names the
 #       axiom or the flag, where Print Assumptions is closed (pinned). F238 to
-#       F242 are BET-1907's proofs of False Z2, Z6, Z8, Z9 and Z10
+#       F242 are proofs of False Z2, Z6, Z8, Z9 and Z10
 #       (bet1907-break-pass-2 version 3): the sealing type SD gives c an opaque
 #       body while the implementation rests on a fixpoint whose guard check is
 #       bypassed; the report reads that implementation and names the flag that
 #       Print Assumptions names, with indices-not-mattering on eq that the
 #       report also names and Print Assumptions does not (pinned). F246 to F259
-#       are BET-1907 version 5's round-11 shapes (bp5): X32 (F246, on pa) and
+#       are version 5's shapes (bp5): X32 (F246, on pa) and
 #       A4Q, Z2Q, Z8Q (F247 to F249, on goal) name the axiom or the guard-bypass
-#       flag the implementation reaches, where the base over-read the sealed
-#       parameter; X16 to X20 each give two rows -- on pf (F250, F252, F254,
+#       flag the implementation reaches, where a checker that does not read the
+#       application over-reads the sealed parameter; X16 to X20 each give two rows -- on pf (F250, F252, F254,
 #       F256, F258), honest (F2's class: the value is the implementation's closed
 #       proj1_sig, and Print Assumptions names ax only through the module type's
 #       opaque lemma, which the implementation does not rest on; the report is
@@ -442,7 +441,7 @@
 #       it read functor applications too. For U6 and U8 it printed the
 #       report's names as well. An alias under no application whose source
 #       the environment holds with a manifest definition reads that
-#       definition, as rocqchk did before it read functor applications,
+#       definition, as the reading that does not enter functor applications does,
 #       and misses an axiom or a relaxed typing flag of the application's
 #       body that Print Assumptions names: for F51 the report is closed,
 #       where Print Assumptions names the axiom of RG51's body.
@@ -509,10 +508,10 @@
 #       when compare.sh prints the ok line of its run, and for the theorems
 #       of an honest answer, when the case's expected.json and config name
 #       them. P59 and P59b read F59's shape with -compare: the stop at the
-#       permitted C59.x reads C59.x as the reading before rocqchk read
+#       permitted C59.x reads C59.x as the reading that does not enter
 #       functor applications does, which binds each functor argument where
-#       the application writes it, as Print Assumptions does with the fix
-#       of dispatch://BET-1707, so thm59 fails on the axiom P.Sub.x rests
+#       the application writes it, as Print Assumptions does, so thm59 fails
+#       on the axiom P.Sub.x rests
 #       on, which the config does not permit to it: Top.A.P.Sub.ax (P59,
 #       the axiom of Gax's body, named under P, which reaches Za as on F37)
 #       or Top.A.ax (P59b, an axiom of the library). P59's thm59c, to which
@@ -521,9 +520,8 @@
 #       permitted, passes. C48 permits a field of a pre-checked sealed
 #       application that its type hides, which the closure reaches in the
 #       functor's body: the stop at it keeps the references its declaration
-#       gives, untouched by the reading of an argument's public declaration
-#       (dispatch://BET-1404/comment/dd990b07-7daf-44ea-943c-acb07d8d0245),
-#       so the bad answer fails on the axiom of the argument's
+#       gives, untouched by the reading of an argument's public
+#       declaration, so the bad answer fails on the axiom of the argument's
 #       implementation, where Print Assumptions is closed. C49 is P59's
 #       shape with 61, 60 and 59 wrapper functors between the partial
 #       application and Swap, where a reading that keeps the substitution
@@ -557,12 +555,11 @@
 #       nothing permitted, each reading the argument's own declaration (a
 #       plain structure's body, C61 to C72; a declared module's type PT, C73
 #       to C76) and failing on the flag (the Fix rows) or the axiom (the Ax
-#       rows). C77 to C85 are the tester's cases of round 6 (06b98ceb),
-#       each with nothing permitted and failing on any axiom or flag (the
-#       base names the sealed parameter): C77 to C81 prove the theorem from
-#       BET-1907's proofs of False Z2, Z6, Z8, Z9 and Z10 (G12's signature,
-#       read through an alias or an application;
-#       dispatch://BET-1907/artifact/bet1907-break-false-report-txt), and
+#       rows). C77 to C85 are cases,
+#       each with nothing permitted and failing on any axiom or flag (a
+#       checker that does not read the application names the sealed parameter): C77 to C81 prove the theorem from
+#       proofs of False Z2, Z6, Z8, Z9 and Z10 (G12's signature,
+#       read through an alias or an application), and
 #       C82 to C85 rest on an axiom, a bypassed fixpoint or a declared
 #       module's field of an argument whose own declaration gives the field
 #       no body, where the seal around it gives that field an opaque lemma, in
@@ -627,7 +624,7 @@ F137 F138 F139 F140 F142 F143 F144 F145 F146 F147 F148 F148b F149 F150 F151 F152
 F158 F159 F160 F161 F162 F163 F164 F165 F166 F167 F168 F169 F170 F171
 F172 F173 F174 F175 F176 F177 F178 F179 F180 F181 F182 F183 F184 F185 F186 F187
 F188 F189 F190 F191 F192 F193 F194 F195 F196 F197 F198 F199 F200 F201 F202 F203 F204 F205 F206 F207 F208 F209 F210 F211 F212 F213
-F214 F215 F216 F217 F218 F219 F220 F221 F222 F223 F224 F225 F226 F227 F228 F229 F230 F231 F232 F233 F234 F235 F236 F237 F238 F239 F240 F241 F242 F243 F244 F245 F246 F247 F248 F249 F250 F251 F252 F253 F254 F255 F256 F257 F258 F259 F260 F261 F262 F263 F264 F265 F266
+F214 F215 F216 F217 F218 F219 F220 F221 F222 F223 F224 F225 F226 F227 F228 F229 F230 F231 F232 F233 F234 F235 F236 F237 F238 F239 F240 F241 F242 F243 F244 F245 F246 F247 F248 F249 F250 F251 F252 F253 F254 F255 F256 F257 F258 F259 F260 F261 F262 F263 F264 F265 F266 F267 F268
 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 B1 B2 B3 B4 B5 B6
 E1 E2 E3 X1 D1
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
@@ -635,11 +632,11 @@ C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42 C43
 C48 C49 C50 C51 C52 C53 C54 C55 C56 C57 C58 C59 C60 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96
 P59 P59b'
 
-# Each id's decision path, a row group of the plan's decision table. U1 and
+# Each id's decision path. U1 and
 # U2 are statement_report_view.sh's rows of outcome-1 (alias_module and
 # fun_alias): the map names them, and this script does not run or count them.
 paths='not-algebraic: U3 F162 F190
-outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 F147 F148 F148b F150 F154 F155 F156 F157 F163 F164 F165 F166 F169 F175 F176 F191 F196 F197 F198 F201 F202 F203 F204 F205 F206 F207 F208 F209 F210 F211 F212 F213 F238 F239 F240 F241 F242 F243 F244 F245 F247 F248 F249 F250 F252 F254 F256 F258 U4 U5 U6 U7 U8 U9
+outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 F147 F148 F148b F150 F154 F155 F156 F157 F163 F164 F165 F166 F169 F175 F176 F191 F196 F197 F198 F201 F202 F203 F204 F205 F206 F207 F208 F209 F210 F211 F212 F213 F238 F239 F240 F241 F242 F243 F244 F245 F247 F248 F249 F250 F252 F254 F256 F258 F267 F268 U4 U5 U6 U7 U8 U9
 outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 F101 F104 F111 F112 F115 F118 F122 F123 F130 F131 F132 F139 F149 F151 F152 F153 F158 F159 F160 F161 F167 F168 F170 F171 F172 F173 F174 F177 F178 F179 F180 F181 F182 F183 F184 F185 F186 F187 F188 F189 F192 F193 F194 F195 F199 F214 F215 F216 F217 F218 F219 F220 F221 F222 F223 F224 F225 F226 F227 F228 F229 F230 F231 F232 F233 F234 F235 F236 F237 F246 F251 F253 F255 F257 F259 F260 F261 F262 F263 F264 F265 F266 B1 B2 B4 B5 E1 E2 X1
 no-body: F17 F34 F35 F79 F80 F86 F87 F88 F89 F90 F91 F92 F93 F94 F95 F96 F97 F98 F99 F100 F102 F103 F105 F106 F113 F114 F119 F120 F124 F125 F133 F137 F138 F140 F142 F143 F144 F145 F146 F200
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 B3 B6
@@ -943,6 +940,8 @@ row F263 Copy T.Copy.f263 outcome-2 T.Copy.Bai.q -
 row F264 Copy T.Copy.f264 outcome-2 T.Copy.Baii.a,T.Copy.Baii.q -
 row F265 Copy T.Copy.f265 outcome-2 T.Copy.Au.a -
 row F266 STsub T.STsub.g outcome-2 T.STsub.M1.Sub1.ax0 -
+row F267 P1 T.P1.p1 outcome-1 - -
+row F268 P1 T.P1.p1b outcome-1 - -
 row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
 row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
 row U5 Al T.Al.u5 outcome-1 - -
@@ -1098,7 +1097,7 @@ F=misc/statement_report_functor
 
 # The libraries of the F rows and of U4 to U9, each compiled from $F/<name>.v,
 # in this order: T.Use requires T.Lib, and T.Hide requires T.Sib.
-flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide HidInd DeclFun Below DeclApp DeclMod X1_0000061 X1_0000121 X2_0000241 X2_0008993 PArgs PLocal PSelf PWrap PBody PMani S2_0017667 S4_23277468 AlSrc ArgInd HidDecl EnclFix S4_17535850 S4_29218047 M3_0027682 PAlFun EnclIn DeclLev PIn PAlOut POpq PInd PSelfD PAlU PHid2 Once DeclLevApp PFull EnclIn3 PFr PEnv PDL2 PDLm PTie4 PTie5 Fal FalArg FalInd AppIn AlArg SealIn Opq AlApp IdIn NestApp SubK TopZ OwnInd AlIn SealSub SealAl O2_0007299 O3_0649795 AppSeal AppBody SealBody AppSealW AlBody IdBody AppSealR SealFixBody SealW AlW AlSub IndK O3_0397546 Q2_0001199 Q2_0001200 IdSeal ScopeTwo GOut ImplSeal SubChain HidApp S3_0017700 M3_0019833 M2_0003761 M2_0003793 ArgSeal ArgAl ArgDecl ArgHid ArgSub M2_0000258 S4_2465020 S4_15741362 S4_15691184 ChnII PArgFix PArgAx POutFix POutAx PInWFix PInWAx PReadFix PReadAx PChainFix PChainAx PDeepFix PDeepAx PDeclFix PDeclAx PDeclSubFix PDeclSubAx RdAx RdFix RdAsm RdDecl RdOAx RdOFix RdOAsm RdODecl Z2 Z6 Z8 Z9 Z10 A2 A4 A6 X16 X17 X18 X19 X20 X32 A4Q Z2Q Z8Q Copy STsub'
+flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide HidInd DeclFun Below DeclApp DeclMod X1_0000061 X1_0000121 X2_0000241 X2_0008993 PArgs PLocal PSelf PWrap PBody PMani S2_0017667 S4_23277468 AlSrc ArgInd HidDecl EnclFix S4_17535850 S4_29218047 M3_0027682 PAlFun EnclIn DeclLev PIn PAlOut POpq PInd PSelfD PAlU PHid2 Once DeclLevApp PFull EnclIn3 PFr PEnv PDL2 PDLm PTie4 PTie5 Fal FalArg FalInd AppIn AlArg SealIn Opq AlApp IdIn NestApp SubK TopZ OwnInd AlIn SealSub SealAl O2_0007299 O3_0649795 AppSeal AppBody SealBody AppSealW AlBody IdBody AppSealR SealFixBody SealW AlW AlSub IndK O3_0397546 Q2_0001199 Q2_0001200 IdSeal ScopeTwo GOut ImplSeal SubChain HidApp S3_0017700 M3_0019833 M2_0003761 M2_0003793 ArgSeal ArgAl ArgDecl ArgHid ArgSub M2_0000258 S4_2465020 S4_15741362 S4_15691184 ChnII PArgFix PArgAx POutFix POutAx PInWFix PInWAx PReadFix PReadAx PChainFix PChainAx PDeepFix PDeepAx PDeclFix PDeclAx PDeclSubFix PDeclSubAx RdAx RdFix RdAsm RdDecl RdOAx RdOFix RdOAsm RdODecl Z2 Z6 Z8 Z9 Z10 A2 A4 A6 X16 X17 X18 X19 X20 X32 A4Q Z2Q Z8Q Copy STsub P1'
 
 # shellcheck source=misc/rocqchk_summary_common.bash
 . misc/rocqchk_summary_common.bash
@@ -2012,7 +2011,7 @@ e2_row() {
 }
 
 # e3_row: -compare on an opaque body it cannot read, which the closure
-# before it read functor applications reaches first.
+# that does not enter functor applications reaches first.
 e3_row() {
   local id=E3 d=$w/E3 eax j r why= n line v reason ax s t files= prelude psha
   eax=$(norm "${t_ax[$id]}")

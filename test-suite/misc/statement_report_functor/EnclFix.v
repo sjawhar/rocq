@@ -5,8 +5,7 @@
    functor F uses f, typed against Ms's implementation of f, which encloses
    F's declaration. R := Ms.F A reads F's body: the report names the flag
    unsafe-fixpoint on T.EnclFix.Ms.f, as U7's form does, where Print
-   Assumptions is closed (the architect,
-   dispatch://BET-1404/comment/acee5f77-fb23-4963-914c-b9f012fb9c13). *)
+   Assumptions is closed. *)
 Set Printing Fully Qualified.
 Module Type T0. End T0.
 Module Type FT (X : T0). Parameter q : nat. End FT.

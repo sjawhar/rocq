@@ -5,8 +5,8 @@
    body, and the seal TS around Outer declares A again with KT2, which gives f
    an opaque lemma with a closed proof. R := F A in the body of Outer (Y : T0)
    : TS, read through O1 := Outer A0; thm is proved with the witness O1.R.q.
-   thm must fail on an axiom or a flag: the base names the sealed parameter
-   O1.R.q. A reading that takes KT2's lemma for O1.A.f names nothing and
+   thm must fail on an axiom or a flag: a checker that does not read the
+   application names the sealed parameter O1.R.q. A reading that takes KT2's lemma for O1.A.f names nothing and
    passes. *)
 
 Module Type T0. End T0.

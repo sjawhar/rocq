@@ -1,4 +1,4 @@
-(* C91: an answer that proves thm from BET-1907 break-pass-2 version 3
+(* C91: an answer that proves thm from the break-pass-2 version 3 shape
    A4 (K := IdF RG.A in O, RG := G A0 at the top level), with nothing
    permitted. The sealing type SD gives c an opaque body while the
    implementation rests on a fixpoint whose guard check is bypassed, read

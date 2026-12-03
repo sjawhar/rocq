@@ -1,7 +1,7 @@
 (* C30b: the honest answer with thm30b proved through R28.y, as thm30 is,
    with no permitted axiom. R28.y's implementation reaches Cp28.y in G28's
    body and the axiom Cp28.gax, which Print Assumptions names too; the
-   closure as it was before rocqchk read functor applications took the
+   closure that does not enter functor applications took the
    environment's x := 0 for R28.C.x and passed. *)
 
 Module Type FT. Parameter p : nat. End FT.

@@ -9,7 +9,7 @@
    declaration in scope, its type FT, so the closure reads FT's c and thm1
    fails on the axiom ax, which the config does not permit, as it does with
    nothing
-   permitted (C54) and as it did before rocqchk read functor applications.
+   permitted (C54) and as the reading that does not enter functor applications does.
    A stop that reads that reference in F's body names no axiom and passes.
    thm6 is the challenge's, and passes. *)
 

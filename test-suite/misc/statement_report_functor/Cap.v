@@ -4,7 +4,7 @@
    is PA Zb Za, which is Swap Fst Zb Za, which is Fst Za Zb, which is Za. So
    C59.x is Za.Sub.x, which rests on the axiom ax of Gax's body, and the
    report names T.Cap.Za.Sub.ax. Print Assumptions joins the substitutions
-   of the arguments (dispatch://BET-1707), reads Zb in place of Za, and says
+   of the arguments, reads Zb in place of Za, and says
    closed. *)
 Set Printing Fully Qualified.
 Module Type SubT. Parameter x : nat. End SubT.

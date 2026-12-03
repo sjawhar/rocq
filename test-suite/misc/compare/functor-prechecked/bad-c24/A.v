@@ -2,7 +2,7 @@
    pre-checked library reaches the axiom FThPZ.a, which the config permits,
    and, through a's type P, the axiom FThPZ.b, which it does not. The
    closure reads a's type: FThPZ.a, which the environment does not declare
-   and which the closure as it was before rocqchk read functor applications
+   and which the closure that does not enter functor applications
    does not resolve, is a stop with its declaration in FThP's body, an
    axiom whose type P is read on to b. *)
 

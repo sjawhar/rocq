@@ -4,8 +4,7 @@
    The -compare stop at R.c takes c's declaration as the closure reads it,
    without its body, an axiom, and its type. That node keeps the references
    its declaration's view gives them: the rule that a term of a functor's
-   body reads its argument's public declaration does not touch the stop
-   (dispatch://BET-1404/comment/dd990b07-7daf-44ea-943c-acb07d8d0245), so
+   body reads its argument's public declaration does not touch the stop, so
    c's type reads the argument Mm's implementation of x, and thm fails on
    the axiom Pre.Shared.Mm.ax, where Print Assumptions of thm is closed. *)
 

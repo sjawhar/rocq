@@ -1,7 +1,7 @@
 (* Row F186 (f186) of misc/statement_report_functor.sh, in the library T.AlW:
    F185 with an alias K := G of a global module G,
    G's f the bypassed fixpoint, in place of K : KT. The report must name the
-   flag unsafe-fixpoint on T.AlW.R.Ms.K.f, as the base does.
+   flag unsafe-fixpoint on T.AlW.R.Ms.K.f.
    This tree's Print Assumptions is closed here (vernac/assumptions.ml
    prefers the environment's opaque body), which names too little: pinned,
    not required. *)

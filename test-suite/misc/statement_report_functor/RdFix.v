@@ -1,5 +1,5 @@
 (* Row F231 (f231) of misc/statement_report_functor.sh, library T.RdFix: the
-   tester's trials19 shape (dispatch://BET-1404/comment/2c652fea-9b97-4f03-ad68-1a8d4183312c)
+   tester's trials19 shape
    with A's implementation of f resting on the fixpoint g whose guard check is
    bypassed. The argument A's own declaration gives f no body, and the
    enclosing seal TS redeclares A with the opaque lemma KT2. The report reads

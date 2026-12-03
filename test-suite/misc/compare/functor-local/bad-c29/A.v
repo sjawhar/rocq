@@ -6,7 +6,7 @@
    thm26 goes through R25.x, which thm26 permits; R25.x reaches B29.bax,
    which the config does not permit. W64 to W1 and Id25 are 65 nested reads
    of expressions that take arguments, more than Mod_impl.max_depth: the
-   closure as it was before rocqchk read functor applications counts them
+   closure that does not enter functor applications counts them
    as the walk of Mod_impl counts its steps, two each, far within
    Mod_impl.max_steps, and reads them through to B29, so the stop at the
    permitted R25.x takes that reading's node, which leads to bax. *)

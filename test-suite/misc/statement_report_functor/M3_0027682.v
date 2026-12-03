@@ -3,11 +3,11 @@
    (gen_shapes.py), below this comment as the generator writes it. In the
    sealed M3, Sub3 := F2 M1 applies F2 to M1, an alias of M0, which TM0
    seals with the manifest definition x0 := 0 while M0's implementation of
-   x0 reads the axiom ax0. F2's body reads X2.x0 as the argument's public
-   declaration gives it, the manifest: the report is closed, where Print
-   Assumptions reads the implementation behind that manifest and names
-   T.M3_0027682.M3.M1.ax0. F118 is in F51's class (the architect,
-   dispatch://BET-1404/comment/e4bf32e9-4ae6-420c-b105-11d042408af1). *)
+   x0 reads the axiom ax0. F2's body reads X2.x0 through its parameter bound
+   to M1, so the reading goes through the application Sub3 := F2 M1: it reads
+   the implementation behind that manifest and names T.M3_0027682.M3.M0.ax0,
+   resolving the alias M1 to M0 (F37's class); Print Assumptions names it
+   under M1, T.M3_0027682.M3.M1.ax0 (the pa_pin). *)
 Set Printing Fully Qualified.
 Module Type TM0. Definition x0 : nat := 0. End TM0.
 Module Type MT2. Parameter x2 : nat. End MT2.

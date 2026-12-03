@@ -5,7 +5,7 @@
    defines q from f; C : TC := Id Sub declares q, and thm is proved through
    R.C.q. Sub's terms were typed inside F's body and inside Ms, which
    encloses F's declaration, so the closure reads Ms.f in Ms's
-   implementation (dispatch://BET-1404/comment/acee5f77-fb23-4963-914c-b9f012fb9c13),
+   implementation,
    and thm fails on the flag unsafe-fixpoint on Ms.f, which the config does
    not tolerate. A reading that drops Ms from the modules Sub's terms were
    typed inside, as C reaches Sub through an identity application, reads

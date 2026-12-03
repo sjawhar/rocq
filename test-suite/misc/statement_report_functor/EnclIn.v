@@ -11,8 +11,7 @@
    Mi := IdS Mc and Rc := Mi.F A, where F's body names f under Mi. A term
    keeps the implementation view of each module it was typed inside: F's
    body, the sealed module that encloses F's declaration, and, for G or
-   Sub, F's body and that module too
-   (dispatch://BET-1404/comment/acee5f77-fb23-4963-914c-b9f012fb9c13). So
+   Sub, F's body and that module too. So
    the report names the flag unsafe-fixpoint on f, as F115 does, where
    Print Assumptions is closed. *)
 Set Printing Fully Qualified.

@@ -1,14 +1,12 @@
 (* Rows F260 to F265 of misc/statement_report_functor.sh, library T.Copy:
-   a functor that a copy of a type holds (dispatch://BET-1404, r-join (c),
-   the architect's decision
-   dispatch://BET-1404/comment/c72412ba-4f5b-432b-aefd-4bfa2c7598cb). The type
+   a functor that a copy of a type holds. The type
    USUB writes the functor FF (X : FT) : ST, whose result ST leaves q without
    a body; a sealed O : UT holds the hidden Sub.FF. An alias (Ni, Nii), an
    identity application (Nid) or an ascription (Nai, Naii) of O.Sub copies
    USUB, so N.FF is the abstract functor USUB writes, with no link to O's own
    Sub.FF, while the walk reads O's hidden Sub.FF for the application N.FF Z.
    The report names the field USUB leaves without a body, q, as an assumption,
-   as the base does, and also what the hidden implementation reaches:
+   and also what the hidden implementation reaches:
    - Ai (Oi closed, q := 0): Ai.q alone; Print Assumptions is closed, which
      names too little (pinned).
    - Aii (Oii, q := a from Axiom a): Aii.q and Aii.a; Print Assumptions names

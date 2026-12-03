@@ -1,7 +1,7 @@
 (* C44: thm44 through Pre.Shared.Rf.A.x, whose implementation in Gf's
    body reaches Rf.A.f, a fixpoint whose guard check is bypassed, which the
    config permits to thm44 alone and the environment does not declare. The
-   closure before rocqchk read functor applications does not read Rf, an
+   closure that does not enter functor applications does not read Rf, an
    application of a functor that a structure implements, and names Rf.A.x;
    the closure stops at Rf.A.f with its declaration without its body, an
    axiom that keeps its flags: the flag unsafe-fixpoint on Rf.A.f is not

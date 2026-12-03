@@ -1,6 +1,5 @@
 (* Rows F24 (g8i), F25 (gid), F26 (gidi) and F27 (gboth) of
-   misc/statement_report_functor.sh, in the library T.Ext: the source of
-   dispatch://BET-1404/artifact/bet1404-pa-ext-txt. g8, g18i and g8a are no
+   misc/statement_report_functor.sh, in the library T.Ext. g8, g18i and g8a are no
    row's statements. *)
 Set Printing Fully Qualified.
 Module Type FT. Parameter p : nat. End FT.

@@ -3,8 +3,8 @@
    under no application, whose Sub is an alias of its module M0, which Ma's
    type T2 hides; M0's x reads Nn.w, which Nn's type TN defines as 0 while
    Nn's implementation reads the axiom ax. No module on the way is read
-   through a functor application, so nothing changes where none is read
-   (dispatch://BET-1404/comment/dd990b07-7daf-44ea-943c-acb07d8d0245): Nn.w
+   through a functor application, so nothing changes where none is read:
+   Nn.w
    keeps its implementation, and the report names T.PHid2.Nn.ax, where
    Print Assumptions is closed. *)
 Set Printing Fully Qualified.

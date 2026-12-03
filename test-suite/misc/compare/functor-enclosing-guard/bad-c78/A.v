@@ -1,11 +1,9 @@
-(* C78: an answer that proves thm from BET-1907's proof of False Z6
-   (B32, AlApp.v; dispatch://BET-1907/artifact/bet1907-break-false-report-txt
-   version 1, the file's text as given there, its Print Assumptions line
-   removed), with nothing permitted. The signature SD gives c an opaque
+(* C78: an answer that proves thm from a proof of False Z6 (B32, AlApp.v),
+   with nothing permitted. The signature SD gives c an opaque
    lemma whose witness is 0, h := proj1_sig c and u : h = 1; the
    implementation gives c := exist _ 1 (or_intror boom), boom from a
    fixpoint whose guard check is bypassed. thm must fail on an axiom or a
-   flag: the base names the sealed parameters. A reading that takes the
+   flag: a checker that does not read the application names the sealed parameters. A reading that takes the
    declared opaque c and the implementation's u names nothing and passes
    a proof of False. *)
 

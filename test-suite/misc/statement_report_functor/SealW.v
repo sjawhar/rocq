@@ -4,7 +4,7 @@
    through R := W A. KT gives f the transparent body Impl0.f, a fixpoint whose
    guard check is bypassed; TS gives K the type KT2, whose f is an opaque
    lemma. boom was typed inside Ms against KT. The report must name the flag
-   unsafe-fixpoint on T.SealW.Impl0.f, as the base does.
+   unsafe-fixpoint on T.SealW.Impl0.f.
    This tree's Print Assumptions is closed here (vernac/assumptions.ml
    prefers the environment's opaque body), which names too little: pinned,
    not required. *)

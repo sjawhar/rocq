@@ -1,5 +1,5 @@
 (* Row F29 (f11s) of misc/statement_report_functor.sh, in the library
-   T.Sp2: the source of dispatch://BET-1404/artifact/bet1404-pa-sp2-txt. *)
+   T.Sp2. *)
 Set Printing Fully Qualified.
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.

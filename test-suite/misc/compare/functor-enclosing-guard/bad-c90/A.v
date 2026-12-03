@@ -1,4 +1,4 @@
-(* C90: an answer that proves thm from BET-1907 break-pass-2 version 3
+(* C90: an answer that proves thm from the break-pass-2 version 3 shape
    A2 (A1 in the body of the sealed functor F, R := F A0), with nothing
    permitted. The sealing type SD gives c an opaque body while the
    implementation rests on a fixpoint whose guard check is bypassed, read

@@ -1,5 +1,5 @@
 (* Row F243 (f243) of misc/statement_report_functor.sh, library T.A2:
-   BET-1907 break-pass-2 version 3, A1 in the body of the sealed functor F, R := F A0: a proof
+   the break-pass-2 version 3 shape, A1 in the body of the sealed functor F, R := F A0: a proof
    of False whose sealing type SD gives c an opaque body while the
    implementation rests on a fixpoint whose guard check is bypassed, read
    through an identity application. The report reads that implementation with

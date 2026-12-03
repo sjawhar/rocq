@@ -1,7 +1,7 @@
 (* C26: the honest answer with the implementation of the sealed module B25
    replaced by an axiom of its own, which the declaration comparison does
    not see: thm26 through R25.x, which thm26 permits, as Wrap25 A25 where
-   A25 := Wrap25 B25. The closure before it read functor applications reads
+   A25 := Wrap25 B25. The closure that does not enter functor applications reads
    R25 through Wrap25 and Id25 twice, down to B25's implementation, and
    names B25.bax, which the config does not permit. *)
 

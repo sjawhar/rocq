@@ -1,5 +1,5 @@
 (* Row F230 (f230) of misc/statement_report_functor.sh, library T.RdAx: the
-   tester's trials19 shape (dispatch://BET-1404/comment/2c652fea-9b97-4f03-ad68-1a8d4183312c).
+   tester's trials19 shape.
    The functor F reads its parameter's f, whose type PT0 gives no body; the
    argument A's own declaration gives f no body either, and the enclosing seal
    TS redeclares A with the opaque lemma KT2, while A's implementation of f

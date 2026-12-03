@@ -1,10 +1,10 @@
 (* P59: thm59 through C59.x, permitted and the task's, whose
    implementation P.Sub.x rests on the axiom of Gax's body that Za := Gax Z0
    holds, which the config does not permit to thm59. The -compare stop at
-   C59.x takes the node of the reading the closure had before rocqchk read
-   functor applications; that reading binds each argument of Swap where
-   the application writes it, as Print Assumptions does with the fix of
-   dispatch://BET-1707, so it reads P as Za, and thm59 fails on that
+   C59.x takes the node of the reading that does not enter functor
+   applications; that reading binds each argument of Swap where the
+   application writes it, as Print Assumptions does, so it reads P as Za,
+   and thm59 fails on that
    axiom. The closure names it Top.A.P.Sub.ax, under P, which reaches Za
    through the identity-like Fst (the F37 class of
    misc/statement_report_functor.sh). A reading that joins each argument's

@@ -1,5 +1,4 @@
-(* Row F30 (fi) of misc/statement_report_functor.sh, in the library T.Ind:
-   the source of dispatch://BET-1404/artifact/bet1404-pa-ind-txt. *)
+(* Row F30 (fi) of misc/statement_report_functor.sh, in the library T.Ind. *)
 Set Printing Fully Qualified.
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.

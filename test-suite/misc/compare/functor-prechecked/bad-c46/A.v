@@ -2,7 +2,7 @@
    Pre.Shared.O21P.y: O46.y's implementation reaches P46.L.M.x, which the
    environment defines from O21P.y, as Print Assumptions reads it; O21P.y
    reaches the permitted O21P.C.x, which the environment does not declare
-   and the closure before rocqchk read functor applications did not reach.
+   and the closure that does not enter functor applications did not reach.
    That closure read P46.L's implementation, where x is 0, and passed; the
    closure stops at O21P.C.x with its declaration without its body, whose
    type P21 rests on the axiom b21, which the config does not permit. *)
