@@ -88,8 +88,13 @@ END STATEMENT REPORT
     outside a library the answer cannot write, a module of that library that
     applies a functor whose body is a structure), where that module is sealed or
     lies in a sealed one, is an axiom too, a constant with a body or an
-    inductive included. None of these rules holds for an object whose name lies
-    in a library that [library] says the answer cannot write: such a library's
+    inductive included. A module whose head reading cannot end (a cycle, more
+    than 1024 nested readings, or a head whose seal is unread) is taken as
+    sealed and unread, also when its own implementation can be read. An object
+    whose seals walk a sealed implementation whose walk cannot end (more than
+    65536 modules, or modules nested more than 1024 deep) is an axiom too.
+    None of these rules holds for an object whose name lies in a library that
+    [library] says the answer cannot write: such a library's
     sealed modules are not walked whole, and the closure follows only the terms
     it reaches there. A module of such a library that applies a functor whose
     body is a structure is not read: a term that names one of its fields reaches

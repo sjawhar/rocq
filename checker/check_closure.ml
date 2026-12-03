@@ -123,12 +123,25 @@ let index_fields delta fields =
    writes deeper than the bound is unread too, and fails closed. *)
 let max_reading_depth = 1024
 
-(* A reading that cannot end: it needs a module it is reading, goes past
-   [max_reading_depth], or meets an expression with more parameters than
-   its type. It fails the whole reading it is part of, with no fallback to a
-   signature on the way, so that nothing read below it is kept, and the
-   outermost module whose reading failed stays unread for the run
-   ([fields_of_mp]). *)
+(* The most modules that the walk of one sealed implementation reads, nested
+   or side by side ([implementation_members]). A library written by other
+   means than the kernel can make each module it reads hold more modules to
+   read, and the bound ends that; past it, the walk fails closed. *)
+let max_walked_modules = 1 lsl 16
+
+(* A reading or a walk that cannot end. Each place that raises it:
+   [fields_of_mp], for a module it is reading, or one whose reading failed
+   before; [guarded], past [max_reading_depth] nested readings; [annotate],
+   for an expression with more parameters than its type; [seal_of_path], for
+   a seal that needs itself; [head_seals], for a head whose seal is unread;
+   and [implementation_members], past [max_walked_modules] modules or
+   [max_reading_depth] nested ones. It fails the whole reading or walk it is
+   part of, with no fallback to a signature on the way, so that nothing read
+   below it is kept. The outermost module whose reading failed stays unread
+   for the run ([fields_of_mp]); a module whose head reading failed is taken
+   as sealed and unread, also when its own implementation can be read
+   ([seal_of_path]); and an object whose seals walk a sealed implementation
+   whose walk failed is an axiom ([closure]). *)
 exception Unreadable
 
 let find_module fields label = Id.Map.find_opt label fields.modules
@@ -144,16 +157,22 @@ let find_mind fields label = Id.Map.find_opt label fields.minds
    them. *)
 type seal = { sealed : bool; walks : ModPath.Set.t; unread : bool }
 
+(* How the implementation of a module path was read ([fields_of_mp]): its
+   fields; [Failed], a reading that cannot end ([Unreadable]), after which
+   the module stays unread for the run, so that every node and seal under it
+   agrees; or [Absent], a reading that finds no implementation to read
+   ([Not_found]), after which the environment holds what there is of the
+   module. Each is kept for the run, so a module is read once. *)
+type reading = Read of field_index | Failed | Absent
+
 type state = {
   env : Environ.env;
   access : Opaqueproof.opaque -> Opaqueproof.opaque_proofterm;
   library : DirPath.t -> bool;
   (* whether a library is one the answer cannot write, by where its file came
      from: its sealed modules are never walked whole *)
-  mutable fields : field_index option ModPath.Map.t;
-  (* the indexed fields of the implementation of each module looked up so
-     far, or [None] for one whose reading failed as a whole: it stays unread
-     for the run, so that every node and seal under it agrees *)
+  mutable fields : reading ModPath.Map.t;
+  (* how the implementation of each module looked up so far was read *)
   mutable public_nodes : node GlobRef.Map_env.t;
   mutable implementation_nodes : node GlobRef.Map_env.t;
   (* each object reached so far, keyed by its constant or by the first
@@ -168,9 +187,9 @@ type state = {
   head_depth : int ref;
   (* how many readings nest now, of implementations and of heads
      ([guarded]) *)
-  mutable sealed_members : vref list ModPath.Map.t;
+  mutable sealed_members : vref list option ModPath.Map.t;
   (* the declarations of the implementation of each sealed module walked so
-     far *)
+     far, or [None] for one whose walk cannot end *)
   mutable gen : int;
   keys : Constr.t array;
   gens : int array;
@@ -255,18 +274,23 @@ let rec lookup_module_in_impl st mp = match mp with
 
 and fields_of_mp st mp =
   let read () = match ModPath.Map.find_opt mp st.fields with
-    | Some (Some fields) -> fields
-    | Some None -> raise Unreadable
+    | Some (Read fields) -> fields
+    | Some Failed -> raise Unreadable
+    | Some Absent -> raise Not_found
     | None when ModPath.Set.mem mp st.reading -> raise Unreadable
     | None ->
       st.reading <- ModPath.Set.add mp st.reading;
       let done_reading () = st.reading <- ModPath.Set.remove mp st.reading in
-      Fun.protect ~finally:done_reading (fun () -> read_fields st mp)
+      match Fun.protect ~finally:done_reading (fun () -> read_fields st mp) with
+      | fields -> fields
+      | exception Not_found ->
+        st.fields <- ModPath.Map.add mp Absent st.fields;
+        raise Not_found
   in
   match read () with
   | fields -> fields
   | exception Unreadable when ModPath.Set.is_empty st.reading ->
-    st.fields <- ModPath.Map.add mp None st.fields;
+    st.fields <- ModPath.Map.add mp Failed st.fields;
     raise Not_found
 
 and read_fields st mp =
@@ -302,7 +326,7 @@ and read_fields st mp =
         delta, Mod_declarations.subst_structure Mod_declarations.subst_dom_codom subs inner_mp struc
   in
   let fields = index_fields delta fields in
-  st.fields <- ModPath.Map.add mp (Some fields) st.fields;
+  st.fields <- ModPath.Map.add mp (Read fields) st.fields;
   fields
 
 (* The structure that the implementation of [mp] applied to [args] leads to,
@@ -620,7 +644,11 @@ module FlagSet = Stdlib.Set.Make (struct
     answer cannot write, a module of that library that applies a functor
     whose body is a structure, which [read_fields] does not read), where that
     module is sealed or lies in a sealed one, counts as an axiom: what the
-    signature may rest on there cannot be walked. *)
+    signature may rest on there cannot be walked. A module whose head reading
+    cannot end is taken as sealed and unread, also when its own
+    implementation can be read ([seal_of_path]), and an object whose seals
+    walk a sealed implementation whose walk cannot end is an axiom
+    ([closure]). *)
 
 (* A module expression without its functor parameters: the body of [Module
    F (X : T) := E] is [E]. *)
@@ -782,8 +810,12 @@ let seals st obj =
    field of an unapplied functor): no term uses its body but through an
    application. A module of the implementation whose reading fails gives
    nothing, and each object the closure reaches under it is an axiom
-   ([seal_of_path]). *)
-let rec implementation_members st mp acc =
+   ([seal_of_path]). The walk reads at most [max_walked_modules] modules,
+   nested at most [max_reading_depth] deep, from [budget] and [depth]; past
+   either it cannot end ([Unreadable]). *)
+let rec implementation_members st budget depth mp acc =
+  if depth >= max_reading_depth || !budget <= 0 then raise Unreadable;
+  decr budget;
   match fields_of_mp st mp with
   | exception Not_found -> acc
   | fields ->
@@ -795,18 +827,24 @@ let rec implementation_members st mp acc =
         | SFBmind _ ->
           let mind = Mod_subst.mind_of_delta_kn fields.delta (KerName.make mp label) in
           (Implementation, GlobRef.IndRef (mind, 0)) :: acc
-        | SFBmodule _ -> implementation_members st (MPdot (mp, label)) acc
+        | SFBmodule _ -> implementation_members st budget (depth + 1) (MPdot (mp, label)) acc
         | SFBrules rules ->
           let rhs = List.map (fun (_, rule) -> Implementation, rule.rhs) rules.rewrules_rules in
           List.rev_append (refs_to_list (walk st (fresh_gen st) empty_refs rhs)) acc
         | SFBmodtype _ -> acc)
       acc fields.structure
 
+(* The declarations of the implementation of the sealed module [root], or
+   [None] when its walk cannot end. *)
 let sealed_members st root =
   match ModPath.Map.find_opt root st.sealed_members with
   | Some members -> members
   | None ->
-    let members = implementation_members st root [] in
+    let members =
+      match implementation_members st (ref max_walked_modules) 0 root [] with
+      | members -> Some members
+      | exception Unreadable -> None
+    in
     st.sealed_members <- ModPath.Map.add root members st.sealed_members;
     members
 
@@ -816,8 +854,9 @@ let sealed_members st root =
     axioms. The axioms are the objects themselves, not their printed names:
     two objects can print the same name (a constant [Q.g] of a module [Q] of
     the library [R.P] prints as the constant [g] of the library [R.P.Q]),
-    and the comparator must tell them apart. A name the report must not
-    print stops the walk ([check_printed_name]). *)
+    and the comparator must tell them apart. An object whose seals walk a
+    sealed implementation whose walk cannot end is an axiom too. A name the
+    report must not print stops the walk ([check_printed_name]). *)
 let closure st root =
   let rec loop public_seen implementation_seen walked axioms flags = function
     | [] -> axioms, flags
@@ -830,7 +869,14 @@ let closure st root =
       else
         let n = node st view obj in
         let obj_seals = seals st obj in
-        let axiom = n.axiom || List.exists (fun s -> s.unread) obj_seals in
+        let walks =
+          List.fold_left (fun walks s -> ModPath.Set.union s.walks walks)
+            ModPath.Set.empty obj_seals
+        in
+        let unwalked =
+          ModPath.Set.exists (fun root -> Option.is_empty (sealed_members st root)) walks
+        in
+        let axiom = n.axiom || unwalked || List.exists (fun s -> s.unread) obj_seals in
         if axiom || not (List.is_empty n.flags) then check_printed_name obj;
         let axioms = if axiom then GlobRef.Set_env.add obj axioms else axioms in
         let flags = List.fold_left (fun flags f -> FlagSet.add f flags) flags n.flags in
@@ -838,13 +884,10 @@ let closure st root =
           | Public -> GlobRef.Set_env.add obj public_seen, implementation_seen
           | Implementation -> public_seen, GlobRef.Set_env.add obj implementation_seen
         in
-        let walks =
-          List.fold_left (fun walks s -> ModPath.Set.union s.walks walks)
-            ModPath.Set.empty obj_seals
-        in
         let walked, todo =
           ModPath.Set.fold (fun root (walked, todo) ->
-              ModPath.Set.add root walked, List.rev_append (sealed_members st root) todo)
+              ModPath.Set.add root walked,
+              List.rev_append (Option.default [] (sealed_members st root)) todo)
             (ModPath.Set.diff walks walked) (walked, todo)
         in
         loop public_seen implementation_seen walked axioms flags (List.rev_append n.refs todo)

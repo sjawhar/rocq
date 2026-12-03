@@ -27,7 +27,12 @@
   readings of aliases and applications, after which the module whose reading
   failed stays unread for the run; or a module of such a library that applies
   a functor whose body is a structure), where that module is sealed or lies in
-  a sealed one, is now an axiom itself. The implementation of an application of
+  a sealed one, is now an axiom itself. A module whose head reading cannot end
+  (a cycle, more than 1024 nested readings, or a head whose seal is unread) is
+  taken as sealed and unread, also when its own implementation can be read,
+  and a declaration whose seals walk a sealed implementation whose walk cannot
+  end (more than 65536 modules, or modules nested more than 1024 deep) is an
+  axiom too. The implementation of an application of
   a functor whose body is a structure is now read, unless the module lies in a
   library that the answer cannot write; it was taken from the signature. The
   sealed modules of a library that the answer cannot write (for ``-compare``, a

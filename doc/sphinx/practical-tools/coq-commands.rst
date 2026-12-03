@@ -869,7 +869,12 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   and applications, after which the module whose reading failed stays unread
   for the run; or a module of a library read from those roots that applies a
   functor whose body is a structure), where that module is sealed or lies in a
-  sealed one, is listed as an axiom. The sealed modules of a library that
+  sealed one, is listed as an axiom. A module whose head reading cannot end (a
+  cycle, more than 1024 nested readings, or a head whose seal is unread) is
+  taken as sealed and unread, also when its own implementation can be read,
+  and a declaration whose seals walk a sealed implementation whose walk cannot
+  end (more than 65536 modules, or modules nested more than 1024 deep) is
+  listed as an axiom too. The sealed modules of a library that
   ``rocqchk`` reads from its own library roots (Corelib's ``theories`` and
   ``user-contrib``) are not walked whole: the report follows only the terms it
   reaches there, unless a library read from elsewhere writes an alias, an

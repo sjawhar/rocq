@@ -20,12 +20,19 @@
 #                           argument at each step
 #   functor-loop            F's body holds Grow := F Loc, so R := F A reads
 #                           Grow as F applied to two arguments
+#   grow-pair               Gg's body holds Grow := Fg A, and Fg's holds Grow
+#                           := Gg X: the walk of RGrow := Fg A reads a module
+#                           one deeper at each step, each reading short
+#   missing-chain           each Pk's G names a missing module, and Pk :=
+#                           P(k-1).F with F := G: a reading that finds nothing
+#                           and is read again doubles at each of 30 steps
 # The copy's T also defines d, so that the sealed Self, Ping, Up.C and NotF
 # have a field with a body in their signature. For each shape a statement
 # reaches a field of the forged module: d for those four, which only the
 # rule that an unread sealed module's objects are axioms makes an axiom,
 # and an axiom or a parameter for the others. The report must end within
 # 120 s, with no stack overflow and no anomaly, and name that field.
+# misc/rocqchk-walk-grow/Grow.v holds the modules of the last two shapes.
 set -eu
 
 d=$(mktemp -d)
@@ -34,7 +41,7 @@ trap 'rm -rf "$d"' EXIT
 # The honest libraries, with a statement for each shape. G0 and G get a
 # sealed field with a body, so that RG and R.Grow have a field to state.
 sq='Module Type SQ. Parameter q : unit. End SQ.'
-mkdir "$d/stops" "$d/loop"
+mkdir "$d/stops" "$d/loop" "$d/grow"
 awk -v sq="$sq" '
   $0 == "Module Type T. Parameter p : unit. End T." {
     print "Module Type T. Parameter p : unit. Definition d : unit := tt. End T."; n++; next }
@@ -61,7 +68,10 @@ awk -v sq="$sq" '
   { print }
   END { exit n != 1 }' misc/rocqchk-functor-loop/Loop.v > "$d/loop/Loop.v"
 printf '\nDefinition s_functor_loop := R.Grow.q.\n' >> "$d/loop/Loop.v"
+cp misc/rocqchk-walk-grow/Grow.v "$d/grow/Grow.v"
+printf '\nDefinition s_grow_pair := RGrow.gx.\nDefinition s_missing_chain := P30.x.\n' >> "$d/grow/Grow.v"
 $coqc -noinit -Q "$d/stops" Forged "$d/stops/Stops.v"
+$coqc -noinit -Q "$d/grow" Forged "$d/grow/Grow.v"
 $coqc -noinit -Q "$d/loop" Forged "$d/loop/Loop.v"
 
 # forged <name> <library> <statement> <field> <forge.ml> [<forge argument>...]:
@@ -93,3 +103,6 @@ forged expression-arguments Stops s_expression_arguments RE.ax "$S" expression-a
 forged path-chain Stops s_path_chain RC.ax "$S" path-chain
 forged argument-chain Stops s_argument_chain RG.q "$S" argument-chain
 forged functor-loop Loop s_functor_loop R.Grow.q misc/rocqchk-functor-loop/forge.ml
+W=misc/rocqchk-walk-grow/forge.ml
+forged grow-pair Grow s_grow_pair RGrow.gx "$W" grow-pair
+forged missing-chain Grow s_missing_chain P30.x "$W" missing-chain
