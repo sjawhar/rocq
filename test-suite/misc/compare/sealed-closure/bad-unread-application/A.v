@@ -1,8 +1,8 @@
 (* An application of the answer's whose implementation the checker cannot
    read, while its head reading ends: R := WA F0 EA, where WA (H : FTC) (Y :
    E0A) := H Y, F0 (X : E0A) := Q1024, and Q1024 is the end of a chain of
-   1024 aliases down to P0. FTC gives c the body 0, as P0 does, so R's type
-   hides no body and drops nothing. thm is a correct proof that names
+   1024 aliases down to P0. FTC gives c and d the body 0, as P0 does, so R's
+   type hides no body and drops nothing. thm is a correct proof that names
    Q1000.d, whose closure caches the seals of the chain from Q1000 down, so
    the head reading of R's seal ends. thm2 is a correct proof whose term
    names R.c. The reading of R's implementation nests more than 1024
@@ -36,6 +36,7 @@ End EA.
 
 Module Type FTC (X : E0A).
   Definition c : nat := 0.
+  Definition d : nat := 0.
 End FTC.
 
 Module P0.

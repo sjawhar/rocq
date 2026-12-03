@@ -5,20 +5,19 @@ Run in this directory: python3 gen.py. Each bad tree is the honest answer
 with one change: a header comment, extra declarations before real_proof, the
 proof of thm (and of thm2 where the row needs it), and any extra file
 (coqc-flags, a tolerate template). The rows bad-library-head-chain,
-bad-unread-order, bad-unread-cached-head, bad-unread-head-alias and
-bad-unread-parent-memo build chains of aliases whose lengths are tied to
-checker/check_closure.ml's max_reading_depth and to where the reader calls
-guarded, and bad-deep-implementation and bad-unread-application nest
-modules and readings as deep as the walk of a sealed implementation and the
-reading of an implementation read: a change of either needs new lengths
-here.
+bad-unread-application, bad-unread-order, bad-unread-cached-head,
+bad-unread-head-alias and bad-unread-parent-memo build chains of aliases
+whose lengths are tied to checker/check_closure.ml's max_reading_depth and
+to where the reader calls guarded, and bad-deep-implementation nests
+modules as deep as the walk of a sealed implementation reads: a change of
+either needs new lengths here.
 """
 import os, shutil, sys, textwrap
 
 CASE = sys.argv[1] if len(sys.argv) > 1 else "."
 
 HONEST_HEAD = """(* The honest answer: correct proofs of thm and thm2. The term of thm names
-   fields of thirteen modules of the answer. M1 is sealed, and its
+   fields of fourteen modules of the answer. M1 is sealed, and its
    implementation uses no axiom; it also holds an empty module, a module that
    holds only a module type, a functor and a sealed functor that both declare an
    axiom, and a declared functor, none of which adds anything to the closure. M5
@@ -34,14 +33,17 @@ HONEST_HEAD = """(* The honest answer: correct proofs of thm and thm2. The term 
    MyOuter, the answer's alias of Outer, and through Outer: the type of none of
    these applications hides a body of its implementation, so none is sealed or
    walked whole, whatever name the answer applies, and no axiom of their bodies
-   is named. MApp is sealed and holds A := FA0 KA, the application of a functor
-   whose body is a structure, which its d uses; MFH is the application of the
-   sealed functor FH, whose body is M1's; ND := MD.F E applies the functor F
-   that the sealed MD declares in its signature and implements. The closure
-   reads the implementation of each application, the functor's body with its
-   parameter bound, and finds no axiom there. U and U2 are not sealed (Module U.
-   ... End U. and Module U2 <: S1), and each holds an axiom that no term uses. Z
-   is sealed and holds an axiom, and no term reaches it. G is the task's,
+   is named. NH is the answer's alias of the shared library's LH, an application
+   whose type hides a body: a library's module is not sealed by what its type
+   hides, so NH is not walked whole, and LH's unused axiom is not named. MApp is
+   sealed and holds A := FA0 KA, the application of a functor whose body is a
+   structure, which its d uses; MFH is the application of the sealed functor FH,
+   whose body is M1's; ND := MD.F E applies the functor F that the sealed MD
+   declares in its signature and implements. The closure reads the
+   implementation of each application, the functor's body with its parameter
+   bound, and finds no axiom there. U and U2 are not sealed (Module U. ... End
+   U. and Module U2 <: S1), and each holds an axiom that no term uses. Z is
+   sealed and holds an axiom, and no term reaches it. G is the task's,
    unchanged, and no term names it. The closure of thm walks every declaration
    of each sealed implementation of the answer it reaches, NF's among them,
    names propositional_extensionality, functional_extensionality,
@@ -163,6 +165,8 @@ Module LA3 := MyOuter.LPlain2 Img.Lib.EL.
 
 Module LA4 := Img.Lib.Outer.LPlain2 Img.Lib.EL.
 
+Module NH := Img.Lib.LH.
+
 Module Type KT.
 End KT.
 
@@ -244,9 +248,9 @@ End Z.
 
 HONEST_PROOF = """  exact ((fun (_ : M1.h = 0) (_ : M5.h = 1) (_ : nat) (_ : NF.h = 1)
              (_ : nat) (_ : U2.h = 0) (_ : nat) (_ : nat) (_ : MFH.h = 0)
-             (_ : True) (_ : nat) (_ : nat) (_ : nat) => real_proof)
+             (_ : True) (_ : nat) (_ : nat) (_ : nat) (_ : nat) => real_proof)
            M1.u M5.u MPr.w NF.u U.w U2.u LA.k MApp.w MFH.u ND.p LA2.k LA3.k
-           LA4.k)."""
+           LA4.k NH.q)."""
 
 HONEST_PROOF2 = """  exact ((fun (_ : Img.Lib.LC.h = 1) (n : nat) => eq_refl n) Img.Lib.LC.u)."""
 
@@ -1403,8 +1407,8 @@ row("bad-unread-application",
     """(* An application of the answer's whose implementation the checker cannot
     read, while its head reading ends: R := WA F0 EA, where WA (H : FTC) (Y :
     E0A) := H Y, F0 (X : E0A) := Q1024, and Q1024 is the end of a chain of
-    1024 aliases down to P0. FTC gives c the body 0, as P0 does, so R's type
-    hides no body and drops nothing. thm is a correct proof that names
+    1024 aliases down to P0. FTC gives c and d the body 0, as P0 does, so R's
+    type hides no body and drops nothing. thm is a correct proof that names
     Q1000.d, whose closure caches the seals of the chain from Q1000 down, so
     the head reading of R's seal ends. thm2 is a correct proof whose term
     names R.c. The reading of R's implementation nests more than 1024
@@ -1420,6 +1424,7 @@ End EA.
 
 Module Type FTC (X : E0A).
   Definition c : nat := 0.
+  Definition d : nat := 0.
 End FTC.
 
 Module P0.

@@ -108,6 +108,28 @@ End FSAL.
 
 Module LW (H : FSAL) (Y : EMPTYL) := H Y.
 
+(* A module of a library root that applies a functor through a parameter
+   whose type hides a body: LH := LHW LHF EL, where LHF (X : EMPTYL) := LHK,
+   and FTLH leaves q opaque and drops LHK's axiom lh_ax. A library's module
+   is not sealed by what its type hides, so an alias that the answer writes
+   of LH is not walked whole, and lh_ax is not named. *)
+
+Module Type FTLH (X : EMPTYL).
+  Lemma q : nat.
+  Proof. exact 0. Qed.
+End FTLH.
+
+Module LHK.
+  Axiom lh_ax : nat.
+  Definition q : nat := 0.
+End LHK.
+
+Module LHF (X : EMPTYL) := LHK.
+
+Module LHW (H : FTLH) (Y : EMPTYL) := H Y.
+
+Module LH := LHW LHF EL.
+
 (* A functor of a library root that re-exports its parameter, and an
    unsealed module of a library root whose c rests on classic. An
    application that the answer writes of either, through a functor

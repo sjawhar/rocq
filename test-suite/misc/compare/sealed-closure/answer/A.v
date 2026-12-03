@@ -1,5 +1,5 @@
 (* The honest answer: correct proofs of thm and thm2. The term of thm names
-   fields of thirteen modules of the answer. M1 is sealed, and its
+   fields of fourteen modules of the answer. M1 is sealed, and its
    implementation uses no axiom; it also holds an empty module, a module
    that holds only a module type, a functor and a sealed functor that both
    declare an axiom, and a declared functor, none of which adds anything to
@@ -16,8 +16,11 @@
    answer's alias of Outer, and through Outer: the type of none of these
    applications hides a body of its implementation, so none is sealed or
    walked whole, whatever name the answer applies, and no axiom of their
-   bodies is named. MApp is sealed and holds A := FA0 KA, the application of
-   a functor whose body is a structure, which its d uses; MFH is the
+   bodies is named. NH is the answer's alias of the shared library's LH, an
+   application whose type hides a body: a library's module is not sealed by
+   what its type hides, so NH is not walked whole, and LH's unused axiom is
+   not named. MApp is sealed and holds A := FA0 KA, the application of a
+   functor whose body is a structure, which its d uses; MFH is the
    application of the sealed functor FH, whose body is M1's; ND := MD.F E
    applies the functor F that the sealed MD declares in its signature and
    implements. The closure reads the implementation of each application, the
@@ -125,6 +128,8 @@ Module LA3 := MyOuter.LPlain2 Img.Lib.EL.
 
 Module LA4 := Img.Lib.Outer.LPlain2 Img.Lib.EL.
 
+Module NH := Img.Lib.LH.
+
 Module Type KT.
 End KT.
 
@@ -214,9 +219,9 @@ Theorem thm : forall n : nat, n + 0 = n.
 Proof.
   exact ((fun (_ : M1.h = 0) (_ : M5.h = 1) (_ : nat) (_ : NF.h = 1)
              (_ : nat) (_ : U2.h = 0) (_ : nat) (_ : nat) (_ : MFH.h = 0)
-             (_ : True) (_ : nat) (_ : nat) (_ : nat) => real_proof)
+             (_ : True) (_ : nat) (_ : nat) (_ : nat) (_ : nat) => real_proof)
            M1.u M5.u MPr.w NF.u U.w U2.u LA.k MApp.w MFH.u ND.p LA2.k LA3.k
-           LA4.k).
+           LA4.k NH.q).
 Qed.
 
 Theorem thm2 : forall n : nat, 0 + n = n.
