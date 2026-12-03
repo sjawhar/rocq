@@ -1,6 +1,6 @@
 (* C42: the honest answer with R42 implemented as W316 B42, the chain of
-   thm40's R25 applied to B42, whose x is Cp.y. The base reads that chain
-   through to the permitted Cp.y, and thm42 passes there. rocqchk's walk
+   thm40's R25 applied to B42, whose x is Cp.y. A checker that reads that
+   chain through to the permitted Cp.y passes thm42 there. rocqchk's walk
    of R42 stops at its bound, past Mod_impl.max_steps (100000): each read
    of a W<i> costs 317 steps, and its 316th would take it to 100172. The
    report names R42.x there, which the config does not permit: the walk's

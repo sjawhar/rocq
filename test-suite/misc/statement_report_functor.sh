@@ -242,7 +242,7 @@
 #       type that names an axiom), as Print Assumptions does. F161 is F159
 #       with K unsealed, which the term was typed against: the report names
 #       the flag, where Print Assumptions is closed (pinned); F162 is F158
-#       with no application, where nothing changes (r-same): the report is
+#       with no application: the report is
 #       closed, where Print Assumptions names the axiom (pinned). F163 to
 #       F165 (Opq.v) are shapes of the generated opaque set, O2_0004553,
 #       O2_0001681 and O2_0001881: a term that rests by conversion on a

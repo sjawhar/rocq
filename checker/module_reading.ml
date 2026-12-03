@@ -693,6 +693,19 @@ let manifest_source st kn =
        | exception Not_found -> None)
     | Mod_impl.Module _ | Mod_impl.Functor_body _ | Mod_impl.No_body -> None
 
+(* The hidden source implementation behind a ground manifest [cb] that an
+   alias or an identity application's type gives [kn] ([manifest_source]),
+   read only inside a reading that went through a functor application: where
+   the module [through] is read through one. [cb] must be a ground manifest
+   ([no_constant]) in an algebraic module; [None] otherwise. *)
+let manifest_behind st kn cb through =
+  match cb.const_body with
+  | Def c
+    when algebraic st (KerName.modpath kn) && no_constant c
+         && through_application st through ->
+    manifest_source st kn
+  | _ -> None
+
 (* A public term uses its final-environment declaration. When that declaration
    has no body, its proof witness is the implementation. A term already
    reached from an implementation keeps that implementation view where an
@@ -717,12 +730,9 @@ let rec lookup_constant st view kn =
          application, read that implementation, which it hides, so the view
          names what it reaches (check_closure.mli, the read-implementation
          rule). The source is read where [resolution] places it. *)
-      (match cb.const_body with
-       | Def c
-         when algebraic st (KerName.modpath (Constant.user kn)) && no_constant c
-              && through_application st (KerName.modpath (Constant.user kn)) ->
-         (match manifest_source st (Constant.user kn) with Some _ as src -> src | None -> found)
-       | _ -> found)
+      (match manifest_behind st (Constant.user kn) cb (KerName.modpath (Constant.user kn)) with
+       | Some _ as src -> src
+       | None -> found)
     | None -> None
   in
   match st.earlier, view with
@@ -746,12 +756,9 @@ let rec lookup_constant st view kn =
       (* where [m] is read through a functor application and the scoped
          declaration is a ground manifest an alias's type gives [kn], read the
          source implementation it hides, as the implementation view does. *)
-      (match cb.const_body with
-       | Def c when algebraic st mp && no_constant c && through_application st m ->
-         (match manifest_source st (Constant.user kn) with
-          | Some src -> Some (view, src)
-          | None -> Some (view, cb))
-       | _ -> Some (view, cb))
+      (match manifest_behind st (Constant.user kn) cb m with
+       | Some src -> Some (view, src)
+       | None -> Some (view, cb))
     | Some cb ->
       (match impl () with
        | Some cb -> Some (Implementation, cb)

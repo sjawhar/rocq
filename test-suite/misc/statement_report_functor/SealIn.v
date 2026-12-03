@@ -9,8 +9,8 @@
    gives from an axiom (F160: T.SealIn.ax). Two controls: F161 is F159 with
    K unsealed, whose implementation the term was typed against, so the
    report names the flag where Print Assumptions is closed (pinned); F162 is
-   F158 with no application, a plain sealed module Ms : TS, where nothing
-   changes (r-same): the report is closed, where Print Assumptions names
+   F158 with no application, a plain sealed module Ms : TS: the report is
+   closed, where Print Assumptions names
    T.SealIn.ax (pinned). *)
 Set Printing Fully Qualified.
 Axiom ax : nat.

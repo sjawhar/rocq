@@ -5,7 +5,7 @@
    check is bypassed, and boom's proof rests on it by conversion (step's
    eq_refl). The report must name the flag unsafe-fixpoint on T.AppSeal.Ms.I.f:
    the term reads I.f as I is where it was typed, not as the environment holds
-   it under TS. The base names nothing here either.
+   it under TS; a checker that reads I.f under TS names nothing.
    This tree's Print Assumptions is closed here (vernac/assumptions.ml
    prefers the environment's opaque body), which names too little: pinned,
    not required. *)
