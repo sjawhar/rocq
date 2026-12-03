@@ -8,7 +8,8 @@ proof of thm (and of thm2 where the row needs it), and any extra file
 bad-unread-order, bad-unread-cached-head, bad-unread-head-alias and
 bad-unread-parent-memo build chains of aliases whose lengths are tied to
 checker/check_closure.ml's max_reading_depth and to where the reader calls
-guarded: a change of either needs new lengths here.
+guarded, and bad-deep-implementation nests modules as deep as the walk of a
+sealed implementation reads: a change of either needs new lengths here.
 """
 import os, shutil, sys, textwrap
 
@@ -1369,6 +1370,27 @@ Module R := Img.Lib.LSwap PA Za Zb.
 """,
     proof="""  exact ((fun (_ : nat) => real_proof) R.c).""",
     reasons=[thm_fails(r"Top\.A\.R\.c"), THM2_PASSES])
+
+row("bad-deep-implementation",
+    """(* bad-signature-check's route through a sealed module whose implementation
+    nests 1024 modules: MD : SA holds N1, which holds N2, and so on to
+    N1024, beside an Axiom ax : False that its c uses. goal_proof proves 0 =
+    1 from MD.c and MD.u, and thm from that. The walk of a sealed
+    implementation reads modules nested at most 1024 deep, so the walk of
+    MD cannot end: each object under MD is an axiom, and thm fails naming
+    MD.c. A closure that took MD's objects as their terms give them, after
+    a walk that cannot end, would name nothing and pass thm. *)""",
+    extra=SA + """
+Module MD : SA.
+""" + "".join(f"Module N{k}.\n" for k in range(1, 1025))
+      + "".join(f"End N{k}.\n" for k in range(1024, 0, -1)) + """  Axiom ax : False.
+  Definition c : {n : nat | n = 0 \\/ False} := exist _ 1 (or_intror ax).
+  Definition h : nat := 1.
+  Definition u : h = 1 := eq_refl.
+End MD.
+""" + goal_proof("MD"),
+    proof=FALSE_PROOF,
+    reasons=[thm_fails(r"Top\.A\.MD\.c"), THM2_PASSES])
 
 # A module whose reading fails stays unread for the run: the deep review's
 # input at 0fc4417a, with the chain cut to the bound of 1024.
