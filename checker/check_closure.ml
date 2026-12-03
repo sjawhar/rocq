@@ -693,11 +693,11 @@ let drops fields struc =
    against the type in the environment of the whole implementation, so a field
    of the type can rest on what it hides through a conversion that no term
    records. An implementation that [fields_of_mp] cannot read may hide anything.
-   A module of a library the answer cannot write hides nothing: it is read as at
-   the base, where a term reaches its fields as the environment declares them,
-   and only a head on the way seals it. The check reads at most
-   [max_walked_modules] modules, nested at most [max_reading_depth] deep
-   ([walk_one]); past either, the type may hide anything. *)
+   A module of a library the answer cannot write hides nothing: a term reaches
+   its fields as the environment declares them, and only a head on the way seals
+   it. The check reads at most [max_walked_modules] modules, nested at most
+   [max_reading_depth] deep ([walk_one]); past either, the type may hide
+   anything. *)
 let hides st mp sign =
   let budget = ref max_walked_modules in
   let rec go depth mp sign =

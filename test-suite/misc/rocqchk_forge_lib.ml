@@ -374,6 +374,7 @@ let impl_kind i =
 (* [name]'s module_body [mb], declared without a type: its implementation is
    FullStruct (the immediate 1). *)
 let expect_fullstruct name mb =
+  expect ~size:1 (name ^ "'s implementation wrapper") 0 (field mb 0);
   let i = impl_of mb in
   if is_block i || to_int i <> 1 then fail "%s's implementation is %s" name (impl_kind i)
 
