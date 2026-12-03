@@ -63,7 +63,7 @@ let forge shape disk =
       let chain =
         set_expression chain "G" (me_more_functor (me_no_functor (me_apply (me_ident (dot xm "G")) xm)))
       in
-      struc_update root "Chain" (upd 0 (upd 1 (set 0 chain)))
+      set_sig_struc root "Chain" chain
     | "argument-chain" ->
       let head, arg = apply "G's expression" (no_functor "G's expression" (expression "G" (module_of root "G"))) in
       ignore (ident "G's head" head);

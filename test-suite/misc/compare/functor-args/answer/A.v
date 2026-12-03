@@ -1,8 +1,8 @@
 (* The honest answer: thm through R.p, which has no public body, and Q.r. R's
    implementation is Za's, whose p is 1. Q := Plus Za applies the unsealed
-   functor Plus, whose body is a structure; Q's type hides no body, so Q is not
-   sealed. Neither Za, Zb nor Plus holds an axiom, so thm passes with no axiom.
-   *)
+   functor Plus, whose body is a structure; Q's type hides nothing that its
+   implementation gives, so Q is not sealed. Neither Za, Zb nor Plus holds an
+   axiom, so thm passes with no axiom. *)
 
 Module Type FT.
   Parameter p : nat.

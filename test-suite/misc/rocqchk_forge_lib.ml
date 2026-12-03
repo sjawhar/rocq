@@ -387,6 +387,16 @@ let functor_body name mb =
   expect ~size:3 (name ^ "'s type (MoreFunctor)") 1 ty;
   nofunctor (name ^ "'s body") (field ty 2)
 
+(* [struc] with the body of the functor [name] made [body]: the fields 0 of
+   SFBmodule, 1 of module_body (its type, MoreFunctor), 2 of MoreFunctor
+   and 0 of NoFunctor ([functor_body]). *)
+let set_functor_body struc name body = struc_update struc name (upd 0 (upd 1 (upd 2 (set 0 body))))
+
+(* [struc] with the structure of the type of the module [name] made [s]:
+   the fields 0 of SFBmodule, 1 of module_body and 0 of NoFunctor
+   ([sig_struc]). *)
+let set_sig_struc struc name s = struc_update struc name (upd 0 (upd 1 (set 0 s)))
+
 (* checker/values.ml's layouts of what an Algebraic implementation holds: a
    module path MPfile (tag 0) [dirpath] | MPbound (tag 1) [bound name] |
    MPdot (tag 2) [module path; label]; an expression MENoFunctor (tag 0)

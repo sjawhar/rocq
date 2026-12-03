@@ -11,15 +11,6 @@
 
 #use "./misc/rocqchk_forge_lib.ml";;
 
-(* [struc] with the body of the functor [name] made [body]: the fields 0 of
-   SFBmodule, 1 of module_body (its type, MoreFunctor), 2 of MoreFunctor
-   and 0 of NoFunctor. *)
-let set_functor_struc struc name body = struc_update struc name (upd 0 (upd 1 (upd 2 (set 0 body))))
-
-(* [struc] with the structure of the type of the module [name] made [s]:
-   the fields 0 of SFBmodule, 1 of module_body and 0 of NoFunctor. *)
-let set_sig_struc struc name s = struc_update struc name (upd 0 (upd 1 (set 0 s)))
-
 let forge shape disk =
   let root = root_struc disk in
   (* The library's path, the root of A's, which RGrow's expression names. *)
@@ -33,7 +24,7 @@ let forge shape disk =
       let body = functor_body "Gg" (module_of root "Gg") in
       ignore (ident "Gg's Grow" (no_functor "Gg's Grow" (expression "Grow" (module_of body "Grow"))));
       let body = set_expression body "Grow" (me_no_functor (me_apply (me_ident (dot file "Fg")) a)) in
-      set_functor_struc root "Gg" body
+      set_functor_body root "Gg" body
     | "missing-chain" ->
       let root = ref root in
       for k = 0 to 30 do

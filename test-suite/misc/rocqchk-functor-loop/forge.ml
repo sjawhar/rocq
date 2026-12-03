@@ -8,13 +8,8 @@
    new head, so R's type says F too. The file is rewritten in place.
 
    The helpers, and the value layouts they rely on, are those of
-   misc/rocqchk_forge_lib.ml. This file adds checker/values.ml's layouts of
-   what an Algebraic implementation holds, [expression], of an expression
-   MENoFunctor (tag 0) [algebraic expression], of an algebraic expression
-   MEident (tag 0) [module path] | MEapply (tag 1) [head; argument], and of
-   a module path MPfile (tag 0) [dirpath] | MPbound (tag 1) | MPdot (tag 2)
-   [module path; label]. Each block is checked to have the expected shape
-   before it is used.
+   misc/rocqchk_forge_lib.ml. Each block is checked to have the expected
+   shape before it is used.
 
    Command:
      forge.ml LOOP.vo *)
@@ -22,20 +17,10 @@
 #use "./misc/rocqchk_forge_lib.ml";;
 
 (* The MEident block at the head of the application that is the expression
-   of [mb]: the implementation wrapper (tag 0) [implementation], Algebraic
-   [expression], MENoFunctor [algebraic expression], MEapply [head;
-   argument], and the head MEident [module path]. *)
+   of [mb]. *)
 let application_head what mb =
-  let wrapper = field mb 0 in
-  expect ~size:1 (what ^ "'s implementation wrapper") 0 wrapper;
-  let impl = field wrapper 0 in
-  expect ~size:1 (what ^ "'s implementation (Algebraic)") 0 impl;
-  let me = field impl 0 in
-  expect ~size:1 (what ^ "'s expression (MENoFunctor)") 0 me;
-  let app = field me 0 in
-  expect ~size:2 (what ^ "'s expression (MEapply)") 1 app;
-  let head = field app 0 in
-  expect ~size:1 (what ^ "'s head (MEident)") 0 head;
+  let head, _ = apply (what ^ "'s expression") (no_functor (what ^ "'s expression") (expression what mb)) in
+  ignore (ident (what ^ "'s head") head);
   head
 
 (* [mb] with the head of its application replaced by [head]: the fields 0
@@ -61,8 +46,8 @@ let forge disk =
   let body = struc_update body "Grow" (upd 0 (with_head head)) in
   let rstruc = struc_update rstruc "Grow" (upd 0 (with_head head)) in
   say "forge: Grow now applies F";
-  let root = struc_update root "F" (upd 0 (upd 1 (upd 2 (set 0 body)))) in
-  let root = struc_update root "R" (upd 0 (upd 1 (set 0 rstruc))) in
+  let root = set_functor_body root "F" body in
+  let root = set_sig_struc root "R" rstruc in
   set_root_struc disk root;
   disk
 
