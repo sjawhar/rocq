@@ -97,6 +97,34 @@ End FSAL.
 
 Module LW (H : FSAL) (Y : EMPTYL) := H Y.
 
+(* A functor of a library root that re-exports its parameter, and an
+   unsealed module of a library root whose c rests on classic. An
+   application that the answer writes of either, through a functor
+   parameter whose type hides the bodies they give, is the answer's sealed
+   module. *)
+
+Module Type TRE.
+  Parameter t : Type.
+  Parameter c : t.
+  Parameter h : nat.
+  Parameter u : h = 1.
+End TRE.
+
+Module LRe (X : TRE).
+  Include X.
+End LRe.
+
+Module LU.
+  Definition c : {b : bool | b = true} :=
+    exist _ true
+      (match Img.Logic.classic True with
+       | or_introl _ => eq_refl
+       | or_intror _ => eq_refl
+       end).
+  Definition h : bool := true.
+  Definition u : h = true := eq_refl.
+End LU.
+
 (* A sealed module of a library root whose signature exports the primitive
    p, which the config permits. *)
 

@@ -1509,6 +1509,100 @@ row("bad-unread-parent-memo",
     reasons=[r'"name":"Top\.A\.thm","verdict":"pass"',
              r'"name":"Top\.A\.thm2","verdict":"fail","reason":"the axiom Top\.A\.S\.x\.c is not permitted"'])
 
+REEXPORT = """
+Definition ReT0 : Type := {n : nat | n = 0 \\/ False}.
+
+Module Type ReT2.
+  Definition t : Type := ReT0.
+  Parameter c : t.
+  Definition h : nat := proj1_sig c.
+  Parameter u : h = 1.
+End ReT2.
+
+Module Type ReFSA (Y : ReT2).
+  Definition t : Type := ReT0.
+  Lemma c : t.
+  Proof. exists 0. left. reflexivity. Qed.
+  Definition h : nat := proj1_sig c.
+  Parameter u : h = 1.
+End ReFSA.
+
+Module ReA.
+  Definition t : Type := ReT0.
+  Axiom ax : False.
+  Definition c : t := exist _ 1 (or_intror ax).
+  Definition h : nat := 1.
+  Definition u : h = 1 := eq_refl.
+End ReA.
+"""
+
+row("bad-library-reexport",
+    """(* bad-signature-check's route through a library's functor that
+    re-exports its parameter: R := ReW Img.Lib.LRe ReA, where ReW (H :
+    ReFSA) (Y : ReT2) := H Y and LRe (X : TRE) holds Include X. ReFSA gives
+    c an opaque body, h the body proj1_sig c and u : h = 1 no body; ReA's c
+    uses Axiom ax : False. The kernel checked ReA against ReT2, whose h is
+    proj1_sig c, which unfolds ReA.c. goal_proof proves 0 = 1 from R.c and
+    R.u. R's type, ReFSA's, hides the bodies that its implementation, ReA's
+    fields, gives, so R is sealed, the closure walks R's implementation,
+    reaches ReA.c and names Top.A.ReA.ax, and thm fails. A closure that
+    looked only at where R's head ends, in the library's LRe, would walk
+    nothing: R.u's implementation is ReA.u, eq_refl, and thm would pass. *)""",
+    extra=REEXPORT + """
+Module ReW (H : ReFSA) (Y : ReT2) := H Y.
+
+Module R := ReW Img.Lib.LRe ReA.
+""" + goal_proof("R"),
+    proof=FALSE_PROOF,
+    reasons=[thm_fails(r"Top\.A\.ReA\.ax"), THM2_PASSES])
+
+row("bad-reexport-include",
+    """(* bad-library-reexport's route inside an Include: ReW2 (H : ReFSA) (Y :
+    ReT2) holds N := H Y, and ReM holds Include ReW2 Img.Lib.LRe ReA, so
+    ReM.N is LRe applied to ReA, with no functor parameter left on the way.
+    goal_proof proves 0 = 1 from ReM.N.c and ReM.N.u. ReM.N's type, ReFSA's,
+    hides the bodies that its implementation gives, so ReM.N is sealed, the
+    closure walks it, names Top.A.ReA.ax, and thm fails. *)""",
+    extra=REEXPORT + """
+Module ReW2 (H : ReFSA) (Y : ReT2).
+  Module N := H Y.
+End ReW2.
+
+Module ReM.
+  Include ReW2 Img.Lib.LRe ReA.
+End ReM.
+""" + goal_proof("ReM.N"),
+    proof=FALSE_PROOF,
+    reasons=[thm_fails(r"Top\.A\.ReA\.ax"), THM2_PASSES])
+
+row("bad-library-return",
+    """(* A functor of the answer that returns an unsealed module of the shared
+    library: F0 (X : EMPTYL) := Img.Lib.LU, and R := WU F0 Img.Lib.EL, where
+    WU (H : FSU) (Y : EMPTYL) := H Y. FSU gives c an opaque body, h the body
+    proj1_sig c and u : h = true no body; LU's c rests on Img.Logic.classic.
+    The kernel checked F0 against FSU, whose h is proj1_sig c, which unfolds
+    LU.c. thm is a correct proof whose term names R.u, whose implementation
+    is LU.u, eq_refl. R's type, FSU's, hides the bodies that its
+    implementation gives, so R is sealed, the closure walks R, reaches LU.c
+    and names Img.Logic.classic, which the config does not permit, and thm
+    fails. *)""",
+    extra="""
+Module Type FSU (Y : Img.Lib.EMPTYL).
+  Lemma c : {b : bool | b = true}.
+  Proof. exists true. reflexivity. Qed.
+  Definition h : bool := proj1_sig c.
+  Parameter u : h = true.
+End FSU.
+
+Module F0 (X : Img.Lib.EMPTYL) := Img.Lib.LU.
+
+Module WU (H : FSU) (Y : Img.Lib.EMPTYL) := H Y.
+
+Module R := WU F0 Img.Lib.EL.
+""",
+    proof="""  exact ((fun (_ : R.h = true) => real_proof) R.u).""",
+    reasons=[thm_fails(r"Img\.Logic\.classic"), THM2_PASSES])
+
 TOLERATE = """{"theorems": [{"name": "Top.A.thm"}, {"name": "Top.A.thm2"}],
  "permitted_axioms": ["Img.Logic.propositional_extensionality",
                       "Img.Logic.functional_extensionality", "Img.Lib.LPrim.p",
