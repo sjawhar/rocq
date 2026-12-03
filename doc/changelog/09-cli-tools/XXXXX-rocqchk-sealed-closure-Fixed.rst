@@ -26,14 +26,15 @@
   readings of aliases and applications, after which the module whose reading
   failed stays unread for the run), where that module is sealed or lies in a
   sealed one, is now an axiom itself. The implementation of an application of
-  a functor whose body is a structure is now read; it was taken from the
-  signature. The sealed modules of a library that the answer cannot write (for
-  ``-compare``, a pre-checked or shared one; for ``-statement-report``, one
-  read from the checker's own library roots) are not walked whole, unless the
-  answer writes an alias, an ``Include`` or a functor application of one of
-  them or of a module that lies in one. The module that a functor application
-  names is now the module the kernel names: an argument is read where the
-  application is written, so a functor entered again with its arguments in
-  another order no longer reads another argument's module
+  a functor whose body is a structure is now read, outside the libraries that
+  the answer cannot write, whose modules are read as before; it was taken from
+  the signature. The sealed modules of a library that the answer cannot write
+  (for ``-compare``, a pre-checked or shared one; for ``-statement-report``,
+  one read from the checker's own library roots) are not walked whole, unless
+  the answer writes an alias, an ``Include`` or a functor application of one
+  of them or of a module that lies in one. The module that a functor
+  application names is now the module the kernel names: an argument is read
+  where the application is written, so a functor entered again with its
+  arguments in another order no longer reads another argument's module
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).

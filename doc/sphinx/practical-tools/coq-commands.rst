@@ -869,12 +869,13 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   failed stays unread for the run), where that module is sealed or lies in a
   sealed one, is listed as an axiom. The sealed modules of a library that
   ``rocqchk`` reads from its own library roots (Corelib's ``theories`` and
-  ``user-contrib``) are not walked whole: the report follows only the terms it
-  reaches there, unless a library read from elsewhere writes an alias, an
-  ``Include`` or a functor application of one of them or of a module that lies
-  in one. A run that grades an untrusted library must keep those roots out of
-  that library's reach: a file written there is read as one of ``rocqchk``'s
-  own.
+  ``user-contrib``) are not walked whole, and an application there of a
+  functor whose body is a structure is not read, as before: the report follows
+  only the terms it reaches there, unless a library read from elsewhere writes
+  an alias, an ``Include`` or a functor application of one of them or of a
+  module that lies in one. A run that grades an untrusted library must keep
+  those roots out of that library's reach: a file written there is read as one
+  of ``rocqchk``'s own.
   The report is printed between the lines ``STATEMENT REPORT`` and
   ``END STATEMENT REPORT``, one line per statement, axiom and condition:
 

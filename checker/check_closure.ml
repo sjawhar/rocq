@@ -232,6 +232,14 @@ let guarded depth f =
   incr depth;
   Fun.protect f ~finally:(fun () -> decr depth)
 
+let rec library_of = function
+  | MPfile dp -> Some dp
+  | MPdot (mp, _) -> library_of mp
+  | MPbound _ -> None
+
+(* Whether [mp] lies in a library the answer cannot write. *)
+let in_library st mp = Option.cata st.library false (library_of mp)
+
 (* As in vernac/assumptions.ml (#22533): a module whose parent's
    implementation cannot be read is taken from the environment, which holds
    its signature. *)
@@ -270,7 +278,10 @@ and read_fields st mp =
      with its resolver and each submodule's moved from the functor's path to
      [mp] and its parameters bound to their arguments, as kernel/modops.ml's
      [include_applied_structure] moves an applied structure, which it does not
-     strengthen either. *)
+     strengthen either. A module of a library the answer cannot write is read
+     as at the base, which reads no such application: its implementation is
+     not read, so a term that names a field of it reaches the field as the
+     environment declares it. *)
   let delta, fields =
     if ModPath.equal inner_mp mp then reso, struc
     else
@@ -281,6 +292,7 @@ and read_fields st mp =
         (match mod_type alias with
          | NoFunctor struc -> mod_delta alias, struc
          | MoreFunctor _ -> raise Not_found)
+      | MoreFunctor _ when in_library st mp -> raise Not_found
       | MoreFunctor _ ->
         let delta =
           Mod_subst.subst_dom_codom_delta_resolver
@@ -321,14 +333,6 @@ and fields_of_expr st subs mp0 args = function
        through the parameters bound there, before the functor binds its own. *)
     fields_of_expr st subs mp0 (Mod_subst.subst_mp subs mp :: args) me
   | MEwith _ -> raise Not_found (* no 'with' in an implementation *)
-
-let rec library_of = function
-  | MPfile dp -> Some dp
-  | MPdot (mp, _) -> library_of mp
-  | MPbound _ -> None
-
-(* Whether [mp] lies in a library the answer cannot write. *)
-let in_library st mp = Option.cata st.library false (library_of mp)
 
 let in_impl st get kn =
   let mp, lab = KerName.repr kn in
