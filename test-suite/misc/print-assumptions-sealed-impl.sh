@@ -138,13 +138,13 @@
 # Then:
 #
 #   cases required: <n>
-#       the cases of the pin (402);
+#       the cases of the pin (870);
 #   cases judged: <n>
 #       the cases that lines of expected.tsv give;
 #   cases passed: <n>
 #       the ok lines.
 #
-# It exits 0 only when every case passed, the three counts are 402 and the
+# It exits 0 only when every case passed, the three counts are 870 and the
 # arm inventory passed. The kit's sha256 pins of the row files and of
 # expected.tsv are the kit's, not this test's. Every directory the script
 # makes with mktemp -d it deletes by its exact path. It kills nothing:
@@ -159,7 +159,7 @@ unset ROCQ_ASSUMPTIONS_SHARED_DIR
 here=misc/print-assumptions-sealed-impl
 arms_source=${ASSUMPTIONS_ML:-../vernac/assumptions.ml}
 limit=60
-total=402
+total=870
 # The query lines removed from a G, H or P row's file to make its library.
 queries='^[[:space:]]*(Print Assumptions|Print All Dependencies|Print Opaque Dependencies|Print Transparent Dependencies) '
 
@@ -171,14 +171,27 @@ B1:ls B2:ls B3:ls B4:ls B5:ls B6:ls B7:ls B8:ls B9:ls B10:ls
 B11:ls B12:ls B13:ls B14:ls B15:ls B16:ls B17:ls B18:ls B19:ls B20:ls
 B21:ls B22:ls B23:ls B24:ls B25:ls B26:ls B27:ls B28:ls B29:ls B30:ls
 B31:ls B32:ls B33:ls B34:ls B35:ls B36:ls B37:ls B38:ls B39:ls B40:ls
-B41:ls B42:ls B43:ls
+B41:ls B42:ls B43:ls B44:ls B45:ls B46:ls B47:ls B48:ls B49:ls
+B50:ls B51:ls B52:ls B53:ls B54:ls B55:ls B56:ls B57:ls B58:ls B59:ls B60:ls B61:ls
+B62:ls B63:ls B64:ls B65:ls B66:ls B67:ls B68:ls
 K1a:ls K1b:ls K2a:ls K2b:ls K3a:ls K3b:ls K4:ls K5:ls K6:ls
 K7a:ls K7b:ls K7c:ls K8a:ls K8b:ls K8c:ls K9a:ls K9b:ls K9c:ls
-K10:ls K11b:ls K11c:ls K11d:ls K12:ls K13a:ls K13b:ls
-G1:ils G2:ils G3:ils G4:ils G5:ils G6:i G7:ils G8:ils G9:ils G10:v
+K10:ls K11b:ls K11c:ls K11d:ls K12:ls K13:ls
+K14a:ls K14b:ls K14c:ls K14d:ls K14e:ls K14f:ls K14g:ls K14h:ls
+G1:ils G2:ils G3:ils G4:ils G5:ils G6:i G7:ils G8:ils G9:ils G10:v G11:ils
 P01:ils P03:ils P05:ils P06:ils P07:ils P08:ils P09:ils P10:ils P11:ils
 P12:ils P13:ils P14:ils P15:ils P16:ils P17:ils P18:ils P19:ils P20:ils
-P22:ils P23:ils P24:ils
+P22:ils P23:ils P24:ils P25:ils P26:ils P27:ils P28:ils P29:ils P30:ils
+P31:ils P32:ils P33:ils P34:ils P35:ils P36:ils
+P37:ils P38:ils P39:ils P40:ils P41:ils P42:ils P43:ils P44:ils P45:ils P46:ils
+P47:ils P48:ils P49:ils P50:ils P51:ils
+P52:ils P53:ils P54:ils P55:ils P56:ils P57:ils P58:ils P59:ils
+P60:ils P61:ils P62:ils P63:ils P64:ils P65:ils P66:ils P67:ils P68:ils P69:ils
+P70:ils P71:ils P72:ils P73:ils P74:ils P75:ils P76:ils P77:ils P78:ils P79:ils
+P80:ils P81:ils P82:ils P83:ils P84:ils P85:ils P86:ils P87:ils P88:ils P89:ils
+P90:ils P91:ils P92:ils P93:ils P94:ils P95:ils P96:ils P97:ils P98:ils P99:ils
+P100:ils P101:ils P102:ils P103:ils P104:ils P105:ils P106:ils P107:ils P108:ils P109:ils
+P110:ils P111:ils P112:ils P113:ils P114:ils P115:ils P116:ils
 H1:il H1c:il H2:ils H2c:ils H3:ils H3c:ils H4:ils H4c:ils H5:ils H5c:ils
 H7:ils H7c:ils H8:ils H8c:ils H8a:il H8ac:il H6:il H6c:il H9:il H9c:il
 H10:il H10c:il H11:il H11c:il H12:ils H12c:ils
