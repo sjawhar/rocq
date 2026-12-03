@@ -641,29 +641,49 @@ module FlagSet = Stdlib.Set.Make (struct
     kernel checked against the module's signature; and, outside the libraries
     the answer cannot write, when its type hides what its implementation gives,
     in it or in a module inside it (a constant that the type leaves without a
-    body, or opaque, and that the implementation defines, or a constant, an
-    inductive, a module or a rewrite rule that the implementation declares and
-    the type drops), or when its implementation cannot be read ([hides]), since
-    the kernel checked each argument against its parameter's type, and a
-    functor's body against the functor's type, as it checks a signature
-    ([is_sealed]). An object reached that lies in a module whose implementation
-    [fields_of_mp] cannot read (a module whose reading cannot end, which only a
-    library written by other means than the kernel holds, or a reading that
-    nests more than [max_reading_depth] readings: [Unreadable]; the module whose
-    reading failed stays unread for the run; or, for an object reached through a
-    name outside a library the answer cannot write, a module of that library
-    that applies a functor whose body is a structure, which [read_fields] does
-    not read), where that module is sealed or lies in a sealed one, counts as an
-    axiom: what the signature may rest on there cannot be walked. A module whose
-    head reading cannot end is taken as sealed and unread, also when its own
-    implementation can be read ([seal_of_path]), and an object whose seals walk
-    a sealed implementation whose walk cannot end is an axiom ([closure]). *)
+    body, or opaque, and that the implementation defines or lacks, or a
+    constant, an inductive, a module or a rewrite rule that the implementation
+    declares and the type drops), or when its implementation cannot be read
+    ([hides]), since the kernel checked each argument against its parameter's
+    type, and a functor's body against the functor's type, as it checks a
+    signature ([is_sealed]). An object reached that lies in a module whose
+    implementation [fields_of_mp] cannot read (a module whose reading cannot
+    end, which only a library written by other means than the kernel holds, or a
+    reading that nests more than [max_reading_depth] readings: [Unreadable]; the
+    module whose reading failed stays unread for the run; or, for an object
+    reached through a name outside a library the answer cannot write, a module
+    of that library that applies a functor whose body is a structure, which
+    [read_fields] does not read), where that module is sealed or lies in a
+    sealed one, counts as an axiom: what the signature may rest on there cannot
+    be walked. A module whose head reading cannot end is taken as sealed and
+    unread, also when its own implementation can be read ([seal_of_path]), and
+    an object whose seals walk a sealed implementation whose walk cannot end is
+    an axiom ([closure]). *)
 
 (* A module expression without its functor parameters: the body of [Module
    F (X : T) := E] is [E]. *)
 let rec unfunctorized = function
   | MENoFunctor me -> me
   | MEMoreFunctor fe -> unfunctorized fe
+
+(* Whether the implementation [fields] declares a constant, an inductive
+   block, a module or a rewrite rule that the type [struc] drops. Labels lie
+   in two namespaces, of objects and of modules (kernel/safe_typing.ml's
+   [add_field]), so a module of the type does not stand for a constant of
+   the same label, nor the reverse. *)
+let drops fields struc =
+  let add (objects, modules) (label, field) = match field with
+    | SFBconst _ | SFBmind _ | SFBrules _ -> Id.Set.add label objects, modules
+    | SFBmodule _ | SFBmodtype _ -> objects, Id.Set.add label modules
+  in
+  let objects, modules =
+    List.fold_left add (Id.Set.empty, Id.Set.empty) struc
+  in
+  List.exists (fun (label, field) -> match field with
+      | SFBconst _ | SFBmind _ | SFBrules _ -> not (Id.Set.mem label objects)
+      | SFBmodule _ -> not (Id.Set.mem label modules)
+      | SFBmodtype _ -> false)
+    fields.structure
 
 (* Whether the type [sign] of the module [mp] hides what the implementation of
    [mp] gives: a constant that the type leaves without a body, or opaque, and
@@ -688,15 +708,7 @@ let hides st mp sign =
       match fields_of_mp st mp with
       | exception Not_found -> true
       | fields ->
-        let in_type =
-          List.fold_left (fun labels (label, _) -> Id.Set.add label labels)
-            Id.Set.empty struc
-        in
-        List.exists (fun (label, field) -> match field with
-            | SFBconst _ | SFBmind _ | SFBmodule _ | SFBrules _ ->
-              not (Id.Set.mem label in_type)
-            | SFBmodtype _ -> false)
-          fields.structure
+        drops fields struc
         || List.exists (fun (label, field) -> match field with
             | SFBconst cb ->
               (match cb.const_body with

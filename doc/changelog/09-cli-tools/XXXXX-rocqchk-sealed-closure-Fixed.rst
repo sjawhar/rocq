@@ -15,11 +15,11 @@
   rest on a declaration that no term names. An application is sealed when its
   head or a head it leads to is or lies in a sealed module, and, outside the
   libraries the answer cannot write, when its type leaves a constant without a
-  body, or opaque, that its implementation defines, or drops a constant, an
-  inductive, a module or a rewrite rule that its implementation declares, in it
-  or in a module inside it, or when its implementation cannot be read. The walk
-  followed terms only, so with a signature that gives ``c`` an opaque body,
-  ``h`` the body ``proj1_sig c`` and ``u : h = 1`` no body, and an
+  body, or opaque, that its implementation defines or lacks, or drops a
+  constant, an inductive, a module or a rewrite rule that its implementation
+  declares, in it or in a module inside it, or when its implementation cannot be
+  read. The walk followed terms only, so with a signature that gives ``c`` an
+  opaque body, ``h`` the body ``proj1_sig c`` and ``u : h = 1`` no body, and an
   implementation whose ``c`` uses ``Axiom ax : False``, a proof of ``0 = 1``
   from ``M.c`` and ``M.u`` was found to rest on no axiom; it now rests on
   ``M.ax``. A declaration the walk reaches through a name outside the libraries
