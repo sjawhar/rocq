@@ -10,10 +10,11 @@ Module A. End A.
 (* grow-pair: Gg's Grow := Fg A. RGrow : TG := Fg A is sealed by TG, so its
    implementation is walked whole: RGrow.Grow is Gg A, whose Grow is Fg A,
    whose Grow is Gg A, and so on, one module deeper at each step, while each
-   reading nests only one or two others. *)
+   reading nests only one or two others. The walk cannot end within its
+   bound, so RGrow.d, whose body names no axiom, is an axiom. *)
 Module Gg (X : S). Module Grow := A. End Gg.
-Module Fg (X : S). Module Grow := Gg X. Axiom gx : unit. End Fg.
-Module Type TG. Parameter gx : unit. End TG.
+Module Fg (X : S). Module Grow := Gg X. Definition d : unit := tt. End Fg.
+Module Type TG. Definition d : unit := tt. End TG.
 Module RGrow : TG := Fg A.
 
 (* missing-chain: each Pk's G names the module Missing, which does not

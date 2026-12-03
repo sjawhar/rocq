@@ -30,9 +30,11 @@
 # The copy's T also defines d, so that the sealed Self, Ping, Up.C and NotF
 # have a field with a body in their signature. For each shape a statement
 # reaches a field of the forged module: d for those four, which only the
-# rule that an unread sealed module's objects are axioms makes an axiom,
-# and an axiom or a parameter for the others. The report must end within
-# 120 s, with no stack overflow and no anomaly, and name that field.
+# rule that an unread sealed module's objects are axioms makes an axiom; d
+# for grow-pair, which only the rule that an object whose seals walk an
+# implementation whose walk cannot end is an axiom makes one; and an axiom
+# or a parameter for the others. The report must end within 120 s, with no
+# stack overflow and no anomaly, and name that field.
 # misc/rocqchk-walk-grow/Grow.v holds the modules of the last two shapes.
 set -eu
 
@@ -70,7 +72,7 @@ awk -v sq="$sq" '
   END { exit n != 1 }' misc/rocqchk-functor-loop/Loop.v > "$d/loop/Loop.v"
 printf '\nDefinition s_functor_loop := R.Grow.q.\n' >> "$d/loop/Loop.v"
 cp misc/rocqchk-walk-grow/Grow.v "$d/grow/Grow.v"
-printf '\nDefinition s_grow_pair := RGrow.gx.\nDefinition s_missing_chain := P30.x.\n' >> "$d/grow/Grow.v"
+printf '\nDefinition s_grow_pair := RGrow.d.\nDefinition s_missing_chain := P30.x.\n' >> "$d/grow/Grow.v"
 $coqc -noinit -Q "$d/stops" Forged "$d/stops/Stops.v"
 $coqc -noinit -Q "$d/grow" Forged "$d/grow/Grow.v"
 $coqc -noinit -Q "$d/loop" Forged "$d/loop/Loop.v"
@@ -105,5 +107,5 @@ forged path-chain Stops s_path_chain RC.ax "$S" path-chain
 forged argument-chain Stops s_argument_chain RG.q "$S" argument-chain
 forged functor-loop Loop s_functor_loop R.Grow.q misc/rocqchk-functor-loop/forge.ml
 W=misc/rocqchk-walk-grow/forge.ml
-forged grow-pair Grow s_grow_pair RGrow.gx "$W" grow-pair
+forged grow-pair Grow s_grow_pair RGrow.d "$W" grow-pair
 forged missing-chain Grow s_missing_chain P30.x "$W" missing-chain
