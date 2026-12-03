@@ -7,14 +7,14 @@ Inductive unit : Set := tt.
 Module Type S. End S.
 Module A. End A.
 
-(* grow-pair: Gg's Grow := Fg A. RGrow := Fg A applies a functor that lies
-   outside the checker's own library roots, so it is sealed and its
+(* grow-pair: Gg's Grow := Fg A. RGrow : TG := Fg A is sealed by TG, so its
    implementation is walked whole: RGrow.Grow is Gg A, whose Grow is Fg A,
    whose Grow is Gg A, and so on, one module deeper at each step, while each
    reading nests only one or two others. *)
 Module Gg (X : S). Module Grow := A. End Gg.
 Module Fg (X : S). Module Grow := Gg X. Axiom gx : unit. End Fg.
-Module RGrow := Fg A.
+Module Type TG. Parameter gx : unit. End TG.
+Module RGrow : TG := Fg A.
 
 (* missing-chain: each Pk's G names the module Missing, which does not
    exist, and each Pk with k > 0 := P(k-1).F, where F := G. The reading of

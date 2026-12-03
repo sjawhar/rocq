@@ -21,21 +21,6 @@
 
 #use "./misc/rocqchk_forge_lib.ml";;
 
-(* The structure of the body of the functor F, which the honest file
-   declares without an ascription: its implementation is FullStruct (the
-   immediate 1), and its signature, module_body field 1, is MoreFunctor
-   (tag 1) [mbid; parameter type; NoFunctor (tag 0) [structure]]. *)
-let functor_body mb =
-  let wrapper = field mb 0 in
-  expect ~size:1 "F's implementation wrapper" 0 wrapper;
-  let impl = field wrapper 0 in
-  if is_block impl || to_int impl <> 1 then fail "F's implementation is not FullStruct";
-  let sign = field mb 1 in
-  expect ~size:3 "F's signature (MoreFunctor)" 1 sign;
-  let body = field sign 2 in
-  expect ~size:1 "F's body (NoFunctor)" 0 body;
-  field body 0
-
 (* The MEident block at the head of the application that is the expression
    of [mb]: the implementation wrapper (tag 0) [implementation], Algebraic
    [expression], MENoFunctor [algebraic expression], MEapply [head;
@@ -59,7 +44,7 @@ let with_head head = upd 0 (upd 0 (upd 0 (upd 0 (set 0 head))))
 
 let forge disk =
   let root = root_struc disk in
-  let body = functor_body (module_of root "F") in
+  let body = functor_body "F" (module_of root "F") in
   let rstruc = sig_struc root "R" in
   let head = application_head "Grow" (module_of body "Grow") in
   if application_head "Grow" (module_of rstruc "Grow") != head then

@@ -21,8 +21,9 @@
 #   functor-loop            F's body holds Grow := F Loc, so R := F A reads
 #                           Grow as F applied to two arguments
 #   grow-pair               Gg's body holds Grow := Fg A, and Fg's holds Grow
-#                           := Gg X: the walk of RGrow := Fg A reads a module
-#                           one deeper at each step, each reading short
+#                           := Gg X: the walk of the sealed RGrow : TG := Fg
+#                           A reads a module one deeper at each step, each
+#                           reading short
 #   missing-chain           each Pk's G names a missing module, and Pk :=
 #                           P(k-1).F with F := G: a reading that finds nothing
 #                           and is read again doubles at each of 30 steps
