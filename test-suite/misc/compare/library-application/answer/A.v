@@ -1,7 +1,8 @@
 (* The honest answer: thm through Img.Lib.FThZ.q and thm21 through
-   Img.Lib.O21.y, both by the library's own names, so the closure reads the
-   library's modules as at the base and names the objects the config
-   permits for each theorem (expected-axioms). *)
+   Img.Lib.O21.y, both by the library's own names. The closure does not
+   read the library's applications of a functor whose body is a structure,
+   so it names the objects the config permits for each theorem
+   (expected-axioms). *)
 
 Require Img.Lib.
 

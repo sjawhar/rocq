@@ -10,9 +10,12 @@
 # S.c with S.c opaque, and P's implementation P0 gives S.c a body that uses
 # Axiom ax : False, so that thm, a proof of 0 = 1 from Outer.z, rests on
 # P0.S.ax. The report asks for trig := A500.k first, then thm, in one walk.
-# A reader that met the bound inside Outer.P and fell back to TP's S would
-# keep that signature as Outer.P.S's implementation, and thm would then
-# name no axiom.
+# The reading of A500 passes the bound, so trig names A500.k, which has no
+# public body; a reader with no bound, or one whose bound fell outside the
+# chain, would read A500.k's body and name nothing for trig. A reader that
+# met the bound inside Outer.P and fell back to TP's S would keep that
+# signature as Outer.P.S's implementation, and thm would then name no
+# axiom.
 set -eu
 
 d=$(mktemp -d)
@@ -76,5 +79,7 @@ timeout 300 "$BIN"rocqchk -silent -statement-report "$d/req" -Q "$d" Depth Depth
   > "$d/out" 2>&1 || { cat "$d/out"; echo "rocqchk exited non-zero or ran past 300 s"; exit 1; }
 sed -n '/^STATEMENT REPORT$/,/^END STATEMENT REPORT$/p' "$d/out"
 grep -q '^END STATEMENT REPORT$' "$d/out" || { cat "$d/out"; echo "no whole report"; exit 1; }
+grep -qxF "axiom trig Depth.Deep.A$n.k" "$d/out" \
+  || { echo "trig does not name Depth.Deep.A$n.k"; exit 1; }
 grep -qxF 'axiom thm Depth.Deep.P0.S.ax' "$d/out" \
   || { echo "thm does not name Depth.Deep.P0.S.ax"; exit 1; }

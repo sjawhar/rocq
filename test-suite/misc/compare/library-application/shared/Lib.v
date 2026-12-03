@@ -1,11 +1,12 @@
 (* A library root of the image that holds the application FThZ := FTh Z of
    the sealed functor FTh, whose body defines q from the axiom a, and the
    sealed O21, whose implementation holds the application RG := G21 Z and
-   the sealed C : S21 := RG.A, whose x is the axiom ax, and y := C.x. A
-   library's module is read as at the base, which does not read the
-   implementation of an application: a term that names FThZ.q reaches
-   FThZ.q, which has no body, and a term that names O21.y reaches O21.C.x,
-   as Print Assumptions reads them. *)
+   the sealed C : S21 := RG.A, whose x is the axiom ax, and y := C.x. The
+   checker reads a library's modules by the terms it reaches, and it does
+   not read a library's application of a functor whose body is a
+   structure: a term that names FThZ.q reaches FThZ.q, which has no body,
+   and a term that names O21.y reaches O21.C.x, as Print Assumptions reads
+   them. *)
 
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.
