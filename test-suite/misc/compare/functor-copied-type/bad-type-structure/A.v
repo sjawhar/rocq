@@ -1,10 +1,11 @@
 (* thmc through Rs.q, where Rs := Ns.FF Z, Ns := Os.Sub, and the type UTS of
    the sealed Os writes Sub as a structure, Module Sub. Declare Module FF ...
    End Sub., where UT gives it a type of its own. The environment holds
-   Os.Sub as UTS writes it, with no implementation, and Os.Sub.FF with no
-   body, so Ns.FF is a copy of a sealed module's type, as Ni.FF is: the report
-   names Rs.q, the field ST leaves without a body, which the config does not
-   permit, beside what Os's hidden Sub.FF reaches (q := 0). *)
+   Os.Sub as UTS writes it, a structure with no type of its own and none of
+   Os's implementation, and Os.Sub.FF with no body, so Ns.FF is a copy of a
+   sealed module's type, as Ni.FF is: the report names Rs.q, the field ST
+   leaves without a body, which the config does not permit, beside what Os's
+   hidden Sub.FF reaches (q := 0). *)
 
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.

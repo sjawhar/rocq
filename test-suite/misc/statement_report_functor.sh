@@ -16,7 +16,7 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F279, U3 to U9, E1
+#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F372, U3 to U9, E1
 #       rocqchk -silent -statement-report on the statement alone, at -j 1
 #       and at -j 2, each run under timeout 60.
 #       A row passes when, at both widths, the run exits 0 and prints
@@ -159,7 +159,9 @@
 #       unsealed (F119) or sealed (F120): the walk of the implementations
 #       does not find the functor, and reads the application through that
 #       alias, in the body of the functor it names, as Print Assumptions
-#       does. F121 to F123 (EnclIn.v) are F115's shape read one step
+#       does. The alias the type's text writes links the functor to the
+#       one it names, so the copy test follows it and finds no copy there.
+#       F121 to F123 (EnclIn.v) are F115's shape read one step
 #       further in: a submodule of the functor's body that an identity
 #       application of its sibling implements (F121), a functor declared in
 #       the functor's body, applied in turn (F122), and the functor read
@@ -415,25 +417,109 @@
 #       closed, ax pinned beside), and on goal (F251, F253, F255, F257, F259),
 #       which names ax through the implementation's d. Their -compare bad cases
 #       C93 to C96 (X32, A4Q, Z2Q, Z8Q) fail with nothing permitted; the pf
-#       queries have none. F269 to F279 (CopyForm.v) are the outcomes of the
-#       decision whether the functor an application reaches is a copy of a
-#       sealed module's type, each with its application line pinned but
-#       F275 to F277 and F279: a copy whose owner's type writes the submodule
-#       as a structure (F269), read through an alias of its application
-#       (F279), read at a submodule of its result type (F270) and inside the
-#       body of a sealed functor that holds the application (F271), and a
-#       copy whose owner lies in a functor's body, resolved at the
-#       application's path (F278), each naming the field the type leaves
-#       without a body beside the axiom the hidden implementation reaches;
-#       and not a copy, where the functor has a body (F272), is declared
-#       directly in a sealed module whose implementation the environment
-#       holds (F273), or is held nowhere in the environment, a seal hiding it
-#       in its owner's implementation (F274), each naming the axiom alone.
-#       F275 to F277 are the routes where the environment holds the applied
-#       functor only by a type, an Include of a bare functor, after an
-#       identity application or after a typed parameter, each with its walk
-#       line pinned: the report names the field alone, as Print Assumptions
-#       does (CopyForm.v says more). For U6
+#       queries have none. F269 to F372 (CopyForm.v) are the outcomes that a
+#       compiled library reaches of the decision whether the functor an
+#       application reaches is a copy of a sealed module's type, the rows
+#       app_pin names with their application line pinned, which names where
+#       the walk read the functor and the module whose entry decided it, or
+#       that the functor is itself a sealed owner: a
+#       copy where the walk reads the functor in the type of a sealed owner
+#       that writes the submodule as a structure (F269), as a sealed
+#       structure (F285) or nests a sealed structure in a structure (F292),
+#       in the type of an ascribed application (F296, F318, and F317 through
+#       an identity application of it), in the type of an ascribed alias or
+#       identity application of a module that is not sealed, which the walk
+#       keeps on the path by each way it follows that alias or application
+#       (F321, F322 through an alias of its submodule, F323, F328 to F330
+#       where an identity application reaches it, F339 and F340 through an
+#       alias of that application's submodule, F338 nested in a module,
+#       F332 through an alias of it, F337 through an ascribed alias of it,
+#       F334 and F335 in the body of an application that is not ascribed,
+#       and F336 behind a seal that hides it), where a declared submodule holds the
+#       functor (F270, F271, F278 in a sealed owner inside an unsealed
+#       functor's body, F298 and F299 behind one hiding seal, F304 and F305
+#       two seals deep, F310 in a sealed owner inside the body of an
+#       application that is not ascribed, F311 the same behind a hiding
+#       seal, and F315 where that body's result type declares the owner),
+#       where the owner's type defines the functor with a body that the
+#       functor's own result type seals (F309) or that stays visible through
+#       it (F314, whose field names nothing), in the type of a declared
+#       module (F325, and F327 and F331 through an ascribed alias or
+#       application that its type writes), in the type of an application of a copy (F286, F290, and
+#       F300 and F301 through an identity application of the copy), in the
+#       type of an application of a declared functor (F320), in the type
+#       of an identity application of a submodule of a sealed owner's type
+#       (F326), and where the functor is itself a sealed owner, an alias or
+#       application ascribed a type (F333, F341 through an ascribed alias of
+#       it, F342 through an alias with no type, F343 through a partial
+#       application of one, F344 an ascribed partial application, F345 in a
+#       functor's body, F346 in a declared module's type, F347 under an
+#       alias of its module, and F354 as a sealed owner's
+#       direct field); the walk decides at each functor on the chain it
+#       follows, so a copy decides where its hidden implementation names
+#       another functor (F349 an alias, F350 an expression, F351 a partial
+#       application, F352 a sibling functor), a functor that is none is
+#       followed to a copy (F353), and so is an alias with no type that a
+#       declared module's type writes, which links its functor to the copy
+#       it names (F358), but not where the owner implements a functor that
+#       a type's text gives as such an alias otherwise, which the kernel
+#       ties to nothing the text names (F359 in a sealed owner's type, F360
+#       in a copy's result type), and the walk follows the link that the
+#       kernel makes for an alias of the module that encloses a sealed owner
+#       to that owner (F363 an ascribed application, F364 an ascribed alias,
+#       F365 an ascribed identity application, F366 through an alias of the
+#       alias, F367 through an identity application of the enclosing
+#       module), and F368, F371 and F372, where a type's text links Sub to
+#       Xm, as the plain alias Module Sub := Xm (F368) or with Module Sub :=
+#       Xm (F371, F372), and the owner implements Sub otherwise; and not a
+#       copy, where the walk reads
+#       the functor in the environment (F272, F348 through an alias of it
+#       with no type, F355, where an alias the kernel's strengthening makes
+#       is linked to its target and is no owner, and F361 and F362, where a
+#       type's text links Sub to Ou.Sub with Module Sub := Ou.Sub and the
+#       walk follows that link, F369 with that text in a functor's body,
+#       read through an application), in the implementation
+#       of a hiding seal (F274) or in the body of an application that is not
+#       ascribed (F280, F287, F291 with Declare Module in its result type,
+#       F370, where a type's text in the functor's body links Sub to the
+#       body's own Ouh.Sub and the walk follows that link,
+#       F295 and F319 where the result type seals the body's plain
+#       structure, F302 through an identity application, F312 where the
+#       result type writes the submodule as a sealed structure, and F313
+#       forty declared modules deep), or where the functor is a direct field
+#       of a sealed owner that the walk reads in the environment or in an
+#       implementation (F273, F288 through an alias the owner's type writes,
+#       F289 under an unsealed module, F293 and F294 under an application
+#       that is not ascribed, F297 through an alias of an unsealed functor,
+#       F303 in an ascribed application, F316 through an identity
+#       application of one, F324 in an ascribed alias of an unsealed
+#       module's submodule, F306 and F307 two seals deep, and F308 through
+#       an identity application of a sealed module). Each copy names the
+#       field the type leaves without a body, beside the axiom the hidden
+#       implementation reaches, but in F278, F339, F340, F363 to F368 and
+#       F371, whose hidden body rests on no axiom, and F320 and F325, where
+#       the walk reads the type's own body, which name the field alone, and
+#       in F314, whose type leaves no field without a body and whose hidden
+#       body rests on no axiom, which names nothing; each other row names
+#       the axiom alone, or none where its
+#       hidden body is closed (F280, F288, F355). F357 names the field
+#       A5.In.q, whose body q := 1 a seal in the type's text hides, though
+#       Print Assumptions finds it closed (pinned): that answer fails
+#       closed. F279, F281 to F284 and
+#       F314 read a copy's field through an alias of its application
+#       (F279), beside a field the type does not declare (F281) or declares
+#       with a body (F282), in the public view where the type gives the field
+#       a body (F283), through the reading that does not enter functor
+#       applications alone (F284), and where the type gives the field a body
+#       that stays visible through the functor's result type (F314). F275 to
+#       F277, and F356, are the routes where the
+#       environment holds the applied functor only by a type, an Include of a
+#       bare functor, after an identity application or after a typed
+#       parameter, each with its walk line pinned: the report names the field
+#       alone, as Print Assumptions does (CopyForm.v says more). F270 also
+#       pins that no walk line names its submodule T.CopyForm.Rn.Inner, which
+#       no expression implements: the closure asks the walk only of a module
+#       an expression implements. For U6
 #       (an alias of a
 #       submodule of a declared module) and U8 (an identity functor applied
 #       to that submodule), Print Assumptions names the sealed parameter
@@ -620,7 +706,7 @@
 # other line of this file holds their words. The script exits 0 only when
 # every id of the inventory passed. Each row also prints lines
 # "names <id> -j<n>: ..." with its outcome at that width and the names it
-# read. With BET1404_R4_MAP=1 in the environment it prints only the map of
+# read. With DECISION_PATH_MAP=1 in the environment it prints only the map of
 # the decision paths to their ids, on one line, and exits 0.
 #
 # The misc rule of test-suite/Makefile runs this script from test-suite/,
@@ -648,7 +734,12 @@ F158 F159 F160 F161 F162 F163 F164 F165 F166 F167 F168 F169 F170 F171
 F172 F173 F174 F175 F176 F177 F178 F179 F180 F181 F182 F183 F184 F185 F186 F187
 F188 F189 F190 F191 F192 F193 F194 F195 F196 F197 F198 F199 F200 F201 F202 F203 F204 F205 F206 F207 F208 F209 F210 F211 F212 F213
 F214 F215 F216 F217 F218 F219 F220 F221 F222 F223 F224 F225 F226 F227 F228 F229 F230 F231 F232 F233 F234 F235 F236 F237 F238 F239 F240 F241 F242 F243 F244 F245 F246 F247 F248 F249 F250 F251 F252 F253 F254 F255 F256 F257 F258 F259 F260 F261 F262 F263 F264 F265 F266 F267 F268
-F269 F270 F271 F272 F273 F274 F275 F276 F277 F278 F279
+F269 F270 F271 F272 F273 F274 F275 F276 F277 F278 F279 F280 F281 F282 F283 F284
+F285 F286 F287 F288 F289 F290 F291 F292 F293 F294 F295 F296 F297 F298 F299 F300 F301 F302 F303 F304 F305 F306 F307 F308 F309
+F310 F311 F312 F313 F314 F315 F316 F317 F318 F319 F320 F321 F322 F323 F324 F325 F326 F327
+F328 F329 F330 F331 F332 F333 F334 F335 F336 F337 F338 F339 F340
+F341 F342 F343 F344 F345 F346 F347 F348 F349 F350 F351 F352 F353 F354 F355 F356 F357 F358
+F359 F360 F361 F362 F363 F364 F365 F366 F367 F368 F369 F370 F371 F372
 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 B1 B2 B3 B4 B5 B6
 E1 E2 E3 X1 D1
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
@@ -667,12 +758,12 @@ stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 B3 B6
 compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45 C48 C49 C55 C56 C60 P59 P59b
 compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 E3
 fresh-walk: D1
-copy: F269 F278
-copy-field: F270 F271 F279
-not-copy-body: F272
-not-copy-sealed: F273
-not-copy-absent: F274
-type-only: F275 F276 F277'
+copy: F269 F278 F285 F286 F290 F292 F296 F298 F299 F300 F301 F304 F305 F309 F310 F311 F315 F317 F318 F320 F321 F322 F323 F325 F326 F327 F328 F329 F330 F331 F332 F333 F334 F335 F336 F337 F338 F339 F340 F341 F342 F343 F344 F345 F346 F347 F349 F350 F351 F352 F353 F354 F358 F359 F360 F364 F365 F366 F367 F368 F371 F372
+copy-field: F270 F271 F279 F281 F282 F283 F284 F314 F357 F363
+not-copy-body: F272 F274 F348 F355 F361 F362 F369 F370
+not-copy-sealed: F273 F288 F289 F293 F294 F297 F303 F306 F307 F308 F316 F324
+not-copy-application: F280 F287 F291 F295 F302 F312 F313 F319
+type-only: F275 F276 F277 F356'
 view_rows='U1 U2'
 
 declare -A path_of path_err
@@ -691,7 +782,7 @@ while read -r p ids; do
   map_line="${map_line:+$map_line; }$p -> $items"
 done <<< "$paths"
 
-if [ "${BET1404_R4_MAP:-}" = 1 ]; then
+if [ "${DECISION_PATH_MAP:-}" = 1 ]; then
   printf '%s\n' "$map_line"
   exit 0
 fi
@@ -977,12 +1068,105 @@ row F270 CopyForm T.CopyForm.f270 copy-field T.CopyForm.Rn.Inner.a,T.CopyForm.Rn
 row F271 CopyForm T.CopyForm.f271 copy-field T.CopyForm.Rh.C.a,T.CopyForm.Rh.C.q -
 row F272 CopyForm T.CopyForm.f272 not-copy-body T.CopyForm.Ru.a -
 row F273 CopyForm T.CopyForm.f273 not-copy-sealed T.CopyForm.Rp.a -
-row F274 CopyForm T.CopyForm.f274 not-copy-absent T.CopyForm.Oh.R.a -
+row F274 CopyForm T.CopyForm.f274 not-copy-body T.CopyForm.Oh.R.a -
 row F275 CopyForm T.CopyForm.f275 type-only T.CopyForm.Rci.q -
 row F276 CopyForm T.CopyForm.f276 type-only T.CopyForm.Ric.q -
 row F277 CopyForm T.CopyForm.f277 type-only T.CopyForm.Rpc.q -
 row F278 CopyForm T.CopyForm.f278 copy T.CopyForm.Rgo.q -
 row F279 CopyForm T.CopyForm.f279 copy-field T.CopyForm.Rs.a,T.CopyForm.Rs.q -
+row F280 CopyForm T.CopyForm.f280 not-copy-application - -
+row F281 CopyForm T.CopyForm.f281 copy-field T.CopyForm.Rhh.q -
+row F282 CopyForm T.CopyForm.f282 copy-field T.CopyForm.Rmd.q -
+row F283 CopyForm T.CopyForm.f283 copy-field - -
+row F284 CopyForm T.CopyForm.f284 copy-field T.CopyForm.Ruk.q -
+row F285 CopyForm T.CopyForm.f285 copy T.CopyForm.Rd.a,T.CopyForm.Rd.q -
+row F286 CopyForm T.CopyForm.f286 copy T.CopyForm.Sgr.a,T.CopyForm.Sgr.q -
+row F287 CopyForm T.CopyForm.f287 not-copy-application T.CopyForm.Sgu.a -
+row F288 CopyForm T.CopyForm.f288 not-copy-sealed - -
+row F289 CopyForm T.CopyForm.f289 not-copy-sealed T.CopyForm.Rdu.a -
+row F290 CopyForm T.CopyForm.f290 copy T.CopyForm.Sgn.a,T.CopyForm.Sgn.q -
+row F291 CopyForm T.CopyForm.f291 not-copy-application T.CopyForm.Sgnu.a -
+row F292 CopyForm T.CopyForm.f292 copy T.CopyForm.Rw.a,T.CopyForm.Rw.q -
+row F293 CopyForm T.CopyForm.f293 not-copy-sealed T.CopyForm.Rhp.a -
+row F294 CopyForm T.CopyForm.f294 not-copy-sealed T.CopyForm.Rhu.a -
+row F295 CopyForm T.CopyForm.f295 not-copy-application T.CopyForm.Rge.a -
+row F296 CopyForm T.CopyForm.f296 copy T.CopyForm.Rhps.a,T.CopyForm.Rhps.q -
+row F297 CopyForm T.CopyForm.f297 not-copy-sealed T.CopyForm.Rhpa.a -
+row F298 CopyForm T.CopyForm.f298 copy T.CopyForm.Ohh2.R.a,T.CopyForm.Ohh2.R.q -
+row F299 CopyForm T.CopyForm.f299 copy T.CopyForm.Rhho.C.a,T.CopyForm.Rhho.C.q -
+row F300 CopyForm T.CopyForm.f300 copy T.CopyForm.Sgi.a,T.CopyForm.Sgi.q -
+row F301 CopyForm T.CopyForm.f301 copy T.CopyForm.Sgr2.a,T.CopyForm.Sgr2.q -
+row F302 CopyForm T.CopyForm.f302 not-copy-application T.CopyForm.Sgiu.a -
+row F303 CopyForm T.CopyForm.f303 not-copy-sealed T.CopyForm.Srs.a -
+row F304 CopyForm T.CopyForm.f304 copy T.CopyForm.Ohd2.Hid.R.a,T.CopyForm.Ohd2.Hid.R.q -
+row F305 CopyForm T.CopyForm.f305 copy T.CopyForm.Rhhd2.Hid.R.a,T.CopyForm.Rhhd2.Hid.R.q -
+row F306 CopyForm T.CopyForm.f306 not-copy-sealed T.CopyForm.Ohdf.Hid.R.a -
+row F307 CopyForm T.CopyForm.f307 not-copy-sealed T.CopyForm.Rhhdf.Hid.R.a -
+row F308 CopyForm T.CopyForm.f308 not-copy-sealed T.CopyForm.Rp2.a -
+row F309 CopyForm T.CopyForm.f309 copy T.CopyForm.Rbod.a,T.CopyForm.Rbod.q -
+row F310 CopyForm T.CopyForm.f310 copy T.CopyForm.Sis.a,T.CopyForm.Sis.q -
+row F311 CopyForm T.CopyForm.f311 copy T.CopyForm.Ohs.R.a,T.CopyForm.Ohs.R.q -
+row F312 CopyForm T.CopyForm.f312 not-copy-application T.CopyForm.Rgt.a -
+row F313 CopyForm T.CopyForm.f313 not-copy-application T.CopyForm.Rgd.a -
+row F314 CopyForm T.CopyForm.f314 copy-field - -
+row F315 CopyForm T.CopyForm.f315 copy T.CopyForm.Rgo2.a,T.CopyForm.Rgo2.q -
+row F316 CopyForm T.CopyForm.f316 not-copy-sealed T.CopyForm.Sars.a -
+row F317 CopyForm T.CopyForm.f317 copy T.CopyForm.Sasp.a,T.CopyForm.Sasp.q -
+row F318 CopyForm T.CopyForm.f318 copy T.CopyForm.Srsp.a,T.CopyForm.Srsp.q -
+row F319 CopyForm T.CopyForm.f319 not-copy-application T.CopyForm.Rge2.a -
+row F320 CopyForm T.CopyForm.f320 copy T.CopyForm.Sdd.q -
+row F321 CopyForm T.CopyForm.f321 copy T.CopyForm.Rna.a,T.CopyForm.Rna.q -
+row F322 CopyForm T.CopyForm.f322 copy T.CopyForm.Rnn.a,T.CopyForm.Rnn.q -
+row F323 CopyForm T.CopyForm.f323 copy T.CopyForm.Raid.a,T.CopyForm.Raid.q -
+row F324 CopyForm T.CopyForm.f324 not-copy-sealed T.CopyForm.Rnau.a -
+row F325 CopyForm T.CopyForm.f325 copy T.CopyForm.Rdx.q -
+row F326 CopyForm T.CopyForm.f326 copy T.CopyForm.Sgx.a,T.CopyForm.Sgx.q -
+row F327 CopyForm T.CopyForm.f327 copy T.CopyForm.Rde.a,T.CopyForm.Rde.q -
+row F328 CopyForm T.CopyForm.f328 copy T.CopyForm.Sin.a,T.CopyForm.Sin.q -
+row F329 CopyForm T.CopyForm.f329 copy T.CopyForm.Sia.a,T.CopyForm.Sia.q -
+row F330 CopyForm T.CopyForm.f330 copy T.CopyForm.Sin2.a,T.CopyForm.Sin2.q -
+row F331 CopyForm T.CopyForm.f331 copy T.CopyForm.Rda.a,T.CopyForm.Rda.q -
+row F332 CopyForm T.CopyForm.f332 copy T.CopyForm.Rnb.a,T.CopyForm.Rnb.q -
+row F333 CopyForm T.CopyForm.f333 copy T.CopyForm.Rgf.a,T.CopyForm.Rgf.q -
+row F334 CopyForm T.CopyForm.f334 copy T.CopyForm.Rga.a,T.CopyForm.Rga.q -
+row F335 CopyForm T.CopyForm.f335 copy T.CopyForm.Rgb5.a,T.CopyForm.Rgb5.q -
+row F336 CopyForm T.CopyForm.f336 copy T.CopyForm.Ohn.R.a,T.CopyForm.Ohn.R.q -
+row F337 CopyForm T.CopyForm.f337 copy T.CopyForm.Rn3.a,T.CopyForm.Rn3.q -
+row F338 CopyForm T.CopyForm.f338 copy T.CopyForm.Swn.a,T.CopyForm.Swn.q -
+row F339 CopyForm T.CopyForm.f339 copy T.CopyForm.Sna.q -
+row F340 CopyForm T.CopyForm.f340 copy T.CopyForm.Snn.q -
+row F341 CopyForm T.CopyForm.f341 copy T.CopyForm.Rgf2.a,T.CopyForm.Rgf2.q -
+row F342 CopyForm T.CopyForm.f342 copy T.CopyForm.Rguf.a,T.CopyForm.Rguf.q -
+row F343 CopyForm T.CopyForm.f343 copy T.CopyForm.Rgpp.a,T.CopyForm.Rgpp.q -
+row F344 CopyForm T.CopyForm.f344 copy T.CopyForm.Rgq.a,T.CopyForm.Rgq.q -
+row F345 CopyForm T.CopyForm.f345 copy T.CopyForm.Rhf.a,T.CopyForm.Rhf.q -
+row F346 CopyForm T.CopyForm.f346 copy T.CopyForm.Rdf.a,T.CopyForm.Rdf.q -
+row F347 CopyForm T.CopyForm.f347 copy T.CopyForm.Rko.a,T.CopyForm.Rko.q -
+row F348 CopyForm T.CopyForm.f348 not-copy-body T.CopyForm.Rgu0.a -
+row F349 CopyForm T.CopyForm.f349 copy T.CopyForm.Rfa.a,T.CopyForm.Rfa.q -
+row F350 CopyForm T.CopyForm.f350 copy T.CopyForm.Rfe.a,T.CopyForm.Rfe.q -
+row F351 CopyForm T.CopyForm.f351 copy T.CopyForm.Rfp.a,T.CopyForm.Rfp.q -
+row F352 CopyForm T.CopyForm.f352 copy T.CopyForm.Rfs.a,T.CopyForm.Rfs.q -
+row F353 CopyForm T.CopyForm.f353 copy T.CopyForm.Rfni.a,T.CopyForm.Rfni.q -
+row F354 CopyForm T.CopyForm.f354 copy T.CopyForm.Rpsf.a,T.CopyForm.Rpsf.q -
+row F355 CopyForm T.CopyForm.f355 not-copy-body - -
+row F356 CopyForm T.CopyForm.f356 type-only T.CopyForm.A0.q -
+row F357 CopyForm T.CopyForm.f357 copy-field T.CopyForm.A5.In.q -
+row F358 CopyForm T.CopyForm.f358 copy T.CopyForm.Rdn.a,T.CopyForm.Rdn.q -
+row F359 CopyForm T.CopyForm.f359 copy T.CopyForm.Rg0.a,T.CopyForm.Rg0.q -
+row F360 CopyForm T.CopyForm.f360 copy T.CopyForm.Sl.a,T.CopyForm.Sl.q -
+row F361 CopyForm T.CopyForm.f361 not-copy-body T.CopyForm.Rwl.a -
+row F362 CopyForm T.CopyForm.f362 not-copy-body T.CopyForm.Rdwl.a -
+row F363 CopyForm T.CopyForm.f363 copy-field T.CopyForm.A8.Cb.In.q -
+row F364 CopyForm T.CopyForm.f364 copy T.CopyForm.R6.q -
+row F365 CopyForm T.CopyForm.f365 copy T.CopyForm.R7.q -
+row F366 CopyForm T.CopyForm.f366 copy T.CopyForm.R62.q -
+row F367 CopyForm T.CopyForm.f367 copy T.CopyForm.Ri6.q -
+row F368 CopyForm T.CopyForm.f368 copy T.CopyForm.Rx.q -
+row F369 CopyForm T.CopyForm.f369 not-copy-body T.CopyForm.Rhn.a -
+row F370 CopyForm T.CopyForm.f370 not-copy-body T.CopyForm.Rho.a -
+row F371 CopyForm T.CopyForm.f371 copy T.CopyForm.Rxw.q -
+row F372 CopyForm T.CopyForm.f372 copy T.CopyForm.Rxwa.a,T.CopyForm.Rxwa.q -
 row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
 row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
 row U5 Al T.Al.u5 outcome-1 - -
@@ -1196,7 +1380,28 @@ declare -A pa_pin=([F37]='T.Al.CB.a|-' [F38]='T.Al.EB.a|-'
   [F260]='-|-' [F261]='T.Copy.Aii.a|-' [F262]='T.Copy.Aid.a|-' [F263]='-|-'
   [F264]='T.Copy.Baii.a|-' [F266]='-|-'
   [F269]='T.CopyForm.Rs.a|-' [F270]='T.CopyForm.Rn.Inner.a|-' [F271]='T.CopyForm.Rh.C.a|-'
-  [F278]='-|-' [F279]='T.CopyForm.Rs.a|-'
+  [F278]='-|-' [F279]='T.CopyForm.Rs.a|-' [F281]='-|-' [F282]='-|-' [F284]='-|-'
+  [F285]='T.CopyForm.Rd.a|-' [F286]='T.CopyForm.Sgr.a|-' [F290]='T.CopyForm.Sgn.a|-'
+  [F292]='T.CopyForm.Rw.a|-'
+  [F296]='T.CopyForm.Rhps.a|-' [F298]='T.CopyForm.Ohh2.R.a|-' [F299]='T.CopyForm.Rhho.C.a|-'
+  [F300]='T.CopyForm.Sgi.a|-' [F301]='T.CopyForm.Sgr2.a|-'
+  [F304]='T.CopyForm.Ohd2.R.a|-' [F305]='T.CopyForm.Rhhd2.Hid.R.a|-' [F306]='T.CopyForm.Ohdf.R.a|-'
+  [F309]='T.CopyForm.Rbod.a|-' [F310]='T.CopyForm.Sis.a|-' [F311]='T.CopyForm.Ohs.R.a|-'
+  [F315]='T.CopyForm.Rgo2.a|-' [F317]='T.CopyForm.Sasp.a|-' [F318]='T.CopyForm.Srsp.a|-'
+  [F320]='-|-' [F321]='T.CopyForm.Rna.a|-' [F322]='T.CopyForm.Rnn.a|-' [F323]='T.CopyForm.Raid.a|-'
+  [F325]='-|-' [F326]='T.CopyForm.Sgx.a|-' [F327]='T.CopyForm.Rde.a|-'
+  [F328]='T.CopyForm.Sin.a|-' [F329]='T.CopyForm.Sia.a|-' [F330]='T.CopyForm.Sin2.a|-'
+  [F331]='T.CopyForm.Rda.a|-' [F332]='T.CopyForm.Rnb.a|-' [F334]='T.CopyForm.Rga.a|-'
+  [F335]='T.CopyForm.Rgb5.a|-' [F336]='T.CopyForm.Ohn.R.a|-' [F337]='T.CopyForm.Rn3.a|-'
+  [F338]='T.CopyForm.Swn.a|-' [F339]='-|-' [F340]='-|-'
+  [F333]='T.CopyForm.Rgf.a|-' [F341]='T.CopyForm.Rgf2.a|-' [F342]='T.CopyForm.Rguf.a|-'
+  [F343]='T.CopyForm.Rgpp.a|-' [F344]='T.CopyForm.Rgq.a|-' [F345]='T.CopyForm.Rhf.a|-'
+  [F346]='T.CopyForm.Rdf.a|-' [F347]='T.CopyForm.Rko.a|-' [F349]='T.CopyForm.Rfa.a|-'
+  [F350]='T.CopyForm.Rfe.a|-' [F351]='T.CopyForm.Rfp.a|-' [F352]='T.CopyForm.Rfs.a|-'
+  [F353]='T.CopyForm.Rfni.a|-' [F354]='T.CopyForm.Rpsf.a|-' [F357]='-|-'
+  [F358]='T.CopyForm.Rdn.a|-' [F359]='T.CopyForm.Rg0.a|-' [F360]='T.CopyForm.Sl.a|-'
+  [F363]='-|-' [F364]='-|-' [F365]='-|-' [F366]='-|-' [F367]='-|-' [F368]='-|-'
+  [F371]='-|-' [F372]='T.CopyForm.Rxwa.a|-'
   [F101]='-|-' [F102]='T.PMani.Ru.p|-' [F103]='T.PMani.Rs.p|-' [F104]='-|-'
   [F108]='-|-' [F109]='-|-' [F110]='-|-' [F130]='-|-' [F131]='-|-' [F132]='-|-'
   [F159]='-|-' [F201]='-|-'
@@ -1208,24 +1413,115 @@ declare -A pa_pin=([F37]='T.Al.CB.a|-' [F38]='T.Al.EB.a|-'
 pa_required() { [[ $1 == F* ]] && [ -z "${pa_pin[$1]:-}" ]; }
 
 # The walk line a row also needs, with -d statement-report-walk: the module
-# and its "<answer>|<steps>" as walk_answers gives them. F140: the functor
-# Da.G, a path of two names after the library, costs 3 steps, and Fh, the
-# functor its alias in Da's type names, 2 more.
+# and its "<answer>|<steps>" as walk_answers gives them, or - where no walk
+# line may name that module. F140: the functor Da.G, a path of two names
+# after the library, costs 3 steps, and Fh, the functor its alias in Da's
+# type names, 2 more.
 declare -A walk_pin=([F140]='T.PAlFun.Ra functor body|5'
   [F275]='T.CopyForm.Rci no body|3' [F276]='T.CopyForm.Ric no body|3'
-  [F277]='T.CopyForm.Rpc no body|3')
+  [F277]='T.CopyForm.Rpc no body|3' [F270]='T.CopyForm.Rn.Inner -'
+  [F356]='T.CopyForm.A0 no body|3')
 
 # The application line a row also needs, with -d statement-report-walk,
-# whole: the copy decision at the functor the walk resolves, and its reason.
+# whole: the copy decision of the first copy on the chain the walk follows,
+# or of the functor whose body it reads where none is, and its reason.
 app_prefix='Debug: [statement-report-walk] application '
 declare -A app_pin=(
-  [F269]='T.CopyForm.Rs: a copy: the functor T.CopyForm.Os.Sub.FF is held without a body, under T.CopyForm.Os.Sub, a structure that the type of T.CopyForm.Os writes'
-  [F270]='T.CopyForm.Rn: a copy: the functor T.CopyForm.On.Sub.FF is held without a body, under T.CopyForm.On.Sub which the environment declares only by a type'
-  [F271]='T.CopyForm.Rh.C: a copy: the functor T.CopyForm.Oi.Sub.FF is held without a body, under T.CopyForm.Oi.Sub which the environment declares only by a type'
-  [F272]='T.CopyForm.Ru: not a copy: the functor T.CopyForm.Ou.Sub.FF has a body in the environment (its owner is not sealed)'
-  [F273]='T.CopyForm.Rp: not a copy: the functor T.CopyForm.Ps.FF is declared directly in a sealed module whose implementation the environment holds'
-  [F274]='T.CopyForm.Oh.R: not a copy: the environment holds no module at the functor T.CopyForm.Oh.Hid.FF'
-  [F278]='T.CopyForm.Rgo: a copy: the functor T.CopyForm.RGO.Og.Sub.FF is held without a body, under T.CopyForm.RGO.Og.Sub which the environment declares only by a type')
+  [F269]='T.CopyForm.Rs: a copy: the functor T.CopyForm.Os.Sub.FF, below T.CopyForm.Os.Sub, is read in the type of T.CopyForm.Os, a sealed owner (a module ascribed a type)'
+  [F270]='T.CopyForm.Rn: a copy: the functor T.CopyForm.On.Sub.FF, below T.CopyForm.On.Sub, is read in the type of T.CopyForm.On, a sealed owner (a module ascribed a type)'
+  [F271]='T.CopyForm.Rh.C: a copy: the functor T.CopyForm.Oi.Sub.FF, below T.CopyForm.Oi.Sub, is read in the type of T.CopyForm.Oi, a sealed owner (a module ascribed a type)'
+  [F272]='T.CopyForm.Ru: not a copy: the functor T.CopyForm.Ou.Sub.FF, below T.CopyForm.Ou.Sub, a structure with no type of its own, is read in the environment'
+  [F273]='T.CopyForm.Rp: not a copy: the functor T.CopyForm.Ps.FF is declared directly in T.CopyForm.Ps, a sealed owner (a module ascribed a type), read in the environment'
+  [F274]='T.CopyForm.Oh.R: not a copy: the functor T.CopyForm.Oh.Hid.FF, below T.CopyForm.Oh.Hid, a structure with no type of its own, is read in the implementation of T.CopyForm.Oh that the walk read'
+  [F278]='T.CopyForm.Rgo: a copy: the functor T.CopyForm.RGO.Og.Sub.FF, below T.CopyForm.RGO.Og.Sub, is read in the type of T.CopyForm.RGO.Og, a sealed owner (a module ascribed a type)'
+  [F280]='T.CopyForm.Rgs: not a copy: the functor T.CopyForm.RGS.Sub.FF, below T.CopyForm.RGS.Sub, a structure with no type of its own, is read in the implementation of T.CopyForm.RGS that the walk read'
+  [F285]='T.CopyForm.Rd: a copy: the functor T.CopyForm.Od.Sub.FF, below T.CopyForm.Od.Sub, is read in the type of T.CopyForm.Od, a sealed owner (a module ascribed a type)'
+  [F286]='T.CopyForm.Sgr: a copy: the functor T.CopyForm.Rgr.G is read in the type of T.CopyForm.Rgr, an application of a copy'
+  [F287]='T.CopyForm.Sgu: not a copy: the functor T.CopyForm.Rgu.G, below T.CopyForm.Rgu, an application that is not ascribed, is read in the implementation of T.CopyForm.Rgu that the walk read'
+  [F288]='T.CopyForm.Ra: not a copy: the functor T.CopyForm.M0.FF is declared directly in T.CopyForm.M0, a sealed owner (a module ascribed a type), read in the environment'
+  [F289]='T.CopyForm.Rdu: not a copy: the functor T.CopyForm.Odu.Sub.FF is declared directly in T.CopyForm.Odu.Sub, a sealed owner (a module ascribed a type), read in the environment'
+  [F290]='T.CopyForm.Sgn: a copy: the functor T.CopyForm.Rgn.Inner.G, below T.CopyForm.Rgn.Inner, is read in the type of T.CopyForm.Rgn, an application of a copy'
+  [F291]='T.CopyForm.Sgnu: not a copy: the functor T.CopyForm.Rgnu.Inner.G, below T.CopyForm.Rgnu.Inner, a structure with no type of its own, is read in the implementation of T.CopyForm.Rgnu that the walk read'
+  [F292]='T.CopyForm.Rw: a copy: the functor T.CopyForm.Ow.Sub.Sub2.FF, below T.CopyForm.Ow.Sub.Sub2, is read in the type of T.CopyForm.Ow, a sealed owner (a module ascribed a type)'
+  [F293]='T.CopyForm.Rhp: not a copy: the functor T.CopyForm.RHP.Ps.FF is declared directly in T.CopyForm.RHP.Ps, a sealed owner (a module ascribed a type), read in the implementation of T.CopyForm.RHP that the walk read'
+  [F294]='T.CopyForm.Rhu: not a copy: the functor T.CopyForm.RHU.Odu.Sub.FF is declared directly in T.CopyForm.RHU.Odu.Sub, a sealed owner (a module ascribed a type), read in the implementation of T.CopyForm.RHU that the walk read'
+  [F295]='T.CopyForm.Rge: not a copy: the functor T.CopyForm.RGE.Sub.FF, below T.CopyForm.RGE.Sub, a structure with no type of its own, is read in the implementation of T.CopyForm.RGE that the walk read'
+  [F296]='T.CopyForm.Rhps: a copy: the functor T.CopyForm.RHP_S.Ps.FF, below T.CopyForm.RHP_S.Ps, is read in the type of T.CopyForm.RHP_S, a sealed owner (an ascribed application)'
+  [F297]='T.CopyForm.Rhpa: not a copy: the functor T.CopyForm.RHPA.Ps.FF is declared directly in T.CopyForm.RHPA.Ps, a sealed owner (a module ascribed a type), read in the implementation of T.CopyForm.RHPA that the walk read'
+  [F298]='T.CopyForm.Ohh2.R: a copy: the functor T.CopyForm.Ohh2.Hid.Sub.FF, below T.CopyForm.Ohh2.Hid.Sub, is read in the type of T.CopyForm.Ohh2.Hid, a sealed owner (a module ascribed a type)'
+  [F299]='T.CopyForm.Rhho.C: a copy: the functor T.CopyForm.Rhho.Hid.Sub.FF, below T.CopyForm.Rhho.Hid.Sub, is read in the type of T.CopyForm.Rhho.Hid, a sealed owner (a module ascribed a type)'
+  [F300]='T.CopyForm.Sgi: a copy: the functor T.CopyForm.Rgi.In.G, below T.CopyForm.Rgi.In, is read in the type of T.CopyForm.Rgi, an alias or identity application of T.CopyForm.Rgb, an application of a copy'
+  [F301]='T.CopyForm.Sgr2: a copy: the functor T.CopyForm.Rgr2.G is read in the type of T.CopyForm.Rgr2, an alias or identity application of T.CopyForm.Rgr, an application of a copy'
+  [F302]='T.CopyForm.Sgiu: not a copy: the functor T.CopyForm.Rgiu.In.G, below T.CopyForm.Rgiu.In, a structure with no type of its own, is read in the implementation of T.CopyForm.Rgiu that the walk read'
+  [F303]='T.CopyForm.Srs: not a copy: the functor T.CopyForm.RS.G is declared directly in T.CopyForm.RS, a sealed owner (an ascribed application), read in the environment'
+  [F304]='T.CopyForm.Ohd2.Hid.R: a copy: the functor T.CopyForm.Ohd2.Hid.Hid2.Sub.FF, below T.CopyForm.Ohd2.Hid.Hid2.Sub, is read in the type of T.CopyForm.Ohd2.Hid.Hid2, a sealed owner (a module ascribed a type)'
+  [F305]='T.CopyForm.Rhhd2.Hid.R: a copy: the functor T.CopyForm.Rhhd2.Hid.Hid2.Sub.FF, below T.CopyForm.Rhhd2.Hid.Hid2.Sub, is read in the type of T.CopyForm.Rhhd2.Hid.Hid2, a sealed owner (a module ascribed a type)'
+  [F306]='T.CopyForm.Ohdf.Hid.R: not a copy: the functor T.CopyForm.Ohdf.Hid.Ps.FF is declared directly in T.CopyForm.Ohdf.Hid.Ps, a sealed owner (a module ascribed a type), read in the implementation of T.CopyForm.Ohdf.Hid that the walk read'
+  [F307]='T.CopyForm.Rhhdf.Hid.R: not a copy: the functor T.CopyForm.Rhhdf.Hid.Ps.FF is declared directly in T.CopyForm.Rhhdf.Hid.Ps, a sealed owner (a module ascribed a type), read in the implementation of T.CopyForm.Rhhdf.Hid that the walk read'
+  [F308]='T.CopyForm.Rp2: not a copy: the functor T.CopyForm.Ps.FF is declared directly in T.CopyForm.Ps, a sealed owner (a module ascribed a type), read in the environment'
+  [F309]='T.CopyForm.Rbod: a copy: the functor T.CopyForm.Obod.Sub.FF, below T.CopyForm.Obod.Sub, is read in the type of T.CopyForm.Obod, a sealed owner (a module ascribed a type)'
+  [F310]='T.CopyForm.Sis: a copy: the functor T.CopyForm.Ris.Inner.Sub2.FF, below T.CopyForm.Ris.Inner.Sub2, is read in the type of T.CopyForm.Ris.Inner, a sealed owner (a module ascribed a type)'
+  [F311]='T.CopyForm.Ohs.R: a copy: the functor T.CopyForm.Ohs.Rg.Inner.Sub2.FF, below T.CopyForm.Ohs.Rg.Inner.Sub2, is read in the type of T.CopyForm.Ohs.Rg.Inner, a sealed owner (a module ascribed a type)'
+  [F312]='T.CopyForm.Rgt: not a copy: the functor T.CopyForm.RGT.Sub.Inner.FF, below T.CopyForm.RGT.Sub.Inner, a structure with no type of its own, is read in the implementation of T.CopyForm.RGT that the walk read'
+  [F313]='T.CopyForm.Rgd: not a copy: the functor T.CopyForm.RGD.D1.D2.D3.D4.D5.D6.D7.D8.D9.D10.D11.D12.D13.D14.D15.D16.D17.D18.D19.D20.D21.D22.D23.D24.D25.D26.D27.D28.D29.D30.D31.D32.D33.D34.D35.D36.D37.D38.D39.D40.FF, below T.CopyForm.RGD.D1.D2.D3.D4.D5.D6.D7.D8.D9.D10.D11.D12.D13.D14.D15.D16.D17.D18.D19.D20.D21.D22.D23.D24.D25.D26.D27.D28.D29.D30.D31.D32.D33.D34.D35.D36.D37.D38.D39.D40, a structure with no type of its own, is read in the implementation of T.CopyForm.RGD that the walk read'
+  [F314]='T.CopyForm.Rtr: a copy: the functor T.CopyForm.Otr.Sub.FF, below T.CopyForm.Otr.Sub, is read in the type of T.CopyForm.Otr, a sealed owner (a module ascribed a type)'
+  [F315]='T.CopyForm.Rgo2: a copy: the functor T.CopyForm.RGO2.O.Sub.FF, below T.CopyForm.RGO2.O.Sub, is read in the type of T.CopyForm.RGO2.O, a sealed owner (a module ascribed a type)'
+  [F316]='T.CopyForm.Sars: not a copy: the functor T.CopyForm.RS.G is declared directly in T.CopyForm.RS, a sealed owner (an ascribed application), read in the environment'
+  [F317]='T.CopyForm.Sasp: a copy: the functor T.CopyForm.RSP.Ps.FF, below T.CopyForm.RSP.Ps, is read in the type of T.CopyForm.RSP, a sealed owner (an ascribed application)'
+  [F318]='T.CopyForm.Srsp: a copy: the functor T.CopyForm.RSP.Ps.FF, below T.CopyForm.RSP.Ps, is read in the type of T.CopyForm.RSP, a sealed owner (an ascribed application)'
+  [F319]='T.CopyForm.Rge2: not a copy: the functor T.CopyForm.RGE2.Sub.Sub.FF, below T.CopyForm.RGE2.Sub.Sub, a structure with no type of its own, is read in the implementation of T.CopyForm.RGE2 that the walk read'
+  [F320]='T.CopyForm.Sdd: a copy: the functor T.CopyForm.Rdd.G is read in the type of T.CopyForm.Rdd, an application of a functor whose body the walk does not read'
+  [F321]='T.CopyForm.Rna: a copy: the functor T.CopyForm.Na2.Sub.FF, below T.CopyForm.Na2.Sub, is read in the type of T.CopyForm.Na2, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou)'
+  [F322]='T.CopyForm.Rnn: a copy: the functor T.CopyForm.Na2.Sub.FF, below T.CopyForm.Na2.Sub, is read in the type of T.CopyForm.Na2, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou)'
+  [F323]='T.CopyForm.Raid: a copy: the functor T.CopyForm.Aid.Sub.FF, below T.CopyForm.Aid.Sub, is read in the type of T.CopyForm.Aid, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou)'
+  [F324]='T.CopyForm.Rnau: not a copy: the functor T.CopyForm.Nau.FF is declared directly in T.CopyForm.Nau, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou.Sub), read in the environment'
+  [F325]='T.CopyForm.Rdx: a copy: the functor T.CopyForm.Dx.FF is read in the type of T.CopyForm.Dx, a declared module'
+  [F326]='T.CopyForm.Sgx: a copy: the functor T.CopyForm.Rgx.In.G, below T.CopyForm.Rgx.In, is read in the type of T.CopyForm.Rgx, an alias or identity application of T.CopyForm.Os2.App, read in the type of T.CopyForm.Os2, a sealed owner (a module ascribed a type)'
+  [F327]='T.CopyForm.Rde: a copy: the functor T.CopyForm.De.E.Sub.FF, below T.CopyForm.De.E.Sub, is read in the type of T.CopyForm.De, a declared module'
+  [F328]='T.CopyForm.Sin: a copy: the functor T.CopyForm.Na2.Sub.FF, below T.CopyForm.Na2.Sub, is read in the type of T.CopyForm.Na2, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou)'
+  [F329]='T.CopyForm.Sia: a copy: the functor T.CopyForm.Aid.Sub.FF, below T.CopyForm.Aid.Sub, is read in the type of T.CopyForm.Aid, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou)'
+  [F330]='T.CopyForm.Sin2: a copy: the functor T.CopyForm.Na2.Sub.FF, below T.CopyForm.Na2.Sub, is read in the type of T.CopyForm.Na2, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou)'
+  [F331]='T.CopyForm.Rda: a copy: the functor T.CopyForm.Da.E.Sub.FF, below T.CopyForm.Da.E.Sub, is read in the type of T.CopyForm.Da, a declared module'
+  [F332]='T.CopyForm.Rnb: a copy: the functor T.CopyForm.Na2.Sub.FF, below T.CopyForm.Na2.Sub, is read in the type of T.CopyForm.Na2, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou)'
+  [F333]='T.CopyForm.Rgf: a copy: the functor T.CopyForm.Gf is a sealed owner (a functor alias or application ascribed a type), held only by its type'
+  [F334]='T.CopyForm.Rga: a copy: the functor T.CopyForm.RGA.Na5.Sub.FF, below T.CopyForm.RGA.Na5.Sub, is read in the type of T.CopyForm.RGA.Na5, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou)'
+  [F335]='T.CopyForm.Rgb5: a copy: the functor T.CopyForm.RGA.Ab5.Sub.FF, below T.CopyForm.RGA.Ab5.Sub, is read in the type of T.CopyForm.RGA.Ab5, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou)'
+  [F336]='T.CopyForm.Ohn.R: a copy: the functor T.CopyForm.Ohn.Na6.Sub.FF, below T.CopyForm.Ohn.Na6.Sub, is read in the type of T.CopyForm.Ohn.Na6, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou)'
+  [F337]='T.CopyForm.Rn3: a copy: the functor T.CopyForm.Na3.Sub.FF, below T.CopyForm.Na3.Sub, is read in the type of T.CopyForm.Na3, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou)'
+  [F338]='T.CopyForm.Swn: a copy: the functor T.CopyForm.Wn.Na4.Sub.FF, below T.CopyForm.Wn.Na4.Sub, is read in the type of T.CopyForm.Wn.Na4, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou)'
+  [F339]='T.CopyForm.Sna: a copy: the functor T.CopyForm.Aidc.Sub.FF, below T.CopyForm.Aidc.Sub, is read in the type of T.CopyForm.Aidc, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ouc)'
+  [F340]='T.CopyForm.Snn: a copy: the functor T.CopyForm.Na2c.Sub.FF, below T.CopyForm.Na2c.Sub, is read in the type of T.CopyForm.Na2c, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ouc)'
+  [F341]='T.CopyForm.Rgf2: a copy: the functor T.CopyForm.Gf2 is a sealed owner (a functor alias or application ascribed a type), held only by its type'
+  [F342]='T.CopyForm.Rguf: a copy: the functor T.CopyForm.Gf is a sealed owner (a functor alias or application ascribed a type), held only by its type'
+  [F343]='T.CopyForm.Rgpp: a copy: the functor T.CopyForm.Gf2p is a sealed owner (a functor alias or application ascribed a type), held only by its type'
+  [F344]='T.CopyForm.Rgq: a copy: the functor T.CopyForm.Gq is a sealed owner (a functor alias or application ascribed a type), held only by its type'
+  [F345]='T.CopyForm.Rhf: a copy: the functor T.CopyForm.Hfz.Gf is a sealed owner (a functor alias or application ascribed a type), held only by its type'
+  [F346]='T.CopyForm.Rdf: a copy: the functor T.CopyForm.Df.Gf is a sealed owner (a functor alias or application ascribed a type), held only by its type'
+  [F347]='T.CopyForm.Rko: a copy: the functor T.CopyForm.Ou2.Gf is a sealed owner (a functor alias or application ascribed a type), held only by its type'
+  [F348]='T.CopyForm.Rgu0: not a copy: the functor T.CopyForm.Ou.Sub.FF, below T.CopyForm.Ou.Sub, a structure with no type of its own, is read in the environment'
+  [F349]='T.CopyForm.Rfa: a copy: the functor T.CopyForm.Ofa.Sub.FF, below T.CopyForm.Ofa.Sub, is read in the type of T.CopyForm.Ofa, a sealed owner (a module ascribed a type)'
+  [F350]='T.CopyForm.Rfe: a copy: the functor T.CopyForm.Ofe.Sub.FF, below T.CopyForm.Ofe.Sub, is read in the type of T.CopyForm.Ofe, a sealed owner (a module ascribed a type)'
+  [F351]='T.CopyForm.Rfp: a copy: the functor T.CopyForm.Ofp.Sub.FF, below T.CopyForm.Ofp.Sub, is read in the type of T.CopyForm.Ofp, a sealed owner (a module ascribed a type)'
+  [F352]='T.CopyForm.Rfs: a copy: the functor T.CopyForm.Ofs.Sub.FF, below T.CopyForm.Ofs.Sub, is read in the type of T.CopyForm.Ofs, a sealed owner (a module ascribed a type)'
+  [F353]='T.CopyForm.Rfni: a copy: the functor T.CopyForm.Oi.Sub.FF, below T.CopyForm.Oi.Sub, is read in the type of T.CopyForm.Oi, a sealed owner (a module ascribed a type)'
+  [F354]='T.CopyForm.Rpsf: a copy: the functor T.CopyForm.Psf.FF is a sealed owner (a functor alias or application ascribed a type), held only by its type'
+  [F355]='T.CopyForm.A3: not a copy: the functor T.CopyForm.O3.Sub.Sub2.FF, below T.CopyForm.O3.Sub.Sub2, a structure with no type of its own, is read in the environment'
+  [F357]='T.CopyForm.A5: a copy: the functor T.CopyForm.O5.Sub.FF, below T.CopyForm.O5.Sub, is read in the type of T.CopyForm.O5, a sealed owner (a module ascribed a type)'
+  [F358]='T.CopyForm.Rdn: a copy: the functor T.CopyForm.Oi.Sub.FF, below T.CopyForm.Oi.Sub, is read in the type of T.CopyForm.Oi, a sealed owner (a module ascribed a type)'
+  [F359]='T.CopyForm.Rg0: a copy: the functor T.CopyForm.Og0.Sub.G, below T.CopyForm.Og0.Sub, is read in the type of T.CopyForm.Og0, a sealed owner (a module ascribed a type)'
+  [F360]='T.CopyForm.Sl: a copy: the functor T.CopyForm.Rl.G is read in the type of T.CopyForm.Rl, an application of a copy'
+  [F361]='T.CopyForm.Rwl: not a copy: the functor T.CopyForm.Nwl.Sub.FF, below T.CopyForm.Nwl.Sub, an alias or identity application of T.CopyForm.Ou.Sub, a structure with no type of its own, is read in the environment'
+  [F362]='T.CopyForm.Rdwl: not a copy: the functor T.CopyForm.Ou.Sub.FF, below T.CopyForm.Ou.Sub, a structure with no type of its own, is read in the environment'
+  [F363]='T.CopyForm.A8.Cb: a copy: the functor T.CopyForm.Bg8.O8.Sub.FF, below T.CopyForm.Bg8.O8.Sub, is read in the type of T.CopyForm.Bg8.O8, an alias or identity application of T.CopyForm.Big8.O8, a sealed owner (an ascribed application)'
+  [F364]='T.CopyForm.R6: a copy: the functor T.CopyForm.Bg6.O6.Sub.FF, below T.CopyForm.Bg6.O6.Sub, is read in the type of T.CopyForm.Bg6.O6, an alias or identity application of T.CopyForm.Big6.O6, a sealed owner (an ascribed alias or identity application of T.CopyForm.Big6.Ou6)'
+  [F365]='T.CopyForm.R7: a copy: the functor T.CopyForm.Bg7.O7.Sub.FF, below T.CopyForm.Bg7.O7.Sub, is read in the type of T.CopyForm.Bg7.O7, an alias or identity application of T.CopyForm.Big7.O7, a sealed owner (an ascribed alias or identity application of T.CopyForm.Big7.Ou7)'
+  [F366]='T.CopyForm.R62: a copy: the functor T.CopyForm.Bg62.O6.Sub.FF, below T.CopyForm.Bg62.O6.Sub, is read in the type of T.CopyForm.Bg62.O6, an alias or identity application of T.CopyForm.Big6.O6, a sealed owner (an ascribed alias or identity application of T.CopyForm.Big6.Ou6)'
+  [F367]='T.CopyForm.Ri6: a copy: the functor T.CopyForm.Bi6.O6.Sub.FF, below T.CopyForm.Bi6.O6.Sub, is read in the type of T.CopyForm.Bi6.O6, an alias or identity application of T.CopyForm.Big6.O6, a sealed owner (an ascribed alias or identity application of T.CopyForm.Big6.Ou6)'
+  [F368]='T.CopyForm.Rx: a copy: the functor T.CopyForm.Ox.Sub.FF, below T.CopyForm.Ox.Sub, is read in the type of T.CopyForm.Ox, a sealed owner (a module ascribed a type)'
+  [F369]='T.CopyForm.Rhn: not a copy: the functor T.CopyForm.RWn.Nh.Sub.FF, below T.CopyForm.RWn.Nh.Sub, an alias or identity application of T.CopyForm.Ou.Sub, a structure with no type of its own, is read in the environment'
+  [F370]='T.CopyForm.Rho: not a copy: the functor T.CopyForm.RWo.Nho.Sub.FF, below T.CopyForm.RWo.Nho.Sub, an alias or identity application of T.CopyForm.RWo.Ouh.Sub, a structure with no type of its own, is read in the implementation of T.CopyForm.RWo.Nho.Sub that the walk read'
+  [F371]='T.CopyForm.Rxw: a copy: the functor T.CopyForm.Owx.Sub.FF, below T.CopyForm.Owx.Sub, is read in the type of T.CopyForm.Owx, a sealed owner (a module ascribed a type)'
+  [F372]='T.CopyForm.Rxwa: a copy: the functor T.CopyForm.Owxa.Sub.FF, below T.CopyForm.Owxa.Sub, is read in the type of T.CopyForm.Owxa, a sealed owner (a module ascribed a type)')
 
 # A log, indented, so that none of its lines reads as one of this test's.
 show() { sed -n '1,60s/^/    | /p' "$1"; }
@@ -1302,7 +1598,7 @@ check_stmt() {
   fi
 }
 
-# The walk lines of -d statement-report-walk, as the fix prints them:
+# The walk lines of -d statement-report-walk, as the walk prints them:
 #   Debug: [statement-report-walk] walk <path>: <answer>, <n> steps
 walk_prefix='Debug: [statement-report-walk] walk '
 
@@ -1996,7 +2292,8 @@ report_row() {
     wnote=
     if [ -n "$wpath" ]; then
       wgot=$(walk_answers "$out" "$wpath" | LC_ALL=C sort -u | paste -sd ';' -)
-      [ "$wgot" = "$wwant" ] || r=${r:-"the walk line of $wpath gives ${wgot:-none}, not $wwant"}
+      wgot=${wgot:--}
+      [ "$wgot" = "$wwant" ] || r=${r:-"the walk line of $wpath gives $wgot, not $wwant"}
       wnote="; walk $wpath $wgot"
     fi
     if [ -n "${app_pin[$id]:-}" ]; then

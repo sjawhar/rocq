@@ -1,9 +1,10 @@
 (* An Include of a module, read with no functor application. A1 includes
    A0 : T, sealed, whose hidden q rests on the axiom ax; B1 includes B0 : T,
    sealed, whose hidden q is 0; C1 includes C0, which no type seals, whose q
-   rests on the axiom cx. The kernel gives each included q the body A0.q, B0.q
-   or C0.q, which the closure follows to the source's implementation, as
-   Print Assumptions does. The config permits nothing. *)
+   rests on the axiom cx. The kernel gives A1.q and B1.q the bodies A0.q and
+   B0.q, which the closure follows to the source's implementation, and C1.q
+   C0.q's own body cx, as Print Assumptions reads them. The config permits
+   nothing. *)
 
 Module Type T. Parameter q : nat. End T.
 Module A0 : T. Axiom ax : nat. Definition q := ax. End A0.
