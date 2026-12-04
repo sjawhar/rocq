@@ -78,11 +78,14 @@ let labels_below m p =
   in
   below p []
 
-(* [Mod_impl.resolve]'s answer for the module at [mp], kept once for a state:
-   the one resolution of a module path that this reading makes, which reads
-   every module path through that one walk. [link] and [resolve_path]
-   compose it (an application's link is its answer, an alias's the path its
-   expression names).
+(* [Mod_impl.resolve]'s answer for the module at [mp], kept once for a state.
+   [Mod_impl]'s walk has three entry points here, each cached for the state:
+   [Mod_impl.resolve] (this), [Mod_impl.implementation] ([implementation])
+   and [Mod_impl.declared] ([declared]). Every question of where a module
+   path leads asks this one: [link] and [resolve_path] compose it (an
+   application's link is its answer, an alias's the path its expression
+   names), and the walk asks it of an application that holds a functor the
+   walk reaches ([Mod_impl.Functor_body]'s [copy]).
    Where its walk stops, the answer is [No_body]: nothing is read, and the
    closure keeps the public declaration. The answer is kept before the debug
    channel resolves its module, so that a cycle of such answers ends.
@@ -101,7 +104,7 @@ let rec resolution st mp =
   | Some r -> r
   | None ->
     let r, steps, answer =
-      match Mod_impl.resolve st.env mp with
+      match Mod_impl.resolve (resolution st) st.env mp with
       | r, steps ->
         r, steps, (fun () -> match r with
             | Mod_impl.Module source -> "module " ^ ModPath.to_string source
@@ -353,50 +356,27 @@ let through_application st p =
     found
 
 (* Whether the constant [kn] is a field that a copy of a sealed module's type
-   leaves without a body, read in an application of that copy: its module is
-   an application whose functor the walk resolves to a copy
-   ([Mod_impl.Functor_body]'s [copy], decided once, at the resolved functor),
-   or a module below one, such as the result submodule [R.Inner] of
-   [R := N.FF Z], and the copied type's text declares the labels from that
-   application down to [kn], with no body at [kn]. [Module N := O.Sub], with
-   [O : U] sealed and [U] writing the functor [Sub.FF], holds [N.FF] as the
-   abstract functor [U] writes, with no link to [O]'s own [Sub.FF], while
-   [resolution] reads [O]'s hidden implementation for [N.FF A]: the kernel's
-   term can rest on the field [U] leaves without a body, so the closure names
-   it as an assumption, beside what the hidden implementation reaches,
-   whichever reading reached it: a term the walk reads, the body of a sealed
-   functor that holds the application, or the reading that does not enter
-   functor applications. This is the one place of that rule. A module that
-   no expression implements is no application, and the module above it is
-   asked in turn. An unsealed module's own functor, a functor declared
-   directly in a sealed module whose implementation the environment holds,
-   and one the environment holds nothing at, are not copies. *)
+   leaves without a body, read in an application of that copy or a module
+   below one (mod_impl.mli states the rule at [Functor_body]'s [copy]): a
+   module [p] on [kn]'s path is an application the walk resolves to a copy,
+   and the copied text, looked up label by label from [p] down to [kn],
+   leaves [kn] without a body. A module that no expression implements is no
+   application, and the module above it is asked in turn. *)
 let copied_field st kn =
   let mp, lab = KerName.repr (Constant.user kn) in
   let rec leaves labs text = match labs with
-    | [] ->
-      List.exists (function
-          | l, SFBconst cb -> Id.equal l lab && not (Declareops.constant_has_body cb)
-          | _, (SFBmind _ | SFBrules _ | SFBmodule _ | SFBmodtype _) -> false)
-        text
-    | l :: labs ->
-      List.exists (function
-          | l', SFBmodule mb when Id.equal l l' ->
-            (match mod_type mb with
-             | NoFunctor text -> leaves labs text
-             | MoreFunctor _ -> false)
-          | _, (SFBconst _ | SFBmind _ | SFBrules _ | SFBmodule _ | SFBmodtype _) -> false)
-        text
+    | [] -> Id.Set.mem lab text.Mod_impl.bodiless
+    | l :: labs -> Option.cata (leaves labs) false (Id.Map.find_opt l text.Mod_impl.below)
   in
-  let rec up labs p =
-    (algebraic st p
-     && (match resolution st p with
-         | Mod_impl.Functor_body { copy = Some text; _ } -> leaves labs text
-         | Mod_impl.Functor_body { copy = None; _ } | Mod_impl.Module _ | Mod_impl.No_body ->
-           false))
-    || (match p with
-        | MPdot (enclosing, l) -> up (l :: labs) enclosing
-        | MPfile _ | MPbound _ -> false)
+  let rec up labs = function
+    | MPfile _ | MPbound _ -> false
+    | MPdot (enclosing, l) as p ->
+      (algebraic st p
+       && (match resolution st p with
+           | Mod_impl.Functor_body { copy = Some text; _ } -> leaves labs text
+           | Mod_impl.Functor_body { copy = None; _ } | Mod_impl.Module _ | Mod_impl.No_body ->
+             false))
+      || up (l :: labs) enclosing
   in
   up [] mp
 

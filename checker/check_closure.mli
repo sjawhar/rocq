@@ -260,10 +260,13 @@ END STATEMENT REPORT
     each module path resolved this way prints one debug line,
     [[statement-report-walk] walk <path>: <answer>, <n> steps], and a path
     whose answer is a module implemented by an expression has that module
-    resolved too, with a line of its own; each application the walk reads
-    prints one more, [[statement-report-walk] application <path>: <reason>],
-    whether its functor is a copy of a sealed module's type, and why; the
-    report is the same with or without the flag. Literal and array terms also
+    resolved too, with a line of its own; each application whose functor
+    body the walk reads prints one more, [[statement-report-walk]
+    application <path>: <reason>], whether that functor, or the first
+    functor on the chain the walk followed to it that is a copy, is a copy of a
+    sealed module's type, and why (an identity application, an application
+    of a functor with no body and a stop print none); the report is the
+    same with or without the flag. Literal and array terms also
     reach their registered
     primitive type. The flags are the relaxed typing conditions of what
     they reach: [type-in-type], [unsafe-fixpoint], [unchecked-eliminations],
@@ -284,18 +287,60 @@ END STATEMENT REPORT
     [Module N := O.Sub], with [O : U] sealed and [U] writing the functor
     [Sub.FF], holds [N.FF] as the abstract functor [U] writes, with no link to
     [O]'s own [Sub.FF], while an application of [N.FF] reads [O]'s hidden
-    implementation. The copy is decided once, at the functor the walk
-    resolves, from the environment's entries along its path, so every route
-    the walk follows to it agrees, the direct [O.Sub.FF Z] included: the
-    environment holds that functor with no body under a module only a type
-    declares, whether [U] gives [Sub] a type of its own or writes it as a
-    structure, where an unsealed module's own functor has a body and a
-    functor declared directly in a sealed module whose implementation the
-    environment holds has that module's own entry above it. The kernel's
-    term can rest on the abstract functor, so the closure names each field
-    [U] leaves without a body as an assumption, in the application or a
-    module below it, whether a term reaches it directly, through the body of
-    a sealed functor that holds the application, or through the reading that
+    implementation. The copy is decided at each functor on the chain the
+    walk follows to the body it reads, and the first copy on the chain
+    decides; at each functor it is decided once, in one walk down its path
+    that reads each module's entry in the
+    environment, in the implementation the walk read, or in a type's text,
+    as the module above it gives, so every route the walk follows to it
+    agrees, the direct [O.Sub.FF Z] included ([Mod_impl.Functor_body]'s
+    [copy] states the rule): a copy needs a sealed owner, (a) a module
+    ascribed a type and implemented by a structure ([O : U]), or (b) an
+    ascribed module or functor whose expression is an alias or an
+    application, with no parameter or body of its own, and no kernel link
+    to what it reaches (an ascribed application [R : HT := H Z], an
+    ascribed alias or identity application [Na : U := Ou], an ascribed
+    functor alias [Gf : FUN := Ou.Sub.FF] or partial application
+    [Gq : FUN := F2 Z]), at top level or behind other seals; the
+    alias that the kernel's strengthening makes of a module a type
+    declares is linked, and no owner; the walk follows every link the
+    environment holds, and a link a type's text gives where the walk read
+    its target. The walk keeps a sealed owner on the
+    path where it follows an alias or an application out of it, also
+    where an application reaches it, as [Id Na] does, and a functor that
+    is itself a sealed owner is a copy, held only by its type. Below a
+    sealed owner, each submodule of its type is held only by a
+    type, whichever constructor the text used (a declared module, a
+    structure, a sealed structure, or a module nested in one), and a functor
+    in it is a copy, whatever its own entry in that text holds but a link
+    the text gives it that the walk follows, and whatever functor its hidden implementation
+    names; so is a
+    functor that a declared module, the result type of such a copy, or the
+    result type of a functor whose body the walk does not read declares,
+    directly or in a submodule, applied as [R.G A] or [R.In.G A] with
+    [R := N.FF Z] or through an identity application of it. A functor that
+    is a direct field of a sealed owner whose own entry the walk reads in
+    the environment or in an implementation ([Ps.F] with [Ps : PT], or
+    [RS.G] of an ascribed application [RS : HT2 := H Z]) is not a copy
+    unless it is itself a sealed owner, nor
+    is an unsealed module's own functor. An application that is not
+    ascribed is no owner, including the application of a functor sealed by
+    its own result type whose body the environment holds: below it the
+    walk reads the functor's body, and the result type's
+    constructor decides nothing. The one test, at each functor on the chain
+    the walk follows: follow every link the kernel makes (every link the
+    environment holds, and a link a type's text gives where the walk read
+    its target); a functor is a
+    copy when its enclosing entry came from a type's text, and that text
+    gives no link that ties it to the implementation the walk reads; a
+    sealed owner is an
+    ascribed module that has no kernel link to what its expression
+    reaches. The kernel's term can rest on the abstract
+    functor, so the closure names each field [U] leaves without a body as
+    an assumption, a field whose body a seal in [U] hides included, in the
+    application or a module
+    below it, whether a term reaches it directly, through the body of a
+    sealed functor that holds the application, or through the reading that
     does not enter functor applications, beside what the hidden
     implementation reaches; the answer fails closed whichever reading the
     term rests on. Where the environment holds the applied functor only by a

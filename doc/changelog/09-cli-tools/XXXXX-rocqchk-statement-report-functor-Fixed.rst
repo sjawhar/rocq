@@ -141,40 +141,103 @@
   target's.
   Where the functor an application reaches is a copy of a sealed module's
   type, ``Module N := O.Sub``, with ``O : U`` sealed and ``U`` declaring the
-  submodule ``Sub``, with a type of its own or written as a structure
-  (``Module Sub. Declare Module FF ... End Sub.``), and its functor ``FF``,
-  the environment holds ``N.FF`` as the abstract functor ``U`` writes, with
-  no link to ``O``'s own ``Sub.FF``; the application is read through ``O``'s
-  hidden implementation, and each field ``U`` leaves without a body is
-  listed as an assumption as well, wherever the report reads it in the
-  application or in a module below it, such as a submodule of the functor's
-  result type, and whether a term reaches it directly or through the hidden
-  body of a sealed functor that holds the application, so the report lists
-  no fewer names than a reading that compares ``N.FF`` by ``U``'s text and
-  fails closed whichever reading the term rests on. The copy is decided
-  once, at the functor the walk resolves, from the environment's entries
-  along its path, so every route the walk follows to it is listed the same
-  way: an alias of ``O.Sub``, an alias of ``O`` or of a module that encloses
-  it, a chain of such aliases, an identity application, a functor whose
-  parameter is bound to it, an ``Include`` of ``O``, nesting in a module or a
-  functor body, and the direct ``O.Sub.FF Z`` alike. An unsealed module's
-  own functor, which the environment holds with an implementation, and a
-  functor declared directly in a sealed module whose implementation the
-  environment holds (``Ps : PT`` holding the functor ``F``, ``M := Ps.F Z``),
-  are read through that implementation alone and list no such field. Where
+  submodule ``Sub`` in any form (a type of its own, a structure,
+  ``Module Sub. Declare Module FF ... End Sub.``, a sealed structure,
+  ``Module Sub : US. ... End Sub.``, or a module nested in one of these), and
+  its functor ``FF``, the environment holds ``N.FF`` as the abstract functor
+  ``U`` writes, with no link to ``O``'s own ``Sub.FF``; the application is
+  read through ``O``'s hidden implementation, and each field ``U`` leaves
+  without a body is listed as an assumption as well, wherever the report
+  reads it in the application or in a module below it, such as a submodule
+  of the functor's result type, and whether a term reaches it directly or
+  through the hidden body of a sealed functor that holds the application, so
+  the report lists no fewer names than a reading that compares ``N.FF`` by
+  ``U``'s text and fails closed whichever reading the term rests on. The
+  rule is that a copy needs a sealed owner: (a) a module ascribed a type
+  and implemented by a structure, ``O : U``; or (b) an ascribed module or
+  functor whose expression is an alias or an application, with no
+  parameter or body of its own, and no kernel link to what that expression
+  reaches: an ascribed application ``R : HT := H Z``, an ascribed alias or
+  identity application ``Na : U := Ou``, an ascribed functor alias
+  ``Gf : FUN := Ou.Sub.FF``, or an ascribed partial application
+  ``Gq : FUN := F2 Z``. Either may sit at top level or behind other seals
+  at any depth; the alias that the kernel's
+  strengthening makes of a module that a type declares, such as ``Oi.Sub``
+  with ``Oi := Id O`` for an ``O`` that is not sealed, is linked to its
+  target and is no owner. Where the walk follows an alias or an
+  application out of a sealed owner, or an application reaches it, as
+  ``Id Na`` does, it keeps the owner on the path, and a functor that is
+  itself a sealed owner is a copy, held only by its type. A functor with a
+  parameter and a body of its own, sealed by its result type, is read
+  through, whether that body is a structure or an expression.
+  Below a sealed owner, each submodule of its type is held only by a type,
+  whichever constructor the text used, and a functor in it is a copy
+  whatever its own entry in that text holds, as where ``U`` defines
+  ``Sub.FF`` with a body that ``FF``'s own result type seals; a functor
+  that a declared module, the result type of such a copy, or the result
+  type of a functor whose body the walk does not read declares, directly
+  or in a submodule, is a copy too (``R.G A`` or ``R.In.G A`` with
+  ``R := N.FF Z``, or through an identity application of it). A direct
+  field of a sealed owner whose own entry the walk reads in the environment
+  or in an implementation (``Ps.F`` with ``Ps : PT``, ``RS.G`` of an
+  ascribed application ``RS : HT2 := H Z``, or ``Nau.FF`` with
+  ``Nau : USUB := Ou.Sub``) is not a copy unless it is itself a sealed
+  owner, nor is an unsealed module's own
+  functor. An application that is not ascribed is no
+  owner, including the application of a functor sealed by its own result
+  type whose body the environment holds: below it the walk reads the
+  functor's body, and the result type's constructor decides nothing. In
+  one test, at each functor on the chain the walk follows to the body it
+  reads: follow every link the kernel makes (every link the environment
+  holds, and a link a type's text gives where the walk read its target);
+  a functor is a copy when its enclosing entry came from a type's text,
+  and that text gives no link that ties it to the implementation the walk
+  reads, or when it is itself a sealed owner; and a
+  sealed owner is an ascribed module that has no kernel link to what its
+  expression reaches. So ``Module G := Fs`` in a declared module's type
+  links its ``G`` to ``Fs``, whose path is tested instead, as the walk
+  reads that same alias; where an owner implements a functor that its
+  type's text gives as such an alias otherwise, the kernel ties that
+  implementation to nothing the text names, and the functor is a copy;
+  so is a functor below a submodule that the text links to ``X``
+  (``Module Sub := X`` or ``with Module Sub := X``) and the owner
+  implements otherwise: the kernel compares the owner's ``Sub`` with the
+  text by module type alone, which ties none of its functors to ``X``'s,
+  so the walk follows that link only where it reads ``X``'s structure
+  there. A
+  direct field of a sealed owner whose own entry the walk reads in the
+  environment or in an implementation is no copy, unless it is itself a
+  sealed owner. The chain goes through
+  functor aliases, partial applications and functors an expression
+  defines, and the first copy on it decides, so a copy whose hidden
+  implementation is ``Module FF := F0`` reads ``F0``'s body as a copy's;
+  at each functor it is decided once, at
+  its resolved path, in one walk down that path, which reads each module
+  in the environment, in the implementation
+  the walk read or in a type's text, as the module above it gives, so
+  every route the walk follows to it is listed the same way: an alias of
+  ``O.Sub``, an alias of ``O`` or of a module that encloses it, a chain of
+  such aliases, an identity application, a functor whose parameter is
+  bound to it, an ``Include`` of ``O``, nesting in a module or a functor
+  body, and the direct ``O.Sub.FF Z`` alike. Where
   the environment holds the applied functor only by a type, with no link to
-  any implementation (an ``Include`` that copies a bare functor,
-  ``Module N. Include O.Sub. End N.``, or an ``Include`` after an identity
-  application or a typed parameter), no implementation is read: the field is
-  listed in every variant, whether the owner is sealed or not, as
-  ``Print Assumptions`` lists it. So an answer through such a route is
-  refused though its proof rests on no axiom, where the owner is not sealed
-  and where the functor is declared directly in a sealed module whose
-  implementation the environment holds.
+  any implementation (an
+  ``Include`` that copies a bare functor, ``Module N. Include O.Sub. End
+  N.``, or an ``Include`` after an identity application or a typed
+  parameter), no implementation is read: the field is listed in every
+  variant, whether the owner is sealed or not, as ``Print Assumptions``
+  lists it. So an answer through such a route is refused though its proof
+  rests on no axiom, where the owner is not sealed and where the functor is
+  declared directly in a sealed module whose implementation the environment
+  holds; so is an answer that rests on a copy's field whose body a seal in
+  the type's text hides (``q := 1`` in ``Module In : ST`` of ``U``'s
+  ``FF``), which ``Print Assumptions`` finds closed through the owner's
+  hidden body.
   With ``-d statement-report-walk``, each module path read this way prints
   what the walk found and the steps it took, a path that leads to a module
   implemented by an expression has that module read too, with a line of its
-  own, and each application the walk reads prints whether its functor is a
-  copy by this rule, and why
+  own, and each application whose functor body the walk reads prints
+  whether that functor, or the first functor on the chain the walk followed
+  to it that is a copy, is a copy by this rule, and why
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).

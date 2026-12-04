@@ -55,6 +55,14 @@ val application_axioms :
     Raises a user error where the walk stops before it has read a body it
     needs (mod_impl.ml says where). *)
 
+(** The text of a copied type ([Functor_body]'s [copy]), indexed once. *)
+type copied = {
+  bodiless : Names.Id.Set.t;
+  (** the constants the text leaves without a body *)
+  below : copied Names.Id.Map.t;
+  (** the text of each submodule it declares that is not a functor *)
+}
+
 (** What the expression that implements a module reaches ([resolve]). *)
 type resolution =
   | Module of Names.ModPath.t
@@ -75,7 +83,7 @@ type resolution =
   | Functor_body of {
       structure : Mod_declarations.structure_body;
       subst : Mod_subst.substitution;
-      copy : Mod_declarations.structure_body option;
+      copy : copied option;
     }
   (** The body of the functor an application reaches, followed through
       functor aliases, partial applications and functors an expression
@@ -93,25 +101,144 @@ type resolution =
       module's implementation as the body declares it, and [subst] the
       substitution of that body.
 
-      [copy] is the type's text, the result type the environment holds for
-      the functor, where the functor this body reaches is a copy of a sealed
-      module's type: the environment holds it without a body under a
-      module only a type declares, that is, a submodule a sealed owner's
-      type declares, whether that type gives the submodule a type of its
-      own ([Declare Module Sub : US]) or writes it as a structure
-      ([Module Sub. ... End Sub.]), as the environment's entries along the
-      functor's path show. Each field that text leaves without a body is
-      then named as an assumption wherever the closure reads it in this
-      application or a module below it, beside what the implementation
-      reaches. It is decided at the functor the walk resolves, so every
-      route to that functor gives the same answer. [None] for a functor the
-      environment holds with a body (its owner is not sealed), one declared
-      directly in a sealed module whose implementation the environment
-      holds, one the environment holds nothing at, and for a module that is
-      not implemented by an expression. Where the environment holds the
-      applied functor only by a type, with no link to an implementation, as
-      after an [Include] of a bare functor, the walk reads no body, and the
-      field is named in every variant, as Print Assumptions names it. *)
+      [copy] is, where the functor this body reaches is a copy of a sealed
+      module's type, that type's text: the result type that the text which
+      declares the functor gives it. Each field that text leaves without a
+      body is then named as an assumption wherever the closure reads it in
+      this application or a module below it, beside what the
+      implementation reaches ([Module_reading.copied_field]); a field the
+      text gives a body that stays visible through the functor's result
+      type is not named, and the implementation view reads the owner's
+      body for it, which subtyping makes convertible with the type's.
+
+      The rule is: a copy needs a sealed owner. A sealed owner is (a) a
+      module ascribed a type and implemented by a structure, [O : U]
+      ([Struct]); or (b) an ascribed module or functor whose expression is
+      an alias or an application, with no parameter or body of its own,
+      and no kernel link to what that expression reaches ([Algebraic] with
+      [mod_type_alg = Some _]): an ascribed application [R : HT := H Z], an
+      ascribed alias or identity application [Na : U := Ou],
+      [Aid : U := Id Ou], an ascribed functor alias [Gf : FUN := Ou.Sub.FF]
+      or an ascribed partial application [Gq : FUN := F2 Z]. Either may sit
+      at top level or behind other seals at any depth. The alias that the kernel's strengthening
+      makes of a module a type declares, such as [Oi.Sub] with
+      [Oi := Id O] for an [O] that is not sealed, keeps that declaration's
+      type but is linked to its target, so it is no owner.
+      - Below a sealed owner, each submodule of its type is held only by a
+        type, whichever constructor the text used ([Declare Module Sub : US],
+        [Module Sub. ... End Sub.], [Module Sub : US. ... End Sub.], or a
+        module nested in one).
+      - A functor that is a direct field of a sealed owner, declared
+        directly in it, is not a copy unless it is itself a sealed owner:
+        [Ps.F] with [Ps : PT], [RS.G] with
+        [RS : HT2 := H Z], or [Nau.FF] with [Nau : USUB := Ou.Sub], wherever
+        the walk reads the owner's own entry, in the environment or in an
+        implementation. An owner that the walk reads in another owner's
+        type is held only by a type there, and its functors are copies
+        ([RHP_S.Ps.FF Z] with [RHP_S : HT_P := HP Z] and [HT_P] writing
+        [Ps : PT]).
+      - A functor that is itself a sealed owner is a copy: [Gf Z] and
+        [Gq Z] apply a functor held only by its type [FUN], whose body the
+        environment does not hold.
+      - A functor with a parameter and a body of its own, sealed by its own
+        result type, is read through, whether its body is a structure or an
+        expression ([G (X : FT) : ST := F X]): the environment holds the
+        body.
+      - An application that is not ascribed is no owner, including the
+        application of a functor sealed by its own result type whose body
+        the environment holds: below it the walk reads the functor's body,
+        and the result type's constructor decides nothing.
+      - A declared module, and an application whose functor is itself a
+        copy or has no body that the walk reads (or whose walk stops: it
+        fails closed), are held only by a type.
+      The one test, at each functor on the chain the walk follows to the
+      body it reads: follow every link the kernel makes (every link the
+      environment holds, and a link a type's text gives where the walk read
+      its target); a functor is a
+      copy when its enclosing entry came from a type's text, and that text
+      gives no link that ties it to the implementation the walk reads, or
+      when it is itself a
+      sealed owner; and a sealed owner is an ascribed module that has no
+      kernel link to what its expression reaches. The walk reads the
+      functor's own entry in a type's text below a sealed owner, in a
+      declared module, in an application of a copy or of a functor whose
+      body the walk does not read, or below one of these, whatever that
+      entry holds, unless the text gives it as an alias with no type,
+      [Module G := Fs], and the walk reads that same alias as the
+      functor's implementation, as below a declared module, which has
+      none: the text then links it to [Fs], whose path the walk tests.
+      Where the owner implements the functor otherwise, the kernel ties
+      that implementation to nothing the text names (its subtyping compares
+      module types only), and the functor is a copy, with the text entry's
+      result type as the copied text. A direct field of a sealed owner
+      whose own entry the walk reads in the environment or in an
+      implementation is no copy, unless it is itself a sealed owner. So a
+      functor that the owner's type defines with a body that the functor's
+      own result type seals ([Module FF (X : FT) : ST. ... End FF.] in [U])
+      is a copy: the application's fields have no body in the environment.
+      Each field the copy's text leaves without a body for the application
+      is named, also one that the text gives a body that a seal in the
+      text hides ([q := 1] in [Module In : ST] of [U]'s [FF]): Print
+      Assumptions finds it closed through the owner's hidden body, and
+      naming it fails closed, a cost beside that of a functor the
+      environment holds only by a type (below). A functor that is no
+      sealed owner is no copy where the walk reads its entry in the
+      environment, with no seal above it, or in the body the walk read,
+      below an application that is not ascribed or below a seal that hides
+      the next module, as where the text of its enclosing module's type
+      does not declare the functor itself.
+
+      The chain is the one the walk follows through functor aliases,
+      partial applications and functors an expression defines: the first
+      copy on it decides, since the walk reaches the body only through
+      that copy, so a copy whose hidden implementation is
+      [Module FF := F0] reads [F0]'s body as a copy's, and a functor that
+      is no copy and is defined by the application of one,
+      [F (X : FT) := Ni.FF X], is followed to that copy. At each functor
+      the walk decides once, at [E.F], the functor's
+      resolved path, in one pass down that path from its root (a library or
+      a functor parameter), so every route to the functor gives one answer.
+      It reads each module's entry in the scope that the module above it
+      gives: in the environment from the root down; in the implementation
+      the walk read ([w.read]) below an application that is not ascribed,
+      and where the environment or a type's text does not hold the next
+      label, as a seal hides it; and in the type's text ([mod_type]) below
+      a sealed owner or a module held only by a type. A structure with no
+      type of its own ([FullStruct], as a library is) is read where its own
+      entry is, and an alias or identity application (a [Module] answer)
+      takes the kind of its target, whose path the walk reads the same way,
+      as does an entry of the environment that the kernel links to another
+      module (the alias that strengthening makes, [Bg.O] with [Bg := Big]),
+      and an entry of a type's text that the kernel links to another module
+      at the path the text declares it at, where the walk read that module's
+      structure as the implementation ([Sub] in [U with Module Sub :=
+      Ou.Sub]). Otherwise a type's text that links [Sub] to [X], as
+      [Module Sub := X] or [with Module Sub := X], ties none of its functors
+      to [X]'s: the kernel compares the owner's [Sub] with the text by
+      module type alone, and the owner may implement [Sub] otherwise, so
+      [Sub] is read in the text unless the walk read [X]'s structure there.
+      In a body the walk did not read, the next module is read in the type
+      (failing closed). [E.F] is canonical through aliases, identity
+      applications of a module that is not an application, and an
+      [Include] of the functor's owner, but it keeps each sealed owner that
+      is not a functor, whose own expression, an alias or an application,
+      the walk followed, also where an application reaches that module
+      with no argument left: with [Na : U := Ou], [Na.Sub.FF], [N.FF] with
+      [N := Na.Sub], [R.Sub.FF] with [R := Id Na], and [Aid.Sub.FF] with
+      [Aid : U := Id Ou] are read as [Na.Sub.FF] and [Aid.Sub.FF], where
+      [Na] and [Aid] are sealed owners, and not as [Ou.Sub.FF]. Through an
+      identity application of an application that is not ascribed
+      ([Rgi := J Rgb], [Rgr2 := J3 Rgr]) the walk reads the application's
+      functor body as the identity application's own, so [E.F] keeps the
+      identity application's path ([Rgi.In.G], [Rgr2.G]), and the identity
+      application takes the kind of its target ([Rgb], [Rgr]); through one
+      of an ascribed application ([Ars := J3 RS]), [E.F] passes through
+      that sealed owner ([RS.G]). [F] is not a copy where the walk holds no
+      entry on its path. [None] also for a module that is not implemented
+      by an expression. Where the environment holds the applied functor
+      only by a type, with no link to an implementation, as after an
+      [Include] of a bare functor, the walk reads no body, and the field is
+      named in every variant, as Print Assumptions names it. *)
   | No_body
   (** Nothing is read: no implementation leads to the module; it is a
       functor; it is not implemented by an expression and the walk finds it
@@ -121,13 +248,28 @@ type resolution =
       of a module declared so, or one that no implementation and no such
       type leads to. *)
 
-val resolve : Environ.env -> Names.ModPath.t -> resolution * int
-(** What the expression that implements the module at this path reaches,
-    and how many steps the walk took. Each call reads with a walk of its
-    own, which starts with no step taken and nothing read but the fields of
-    the libraries, which every walk of the environment shares since they
-    depend on it alone: so its answer depends on the environment and the
-    path alone, it takes no step of the -o summary's walk, and a run that
+val resolve :
+  (Names.ModPath.t -> resolution) -> Environ.env -> Names.ModPath.t -> resolution * int
+(** [resolve resolved env mp]: what the expression that implements the
+    module at [mp] reaches, and how many steps the walk took. [resolved]
+    must be the caller's own cached answers of [resolve] for [env], which
+    the walk asks of an expression on the path of each functor on the
+    chain it follows to the body it reads ([Functor_body]'s [copy]): at
+    each expression above that functor that it reads in the environment or
+    in an implementation, hidden ones included, and at each module of that
+    kind on the path to the target of an alias or identity application
+    there. Re-entry on a path whose answer is not yet cached cannot
+    happen: before the walk for [mp] enters [copy_verdict] for a functor,
+    it has already read, to find that functor, the fields of every module
+    along its path, of every hidden one in [w.read], and of every alias or
+    identity target those expressions reached, so any chain leading back
+    to [mp] hits [mp] in the walk's [reading] set and stops there before
+    [copy_verdict] is called. Each call reads with a walk of
+    its own, which starts with no step taken and nothing read but the
+    fields of the libraries, which every walk of the environment shares
+    since they depend on it alone: its answer depends on the environment
+    and the path alone because the one caller passes [resolve]'s own cached
+    answers, it takes no step of the -o summary's walk, and a run that
     resolves many paths reads each library's fields once. The modules that
     enclose the path are read as the -o summary reads them. Raises [Stop]
     where the walk stops. *)
@@ -223,10 +365,18 @@ val declared : Environ.env -> Names.ModPath.t -> declared
 
 val walk_debug_flag : CDebug.flag
 (** The [-d statement-report-walk] flag. The resolution walk prints a line
-    for each module path it resolves and, below, one for each application it
-    reads, [[statement-report-walk] application <path>: <reason>]: whether
-    that application's functor is a copy of a sealed module's type (see
-    [Functor_body]'s [copy]), and why. *)
+    for each module path it resolves and, below, one for each application
+    whose functor body it reads, [[statement-report-walk] application
+    <path>: <reason>]: whether that functor, or the first functor on the
+    chain the walk followed to it that is a copy, is a copy of a sealed
+    module's type (see [Functor_body]'s [copy]), and why: that the functor
+    is itself a sealed owner, or where the walk read its entry (the
+    environment, the implementation of a module that the walk read, or
+    the type of a sealed owner or of a module held only by a type), and
+    the module whose entry decided it, with its kind. An
+    application that reaches a module that is not a functor, such as an
+    identity application, one of a functor with no body, and one where the
+    walk stops print no such line. *)
 
 val debug_counts : Environ.env -> unit
 (** With [-d checker-summary], print how many steps the walk took for this

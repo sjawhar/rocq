@@ -178,17 +178,15 @@ let declaration_node ?(at_stop = false) st view kn declaration_view cb =
 
 (* A field that a copy of a sealed module's type leaves without a body, read
    in an application of that copy, is an assumption beside what the
-   implementation the walk reads for it reaches
-   ([Module_reading.copied_field]): the kernel's term can rest on the type's
-   bodiless field. Only a declaration that an implementation or a scope
-   gives with a body can be such a field: the public view reads the
-   environment's declaration, which below an application of a copy is the
-   type's text itself. The reading that does not enter functor applications
-   ([earlier]) reads no copy's implementation. *)
-let copied st view kn cb =
+   implementation the walk reads for it reaches ([Module_reading.copied_field]
+   applies the rule mod_impl.mli states). Only a declaration that an
+   implementation or a scope gives can be such a field: the public view reads
+   the environment's declaration, which below an application of a copy is
+   the type's text itself. The reading that does not enter functor
+   applications ([earlier]) reads no copy's implementation. *)
+let copied st view kn =
   match st.earlier, view with
-  | Some _, (Implementation | Scope _) ->
-    Declareops.constant_has_body cb && Module_reading.copied_field st kn
+  | Some _, (Implementation | Scope _) -> Module_reading.copied_field st kn
   | None, _ | Some _, Public -> false
 
 let constant_node st view kn =
@@ -196,7 +194,7 @@ let constant_node st view kn =
   | None -> unresolved
   | Some (declaration_view, cb) ->
     let n = declaration_node st view kn declaration_view cb in
-    if copied st declaration_view kn cb then { n with axiom = true } else n
+    if not n.axiom && copied st declaration_view kn then { n with axiom = true } else n
 
 let mind_node st view mind =
   match Module_reading.lookup_mind st view mind with
@@ -312,13 +310,12 @@ let closure ?stop st root =
    the head names what the implementation reaches in its place. One field is
    kept though its implementation reading gives it a body: a field that a
    copy of a sealed module's type leaves without a body, read in an
-   application of the copy or a module below it, which the application reads
-   through the sealed source's hidden implementation
-   ([Module_reading.copied_field], the rule [constant_node] applies to the
-   fields this closure reaches itself). The kernel's term can rest on the
-   abstract functor the type writes, so the union keeps it as an assumption
-   beside what the hidden implementation reaches, and fails closed whichever
-   reading the term rests on. The union
+   application of the copy or a module below it ([Module_reading.copied_field],
+   which [constant_node] asks of the fields this closure reaches itself, by
+   the rule mod_impl.mli states). The kernel's term can rest on the type's
+   bodiless field, so the union keeps it as an assumption beside what the
+   hidden implementation reaches, and fails closed whichever reading the term
+   rests on. The union
    re-adds every head axiom, so a dropped constant the head still names stays
    named. A real assumption the earlier reading reaches has no implementation
    body ([Undef] there), so it is kept, whether it was reached directly or
@@ -329,9 +326,16 @@ let closure ?stop st root =
    public declaration and names the sealed parameter, which the union keeps
    (fail closed); where it gives up through [Earlier.Guarded], [closure]
    counts the node as none, so it names nothing there and the union keeps
-   nothing from it. The cost is at most that reading's plus the head's, and
-   one walk of the enclosing module ([Mod_impl.resolve]) for each field of an
-   application the earlier reading names and the union drops. *)
+   nothing from it. The cost is at most that reading's plus the head's, and,
+   for each field of an application that the earlier reading names and the
+   union would drop, [copied_field]'s: a walk ([Mod_impl.resolve]) for each
+   module expression on the field's path that the state has not resolved
+   yet, together with any nested resolutions of applications that hold a
+   functor such a walk reaches (off the field's path; a chain
+   [S_k := S_(k-1).G Z] of length n costs O(n^2) steps across its cached
+   walks), and one map or set lookup per label on the field's path below
+   the application in the copied type's text, which the walk indexes once
+   for each copy. *)
 let union_closure ?stop ?base st root =
   let head_axioms, head_flags = closure ?stop st root in
   match st.earlier with
