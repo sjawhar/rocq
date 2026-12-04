@@ -863,8 +863,10 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   sealed module, and, outside ``rocqchk``'s own library roots, when its type
   leaves a constant without a body, or opaque, that its implementation defines,
   gives as a primitive, or lacks, or drops a constant, an inductive, a module or
-  a rewrite rule that its implementation declares, in it or in a module inside
-  it, or when its implementation cannot be read. A declaration it reaches
+  a rewrite rule that its implementation declares, or keeps a constant or an
+  inductive whose declaration in its implementation carries a relaxed
+  typing flag that the type's does not, in it or in a module inside it, or
+  when its implementation cannot be read. A declaration it reaches
   through a name outside ``rocqchk``'s own library roots that lies in a module
   whose implementation ``rocqchk`` cannot read (a module whose reading cannot
   end, which only a library written by other means than the kernel holds, or a

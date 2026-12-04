@@ -81,7 +81,9 @@ END STATEMENT REPORT
     answer cannot write, when its type leaves a constant without a body, or
     opaque, that its implementation defines, gives as a primitive, or lacks, or
     drops a constant, an inductive, a module or a rewrite rule that its
-    implementation declares, in it or in a module inside it, or when its
+    implementation declares, or keeps a constant or an inductive whose
+    declaration in its implementation carries a relaxed typing flag that
+    the type's does not, in it or in a module inside it, or when its
     implementation cannot be read. An object reached that lies in a module whose
     implementation the checker cannot read (a module whose reading cannot end,
     which only a library written by other means than the kernel holds, or a

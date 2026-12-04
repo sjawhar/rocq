@@ -8,16 +8,19 @@
 # loaded with -norec, or admitted. A lemma of a reached sealed implementation
 # that no term uses, and whose opaque body cannot be read, is an axiom, with
 # the warning. A rewrite rule of a reached sealed implementation reaches what
-# its right-hand side names.
+# its right-hand side names. An application in an admitted library whose type
+# holds a primitive that its implementation gives too hides nothing, and the
+# report names no axiom for it.
 set -eu
 
 D=misc/statement_report_sealed
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
-cp "$D/Sealed.v" "$D/Rules.v" "$d/"
+cp "$D/Sealed.v" "$D/Rules.v" "$D/Prim.v" "$d/"
 
 $coqc -Q "$d" StmtSealed "$d/Sealed.v"
 $coqc -allow-rewrite-rules -Q "$d" StmtSealed "$d/Rules.v"
+$coqc -Q "$d" StmtSealed "$d/Prim.v"
 
 # report <out> <requests> <rocqchk arguments>: a whole report, printed.
 report () {
@@ -58,3 +61,15 @@ COQ_TEST_SUITE_STATEMENT_REPORT_UNREADABLE=StmtSealed.Sealed.W.secret \
 expect "$d/unreadable" 'axiom unread StmtSealed.Sealed.W.secret'
 grep -q 'Statement report: the opaque body of StmtSealed.Sealed.W.secret could not be read' "$d/unreadable" \
   || { cat "$d/unreadable"; echo "no warning for StmtSealed.Sealed.W.secret"; exit 1; }
+
+# LP := FPrim EP1, in an admitted library: FPrim is unsealed, so LP's type is
+# FPrim's body, which gives padd as the implementation does. The type hides
+# nothing, LP is not walked whole, and neither padd, int nor unused is named;
+# a closure that took the type's primitive as no body would seal LP and name
+# them. rocqchk's own check of LP stops on the type's primitive
+# (kernel/subtyping.ml refuses a primitive in a signature), so the library is
+# admitted and never checked.
+printf 'prim StmtSealed.Prim.s -\n' > "$d/prim"
+report "$d/prim-admitted" "$d/prim" -admit StmtSealed.Prim
+expect "$d/prim-admitted" 'statement prim StmtSealed.Prim.s - not-requested 0 0'
+if grep -q '^axiom prim ' "$d/prim-admitted"; then cat "$d/prim-admitted"; echo "an axiom was named for prim"; exit 1; fi

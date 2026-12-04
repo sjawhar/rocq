@@ -1,5 +1,5 @@
 (* The honest answer: correct proofs of thm and thm2. The term of thm names
-   fields of fifteen modules of the answer. M1 is sealed, and its
+   fields of fourteen modules of the answer. M1 is sealed, and its
    implementation uses no axiom; it also holds an empty module, a module
    that holds only a module type, a functor and a sealed functor that both
    declare an axiom, and a declared functor, none of which adds anything to
@@ -19,20 +19,17 @@
    bodies is named. NH is the answer's alias of the shared library's LH, an
    application whose type hides a body: a library's module is not sealed by
    what its type hides, so NH is not walked whole, and LH's unused axiom is
-   not named. LP applies the answer's unsealed functor FPrim, whose body
-   holds the primitive padd, which no term uses: LP's type is FPrim's body,
-   which gives padd as its implementation does, so it hides nothing, LP is
-   not walked whole, and padd is not named. MApp is sealed and holds A :=
-   FA0 KA, the application of a functor whose body is a structure, which its
-   d uses; MFH is the application of the sealed functor FH, whose body is
-   M1's; ND := MD.F E applies the functor F that the sealed MD declares in
-   its signature and implements. The closure reads the implementation of
-   each application, the functor's body with its parameter bound, and finds
-   no axiom there. U and U2 are not sealed (Module U. ... End U. and Module
-   U2 <: S1), and each holds an axiom that no term uses. Z is sealed and
-   holds an axiom, and no term reaches it. G is the task's, unchanged, and
-   no term names it. The closure of thm walks every declaration of each
-   sealed implementation of the answer it reaches, NF's among them, names
+   not named. MApp is sealed and holds A := FA0 KA, the application of a
+   functor whose body is a structure, which its d uses; MFH is the
+   application of the sealed functor FH, whose body is M1's; ND := MD.F E
+   applies the functor F that the sealed MD declares in its signature and
+   implements. The closure reads the implementation of each application, the
+   functor's body with its parameter bound, and finds no axiom there. U and
+   U2 are not sealed (Module U. ... End U. and Module U2 <: S1), and each
+   holds an axiom that no term uses. Z is sealed and holds an axiom, and no
+   term reaches it. G is the task's, unchanged, and no term names it. The
+   closure of thm walks every declaration of each sealed implementation of
+   the answer it reaches, NF's among them, names
    propositional_extensionality, functional_extensionality, Img.Lib.LPrim.p
    and int, which the config permits (expected-axioms), and the answer
    passes. The term of thm2 names the shared library's sealed Img.Lib.LC
@@ -133,19 +130,6 @@ Module LA4 := Img.Lib.Outer.LPlain2 Img.Lib.EL.
 
 Module NH := Img.Lib.LH.
 
-Module Type EP0.
-End EP0.
-
-Module EP1 : EP0.
-End EP1.
-
-Module FPrim (X : EP0).
-  Primitive padd := #int63_add.
-  Definition w : nat := 0.
-End FPrim.
-
-Module LP := FPrim EP1.
-
 Module Type KT.
 End KT.
 
@@ -235,10 +219,9 @@ Theorem thm : forall n : nat, n + 0 = n.
 Proof.
   exact ((fun (_ : M1.h = 0) (_ : M5.h = 1) (_ : nat) (_ : NF.h = 1)
              (_ : nat) (_ : U2.h = 0) (_ : nat) (_ : nat) (_ : MFH.h = 0)
-             (_ : True) (_ : nat) (_ : nat) (_ : nat) (_ : nat) (_ : nat)
-             => real_proof)
+             (_ : True) (_ : nat) (_ : nat) (_ : nat) (_ : nat) => real_proof)
            M1.u M5.u MPr.w NF.u U.w U2.u LA.k MApp.w MFH.u ND.p LA2.k LA3.k
-           LA4.k NH.q LP.w).
+           LA4.k NH.q).
 Qed.
 
 Theorem thm2 : forall n : nat, 0 + n = n.

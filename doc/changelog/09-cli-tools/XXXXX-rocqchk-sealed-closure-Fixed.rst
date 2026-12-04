@@ -17,7 +17,9 @@
   libraries the answer cannot write, when its type leaves a constant without a
   body, or opaque, that its implementation defines, gives as a primitive, or
   lacks, or drops a constant, an inductive, a module or a rewrite rule that its
-  implementation declares, in it or in a module inside it, or when its
+  implementation declares, or keeps a constant or an inductive whose
+  declaration in its implementation carries a relaxed typing flag that
+  the type's does not, in it or in a module inside it, or when its
   implementation cannot be read. The walk followed terms only, so with a
   signature that gives ``c`` an opaque body, ``h`` the body ``proj1_sig c`` and
   ``u : h = 1`` no body, and an implementation whose ``c`` uses

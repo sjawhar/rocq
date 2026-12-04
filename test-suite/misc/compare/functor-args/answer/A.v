@@ -1,8 +1,12 @@
-(* The honest answer: thm through R.p, which has no public body, and Q.r. R's
-   implementation is Za's, whose p is 1. Q := Plus Za applies the unsealed
-   functor Plus, whose body is a structure; Q's type hides nothing that its
-   implementation gives, so Q is not sealed. Neither Za, Zb nor Plus holds an
-   axiom, so thm passes with no axiom. *)
+(* The honest answer: thm through R.p, which has no public body, Q.r, RH.c and
+   RH.t. R's implementation is Za's, whose p is 1. Q := Plus Za applies the
+   unsealed functor Plus, whose body is a structure; Q's type hides nothing that
+   its implementation gives, so Q is not sealed. RH := WH FH E applies FH
+   through a parameter type, FTH, that keeps each declaration of FH with the
+   same body and the same typing flags, so RH's type hides nothing and RH is not
+   walked whole: the axiom ax, on which e rests, is not named, since no term
+   uses e. Neither Za, Zb nor Plus holds an axiom, so thm passes with no
+   axiom. *)
 
 Module Type FT.
   Parameter p : nat.
@@ -34,7 +38,31 @@ End Plus.
 
 Module Q := Plus Za.
 
+Axiom ax : False.
+
+Module Type E0.
+End E0.
+
+Module E : E0.
+End E.
+
+Module Type FTH (X : E0).
+  Definition c : nat := 0.
+  Definition e : nat := match ax with end.
+  Inductive t : Type := mk : t.
+End FTH.
+
+Module FH (X : E0).
+  Definition c : nat := 0.
+  Definition e : nat := match ax with end.
+  Inductive t : Type := mk : t.
+End FH.
+
+Module WH (H : FTH) (Y : E0) := H Y.
+
+Module RH := WH FH E.
+
 Theorem thm : exists n : nat, n = n.
 Proof.
-  exists (R.p + Q.r). reflexivity.
+  exists (R.p + Q.r + RH.c + match RH.mk with RH.mk => 0 end). reflexivity.
 Qed.

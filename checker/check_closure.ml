@@ -494,6 +494,20 @@ let uses_uip mib =
       && Int.equal (List.length (fst mip.mind_nf_lc.(0))) (List.length mib.mind_params_ctxt))
     mib.mind_packets
 
+(* The flags an inductive block's declaration gives it, in the order
+   [mind_node] reports them; [uip] only with [~uip:true], since it comes from
+   the block's shape rather than from its typing flags. *)
+let mind_flags ~uip obj mib =
+  let tf = mib.mind_typing_flags in
+  let add cond kind flags = if cond then (kind, obj) :: flags else flags in
+  typing_flags obj tf []
+  |> add (not tf.check_positive) "assumed-positive"
+  |> add (uip && uses_uip mib) "uip"
+  |> add (not tf.indices_matter
+          && Array.exists (fun mip -> mip.mind_relies_on_indices_not_mattering)
+            mib.mind_packets)
+    "indices-not-mattering"
+
 let unresolved = { refs = []; axiom = true; flags = [] }
 
 (* Test-only seam, beside [test_fault] below: a test sets this to make the
@@ -556,18 +570,7 @@ let mind_node st view mind =
                      CheckNames.quote (Id.to_string mip.mind_typename) ^
                      ", which is not an identifier.")))
       mib.mind_packets;
-    let name = GlobRef.IndRef (mind, 0) in
-    let tf = mib.mind_typing_flags in
-    let flags = typing_flags name tf [] in
-    let add cond kind flags = if cond then (kind, name) :: flags else flags in
-    let flags =
-      flags
-      |> add (not tf.check_positive) "assumed-positive"
-      |> add (uses_uip mib) "uip"
-      |> add (not tf.indices_matter
-              && Array.exists (fun mip -> mip.mind_relies_on_indices_not_mattering) mib.mind_packets)
-        "indices-not-mattering"
-    in
+    let flags = mind_flags ~uip:true (GlobRef.IndRef (mind, 0)) mib in
     { refs = refs_to_list refs; axiom = false; flags }
 
 let node st view obj =
@@ -644,8 +647,10 @@ module FlagSet = Stdlib.Set.Make (struct
     the answer cannot write, when its type hides what its implementation gives,
     in it or in a module inside it (a constant that the type leaves without a
     body, or opaque, and that the implementation defines, gives as a primitive,
-    or lacks, or a constant, an inductive, a module or a rewrite rule that the
-    implementation declares and the type drops), or when its implementation
+    or lacks; a constant, an inductive, a module or a rewrite rule that the
+    implementation declares and the type drops; or a constant or an inductive
+    that the type keeps and whose declaration in the implementation carries a
+    relaxed typing flag that the type's does not), or when its implementation
     cannot be read ([hides]), since the kernel checked each argument against its
     parameter's type, and a functor's body against the functor's type, as it
     checks a signature ([is_sealed]). An object reached that lies in a module
@@ -687,24 +692,37 @@ let drops fields struc =
       | SFBmodtype _ -> false)
     fields.structure
 
+(* Whether the implementation's flags [impl] name a kind that the type's
+   [typ] does not: a flag the closure reports, relaxed in the implementation
+   where the type keeps the check. *)
+let relaxes impl typ =
+  List.exists (fun (kind, ()) -> not (List.mem_assoc kind typ)) impl
+
 (* Whether the type [sign] of the module [mp] hides what the implementation of
-   [mp] gives: a constant that the type leaves without a body, or opaque, and
-   that the implementation defines, gives as a primitive, or lacks, or a
-   constant, an inductive, a module or a rewrite rule that the implementation
-   declares and the type drops, in [mp] or in a module inside it. A definition
-   and a primitive are what a conversion can unfold or compute; a symbol
-   computes only through rewrite rules, which [drops] reads. A type holds a
-   primitive or a symbol only as its implementation's own declaration, where the
-   type is inferred from the implementation (kernel/subtyping.ml refuses one in
-   a signature), so it hides nothing there. The kernel checked that
-   implementation against the type in the environment of the whole
-   implementation, so a field of the type can rest on what it hides through a
-   conversion that no term records. An implementation that [fields_of_mp] cannot
-   read may hide anything. A module of a library the answer cannot write hides
-   nothing: a term reaches its fields as the environment declares them, and only
-   a head on the way seals it. The check reads at most [max_walked_modules]
-   modules, nested at most [max_reading_depth] deep ([walk_one]); past either,
-   the type may hide anything. *)
+   [mp] gives, in [mp] or in a module inside it: a constant that the type
+   leaves without a body, or opaque, and that the implementation defines, gives
+   as a primitive, or lacks; a constant, an inductive, a module or a rewrite
+   rule that the implementation declares and the type drops; or a constant or
+   an inductive that the type keeps and whose declaration in the implementation
+   carries a relaxed typing flag that the type's does not ([relaxes] over the
+   flags the closure reports: [typing_flags] for a constant, and [mind_flags]
+   for an inductive without [uip], which comes from the block's shape that the
+   type keeps). A definition and a primitive are what a conversion can unfold
+   or compute; a symbol computes only through rewrite rules, which [drops]
+   reads. A type holds a primitive or a symbol only as its implementation's own
+   declaration, where the type is inferred from the implementation
+   (kernel/subtyping.ml refuses one in a signature), so it hides nothing there.
+   rocqchk's own check of such a module (checker/mod_checking.ml) stops on that
+   refusal, so only a library that rocqchk does not check, an admitted one,
+   reaches this case. The kernel checked that implementation against the type
+   in the environment of the whole implementation, so a field of the type can
+   rest on what it hides through a conversion that no term records. An
+   implementation that [fields_of_mp] cannot read may hide anything. A module
+   of a library the answer cannot write hides nothing: a term reaches its
+   fields as the environment declares them, and only a head on the way seals
+   it. The check reads at most [max_walked_modules] modules, nested at most
+   [max_reading_depth] deep ([walk_one]); past either, the type may hide
+   anything. *)
 let hides st mp sign =
   let budget = ref max_walked_modules in
   let rec go depth mp sign =
@@ -718,17 +736,29 @@ let hides st mp sign =
         drops fields struc
         || List.exists (fun (label, field) -> match field with
             | SFBconst cb ->
-              (match cb.const_body with
-               | Def _ | Primitive _ | Symbol _ -> false
-               | Undef _ | OpaqueDef _ ->
-                 match find_constant fields label with
-                 | Some impl ->
-                   (match impl.const_body with
-                    | Def _ | Primitive _ -> true
-                    | Undef _ | OpaqueDef _ | Symbol _ -> false)
-                 | None -> true)
+              let impl = find_constant fields label in
+              (match impl with
+               | Some impl ->
+                 relaxes (typing_flags () impl.const_typing_flags [])
+                   (typing_flags () cb.const_typing_flags [])
+               | None -> false)
+              || (match cb.const_body with
+                  | Def _ | Primitive _ | Symbol _ -> false
+                  | Undef _ | OpaqueDef _ ->
+                    match impl with
+                    | Some impl ->
+                      (match impl.const_body with
+                       | Def _ | Primitive _ -> true
+                       | Undef _ | OpaqueDef _ | Symbol _ -> false)
+                    | None -> true)
+            | SFBmind mib ->
+              (match find_mind fields label with
+               | Some impl ->
+                 relaxes (mind_flags ~uip:false () impl)
+                   (mind_flags ~uip:false () mib)
+               | None -> false)
             | SFBmodule mb -> go (depth + 1) (MPdot (mp, label)) (mod_type mb)
-            | SFBmind _ | SFBrules _ | SFBmodtype _ -> false)
+            | SFBrules _ | SFBmodtype _ -> false)
           struc
   in
   not (in_library st mp) && go 0 mp sign
