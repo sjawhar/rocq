@@ -628,22 +628,18 @@ let[@inline never] pop_type obj =
    the comparison of [WalkedTerm.Tbl], which does not depend on how many types
    there are, and the check is skipped for the constants of that view that
    share it. [verified_table_of] reads the view of [obj] from the declaration
-   [lookup_constant] finds for it, and a constant with a body is never in
-   [last_type]. The object is passed rather than the
-   value, so that the walk's frame is as it would be without this function; the
-   three functions are small and not inlined for the same reason (a single
-   larger function adds a slot to the frame of [walk_object]). *)
-let[@inline never] type_verified obj =
-  let (o, typ) = !last_type in
-  o == obj && WalkedTerm.Tbl.mem (verified_table_of obj) typ
-
-let[@inline never] note_verified obj =
-  let (o, typ) = !last_type in
-  if o == obj then WalkedTerm.Tbl.replace (verified_table_of obj) typ ()
-
+   [lookup_constant] finds for it, once per check, and a constant with a body
+   is never in [last_type]. The object is passed rather than the value, and
+   the function is not inlined: its one caller is [record], which is not
+   inlined either and runs after a walk ends, so no walk's frame holds
+   anything for it. *)
 let[@inline never] edges_have_entries obj edges =
-  type_verified obj
-  || (GlobRef.Set_env.for_all has_entry edges && (note_verified obj; true))
+  let (o, typ) = !last_type in
+  if o == obj then
+    let tbl = verified_table_of obj in
+    WalkedTerm.Tbl.mem tbl typ
+    || (GlobRef.Set_env.for_all has_entry edges && (WalkedTerm.Tbl.replace tbl typ (); true))
+  else GlobRef.Set_env.for_all has_entry edges
 
 (** The nodes already walked in the term being traversed.
 
@@ -795,7 +791,7 @@ let[@inline never] empty_matches cooking current ctx accu oty kn =
     | Read reading -> walk_con reading kn
   in
   let axiom n = not (Declareops.constant_has_body (lookup_constant n)) in
-  let record seen n is_axiom accu =
+  let match_axiom matched n is_axiom accu =
     let target =
       if is_axiom then Some n
       else match replaced_of (GlobRef.ConstRef n) with
@@ -803,17 +799,17 @@ let[@inline never] empty_matches cooking current ctx accu oty kn =
         | Some _ | None -> None
     in
     match target with
-    | Some t when not (List.exists (Constant.UserOrd.equal (untag_con t)) seen) ->
-      (untag_con t :: seen, empty_match cooking current ctx accu oty t)
-    | Some _ | None -> (seen, accu)
+    | Some t when not (List.exists (Constant.UserOrd.equal (untag_con t)) matched) ->
+      (untag_con t :: matched, empty_match cooking current ctx accu oty t)
+    | Some _ | None -> (matched, accu)
   in
   let a1 = axiom n1 in
-  let seen, accu = record [] n1 a1 accu in
+  let matched, accu = match_axiom [] n1 a1 accu in
   match n2 with
   | None -> (accu, a1)
   | Some n2 ->
     let a2 = axiom n2 in
-    let _, accu = record seen n2 a2 accu in
+    let _, accu = match_axiom matched n2 a2 accu in
     (accu, a1 && a2)
 
 (* The [Var], [Const], [Ind] and [Construct] arms below and the empty-match
@@ -1514,15 +1510,17 @@ let share access grs =
 let merge_views l =
   if List.for_all (fun (current, _, _) -> untag_ref current == current) l then l
   else
-    let other_view (c1, ctx1, t1) (c2, ctx2, t2) =
+    (* each entry with its [current] untagged once *)
+    let l = List.map (fun ((current, _, _) as e) -> (untag_ref current, e)) l in
+    let other_view (u1, (c1, ctx1, t1)) (u2, (c2, ctx2, t2)) =
       not (GlobRef.UserOrd.equal c1 c2)
-      && GlobRef.UserOrd.equal (untag_ref c1) (untag_ref c2)
+      && GlobRef.UserOrd.equal u1 u2
       && Constr.equal t1 t2
       && Context.Rel.equal Sorts.relevance_equal Constr.equal ctx1 ctx2
     in
     let kept = List.fold_left (fun kept e ->
         if List.exists (other_view e) kept then kept else e :: kept) [] l in
-    List.rev_map (fun (current, ctx, t) -> (untag_ref current, ctx, t)) kept
+    List.rev_map (fun (u, (_, ctx, t)) -> (u, ctx, t)) kept
 
 let traverse_raw access grs =
   let () = AssumptionsRead.reset () in
@@ -1554,22 +1552,27 @@ let untag_set s =
 
 (* The result of [traverse_raw] without tags: the views of one name are one
    object, with the references of each, and with no body where one view has
-   none, so that each assumption of a view is reported. *)
+   none, so that each assumption of a view is reported. A result with no tag
+   is returned as it is. *)
 let untag_traverse_result (curr, data, ax2ty) =
-  let curr = untag_set curr in
-  let data =
-    GlobRef.Map_env.fold (fun obj contents acc ->
-        let obj = untag_ref obj in
-        let contents = Option.map untag_set contents in
-        let merged = match GlobRef.Map_env.find_opt obj acc, contents with
-          | None, v -> v
-          | Some None, _ | Some (Some _), None -> None
-          | Some (Some s1), Some s2 -> Some (GlobRef.Set_env.union s1 s2)
-        in
-        GlobRef.Map_env.add obj merged acc)
-      data GlobRef.Map_env.empty
-  in
-  (curr, data, ax2ty)
+  let untagged r = untag_ref r == r in
+  if GlobRef.Set_env.for_all untagged curr
+  && GlobRef.Map_env.for_all (fun obj contents ->
+      untagged obj && Option.cata (GlobRef.Set_env.for_all untagged) true contents) data
+  then (curr, data, ax2ty)
+  else
+    let curr = untag_set curr in
+    let data =
+      GlobRef.Map_env.fold (fun obj contents acc ->
+          let contents = Option.map untag_set contents in
+          GlobRef.Map_env.update (untag_ref obj) (function
+              | None -> Some contents
+              | Some None -> Some None
+              | Some (Some s1) -> Some (Option.map (GlobRef.Set_env.union s1) contents))
+            acc)
+        data GlobRef.Map_env.empty
+    in
+    (curr, data, ax2ty)
 
 let traverse access grs =
   let result = traverse_raw access grs in
@@ -1692,9 +1695,16 @@ let assumptions ?(add_opaque=false) ?(add_transparent=false) access st grs =
       in
       accu
   in
-  let map = GlobRef.Map_env.fold fold graph ContextObjectMap.empty in
   (* the fold reads declarations ([lookup_constant]) through the readings the
-     walk made: they go once it ends *)
+     walk made: they go once it ends, also when it raises *)
+  let map =
+    match GlobRef.Map_env.fold fold graph ContextObjectMap.empty with
+    | map -> map
+    | exception e ->
+      let e = Exninfo.capture e in
+      AssumptionsRead.reset ();
+      Exninfo.iraise e
+  in
   let () = AssumptionsRead.reset () in
   let theory = {
     has_impredicative_set = !has_impredicative_set;

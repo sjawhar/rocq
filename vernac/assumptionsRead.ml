@@ -77,9 +77,9 @@ type mod_record = {
   mr_inside : ModPath.t list;
   mr_sealed : bool;
   mr_seen : seen_decl;
-  mr_decl : field_index option;
+  mr_decl : field_index option Lazy.t;
   (** the signature the parent's implementation gives the module, indexed by
-      label, [None] for a functor *)
+      label, [None] for a functor; made when a declared view first reads it *)
   mr_path : ModPath.t;
   mr_args : (ModPath.t * mod_record option) list;
   (** the arguments of the functor applications whose bodies give the fields,
@@ -155,10 +155,7 @@ let walk_of_structure (w_struc, w_inner, w_subs) w_inside w_sealed w_args =
    that parameter's argument. *)
 let rec arg_writer writer bound = function
   | MPdot (mp, _) -> arg_writer writer bound mp
-  | MPbound mbid ->
-    (match List.find_opt (fun (id, _) -> MBId.equal id mbid) bound with
-     | Some (_, w) -> w
-     | None -> writer)
+  | MPbound mbid -> Option.default writer (List.assoc_f_opt MBId.equal mbid bound)
   | MPfile _ -> writer
 
 (* TODO: using [empty_delta_resolver] below is probably slightly incorrect. But:
@@ -233,7 +230,7 @@ and fields_of_mp mp =
       w.w_inside;
     mr_sealed = w.w_sealed;
     mr_seen;
-    mr_decl = (match mod_type mb with
+    mr_decl = lazy (match mod_type mb with
         | NoFunctor struc -> Some (index_fields struc)
         | MoreFunctor _ -> None);
     mr_path = mp;
@@ -318,8 +315,8 @@ type kn_view =
   | KnPublic
   | KnImpl of KerName.t
   | KnDecl of ModPath.t * Id.t list * KerName.t
-      (** the declared view of the module, for the name, and the name's labels
-          below the module *)
+      (** the module whose declared view it is, the name's labels below that
+          module, and the name without its tag *)
 
 let tag_kn_impl kn =
   KerName.make (MPdot (KerName.modpath kn, impl_label)) (KerName.label kn)
@@ -402,7 +399,7 @@ let untag_ref r = match r with
    ([decl_path root rest], as [tag_kn_decl] names its fields), which tells
    [(root, rest)] apart from every other split of the same modules. *)
 let declared_signature root rest =
-  match (memoize_fields_of_mp root).mr_decl, rest with
+  match Lazy.force (memoize_fields_of_mp root).mr_decl, rest with
   | None, _ -> raise Not_found
   | Some idx, [] -> idx
   | Some idx, _ :: _ ->
@@ -572,19 +569,17 @@ let rec decide_in r arg p =
       else
         match fields_record_opt q with
         | None -> UseBoth
-        | Some s ->
-          match s.mr_seen with
-          | DeclStructure -> down seen q labs
-          | DeclTyped _ | DeclAlias _ -> UseDecl (q, labs)
-          | DeclIdentity _ when Option.cata (fun a -> ModPath.subpath q a) false arg ->
-            UseDecl (q, labs)
-          | DeclIdentity target ->
-            if ModPath.Set.mem q seen then UseBoth
-            else
-              let target_p = extend_path target labs in
-              match typed (ModPath.Set.add q seen) target_p with
-              | UsePublic -> UseRedirect target_p
-              | other -> other
+        | Some { mr_seen = DeclStructure; _ } -> down seen q labs
+        | Some { mr_seen = DeclTyped _ | DeclAlias _; _ } -> UseDecl (q, labs)
+        | Some { mr_seen = DeclIdentity _; _ }
+          when Option.cata (fun a -> ModPath.subpath q a) false arg ->
+          UseDecl (q, labs)
+        | Some { mr_seen = DeclIdentity _; _ } when ModPath.Set.mem q seen -> UseBoth
+        | Some { mr_seen = DeclIdentity target; _ } ->
+          let target_p = extend_path target labs in
+          match typed (ModPath.Set.add q seen) target_p with
+          | UsePublic -> UseRedirect target_p
+          | other -> other
   in
   typed ModPath.Set.empty p
 
