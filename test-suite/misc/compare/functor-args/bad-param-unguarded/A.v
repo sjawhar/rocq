@@ -7,9 +7,11 @@
    type, FTG's, keeps c with the guard checked where its implementation, FG's,
    declares c with unsafe-fixpoint, so R is sealed: the closure walks R's
    implementation, names unsafe-fixpoint on R's c, which the config does not
-   tolerate, and thm fails. A closure that neither counted a relaxed flag as
-   something R's type hides nor walked R.c's implementation declaration would
-   read R.c's public declaration, FTG's, name no flag, and pass thm. *)
+   tolerate, and thm fails. A closure that did not count a relaxed flag as
+   something R's type hides, did not walk R.c's implementation declaration
+   and did not walk the reading's steps would read R.c's public declaration,
+   FTG's, name no flag, and pass thm; bad-param-unguarded-sibling pins the
+   flag rule alone. *)
 
 Module Type E0.
 End E0.

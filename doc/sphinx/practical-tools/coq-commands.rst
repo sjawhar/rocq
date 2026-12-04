@@ -848,40 +848,43 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   its module implementation and then follows references in that implementation
   view. This prevents an independent signature proof from hiding a relaxed
   implementation proof. Integer, float and string literals and arrays also reach
-  their registered primitive type. A declaration lies in a module when its user
-  or its canonical name does. A head of an application or of an alias is read
-  through the aliases and applications it names, and a functor parameter as the
-  argument bound to it. For each declaration it reaches, the report also lists
-  what every declaration of the implementation of the outermost sealed module
-  (``Module X : T. ... End X.``, ``Module X : T := E.``, or a sealed
-  application) that it lies in, of each sealed module that the head of a module
-  it lies in, or a head it leads to, is or lies in, and of each module inside
-  them but functors, reaches: the kernel checks the signature in the environment
-  of the whole implementation, and each argument against its parameter's type,
-  so the signature or the type can rest on a declaration that no term names. An
-  application is sealed when its head or a head it leads to is or lies in a
-  sealed module, and, outside ``rocqchk``'s own library roots, when its type
-  leaves a constant without a body, or opaque, that its implementation defines,
-  gives as a primitive, or lacks, or drops a constant, an inductive, a module or
-  a rewrite rule that its implementation declares, or keeps a constant or an
-  inductive whose declaration in its implementation carries a relaxed
-  typing flag that the type's does not, in it or in a module inside it, or
-  when its implementation cannot be read. For each declaration it reaches
-  outside ``rocqchk``'s own library roots, the report also lists what the
-  declaration of it in the type of each module its user name lies in reaches,
-  with that declaration's relaxed typing flags, but in a module written
-  ``Module X. ... End X.`` or ``Declare Module X : T.``, which has only its
-  type. Outside those roots, the report also lists what a declaration's
-  implementation declarations reach in the implementation view, with their
-  relaxed typing flags: the one on its user name, where a constant with a body
-  or an inductive is selected from the environment, and, where its canonical
-  name differs (as for a copy made by ``Include``), the one on its canonical
-  name, whichever declaration is selected. Outside those roots, it also lists
-  what a declaration's declarations at the modules that the reading of its
-  implementation passes through reach in the implementation view, with their
-  relaxed typing flags: at each alias step and each application step, with the
-  step's parameters bound to its arguments, its declaration in the type of the
-  step's implementation, in the type of a parameter that the step is reached
+  their registered primitive type. For each inductive whose user name lies
+  outside ``rocqchk``'s own library roots, the report also lists what its arity
+  as the user wrote it reaches: the kernel types and converts that arity, and
+  :cmd:`Print Assumptions` walks only its reduced form. A declaration lies in a
+  module when its user or its canonical name does. A head of an application or
+  of an alias is read through the aliases and applications it names, and a
+  functor parameter as the argument bound to it. For each declaration it
+  reaches, the report also lists what every declaration of the implementation
+  of the outermost sealed module (``Module X : T. ... End X.``,
+  ``Module X : T := E.``, or a sealed application) that it lies in, of each
+  sealed module that the head of a module it lies in, or a head it leads to,
+  is or lies in, and of each module inside them but functors, reaches: the
+  kernel checks the signature in the environment of the whole implementation,
+  and each argument against its parameter's type, so the signature or the type
+  can rest on a declaration that no term names. An application is sealed when
+  its head or a head it leads to is or lies in a sealed module, and, outside
+  ``rocqchk``'s own library roots, when its type leaves a constant without a
+  body, or opaque, that its implementation defines, gives as a primitive, or
+  lacks, or drops a constant, an inductive, a module or a rewrite rule that its
+  implementation declares, or keeps a constant or an inductive whose declaration
+  in its implementation carries a relaxed typing flag that the type's does not,
+  in it or in a module inside it, or when its implementation cannot be read. For
+  each declaration it reaches outside ``rocqchk``'s own library roots, the
+  report also lists what the declaration of it in the type of each module its
+  user name lies in reaches, with that declaration's relaxed typing flags, but
+  in a module written ``Module X. ... End X.`` or ``Declare Module X : T.``,
+  which has only its type. Outside those roots, the report also lists what a
+  declaration's implementation declarations reach in the implementation view,
+  with their relaxed typing flags: the one on its user name, where a constant
+  with a body or an inductive is selected from the environment, and, where its
+  canonical name differs (as for a copy made by ``Include``), the one on its
+  canonical name, whichever declaration is selected. Outside those roots, it
+  also lists what a declaration's declarations at the modules that the reading
+  of its implementation passes through reach in the implementation view, with
+  their relaxed typing flags: at each alias step and each application step, with
+  the step's parameters bound to its arguments, its declaration in the type of
+  the step's implementation, in the type of a parameter that the step is reached
   through, and in the type that each module on the step's path gives it, but a
   module written ``Module X. ... End X.`` or ``Declare Module X : T.``, and its
   declarations at the steps of each parent's reading; it seals nothing and adds

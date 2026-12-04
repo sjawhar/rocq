@@ -288,10 +288,10 @@ and node = {
      including the declarations at the steps of its reading),
      plus any canonical targets of [delta_targets] *)
   axiom : bool;
-  (* no body: a constant without one, an opaque constant whose body cannot be
-     read, an object whose step layers cannot be computed ([step_layers]), or
-     an object neither the environment nor an implementation resolves, which is
-     reported rather than left out *)
+  (* reported as an axiom: a constant without a body, an opaque constant whose
+     body cannot be read, an object whose step layers cannot be computed
+     ([step_layers]), or an object neither the environment nor an
+     implementation resolves *)
   flags : (string * GlobRef.t) list;
   (* the relaxed typing conditions the selected object relies on,
      (kind, object); an inductive block's object is its first inductive *)
@@ -483,8 +483,11 @@ and fields_of_signature st reso subs params mp args sign =
 and fields_of_expr st subs params mp0 args = function
   | MEident mp ->
     (* A step reached through a parameter keeps the parameter's declared type:
-       the kernel checked the argument against it, unless a sealed type of the
-       functor gives the parameter another type. *)
+       the kernel checked the argument against it, except when a sealed type of
+       the functor gives the parameter another type, or when the argument
+       reached the parameter through an outer functor's parameter (the kernel
+       then checked that outer parameter against this type, and the argument
+       against the outer parameter's type). *)
     let param = Option.map (fun sign -> sign, subs) (param_sign params mp) in
     let mp = Mod_subst.subst_mp subs mp in
     let struc, inner_mp, subs, reso, steps =
