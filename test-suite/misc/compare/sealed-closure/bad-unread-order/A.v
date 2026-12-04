@@ -7,9 +7,9 @@
    proves 0 = 1 from S.X.c and S.u. The closure reaches S.u first and walks
    S, where the reading of S.X fails, so S.X stays unread: S.X.c is an
    axiom, and thm fails naming it, after Top.A.P0.ax: S.X's type, the type
-   of the alias Y.Z, keeps P0.Z.c's own body, whose ax the alias chain
-   substitutes to Y.ax (whose strengthened body is P0.ax), which the walk of
-   that type reaches. A closure that took S.X.c from TX's opaque proof after
+   of the alias Y.Z, keeps P0.Z.c's own body, in which the alias chain
+   renames ax to Y.ax, whose strengthened body is P0.ax; the walk of that
+   type reaches it. A closure that took S.X.c from TX's opaque proof after
    the failure would not name S.X.c. thm2 names Q1000.d, which lies on that
    failed head reading: read alone, Q1000 nests 1001 head readings, within
    the bound, so thm2 passes. A closure that kept the seal of each module on

@@ -14,11 +14,12 @@
 
     The closure follows what [Print Assumptions] walks (vernac/assumptions.ml,
     which the checker cannot link): the body and the type of a constant, the
-    parameters, arities and constructor types of an inductive block (including
-    the unreduced user arity [mind_user_arity] that the kernel types and
-    converts, which [Print Assumptions] omits), and, for a constant that a
-    module signature leaves without a body, the body that the module's
-    implementation gives it. The implementation is read from the
+    parameters, arities and constructor types of an inductive block, and, for
+    a constant that a module signature leaves without a body, the body that the
+    module's implementation gives it. The closure also walks each inductive's
+    arity as the user wrote it ([mind_user_arity]), which the kernel types and
+    converts; [Print Assumptions] walks only its reduced form
+    ([mind_arity_ctxt]). The implementation is read from the
     environment, which keeps the implementation of every module it holds, so
     an object that only the implementation declares is found too, whether its
     library was checked, loaded with -norec, or admitted. Beyond what [Print
@@ -32,7 +33,7 @@
     is of it ([type_structures]). When a constant with a body or an inductive
     is selected from the environment, outside those libraries, the closure
     also walks the object's implementation declaration, in the implementation
-    view, with its typing flags ([implementation_declaration]). At a seal, and
+    view, with its typing flags ([other_declarations]). At a seal, and
     at the check of a functor's argument against its parameter's type, the
     kernel checked the implementation's declaration of each object against the
     type's, so a conversion there can rest on what only one of the two names.
@@ -223,10 +224,10 @@ type state = {
 and node = {
   refs : vref list;
   (* the objects that the node's declarations mention, each with the view it
-     was walked in: the selected one, the object's declarations in the types
-     of the modules its user name lies in ([type_declarations]), and, where
-     the public one is selected, its implementation declaration
-     ([implementation_declaration]) *)
+     was walked in: the selected one and the others ([other_declarations]):
+     the object's declarations in the types of the modules its user name lies
+     in, and, where the public one is selected, its implementation
+     declaration *)
   axiom : bool;
   (* no body: a constant without one, an opaque constant whose body cannot be
      read, or an object neither the environment nor an implementation
@@ -543,21 +544,21 @@ let test_unreadable_opaque kn =
   | None | Some _ -> ()
 
 (* The structures that the types of the modules [mp] lies in, and [mp]'s own,
-   give [mp], outside the libraries the answer cannot write: for each module
-   on the path, as its parent's implementation holds it, whose implementation
-   is apart from its type ([Struct] or [Algebraic]), the structure of [mp]
-   inside that type. At a seal, and at an application whose type is a functor
+   give [mp], outside the libraries the answer cannot write: for each module on
+   the path, as its parent's implementation holds it, whose implementation is
+   apart from its type ([Struct] or [Algebraic]), the structure of [mp] inside
+   that type. At a seal, and at an application whose type is a functor
    parameter's, the kernel checked the implementation's declarations against
    these. At an alias, the module's type is the aliased module's type,
-   strengthened so each constant with a body stays as it is and each other
+   strengthened so each defined constant ([Def]) stays as it is and each other
    constant gets a body naming the aliased module's constant; when the alias
    chain ends at an application, the type holds that application's type
-   declarations, while [implementation_declaration] walks the implementation's,
+   declarations, while [other_declarations] walks the implementation's,
    and when the alias's reading fails, walking that type reaches the alias's
    source. [Module X. ... End X.] ([FullStruct]) and [Declare Module X : T.]
-   ([Abstract]) have only their type. A functor's type holds no declaration
-   of an object: no object lies under a functor. Each module path's structures
-   are kept for the run. *)
+   ([Abstract]) have only their type. A functor's type holds no declaration of
+   an object: no object lies under a functor. Each module path's structures are
+   kept for the run. *)
 let type_structures st mp =
   match ModPath.Map.find_opt mp st.type_structures with
   | Some indexes -> indexes
@@ -590,25 +591,40 @@ let type_structures st mp =
     st.type_structures <- ModPath.Map.add mp indexes st.type_structures;
     indexes
 
-(* The declarations of the object [kn] that [find] gives in the structures of
-   [type_structures]. *)
-let type_declarations st find kn =
-  let lab = KerName.label kn in
-  List.filter_map (fun index -> find index lab) (type_structures st (KerName.modpath kn))
-
-(* The implementation declaration of the object [user] that [find] gives,
-   where the declaration selected for it in [view] is the public one [decl],
-   outside the libraries the answer cannot write: at a seal, or at the check
-   of a functor's argument against its parameter's type, the kernel checked it
-   against [decl], so a conversion there can rest on what only it names. A
-   public constant without a body is selected only where no implementation
-   declaration exists. *)
-let implementation_declaration st find view decl user =
-  if same_view view Public && not (in_library st (KerName.modpath user)) then
-    match in_impl st find user with
-    | Some impl when impl != decl -> [Implementation, impl]
-    | Some _ | None -> []
-  else []
+(* The declarations of the object [user] that the closure walks beside [decl],
+   the one selected for it in [declaration_view], each with the view it is
+   walked in. First, its declarations that [find] gives in the structures of
+   [type_structures], in [view], the view in which the term that reached the
+   object was typed, without [decl] where the two views are the same. Then,
+   where [decl] is the public declaration and [user] lies outside the
+   libraries the answer cannot write, its implementation declaration, in the
+   implementation view: at a seal, or at the check of a functor's argument
+   against its parameter's type, the kernel checked it against [decl], so a
+   conversion there can rest on what only it names. A public constant without
+   a body is selected only where no implementation declaration exists. Each
+   is walked apart, in a generation of its own, with its flags, since [seen]
+   keys a term alone and two declarations share subterms. *)
+let other_declarations st find view declaration_view decl user =
+  let lab = KerName.label user in
+  let types =
+    List.filter_map (fun index ->
+        match find index lab with
+        | Some decl' when decl' == decl && same_view view declaration_view ->
+          None
+        | Some decl' -> Some (view, decl')
+        | None -> None)
+      (type_structures st (KerName.modpath user))
+  in
+  let implementation =
+    if same_view declaration_view Public
+       && not (in_library st (KerName.modpath user))
+    then
+      match in_impl st find user with
+      | Some impl when impl != decl -> [Implementation, impl]
+      | Some _ | None -> []
+    else []
+  in
+  types @ implementation
 
 let constant_node st view kn =
   match lookup_constant st view kn with
@@ -638,19 +654,9 @@ let constant_node st view kn =
       | Undef _ | Primitive _ | Symbol _ -> [], true
     in
     let obj = GlobRef.ConstRef kn in
-    (* Each declaration of [kn] in the types of the modules on its user path
-       ([type_declarations]), in this node's own view: the view in which the
-       term that reached [kn] was typed; and its implementation declaration
-       ([implementation_declaration]), in the implementation view. Each is
-       walked apart, in a generation of its own, with its flags, since [seen]
-       keys a term alone and two declarations share subterms. *)
     let others =
-      List.filter_map (fun cb' ->
-          if cb' == cb && same_view view declaration_view then None
-          else Some (view, cb'))
-        (type_declarations st find_constant (Constant.user kn))
-      @ implementation_declaration st find_constant declaration_view cb
-          (Constant.user kn)
+      other_declarations st find_constant view declaration_view cb
+        (Constant.user kn)
     in
     let refs =
       walk st (fresh_gen st) empty_refs ((declaration_view, cb.const_type) :: body)
@@ -672,10 +678,10 @@ let mind_node st view mind =
   match lookup_mind st view mind with
   | None -> unresolved
   | Some (declaration_view, mib) ->
-    (* Walk both the reduced arity context (for template-polymorphic
-       inductives) and the unreduced user arity [mind_user_arity] that the
-       kernel types and converts; [vernac/assumptions.ml] walks only the
-       reduced context. *)
+    (* Walk the arity context [mind_arity_ctxt], which the kernel reduces from
+       the user arity, and the user arity [mind_user_arity] itself, which the
+       kernel types and converts and which can name what the reduced context
+       does not; vernac/assumptions.ml walks only the context. *)
     let push_mind v mib =
       Array.fold_left (fun todo mip ->
           (v, mip.mind_user_arity)
@@ -685,14 +691,9 @@ let mind_node st view mind =
         (push_context v mib.mind_params_ctxt []) mib.mind_packets
     in
     let obj = GlobRef.IndRef (mind, 0) in
-    (* The other declarations of [mind], as in [constant_node]. *)
     let others =
-      List.filter_map (fun mib' ->
-          if mib' == mib && same_view view declaration_view then None
-          else Some (view, mib'))
-        (type_declarations st find_mind (MutInd.user mind))
-      @ implementation_declaration st find_mind declaration_view mib
-          (MutInd.user mind)
+      other_declarations st find_mind view declaration_view mib
+        (MutInd.user mind)
     in
     let refs, flags =
       List.fold_left (fun (refs, flags) (v, mib') ->
