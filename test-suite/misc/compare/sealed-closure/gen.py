@@ -2252,7 +2252,8 @@ row("bad-impl-include-sealed",
     declaration it selects, reaches F1B's h, names Top.A.bot, which the config
     does not permit, and thm fails. A closure that checked the canonical name's
     implementation declaration only when the public declaration was selected
-    would read R5's copy 0 alone, name nothing, and pass thm. *)""",
+    would read only declarations of h with the body 0, R5's copy and S5's,
+    name nothing, and pass thm. *)""",
     extra=RB_BOT + """
 Module Type S5.
   Definition h : nat := 0.
