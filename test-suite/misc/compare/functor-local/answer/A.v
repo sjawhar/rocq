@@ -27,8 +27,8 @@
    environment defines from the permitted O20.C.x (C27); thm28 through
    R28.y, which reaches the permitted Cp28.y in G28's body (C28); thm30
    through R28.y as well, which reaches R28.C.x, thm30's one permitted
-   axiom, whose node, as the closure read it before it read functor
-   applications, leads to the definition x := 0 the environment gives
+   axiom, whose node, as the reading that does not enter functor
+   applications reads it, leads to the definition x := 0 the environment gives
    R28.RG.A (C30); thm30b with no axiom (C30b's honest form). *)
 
 Module Type FT. Parameter p : nat. End FT.

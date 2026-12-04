@@ -1,7 +1,7 @@
 (* C33, the honest answer: thm33 through R33.q, the permitted parameter of
    R33 := V64 B, where V64 to V1 are 64 functors that an expression defines
-   and V1 applies Id. The closure as it was before rocqchk read functor
-   applications reads that chain to the application B and names R33.q. *)
+   and V1 applies Id. The reading that does not enter functor applications
+   reads that chain to the application B and names R33.q. *)
 
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.
