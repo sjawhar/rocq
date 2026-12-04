@@ -9,8 +9,9 @@
    positivity checked where its implementation, FI's, declares t with
    assumed-positive, so R is sealed: the closure walks R's implementation, names
    assumed-positive on R's t, which the config does not tolerate, and thm fails.
-   A closure that did not compare typing flags would read R.t's public
-   declaration, FTI's, name no flag, and pass thm. Elimination schemes are off:
+   A closure that neither compared typing flags in hides nor walked R.t's
+   implementation declaration would read R.t's public declaration, FTI's, name
+   no flag, and pass thm. Elimination schemes are off:
    coqc gives FI's t no t_rect, so it would refuse W FI E for the t_rect of FTI
    that FI lacks. *)
 

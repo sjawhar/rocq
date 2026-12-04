@@ -7,9 +7,9 @@
    R.c. R's type, FTG's, keeps c with the guard checked where its
    implementation, FG's, declares c with unsafe-fixpoint, so R is sealed: the
    closure walks R's implementation, names unsafe-fixpoint on R's c, which
-   the config does not tolerate, and thm fails. A closure that did not
-   compare typing flags would read R.c's public declaration, FTG's, name no
-   flag, and pass thm. *)
+   the config does not tolerate, and thm fails. A closure that neither
+   compared typing flags in hides nor walked R.c's implementation declaration
+   would read R.c's public declaration, FTG's, name no flag, and pass thm. *)
 
 Module Type E0.
 End E0.
