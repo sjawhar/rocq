@@ -934,22 +934,36 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   read in the application's body. On the way, an alias or an application
   that reaches another module is replaced by the module it reaches.
   Where the functor an application reaches is a copy of a sealed module's
-  type -- ``Module N := O.Sub``, with ``O : U`` sealed and ``U`` writing the
-  functor ``Sub.FF`` -- the environment holds ``N.FF`` as the abstract
-  functor ``U`` writes, with no link to ``O``'s own ``Sub.FF``. The
-  application of ``N.FF`` is read through ``O``'s hidden implementation, and
-  each field ``U`` leaves without a body is listed as an assumption as well,
-  so the answer lists no fewer names than a reading that compares ``N.FF`` by
+  type -- ``Module N := O.Sub``, with ``O : U`` sealed and ``U`` declaring
+  the submodule ``Sub``, with a type of its own or written as a structure
+  (``Module Sub. Declare Module FF ... End Sub.``), and its functor ``FF``
+  -- the environment holds ``N.FF`` as the abstract functor ``U`` writes,
+  with no link to ``O``'s own ``Sub.FF``. The application of ``N.FF`` is
+  read through ``O``'s hidden implementation, and each field ``U`` leaves
+  without a body is listed as an assumption as well, wherever the report
+  reads it in the application or in a module below it, such as a submodule
+  of the functor's result type, and whether a term reaches it directly or
+  through the hidden body of a sealed functor that holds the application; so
+  the answer lists no fewer names than a reading that compares ``N.FF`` by
   ``U``'s text. The copy is decided once, at the functor the walk resolves,
-  canonical through aliases, identity applications and ``Include``, so every
-  route to it is listed the same way: an alias of ``O.Sub``, an alias of
-  ``O`` or of a module that encloses it, a chain of such aliases, an identity
-  application, a functor whose parameter is bound to it, an ``Include`` of
-  ``O.Sub`` or of ``O``, nesting in a module or a functor body, and the
+  from the environment's entries along its path, so every route the walk
+  follows to it is listed the same way: an alias of ``O.Sub``, an alias of
+  ``O`` or of a module that encloses it, a chain of such aliases, an
+  identity application, a functor whose parameter is bound to it, an
+  ``Include`` of ``O``, nesting in a module or a functor body, and the
   direct ``O.Sub.FF Z`` alike. An unsealed module's own functor, which the
   environment holds with an implementation, and a functor declared directly
   in a sealed module whose implementation the environment holds, are read
-  through that implementation alone and list no such field.
+  through that implementation alone and list no such field. Where the
+  environment holds the applied functor only by a type, with no link to any
+  implementation -- an ``Include`` that copies a bare functor,
+  ``Module N. Include O.Sub. End N.``, or an ``Include`` after an identity
+  application or a typed parameter -- no implementation is read: the field
+  is listed in every variant, whether the owner is sealed or not, as
+  ``Print Assumptions`` lists it. That is the cost of this rule: an answer
+  through such a route is refused though its proof rests on no axiom, where
+  the owner is not sealed and where the functor is declared directly in a
+  sealed module whose implementation the environment holds.
   Applications are read with
   the walk of ``-o``, started anew for each module path, with its bounds: an
   application read inside 64 nested applications, or a walk that would take

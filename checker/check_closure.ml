@@ -176,10 +176,27 @@ let declaration_node ?(at_stop = false) st view kn declaration_view cb =
     else Module_reading.reference_views st declaration_view (Constant.modpath kn) refs in
   { refs; axiom; flags = Relaxed_flags.of_constant kn cb }
 
+(* A field that a copy of a sealed module's type leaves without a body, read
+   in an application of that copy, is an assumption beside what the
+   implementation the walk reads for it reaches
+   ([Module_reading.copied_field]): the kernel's term can rest on the type's
+   bodiless field. Only a declaration that an implementation or a scope
+   gives with a body can be such a field: the public view reads the
+   environment's declaration, which below an application of a copy is the
+   type's text itself. The reading that does not enter functor applications
+   ([earlier]) reads no copy's implementation. *)
+let copied st view kn cb =
+  match st.earlier, view with
+  | Some _, (Implementation | Scope _) ->
+    Declareops.constant_has_body cb && Module_reading.copied_field st kn
+  | None, _ | Some _, Public -> false
+
 let constant_node st view kn =
   match Module_reading.lookup_constant st view kn with
   | None -> unresolved
-  | Some (declaration_view, cb) -> declaration_node st view kn declaration_view cb
+  | Some (declaration_view, cb) ->
+    let n = declaration_node st view kn declaration_view cb in
+    if copied st declaration_view kn cb then { n with axiom = true } else n
 
 let mind_node st view mind =
   match Module_reading.lookup_mind st view mind with
@@ -294,14 +311,14 @@ let closure ?stop st root =
    it a body ([lookup_constant] reads the implementation view and finds one):
    the head names what the implementation reaches in its place. One field is
    kept though its implementation reading gives it a body: a field that a
-   functor a copy of a sealed module's type holds leaves without a body,
-   which the application reads through the sealed source's hidden
-   implementation. The copy is decided at the functor the walk resolves, so
-   every route to it agrees ([Module_reading.copies_type]). The earlier
-   reading names it, and the
-   kernel's term can rest on the abstract functor the type writes, so the
-   union keeps it as an assumption beside what the hidden implementation
-   reaches, and fails closed whichever reading the term rests on. The union
+   copy of a sealed module's type leaves without a body, read in an
+   application of the copy or a module below it, which the application reads
+   through the sealed source's hidden implementation
+   ([Module_reading.copied_field], the rule [constant_node] applies to the
+   fields this closure reaches itself). The kernel's term can rest on the
+   abstract functor the type writes, so the union keeps it as an assumption
+   beside what the hidden implementation reaches, and fails closed whichever
+   reading the term rests on. The union
    re-adds every head axiom, so a dropped constant the head still names stays
    named. A real assumption the earlier reading reaches has no implementation
    body ([Undef] there), so it is kept, whether it was reached directly or
@@ -330,8 +347,7 @@ let union_closure ?stop ?base st root =
       | GlobRef.ConstRef c ->
         (match Module_reading.lookup_constant st Implementation c with
          | Some (Implementation, cb) ->
-           not (Declareops.constant_has_body cb)
-           || Module_reading.copies_type st (Constant.modpath c)
+           not (Declareops.constant_has_body cb) || Module_reading.copied_field st c
          | Some ((Public | Scope _), _) | None -> true)
       | GlobRef.IndRef _ | GlobRef.ConstructRef _ | GlobRef.VarRef _ -> true
     in

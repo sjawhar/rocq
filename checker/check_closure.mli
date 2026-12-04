@@ -260,8 +260,11 @@ END STATEMENT REPORT
     each module path resolved this way prints one debug line,
     [[statement-report-walk] walk <path>: <answer>, <n> steps], and a path
     whose answer is a module implemented by an expression has that module
-    resolved too, with a line of its own; the report is the same with or
-    without the flag. Literal and array terms also reach their registered
+    resolved too, with a line of its own; each application the walk reads
+    prints one more, [[statement-report-walk] application <path>: <reason>],
+    whether its functor is a copy of a sealed module's type, and why; the
+    report is the same with or without the flag. Literal and array terms also
+    reach their registered
     primitive type. The flags are the relaxed typing conditions of what
     they reach: [type-in-type], [unsafe-fixpoint], [unchecked-eliminations],
     [assumed-positive], [uip] and [indices-not-mattering]. Statements keep
@@ -274,25 +277,38 @@ END STATEMENT REPORT
     place. That reading is the earlier closure [rocqchk -compare] walks, with
     only the cycle guard and the step bound; a constant it names is dropped
     only when the head does not name it and its implementation reading gives
-    it a body, and a flag, never a sealed parameter, is always kept. One
-    field is kept though the head reads a body for it: a field that a functor
-    a copy of a sealed module's type holds leaves without a body.
+    it a body, and a flag, never a sealed parameter, is always kept.
+    A field that a copy of a sealed module's type leaves without a body is
+    an assumption wherever the closure reads it in an application of the
+    copy, though the walk reads a body for it there.
     [Module N := O.Sub], with [O : U] sealed and [U] writing the functor
     [Sub.FF], holds [N.FF] as the abstract functor [U] writes, with no link to
     [O]'s own [Sub.FF], while an application of [N.FF] reads [O]'s hidden
-    implementation through the alias (an identity application, an ascription
-    of [O.Sub] or an [Include] alike). The copy is decided at the functor the
-    walk resolves, so every route to it agrees, the direct [O.Sub.FF Z]
-    included; the environment declares that functor with no implementation,
-    under a module it declares only by a type, where an unsealed module's own
-    functor has a body and a functor declared directly in a sealed module
-    whose implementation the environment holds has an enclosing module that
-    is not a bare type. The earlier reading names the field the
-    type leaves without a body, and the kernel's term can rest on the
-    abstract functor; so the union keeps it as an assumption beside what the
-    hidden implementation reaches, and the answer fails closed whichever
-    reading the term rests on. Where that reading gives up through [Not_found]
-    it keeps the public declaration and names the sealed parameter, which the
+    implementation. The copy is decided once, at the functor the walk
+    resolves, from the environment's entries along its path, so every route
+    the walk follows to it agrees, the direct [O.Sub.FF Z] included: the
+    environment holds that functor with no body under a module only a type
+    declares, whether [U] gives [Sub] a type of its own or writes it as a
+    structure, where an unsealed module's own functor has a body and a
+    functor declared directly in a sealed module whose implementation the
+    environment holds has that module's own entry above it. The kernel's
+    term can rest on the abstract functor, so the closure names each field
+    [U] leaves without a body as an assumption, in the application or a
+    module below it, whether a term reaches it directly, through the body of
+    a sealed functor that holds the application, or through the reading that
+    does not enter functor applications, beside what the hidden
+    implementation reaches; the answer fails closed whichever reading the
+    term rests on. Where the environment holds the applied functor only by a
+    type, with no link to any implementation, as an [Include] of a bare
+    functor leaves it ([Module N. Include O.Sub. End N.], or an [Include]
+    after an identity application or a typed parameter), no implementation
+    is read, and the field is named in every variant, sealed owner or not,
+    as Print Assumptions names it. So an answer through such a route is
+    refused though its proof rests on no axiom, where the owner is not
+    sealed and where the functor is declared directly in a sealed module
+    whose implementation the environment holds. Where the reading that does
+    not enter functor applications gives up through [Not_found] it keeps the
+    public declaration and names the sealed parameter, which the
     union keeps (fail closed); where it gives up through [Earlier.Guarded] it
     names nothing there, and the union keeps nothing from it. A declaration
     that the

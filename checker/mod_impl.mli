@@ -75,7 +75,7 @@ type resolution =
   | Functor_body of {
       structure : Mod_declarations.structure_body;
       subst : Mod_subst.substitution;
-      copy : bool;
+      copy : Mod_declarations.structure_body option;
     }
   (** The body of the functor an application reaches, followed through
       functor aliases, partial applications and functors an expression
@@ -93,16 +93,25 @@ type resolution =
       module's implementation as the body declares it, and [subst] the
       substitution of that body.
 
-      [copy] is [true] where the functor this body reaches is a copy of a
-      sealed module's type: the environment holds it without a body under a
-      module it declares only by a type, that is, a submodule a sealed
-      owner's type declares. A field the type's text leaves without a body is
-      then named as an assumption beside what the implementation reaches. It
-      is decided at the functor the walk resolves, so every route to that
-      functor gives the same answer. [false] for a functor whose own
-      environment declaration has a body (its owner is not sealed) or one
-      declared directly in a sealed module whose implementation the
-      environment holds. *)
+      [copy] is the type's text, the result type the environment holds for
+      the functor, where the functor this body reaches is a copy of a sealed
+      module's type: the environment holds it without a body under a
+      module only a type declares, that is, a submodule a sealed owner's
+      type declares, whether that type gives the submodule a type of its
+      own ([Declare Module Sub : US]) or writes it as a structure
+      ([Module Sub. ... End Sub.]), as the environment's entries along the
+      functor's path show. Each field that text leaves without a body is
+      then named as an assumption wherever the closure reads it in this
+      application or a module below it, beside what the implementation
+      reaches. It is decided at the functor the walk resolves, so every
+      route to that functor gives the same answer. [None] for a functor the
+      environment holds with a body (its owner is not sealed), one declared
+      directly in a sealed module whose implementation the environment
+      holds, one the environment holds nothing at, and for a module that is
+      not implemented by an expression. Where the environment holds the
+      applied functor only by a type, with no link to an implementation, as
+      after an [Include] of a bare functor, the walk reads no body, and the
+      field is named in every variant, as Print Assumptions names it. *)
   | No_body
   (** Nothing is read: no implementation leads to the module; it is a
       functor; it is not implemented by an expression and the walk finds it
@@ -215,8 +224,9 @@ val declared : Environ.env -> Names.ModPath.t -> declared
 val walk_debug_flag : CDebug.flag
 (** The [-d statement-report-walk] flag. The resolution walk prints a line
     for each module path it resolves and, below, one for each application it
-    reads: whether that application's functor is a copy of a sealed module's
-    type (see [Functor_body]'s [copy]), and why. *)
+    reads, [[statement-report-walk] application <path>: <reason>]: whether
+    that application's functor is a copy of a sealed module's type (see
+    [Functor_body]'s [copy]), and why. *)
 
 val debug_counts : Environ.env -> unit
 (** With [-d checker-summary], print how many steps the walk took for this

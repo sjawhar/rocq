@@ -12,7 +12,15 @@
     applications, aliases and identity applications ([Mod_impl]'s walk), and
     the view rule that check_closure.mli states. [Check_closure] reads with
     it in the state that has an [earlier] state; a state with none reads as
-    [Earlier] does. *)
+    [Earlier] does.
+
+    A module path has one resolution here, and every module path is read
+    through it: the walk, [Mod_impl.resolve], kept once per state for each
+    path it is asked about ([resolution] in module_reading.ml).
+    [resolve_path], and the links that the test of whether a module is read
+    through a functor application follows, compose it: an application's link
+    is what the walk answers for it, an alias's the path its expression
+    names. *)
 
 val lookup_constant :
   Closure_types.state -> Closure_types.view -> Names.Constant.t ->
@@ -56,15 +64,21 @@ val resolve_path : Closure_types.state -> Names.ModPath.t -> Names.ModPath.t
     the report prints; [Check_closure.named_once] dedups the report's
     declarations by it. *)
 
-val copies_type : Closure_types.state -> Names.ModPath.t -> bool
-(** Whether the module at [mp] is the application of a functor that a copy of
-    a sealed module's type holds ([Mod_impl.Functor_body]'s [copy], decided at
-    the functor the walk resolves). [Module N := O.Sub], with [O : U] sealed
-    and [U] writing the functor [Sub.FF], holds [N.FF] as the abstract functor
-    [U] writes, while the walk reads [O]'s hidden implementation for [N.FF A].
-    The report then names each field [U] leaves without a body as an
-    assumption, beside what the hidden implementation reaches.
-    [Check_closure.union_closure] keeps such a field of the reading that does
-    not enter functor applications. Any route to the resolved functor counts,
-    the direct [O.Sub.FF Z] included; a functor declared directly in a sealed
-    module whose implementation the environment holds is not one. *)
+val copied_field : Closure_types.state -> Names.Constant.t -> bool
+(** Whether the constant is a field that a copy of a sealed module's type
+    leaves without a body, read in an application of that copy: its module is
+    an application whose functor the walk resolves to a copy
+    ([Mod_impl.Functor_body]'s [copy], decided at the resolved functor), or a
+    module below one, and the copied type's text leaves it without a body.
+    [Module N := O.Sub], with [O : U] sealed and [U] writing the functor
+    [Sub.FF], holds [N.FF] as the abstract functor [U] writes, while the walk
+    reads [O]'s hidden implementation for [N.FF A]. The closure then names
+    each such field as an assumption wherever it reads it (in a term the walk
+    reads, in a sealed functor's body that holds the application, or in the
+    reading that does not enter functor applications), beside what the
+    hidden implementation reaches: [Check_closure]'s node of the constant and
+    [Check_closure.union_closure] ask this, the one place of that rule. Any
+    route to the resolved functor counts, the direct [O.Sub.FF Z] included,
+    and [U] may write [Sub] with a type of its own or as a structure; a
+    functor declared directly in a sealed module whose implementation the
+    environment holds is not one. *)

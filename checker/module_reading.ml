@@ -78,7 +78,11 @@ let labels_below m p =
   in
   below p []
 
-(* [Mod_impl.resolve]'s answer for the module at [mp], kept once for a state.
+(* [Mod_impl.resolve]'s answer for the module at [mp], kept once for a state:
+   the one resolution of a module path that this reading makes, which reads
+   every module path through that one walk. [link] and [resolve_path]
+   compose it (an application's link is its answer, an alias's the path its
+   expression names).
    Where its walk stops, the answer is [No_body]: nothing is read, and the
    closure keeps the public declaration. The answer is kept before the debug
    channel resolves its module, so that a cycle of such answers ends.
@@ -348,22 +352,53 @@ let through_application st p =
     st.applications <- ModPath.Map.add p found st.applications;
     found
 
-(* Whether the module at [mp] is the application of a functor that a copy of
-   a sealed module's type holds, and the walk reads a functor body for it.
-   [Module N := O.Sub], with [O : U] sealed and [U] writing the functor
-   [Sub.FF], holds [N.FF] as the abstract functor [U] writes, with no link to
-   [O]'s own [Sub.FF], while [resolution] reads [O]'s hidden implementation
-   for [N.FF A] and records, at the functor it resolves, that it is a copy
-   ([Mod_impl.Functor_body]'s [copy]). The report then names each field [U]
-   leaves without a body as an assumption, which the union keeps, beside what
-   the hidden implementation reaches. The decision is at the resolved
-   functor, so every route to it agrees. An unsealed module's own functor,
-   and a functor declared directly in a sealed module whose implementation
-   the environment holds, are not copies. *)
-let copies_type st mp =
-  match resolution st mp with
-  | Mod_impl.Functor_body { copy; _ } -> copy
-  | Mod_impl.Module _ | Mod_impl.No_body -> false
+(* Whether the constant [kn] is a field that a copy of a sealed module's type
+   leaves without a body, read in an application of that copy: its module is
+   an application whose functor the walk resolves to a copy
+   ([Mod_impl.Functor_body]'s [copy], decided once, at the resolved functor),
+   or a module below one, such as the result submodule [R.Inner] of
+   [R := N.FF Z], and the copied type's text declares the labels from that
+   application down to [kn], with no body at [kn]. [Module N := O.Sub], with
+   [O : U] sealed and [U] writing the functor [Sub.FF], holds [N.FF] as the
+   abstract functor [U] writes, with no link to [O]'s own [Sub.FF], while
+   [resolution] reads [O]'s hidden implementation for [N.FF A]: the kernel's
+   term can rest on the field [U] leaves without a body, so the closure names
+   it as an assumption, beside what the hidden implementation reaches,
+   whichever reading reached it: a term the walk reads, the body of a sealed
+   functor that holds the application, or the reading that does not enter
+   functor applications. This is the one place of that rule. A module that
+   no expression implements is no application, and the module above it is
+   asked in turn. An unsealed module's own functor, a functor declared
+   directly in a sealed module whose implementation the environment holds,
+   and one the environment holds nothing at, are not copies. *)
+let copied_field st kn =
+  let mp, lab = KerName.repr (Constant.user kn) in
+  let rec leaves labs text = match labs with
+    | [] ->
+      List.exists (function
+          | l, SFBconst cb -> Id.equal l lab && not (Declareops.constant_has_body cb)
+          | _, (SFBmind _ | SFBrules _ | SFBmodule _ | SFBmodtype _) -> false)
+        text
+    | l :: labs ->
+      List.exists (function
+          | l', SFBmodule mb when Id.equal l l' ->
+            (match mod_type mb with
+             | NoFunctor text -> leaves labs text
+             | MoreFunctor _ -> false)
+          | _, (SFBconst _ | SFBmind _ | SFBrules _ | SFBmodule _ | SFBmodtype _) -> false)
+        text
+  in
+  let rec up labs p =
+    (algebraic st p
+     && (match resolution st p with
+         | Mod_impl.Functor_body { copy = Some text; _ } -> leaves labs text
+         | Mod_impl.Functor_body { copy = None; _ } | Mod_impl.Module _ | Mod_impl.No_body ->
+           false))
+    || (match p with
+        | MPdot (enclosing, l) -> up (l :: labs) enclosing
+        | MPfile _ | MPbound _ -> false)
+  in
+  up [] mp
 
 (* [Mod_impl.declared] at [q], cached for the state. *)
 let declared st q =
@@ -704,25 +739,6 @@ let manifest_behind st kn cb through =
     manifest_source st kn
   | _ -> None
 
-(* A constant an [Include] of a sealed module brought in has no body of its
-   own, and its canonical name is the constant it was included from, in a
-   module the walk reads (an application's body, another structure). Where
-   the including module is itself no alias or identity application (so the
-   field is not one a strengthening gave a manifest body in place), the
-   source implementation it reads at that canonical name names what the
-   field reaches, as Print Assumptions does: [Module A1. Include A0. End A1.]
-   reads [A1.q] as [A0.q], through to the axiom A0's functor body holds.
-   [None] where [kn] is no such included constant, or the source has no
-   body either. *)
-let include_source st kn =
-  if algebraic st (KerName.modpath (Constant.user kn)) then None
-  else
-    let can = Constant.canonical kn in
-    if KerName.equal (Constant.user kn) can then None
-    else match in_impl st find_constant can with
-      | Some cb when Declareops.constant_has_body cb -> Some cb
-      | Some _ | None -> None
-
 (* A public term uses its final-environment declaration. When that declaration
    has no body, its proof witness is the implementation. A term already
    reached from an implementation keeps that implementation view where an
@@ -746,16 +762,11 @@ let rec lookup_constant st view kn =
          implementation; where [kn]'s module is read through a functor
          application, read that implementation, which it hides, so the view
          names what it reaches (check_closure.mli, the read-implementation
-         rule). The source is read where [resolution] places it. A constant
-         an [Include] brought in with no body of its own is read through to
-         the module it was included from ([include_source]). *)
+         rule). The source is read where [resolution] places it. *)
       (match manifest_behind st (Constant.user kn) cb (KerName.modpath (Constant.user kn)) with
        | Some _ as src -> src
-       | None ->
-         if Declareops.constant_has_body cb then found
-         else (match include_source st kn with Some _ as src -> src | None -> found))
-    | None ->
-      (match include_source st kn with Some _ as src -> src | None -> None)
+       | None -> found)
+    | None -> None
   in
   match st.earlier, view with
   | None, _ -> Earlier.lookup_constant st view kn

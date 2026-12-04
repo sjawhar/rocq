@@ -131,10 +131,6 @@ type fields = {
   ctx : context;
   implemented : bool;
   types : structure_body list;
-  (* the resolver of the structure these fields read, so that a field an
-     [Include] brought in, whose canonical name the resolver gives outside
-     this structure, is read through to the module it names. *)
-  delta : Mod_subst.delta_resolver;
 }
 
 let no_fields = {
@@ -144,10 +140,9 @@ let no_fields = {
   ctx = root_context ModPath.dummy;
   implemented = false;
   types = [];
-  delta = Mod_subst.empty_delta_resolver ModPath.dummy;
 }
 
-let fields_of_structure ?(delta = Mod_subst.empty_delta_resolver ModPath.dummy) ctx struc =
+let fields_of_structure ctx struc =
   let add fields (lab, field) = match field with
     | SFBconst cb ->
       { fields with
@@ -155,41 +150,12 @@ let fields_of_structure ?(delta = Mod_subst.empty_delta_resolver ModPath.dummy) 
     | SFBmodule msb -> { fields with modules = Id.Map.add lab msb fields.modules }
     | SFBmind _ | SFBrules _ | SFBmodtype _ -> fields
   in
-  List.fold_left add { no_fields with struc; ctx; implemented = true; delta } struc
+  List.fold_left add { no_fields with struc; ctx; implemented = true } struc
 
-(* The module [lab] of a structure, and the context it is read in. A module
-   that an [Include] brought into this structure carries a body of its own
-   ([Abstract] where the included module's type is all the environment holds,
-   a structure where it holds the implementation), while the structure's
-   resolver gives it the canonical name of the module it was included from,
-   outside this structure. It is read through to that module, as the alias
-   [Module lab := <source>] would be, so the walk reads the source's
-   implementation ([Module N. Include O.Sub. End N.] reads [N.FF] as
-   [O.Sub.FF]); a field that already names what it reaches by an expression
-   is left as it is. *)
+(* The module [lab] of a structure, and the context it is read in. *)
 let member fields lab =
-  match Id.Map.find_opt lab fields.modules with
-  | None -> None
-  | Some mb ->
-    let raw = MPdot (fields.ctx.raw, lab) in
-    let ctx = { fields.ctx with raw } in
-    let included = match mod_expr mb with
-      | Abstract | Struct _ | FullStruct ->
-        (* a field an [Include] brought in: the enclosing structure's
-           resolver gives its canonical name, outside this structure; where
-           it does not, the field's own resolver, rooted at the source, does. *)
-        let by_encl = Mod_subst.mp_of_delta fields.delta raw in
-        let source =
-          if not (ModPath.equal by_encl raw) then by_encl
-          else Mod_subst.mp_of_delta (mod_delta mb) raw
-        in
-        if ModPath.equal source raw then None else Some source
-      | Algebraic _ -> None
-    in
-    match included with
-    | Some source ->
-      Some (set_implementation (Algebraic (MENoFunctor (MEident source))) mb, ctx)
-    | None -> Some (mb, ctx)
+  Option.map (fun mb -> mb, { fields.ctx with raw = MPdot (fields.ctx.raw, lab) })
+    (Id.Map.find_opt lab fields.modules)
 
 let lookup_module env mp =
   match Environ.lookup_module mp env with
@@ -305,13 +271,12 @@ let library_fields env mp =
     let struc = match lookup_module env mp with
       | Some mb ->
         (match mod_type mb, mod_expr mb with
-         | NoFunctor _, Struct (reso, struc) -> Some (reso, struc)
-         | NoFunctor struc, FullStruct -> Some (mod_delta mb, struc)
+         | NoFunctor _, Struct (_, struc) | NoFunctor struc, FullStruct -> Some struc
          | (NoFunctor _ | MoreFunctor _), (Struct _ | FullStruct | Algebraic _ | Abstract) -> None)
       | None -> None
     in
-    Option.map (fun (delta, struc) ->
-        let fields = fields_of_structure ~delta (root_context mp) struc in
+    Option.map (fun struc ->
+        let fields = fields_of_structure (root_context mp) struc in
         kept := ModPath.Map.add mp fields !kept;
         fields)
       struc
@@ -409,9 +374,10 @@ type resolution =
   | Functor_body of {
       structure : structure_body;
       subst : Mod_subst.substitution;
-      (* whether the functor this body reaches is a copy of a sealed
-         module's type: see [copy_verdict] *)
-      copy : bool;
+      (* where the functor this body reaches is a copy of a sealed module's
+         type, that type's text, the result type the environment holds for
+         the functor: see [copy_verdict] *)
+      copy : structure_body option;
     }
   | No_body
 
@@ -425,63 +391,117 @@ type _ reading =
 (* With [-d statement-report-walk], the resolution walk prints a line for
    each module path it resolves and, below, one for each application it
    reads: whether that application's functor is a copy of a sealed module's
-   type, and why. *)
-let walk_debug_flag, walk_debug = CDebug.create_full ~name:"statement-report-walk" ()
+   type, and why. Each line is printed whole, with its tag once, as
+   [Module_reading.resolution] prints its own: the flag alone is used. *)
+let walk_debug_flag, _ = CDebug.create_full ~name:"statement-report-walk" ()
 
-(* A functor the walk resolves to is a copy of a sealed module's type when
-   the environment holds it without a body ([MoreFunctor], [Abstract]) under
-   a module the environment declares only by a type ([Abstract]): a submodule
-   that a sealed owner's type declares, such as [O.Sub] with [O : U] sealed
-   and [U] declaring [Sub] and its functor [FF]. The walk reaches a body for
-   the application through the owner's hidden implementation, so a field the
-   type's text leaves without a body is named as an assumption, beside what
-   the implementation reaches. [fr] is the functor's resolved path, canonical
-   through aliases, identity applications and [Include] (the walk resolves
-   the enclosing modules before reading the body). Not a copy: a functor
-   whose own environment declaration has a body (its owner is not sealed), or
-   one declared directly in a sealed module whose implementation the
-   environment holds (its enclosing module is that sealed module, not a type
-   its type declares). The verdict is told with the reason, for the debug
-   line. *)
+(* The nearest module at or above [mp] whose entry in [env] is not a
+   structure with no type of its own ([FullStruct]), with that entry: [None]
+   where every entry up to the root is one, or the environment holds none. *)
+let rec typed_entry env mp =
+  match lookup_module env mp with
+  | None -> None
+  | Some mb ->
+    match mod_expr mb with
+    | FullStruct ->
+      (match mp with
+       | MPdot (enclosing, _) -> typed_entry env enclosing
+       | MPfile _ | MPbound _ -> None)
+    | (Struct _ | Abstract | Algebraic _) as impl -> Some (mp, impl)
+
+(* A functor the walk resolves to, at [fr], is a copy of a sealed module's
+   type when the environment holds it with no body ([MoreFunctor],
+   [Abstract]) under a module that only a type declares: a submodule that a
+   sealed owner's type declares, such as [O.Sub] with [O : U] sealed and [U]
+   declaring [Sub] and its functor [FF]. Whether only a type declares that
+   submodule is read from the environment's entries along [fr], whatever
+   constructor the type's text used: the enclosing module's entry is a
+   declared module's ([Abstract], [Declare Module Sub : US.] in [U]), or a
+   structure with no type of its own ([FullStruct]) whose nearest enclosing
+   entry that is not one is a sealed module holding an implementation
+   ([Struct]), a declared module ([Abstract]) or an expression
+   ([Algebraic]), whose type's text holds that structure ([Module Sub. ...
+   End Sub.] in [U]). The environment holds each module below a module as
+   that module's type gives it (Modops.add_module), and the kernel gives a
+   module with no type of its own, and a library, the entry [FullStruct]
+   (Mod_typing.finalize_module_alg, Safe_typing.export), as the entries that
+   rocqchk reads along each path of a library holding each form show: so a
+   chain of [FullStruct] entries up to the library holds no seal, and its
+   functor is no copy. The walk reaches a body for an application of a copy
+   through the owner's hidden implementation, while the kernel's term rests
+   on the type's text: the closure names each field that text leaves without
+   a body as an assumption wherever it reads that field in an application of
+   the copy ([Module_reading.copied_field]), beside what the implementation
+   reaches. The verdict of a copy is that text, the result type the
+   environment holds for the functor. [fr] is the functor's resolved path,
+   canonical through aliases, identity applications and an [Include] of the
+   owner, whose submodules the kernel makes aliases of the owner's, so every
+   such route to the functor gets the same verdict. Not a copy: a functor the
+   environment holds with a body (its owner is not sealed); one declared
+   directly in a sealed module whose implementation the environment holds,
+   or in an expression (the enclosing entry is that module's own, as row
+   F29's [Ps.F] is); one under structures with no type of their own up to
+   the library; and one the environment holds nothing at, such as a functor
+   that a seal hides in its owner's implementation ([Module R := Hid.FF Z]
+   inside a sealed [Oh] whose type hides [Hid]). Where the environment holds
+   the applied functor only by a type, with no link to an implementation, as
+   an [Include] of a bare functor leaves it ([Module N. Include O.Sub. End
+   N.], or an [Include] after an identity application or a typed
+   parameter), the walk reads no body at all, and the field is named in
+   every variant, sealed owner or not, as Print Assumptions names it: an
+   answer through such a route is refused though its proof rests on no
+   axiom, where the owner is not sealed and where the functor is declared
+   directly in a sealed module whose implementation the environment holds.
+   The verdict comes with its reason, for the debug line. *)
 let copy_verdict env fr =
+  let not_a_copy why = None, (fun () -> "not a copy: " ^ why ()) in
+  let functor_ = ModPath.to_string fr in
   match fr with
-  | MPfile _ | MPbound _ ->
-    false, (fun () -> Pp.(str "not a copy: " ++ ModPath.print fr ++ str " is not a submodule"))
+  | MPfile _ | MPbound _ -> not_a_copy (fun () -> functor_ ^ " is not a submodule")
   | MPdot (encl, _) ->
-    let functor_abstract = match lookup_module env fr with
-      | Some mb -> (match mod_type mb, mod_expr mb with MoreFunctor _, Abstract -> true | _ -> false)
-      | None -> false
-    in
-    let encl_abstract = match lookup_module env encl with
-      | Some mb -> (match mod_expr mb with Abstract -> true | Struct _ | FullStruct | Algebraic _ -> false)
-      | None -> false
-    in
-    if functor_abstract && encl_abstract then
-      true, (fun () -> Pp.(str "a copy: the functor " ++ ModPath.print fr
-                ++ str " is held without a body, under " ++ ModPath.print encl
-                ++ str " which the environment declares only by a type"))
-    else if not functor_abstract then
-      false, (fun () -> Pp.(str "not a copy: the functor " ++ ModPath.print fr
-                 ++ str " has a body in the environment (its owner is not sealed)"))
-    else
-      false, (fun () -> Pp.(str "not a copy: the functor " ++ ModPath.print fr
-                 ++ str " is declared directly in a sealed module whose \
-                         implementation the environment holds"))
+    match lookup_module env fr with
+    | None ->
+      not_a_copy (fun () -> "the environment holds no module at the functor " ^ functor_)
+    | Some mb ->
+      match mod_type mb, mod_expr mb with
+      | (MoreFunctor _ as sign), Abstract ->
+        let copy owner =
+          Some (functor_result sign), (fun () ->
+              "a copy: the functor " ^ functor_ ^ " is held without a body, under "
+              ^ ModPath.to_string encl ^ owner ())
+        in
+        (match typed_entry env encl with
+         | Some (m, Abstract) when ModPath.equal m encl ->
+           copy (fun () -> " which the environment declares only by a type")
+         | Some (m, (Struct _ | Algebraic _)) when ModPath.equal m encl ->
+           not_a_copy (fun () ->
+               "the functor " ^ functor_ ^ " is declared directly in a sealed module whose \
+                                            implementation the environment holds")
+         | Some (owner, _) ->
+           copy (fun () -> ", a structure that the type of " ^ ModPath.to_string owner ^ " writes")
+         | None ->
+           not_a_copy (fun () ->
+               "the functor " ^ functor_ ^ " is declared in structures with no type of their \
+                                            own, up to its library"))
+      | (MoreFunctor _ | NoFunctor _), (Abstract | Struct _ | FullStruct | Algebraic _) ->
+        not_a_copy (fun () ->
+            "the functor " ^ functor_ ^ " has a body in the environment (its owner is not sealed)")
 
 (* The body [struc] of the functor an application [app] reaches, read in
    [ctx] ([instantiate]), with the resolved functor at [fr]. For the
-   resolution walk the answer carries whether that functor is a copy of a
-   sealed module's type ([copy_verdict]); the debug line names the
-   application, the functor and the reason. *)
+   resolution walk the answer carries the copied type's text where that
+   functor is a copy of a sealed module's type ([copy_verdict]); the debug
+   line names the application, the functor and the reason. *)
 let body : type a. a reading -> w:walk -> app:ModPath.t -> fr:ModPath.t ->
   context -> structure_body -> a =
   fun reading ~w ~app ~fr ctx struc -> match reading with
     | Fields -> fields_of_structure ctx struc
     | Resolution ->
       let copy, reason = copy_verdict w.env fr in
-      walk_debug (fun () ->
-          Pp.seq [Pp.str "[statement-report-walk] application "; ModPath.print app;
-                  Pp.str ": "; reason ()]);
+      if CDebug.get_flag walk_debug_flag then
+        Feedback.msg_debug
+          (Pp.str ("[statement-report-walk] application " ^ ModPath.to_string app ^ ": "
+                   ^ reason ()));
       Functor_body { structure = struc; subst = ctx.subst; copy }
 
 (* An application of a functor that has no body ([applied]): [struc] is
@@ -615,11 +635,11 @@ let rec read_module w read ctx mb =
     keep_fields w read (applied Fields w (List.hd read) ctx ctx [] me [])
   | NoFunctor _, Algebraic (MENoFunctor (MEwith _) | MEMoreFunctor _) ->
     not_a_functor w (List.hd read)
-  | NoFunctor _, Struct (reso, struc) ->
-    keep_fields w read (fields_of_structure ~delta:reso ctx struc)
+  | NoFunctor _, Struct (_, struc) ->
+    keep_fields w read (fields_of_structure ctx struc)
   | NoFunctor struc, FullStruct ->
     (* [Module M. ... End M]: the type is the implementation. *)
-    keep_fields w read (fields_of_structure ~delta:(mod_delta mb) ctx struc)
+    keep_fields w read (fields_of_structure ctx struc)
   | NoFunctor _, Abstract ->
     (* [Declare Module M : T]: no implementation at all. *)
     keep_fields w read no_fields
@@ -834,8 +854,10 @@ and fields_in_implementation w mp =
    outside every application's body; inside one, which the walk read on
    its way to [mp], its answer is the module's structure as that body
    declares it, the implementation of a sealed one, in the application's
-   context ([Functor_body]). Where the walk finds it declared at
-   another path, the module is the one declared at that path, as denoted
+   context ([Functor_body], with no copied type: it is no application, and
+   [Module_reading.copied_field] reads the copy of an application above it
+   there). Where the walk finds it declared at another path, the module is
+   the one declared at that path, as denoted
    where it is read, before the renaming of a module that is not a functor
    to an application that reaches it ([context]): the walk read [mp]'s
    enclosing module through an alias or an application, and found, say,
@@ -868,9 +890,9 @@ let rec reached w mp ctx mb =
     else
       match impl with
       | Struct (_, impl) when ctx.depth > 0 ->
-        Functor_body { structure = impl; subst = ctx.subst; copy = false }
+        Functor_body { structure = impl; subst = ctx.subst; copy = None }
       | FullStruct when ctx.depth > 0 ->
-        Functor_body { structure = struc; subst = ctx.subst; copy = false }
+        Functor_body { structure = struc; subst = ctx.subst; copy = None }
       | Struct _ | FullStruct | Abstract | Algebraic _ -> No_body
 
 (* After [applied] answers [Module f], [f] being the first module that is
