@@ -45,7 +45,6 @@
   body is a structure is then unread. The module that a functor application
   names is now the module the kernel names: an argument is read where the
   application is written, so a functor entered again with its arguments in
-  another order no longer reads another
-  argument's module
+  another order no longer reads another argument's module
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).
