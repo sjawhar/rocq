@@ -79,36 +79,36 @@ END STATEMENT REPORT
     that no term names. An application is sealed when its head or a head it
     leads to is or lies in a sealed module, and, outside the libraries the
     answer cannot write, when its type leaves a constant without a body, or
-    opaque, that its implementation defines or lacks, or drops a constant, an
-    inductive, a module or a rewrite rule that its implementation declares, in
-    it or in a module inside it, or when its implementation cannot be read. An
-    object reached that lies in a module whose implementation the checker cannot
-    read (a module whose reading cannot end, which only a library written by
-    other means than the kernel holds, or a reading that nests more than 1024
-    readings of aliases and applications, after which the module whose reading
-    failed stays unread for the run; or, for an object reached through a name
-    outside a library the answer cannot write, a module of that library that
-    applies a functor whose body is a structure), where that module is sealed or
-    lies in a sealed one, is an axiom too, a constant with a body or an
-    inductive included. A module whose head reading cannot end (a cycle, more
-    than 1024 nested readings, or a head whose seal is unread) is taken as
-    sealed and unread, also when its own implementation can be read. An object
-    whose seals walk a sealed implementation whose walk cannot end (more than
-    65536 modules, or modules nested more than 1024 deep) is an axiom too. None
-    of these rules holds for an object whose name lies in a library that
-    [library] says the answer cannot write: such a library's sealed modules are
-    not walked whole, and the closure follows only the terms it reaches there. A
-    module of such a library that applies a functor whose body is a structure is
-    not read: a term that names one of its fields reaches the field as the
-    environment declares it, or as an axiom where the environment holds none. An
-    alias, an [Include] or a functor application that the answer writes of a
-    library's sealed module, or of a module that lies in one, names it under the
-    answer's own path, and that sealed module is walked whole, or is unread
-    where it applies a functor whose body is a structure. The flags are the
-    relaxed typing conditions of what they reach: [type-in-type],
-    [unsafe-fixpoint], [unchecked-eliminations], [assumed-positive], [uip] and
-    [indices-not-mattering]. Statements keep request order; axioms and flags are
-    sorted.
+    opaque, that its implementation defines, gives as a primitive, or lacks, or
+    drops a constant, an inductive, a module or a rewrite rule that its
+    implementation declares, in it or in a module inside it, or when its
+    implementation cannot be read. An object reached that lies in a module whose
+    implementation the checker cannot read (a module whose reading cannot end,
+    which only a library written by other means than the kernel holds, or a
+    reading that nests more than 1024 readings of aliases and applications,
+    after which the module whose reading failed stays unread for the run; or,
+    for an object reached through a name outside a library the answer cannot
+    write, a module of that library that applies a functor whose body is a
+    structure), where that module is sealed or lies in a sealed one, is an axiom
+    too, a constant with a body or an inductive included. A module whose head
+    reading cannot end (a cycle, more than 1024 nested readings, or a head whose
+    seal is unread) is taken as sealed and unread, also when its own
+    implementation can be read. An object whose seals walk a sealed
+    implementation whose walk cannot end (more than 65536 modules, or modules
+    nested more than 1024 deep) is an axiom too. None of these rules holds for
+    an object whose name lies in a library that [library] says the answer cannot
+    write: such a library's sealed modules are not walked whole, and the closure
+    follows only the terms it reaches there. A module of such a library that
+    applies a functor whose body is a structure is not read: a term that names
+    one of its fields reaches the field as the environment declares it, or as an
+    axiom where the environment holds none. An alias, an [Include] or a functor
+    application that the answer writes of a library's sealed module, or of a
+    module that lies in one, names it under the answer's own path, and that
+    sealed module is walked whole, or is unread where it applies a functor whose
+    body is a structure. The flags are the relaxed typing conditions of what
+    they reach: [type-in-type], [unsafe-fixpoint], [unchecked-eliminations],
+    [assumed-positive], [uip] and [indices-not-mattering]. Statements keep
+    request order; axioms and flags are sorted.
 
     The names on [axiom] and [flag] lines are printed names, not identities:
     the constant [g] of a module [Q] of the library [R.P] and the constant
