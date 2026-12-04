@@ -540,7 +540,8 @@ let test_unreadable_opaque kn =
    parameter's, the kernel checked the implementation's declarations against
    these; at an alias, or an application whose type is inferred from the
    functor's body, these are the declarations the implementation's reading
-   gives, so walking them adds nothing. [Module X. ... End X.] ([FullStruct])
+   gives where that reading ends, and where it fails, the alias's strengthened
+   type reaches the alias's source. [Module X. ... End X.] ([FullStruct])
    and [Declare Module X : T.] ([Abstract]) have only their type. A functor's
    type holds no declaration of an object: no object lies under a functor.
    Each module path's structures are kept for the run. *)
