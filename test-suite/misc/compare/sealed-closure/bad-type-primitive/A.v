@@ -2,11 +2,11 @@
    Is2 (myadd 1 1), where myadd is the answer's Primitive of #int63_add, and
    the sealed MI2 gives u the type Is2 2 and the body is2. The kernel's
    check of MI2 against SI2 computes myadd 1 1. thm is a correct proof whose
-   term matches on MI2.u and keeps no index, so no term names myadd. The
-   closure walks the declaration of MI2.u in SI2 beside its
+   term matches on MI2.u and keeps no index, so thm's term does not name
+   myadd. The closure walks the declaration of MI2.u in SI2 beside its
    implementation's, names Top.A.myadd, which the config does not permit,
    and thm fails. A closure that walked only the implementation's
-   declaration would name nothing and pass thm. *)
+   declaration would name only int, which the config permits, and pass thm. *)
 
 Require Img.Logic Img.Lib.
 From Corelib Require Import PrimInt63.

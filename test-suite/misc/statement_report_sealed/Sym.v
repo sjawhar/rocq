@@ -2,8 +2,8 @@
    -allow-rewrite-rules: a symbol f whose rewrite rule fires only in the
    kernel's check of MR against SR. SR gives u the type Is2n (f 2) and MR
    gives u the type Is2n 2 and the body is2n; s matches on MR.u and keeps no
-   index, so no term names f. The closure walks MR.u's declaration in SR
-   beside MR's and names f as an axiom. *)
+   index, so s's term does not name f. The closure walks MR.u's declaration in
+   SR beside MR's and names f as an axiom. *)
 
 Symbol f : nat -> nat.
 Rewrite Rule fid := f ?n => ?n.

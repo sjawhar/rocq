@@ -27,13 +27,16 @@
     object's declaration in the type of each module its user name lies in, with
     that declaration's typing flags, but in a module written
     [Module X. ... End X.] or [Declare Module X : T.], whose type is all there
-    is of it ([type_structures]): at a seal the kernel checked the
-    implementation's declaration against that one, so a conversion there can
-    rest on what only the type's declaration names. The sealed modules of a
-    library the answer cannot write are not walked whole: in them the closure
-    follows only the terms it reaches, as [Print Assumptions] does, unless the
-    answer writes an alias, an Include or a functor application of one of them
-    or of a module that lies in one ([seals]). *)
+    is of it ([type_structures]), and, when a constant with a body or an
+    inductive is selected from the environment outside those libraries, its
+    implementation declaration too in the implementation view, with its typing
+    flags: at a seal or a functor argument check the kernel checked the two
+    declarations against each other, so a conversion there can rest on what
+    only one of them names. The sealed modules of a library the answer cannot
+    write are not walked whole: in them the closure follows only the terms it
+    reaches, as [Print Assumptions] does, unless the answer writes an alias, an
+    Include or a functor application of one of them or of a module that lies in
+    one ([seals]). *)
 
 open Util
 open Names
@@ -215,8 +218,9 @@ type state = {
 
 and node = {
   refs : vref list;
-  (* the objects the selected declaration mentions, with the view that
-     typed each reference *)
+  (* the objects that the selected declaration, its declarations in the types
+     of modules its user name lies in, and (where applicable) its
+     implementation declaration mention, each with the view it was walked in *)
   axiom : bool;
   (* no body: a constant without one, an opaque constant whose body cannot be
      read, or an object neither the environment nor an implementation
@@ -538,13 +542,15 @@ let test_unreadable_opaque kn =
    is apart from its type ([Struct] or [Algebraic]), the structure of [mp]
    inside that type. At a seal, and at an application whose type is a functor
    parameter's, the kernel checked the implementation's declarations against
-   these; at an alias, or an application whose type is inferred from the
-   functor's body, these are the declarations the implementation's reading
-   gives where that reading ends, and where it fails, the alias's strengthened
-   type reaches the alias's source. [Module X. ... End X.] ([FullStruct])
-   and [Declare Module X : T.] ([Abstract]) have only their type. A functor's
-   type holds no declaration of an object: no object lies under a functor.
-   Each module path's structures are kept for the run. *)
+   these; at an alias of a non-application module, or an application whose
+   type is inferred from the functor's body, these are the declarations the
+   implementation's reading gives where that reading ends; at an alias of an
+   application, or where an alias's reading fails, the alias's strengthened
+   type names the aliased module's fields or reaches the alias's source.
+   [Module X. ... End X.] ([FullStruct]) and [Declare Module X : T.]
+   ([Abstract]) have only their type. A functor's type holds no declaration
+   of an object: no object lies under a functor. Each module path's structures
+   are kept for the run. *)
 let type_structures st mp =
   match ModPath.Map.find_opt mp st.type_structures with
   | Some indexes -> indexes
@@ -632,6 +638,28 @@ let constant_node st view kn =
           walk st (fresh_gen st) refs terms, typing_flags obj cb'.const_typing_flags flags)
         (refs, typing_flags obj cb.const_typing_flags []) types
     in
+    (* When the selected declaration is the public one with a body, outside the
+       libraries the answer cannot write, walk its implementation declaration
+       too in the implementation view, with its typing flags: at a seal or a
+       functor argument check the kernel checked the two against each other, so
+       a conversion there can rest on what only the implementation names. *)
+    let refs, flags =
+      if same_view declaration_view Public
+         && Declareops.constant_has_body cb
+         && not (in_library st (KerName.modpath (Constant.user kn)))
+      then
+        match in_impl st find_constant (Constant.user kn) with
+        | Some impl when impl != cb ->
+          let terms = match impl.const_body with
+            | Def c -> [Implementation, impl.const_type; Implementation, c]
+            | OpaqueDef _ | Undef _ | Primitive _ | Symbol _ ->
+              [Implementation, impl.const_type]
+          in
+          walk st (fresh_gen st) refs terms,
+          typing_flags obj impl.const_typing_flags flags
+        | Some _ | None -> refs, flags
+      else refs, flags
+    in
     { refs = refs_to_list refs; axiom; flags }
 
 let mind_node st view mind =
@@ -657,6 +685,18 @@ let mind_node st view mind =
         (walk st (fresh_gen st) empty_refs (push_mind declaration_view mib),
          mind_flags obj mib [])
         types
+    in
+    (* The implementation declaration of [mind], as in [constant_node]. *)
+    let refs, flags =
+      if same_view declaration_view Public
+         && not (in_library st (KerName.modpath (MutInd.user mind)))
+      then
+        match in_impl st find_mind (MutInd.user mind) with
+        | Some impl when impl != mib ->
+          walk st (fresh_gen st) refs (push_mind Implementation impl),
+          mind_flags obj impl flags
+        | Some _ | None -> refs, flags
+      else refs, flags
     in
     Array.iter (fun mip ->
         if not (CheckNames.valid_id mip.mind_typename) then

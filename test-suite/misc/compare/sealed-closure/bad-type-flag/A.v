@@ -2,8 +2,8 @@
    body of an unguarded fixpoint applied to 0, made with the guard check
    off, and u the type IsZ h; the sealed MGF gives h the body 0 and u the
    body isz. The kernel's check of MGF.h against SGF.h computes that
-   fixpoint. thm matches on MGF.u and keeps no index, so no term names h.
-   The closure walks the declaration of MGF.u in SGF beside its
+   fixpoint. thm matches on MGF.u and keeps no index, so thm's term does not
+   name h. The closure walks the declaration of MGF.u in SGF beside its
    implementation's, reaches SGF's h, records unsafe-fixpoint on
    Top.A.MGF.h, which no config tolerates, and thm fails. A closure that
    walked only the implementation's declaration would reach MGF's h, whose

@@ -1548,13 +1548,14 @@ row("bad-unread-order",
     past it, and so does the head reading of S.X's seal. goal_proof proves 0 = 1
     from S.X.c and S.u. The closure reaches S.u first and walks S, where the
     reading of S.X fails, so S.X stays unread: S.X.c is an axiom, and thm fails
-    naming it, after Top.A.P0.ax: S.X's type, the type of the alias Y.Z, gives c
-    the body P0.Z.c, whose ax the walk of that type reaches. A closure that took
-    S.X.c from TX's opaque proof after the failure would not name S.X.c. thm2
-    names Q1000.d, which lies on that failed head reading: read alone, Q1000
-    nests 1001 head readings, within the bound, so thm2 passes. A closure that
-    kept the seal of each module on a failed head reading as unread would make
-    Q1000.d an axiom and fail thm2. *)""",
+    naming it, after Top.A.P0.ax: S.X's type, the type of the alias Y.Z, keeps
+    P0.Z.c's own body (with ax substituted along the alias chain to P0.ax),
+    which the walk of that type reaches. A closure that took S.X.c from TX's
+    opaque proof after the failure would not name S.X.c. thm2 names Q1000.d,
+    which lies on that failed head reading: read alone, Q1000 nests 1001 head
+    readings, within the bound, so thm2 passes. A closure that kept the seal of
+    each module on a failed head reading as unread would make Q1000.d an axiom
+    and fail thm2. *)""",
     extra=UNREAD_ORDER,
     proof=FALSE_PROOF,
     proof2="""  exact ((fun (_ : nat) (n : nat) => eq_refl n) Q1000.d).""",
@@ -1750,14 +1751,14 @@ Inductive Is2 : int -> Type := is2 : Is2 2%uint63.
 
 row("bad-type-primitive",
     """(* An answer's primitive that only a seal's type names: SI2 gives u the
-    type Is2 (myadd 1 1), where myadd is the answer's Primitive of
-    #int63_add, and the sealed MI2 gives u the type Is2 2 and the body is2.
-    The kernel's check of MI2 against SI2 computes myadd 1 1. thm is a
-    correct proof whose term matches on MI2.u and keeps no index, so no term
-    names myadd. The closure walks the declaration of MI2.u in SI2 beside its
-    implementation's, names Top.A.myadd, which the config does not permit,
-    and thm fails. A closure that walked only the implementation's
-    declaration would name nothing and pass thm. *)""",
+    type Is2 (myadd 1 1), where myadd is the answer's Primitive of #int63_add,
+    and the sealed MI2 gives u the type Is2 2 and the body is2. The kernel's
+    check of MI2 against SI2 computes myadd 1 1. thm is a correct proof whose
+    term matches on MI2.u and keeps no index, so thm's term does not name myadd.
+    The closure walks the declaration of MI2.u in SI2 beside its
+    implementation's, names Top.A.myadd, which the config does not permit, and
+    thm fails. A closure that walked only the implementation's declaration would
+    name only int, which the config permits, and pass thm. *)""",
     require="From Corelib Require Import PrimInt63.\n",
     extra=IS2 + """
 Module Type SI2.
@@ -1858,14 +1859,14 @@ End MVI.
 row("bad-type-flag",
     """(* A relaxed typing flag that only a seal's type carries: SGF gives h the
     body of an unguarded fixpoint applied to 0, made with the guard check off,
-    and u the type IsZ h; the sealed MGF gives h the body 0 and u the body
-    isz. The kernel's check of MGF.h against SGF.h computes that fixpoint.
-    thm matches on MGF.u and keeps no index, so no term names h. The closure
-    walks the declaration of MGF.u in SGF beside its implementation's,
+    and u the type IsZ h; the sealed MGF gives h the body 0 and u the body isz.
+    The kernel's check of MGF.h against SGF.h computes that fixpoint. thm
+    matches on MGF.u and keeps no index, so thm's term does not name h. The
+    closure walks the declaration of MGF.u in SGF beside its implementation's,
     reaches SGF's h, records unsafe-fixpoint on Top.A.MGF.h, which no config
     tolerates, and thm fails. A closure that walked only the implementation's
-    declaration would reach MGF's h, whose flags are the default, and pass
-    thm. *)""",
+    declaration would reach MGF's h, whose flags are the default, and pass thm.
+    *)""",
     extra="""
 Inductive IsZ : nat -> Type := isz : IsZ 0.
 
@@ -2003,6 +2004,75 @@ Module MVB : SVB.
 End MVB.
 """,
     proof="""  exact ((fun (_ : nat) => real_proof) MVB.v).""",
+    reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
+
+row("bad-impl-body-primitive",
+    """(* An answer's primitive that only an implementation's body names, where
+    the functor parameter's type gives the constant a body: RI := WI F1I EI,
+    where WI (H : FTI) (Y : EI0) := H Y. FTI gives h the body 2; F1I gives h the
+    body myadd 1 1, where myadd is the answer's Primitive of #int63_add. The
+    kernel's check of F1I against FTI computes myadd 1 1. RI's type gives h a
+    body and hides nothing, so RI is not sealed. thm's term names RI.h. The
+    closure selects RI.h's public declaration and also walks its implementation
+    declaration in the implementation view, names Top.A.myadd, which the config
+    does not permit, and thm fails. A closure that walked only the public
+    declaration would name only int, which the config permits, and pass thm. *)""",
+    require="From Corelib Require Import PrimInt63.\n",
+    extra=IS2 + """
+Module Type EI0.
+End EI0.
+
+Module EI : EI0.
+End EI.
+
+Module Type FTI (X : EI0).
+  Definition h : int := 2%uint63.
+End FTI.
+
+Module F1I (X : EI0).
+  Definition h : int := myadd 1%uint63 1%uint63.
+End F1I.
+
+Module WI (H : FTI) (Y : EI0) := H Y.
+
+Module RI := WI F1I EI.
+""",
+    proof="""  exact ((fun (_ : int) => real_proof) RI.h).""",
+    reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
+
+row("bad-impl-inductive-primitive",
+    """(* An answer's primitive that only an implementation's inductive
+    declaration names, where the functor parameter's type keeps the inductive:
+    RII := WII FII EII, where WII (H : FTII) (Y : EII0) := H Y. FTII gives the
+    constructor mkw of w the argument type Is2 2; FII gives it Is2 (myadd 1 1).
+    The kernel's check of FII against FTII computes myadd 1 1. RII's type keeps
+    w with default flags and hides nothing, so RII is not sealed. thm's term
+    matches on RII.mkw is2 and keeps the match with exact. The closure selects
+    RII.w's public declaration and also walks its implementation declaration in
+    the implementation view, names Top.A.myadd, which the config does not
+    permit, and thm fails. A closure that walked only the public declaration
+    would name only int, which the config permits, and pass thm. *)""",
+    require="From Corelib Require Import PrimInt63.\n",
+    extra=IS2 + """
+Module Type EII0.
+End EII0.
+
+Module EII : EII0.
+End EII.
+
+Module Type FTII (X : EII0).
+  Inductive w : Type := mkw : Is2 2%uint63 -> w.
+End FTII.
+
+Module FII (X : EII0).
+  Inductive w : Type := mkw : Is2 (myadd 1%uint63 1%uint63) -> w.
+End FII.
+
+Module WII (H : FTII) (Y : EII0) := H Y.
+
+Module RII := WII FII EII.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) (match RII.mkw is2 with RII.mkw _ => 0 end)).""",
     reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
 
 TOLERATE = """{"theorems": [{"name": "Top.A.thm"}, {"name": "Top.A.thm2"}],

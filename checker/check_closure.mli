@@ -88,7 +88,10 @@ END STATEMENT REPORT
     the answer cannot write, the closure also walks the object's declaration in
     the type of each module its user name lies in, with that declaration's
     typing flags, but in a module written [Module X. ... End X.] or
-    [Declare Module X : T.], which has only its type. An object reached that
+    [Declare Module X : T.], which has only its type. When a constant with a
+    body or an inductive is selected from the environment outside those
+    libraries, the closure also walks the object's implementation declaration
+    in the implementation view, with its typing flags. An object reached that
     lies in a module whose implementation the checker cannot read (a module
     whose reading cannot end, which only a library written by other means than
     the kernel holds, or a reading that nests more than 1024 readings of aliases
