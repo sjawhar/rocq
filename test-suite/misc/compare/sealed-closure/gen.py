@@ -2117,6 +2117,78 @@ End R5.
     proof="""  exact ((fun (_ : nat) => real_proof) R5.h).""",
     reasons=[thm_fails(r"Top\.A\.bot"), THM2_PASSES])
 
+row("bad-impl-copy-def",
+    """(* A control for bad-impl-include-of-app, where R4.h is a definition
+    that names RI.h rather than an Include copy of it: RI := WI F1I EI, and R4
+    defines h as RI.h. FTI gives h the body 2; F1I gives h the body myadd 1 1,
+    where myadd is the answer's Primitive of #int63_add. thm names R4.h. The
+    closure walks R4.h's body, reaches RI.h, whose user name's implementation
+    declaration is F1I's h, names Top.A.myadd, which the config does not
+    permit, and thm fails. *)""",
+    require="From Corelib Require Import PrimInt63.\n",
+    extra=IS2 + """
+Module Type EI0.
+End EI0.
+
+Module EI : EI0.
+End EI.
+
+Module Type FTI (X : EI0).
+  Definition h : int := 2%uint63.
+End FTI.
+
+Module F1I (X : EI0).
+  Definition h : int := myadd 1%uint63 1%uint63.
+End F1I.
+
+Module WI (H : FTI) (Y : EI0) := H Y.
+
+Module RI := WI F1I EI.
+
+Module R4.
+  Definition h : int := RI.h.
+End R4.
+""",
+    proof="""  exact ((fun (_ : int) => real_proof) R4.h).""",
+    reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
+
+row("bad-hides-include-of-app",
+    """(* A control for bad-impl-include-of-app-false, where FTB leaves h
+    without a body, so RB is sealed: RB := WB F1B EI, and R5 includes RB. F1B
+    gives h the body (fun _ : False => 0) bot, where bot : False is the
+    answer's axiom, and RB's type hides that body. thm names R5.h. R5's h
+    has the canonical name and strengthened body RB.h, which lies in the sealed
+    RB, so the closure
+    walks RB's whole implementation, names Top.A.bot, which the config does
+    not permit, and thm fails. *)""",
+    extra="""
+Axiom bot : False.
+
+Module Type EI0.
+End EI0.
+
+Module EI : EI0.
+End EI.
+
+Module Type FTB (X : EI0).
+  Parameter h : nat.
+End FTB.
+
+Module F1B (X : EI0).
+  Definition h : nat := (fun _ : False => 0) bot.
+End F1B.
+
+Module WB (H : FTB) (Y : EI0) := H Y.
+
+Module RB := WB F1B EI.
+
+Module R5.
+  Include RB.
+End R5.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) R5.h).""",
+    reasons=[thm_fails(r"Top\.A\.bot"), THM2_PASSES])
+
 row("bad-impl-inductive-primitive",
     """(* An answer's primitive that only an implementation's inductive
     declaration names, where the functor parameter's type keeps the inductive:

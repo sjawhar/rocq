@@ -16,27 +16,30 @@
     which the checker cannot link): the body and the type of a constant, the
     parameters, arities and constructor types of an inductive block, and, for
     a constant that a module signature leaves without a body, the body that the
-    module's implementation gives it. The closure also walks each inductive's
-    arity as the user wrote it ([mind_user_arity]), which the kernel types and
-    converts; [Print Assumptions] walks only its reduced form
-    ([mind_arity_ctxt]). The implementation is read from the
+    module's implementation gives it. The implementation is read from the
     environment, which keeps the implementation of every module it holds, so
     an object that only the implementation declares is found too, whether its
-    library was checked, loaded with -norec, or admitted. Beyond what [Print
-    Assumptions] walks, the closure also walks the implementations of the
-    sealed modules that the objects it reaches lie in, or that a head on
-    their paths is or lies in (Sealed implementations, below); and, for each
-    object it reaches outside the libraries the answer cannot write, the
-    object's declaration in the type of each module its user name lies in, with
-    that declaration's typing flags, but in a module written
-    [Module X. ... End X.] or [Declare Module X : T.], whose type is all there
-    is of it ([type_structures]). When a constant with a body or an inductive
-    is selected from the environment, outside those libraries, the closure
-    also walks the object's implementation declaration, in the implementation
-    view, with its typing flags ([other_declarations]). At a seal, and
-    at the check of a functor's argument against its parameter's type, the
-    kernel checked the implementation's declaration of each object against the
-    type's, so a conversion there can rest on what only one of the two names.
+    library was checked, loaded with -norec, or admitted. For each inductive
+    whose user name lies outside the libraries the answer cannot write, the
+    closure also walks its arity as the user wrote it ([mind_user_arity]),
+    which the kernel types and converts; [Print Assumptions] walks only its
+    reduced form ([mind_arity_ctxt]). Beyond what [Print Assumptions] walks,
+    the closure also walks the implementations of the sealed modules that the
+    objects it reaches lie in, or that a head on their paths is or lies in
+    (Sealed implementations, below); and, for each object it reaches outside
+    the libraries the answer cannot write, the object's declaration in the
+    type of each module its user name lies in, with that declaration's typing
+    flags, but in a module written [Module X. ... End X.] or
+    [Declare Module X : T.], whose type is all there is of it
+    ([type_structures]). When a constant with a body or an inductive is
+    selected from the environment, outside those libraries, the closure also
+    walks the object's implementation declarations, in the implementation
+    view, with their typing flags: the one on its user name and, where it
+    differs, as for a copy made by [Include], the one on its canonical name
+    ([other_declarations]). At a seal, and at the check of a functor's
+    argument against its parameter's type, the kernel checked the
+    implementation's declaration of each object against the type's, so a
+    conversion there can rest on what only one of the two names.
     The sealed modules of a library the answer cannot write are not walked
     whole: in them the closure follows only the terms it reaches, as [Print
     Assumptions] does, unless the answer writes an alias, an Include or a
@@ -227,7 +230,8 @@ and node = {
      was walked in: the selected one and the others ([other_declarations]):
      the object's declarations in the types of the modules its user name lies
      in, and, where the public one is selected, its implementation
-     declaration *)
+     declarations on its user name and, where it differs, on its canonical
+     name *)
   axiom : bool;
   (* no body: a constant without one, an opaque constant whose body cannot be
      read, or an object neither the environment nor an implementation
@@ -597,14 +601,17 @@ let type_structures st mp =
    [type_structures], in [view], the view in which the term that reached the
    object was typed, without [decl] where the two views are the same. Then,
    where [decl] is the public declaration and [user] lies outside the
-   libraries the answer cannot write, its implementation declaration, in the
-   implementation view: at a seal, or at the check of a functor's argument
-   against its parameter's type, the kernel checked it against [decl], so a
-   conversion there can rest on what only it names. A public constant without
-   a body is selected only where no implementation declaration exists. Each
-   is walked apart, in a generation of its own, with its flags, since [seen]
-   keys a term alone and two declarations share subterms. *)
-let other_declarations st find view declaration_view decl user =
+   libraries the answer cannot write, its implementation declarations other
+   than [decl], in the implementation view: the one on [user] and, where
+   [canonical] differs from it, as for a copy made by [Include], the one on
+   [canonical], a declaration both give walked once. At a seal, or at the
+   check of a functor's argument against its parameter's type, the kernel
+   checked such a declaration against the type's, so a conversion there can
+   rest on what only it names. A public constant without a body is selected
+   only where [user] has no implementation declaration. Each is walked apart,
+   in a generation of its own, with its flags, since [seen] keys a term alone
+   and two declarations share subterms. *)
+let other_declarations st find view declaration_view decl user canonical =
   let lab = KerName.label user in
   let types =
     List.filter_map (fun index ->
@@ -619,9 +626,17 @@ let other_declarations st find view declaration_view decl user =
     if same_view declaration_view Public
        && not (in_library st (KerName.modpath user))
     then
-      match in_impl st find user with
-      | Some impl when impl != decl -> [Implementation, impl]
-      | Some _ | None -> []
+      let impl_of kn = match in_impl st find kn with
+        | Some impl when impl != decl -> Some impl
+        | Some _ | None -> None
+      in
+      match impl_of user,
+            (if KerName.equal user canonical then None else impl_of canonical)
+      with
+      | None, None -> []
+      | Some u, None | None, Some u -> [Implementation, u]
+      | Some u, Some c when u == c -> [Implementation, u]
+      | Some u, Some c -> [Implementation, u; Implementation, c]
     else []
   in
   types @ implementation
@@ -656,7 +671,7 @@ let constant_node st view kn =
     let obj = GlobRef.ConstRef kn in
     let others =
       other_declarations st find_constant view declaration_view cb
-        (Constant.user kn)
+        (Constant.user kn) (Constant.canonical kn)
     in
     let refs =
       walk st (fresh_gen st) empty_refs ((declaration_view, cb.const_type) :: body)
@@ -679,21 +694,28 @@ let mind_node st view mind =
   | None -> unresolved
   | Some (declaration_view, mib) ->
     (* Walk the arity context [mind_arity_ctxt], which the kernel reduces from
-       the user arity, and the user arity [mind_user_arity] itself, which the
-       kernel types and converts and which can name what the reduced context
-       does not; vernac/assumptions.ml walks only the context. *)
+       the user arity, and, where the inductive's user name lies outside the
+       libraries the answer cannot write, the user arity [mind_user_arity]
+       itself, which the kernel types and converts and which can name what the
+       reduced context does not. An inductive of such a library is walked as
+       vernac/assumptions.ml walks it, through the context alone. *)
+    let user_arity =
+      not (in_library st (KerName.modpath (MutInd.user mind)))
+    in
     let push_mind v mib =
       Array.fold_left (fun todo mip ->
-          (v, mip.mind_user_arity)
-          :: push_context v mip.mind_arity_ctxt
-               (Array.fold_left (fun todo c -> (v, c) :: todo) todo
-                  mip.mind_user_lc))
+          let todo =
+            push_context v mip.mind_arity_ctxt
+              (Array.fold_left (fun todo c -> (v, c) :: todo) todo
+                 mip.mind_user_lc)
+          in
+          if user_arity then (v, mip.mind_user_arity) :: todo else todo)
         (push_context v mib.mind_params_ctxt []) mib.mind_packets
     in
     let obj = GlobRef.IndRef (mind, 0) in
     let others =
       other_declarations st find_mind view declaration_view mib
-        (MutInd.user mind)
+        (MutInd.user mind) (MutInd.canonical mind)
     in
     let refs, flags =
       List.fold_left (fun (refs, flags) (v, mib') ->

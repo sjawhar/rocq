@@ -90,13 +90,14 @@ END STATEMENT REPORT
     typing flags, but in a module written [Module X. ... End X.] or
     [Declare Module X : T.], which has only its type. When a constant with a
     body or an inductive is selected from the environment outside those
-    libraries, the closure also walks the object's implementation declaration
-    in the implementation view, with its typing flags. An object reached that
-    lies in a module whose implementation the checker cannot read (a module
-    whose reading cannot end, which only a library written by other means than
-    the kernel holds, or a reading that nests more than 1024 readings of aliases
-    and applications, after which the module whose reading failed stays unread
-    for the run; or,
+    libraries, the closure also walks the object's implementation declarations,
+    in the implementation view, with their typing flags: the one on its user
+    name and, where it differs (as for a copy made by [Include]), the one on
+    its canonical name. An object reached that lies in a module whose
+    implementation the checker cannot read (a module whose reading cannot end,
+    which only a library written by other means than the kernel holds, or a
+    reading that nests more than 1024 readings of aliases and applications,
+    after which the module whose reading failed stays unread for the run; or,
     for an object reached through a name outside a library the answer cannot
     write, a module of that library that applies a functor whose body is a
     structure), where that module is sealed or lies in a sealed one, is an axiom

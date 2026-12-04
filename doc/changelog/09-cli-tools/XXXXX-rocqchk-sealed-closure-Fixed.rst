@@ -26,10 +26,11 @@
   declaration's typing flags, but in a module written ``Module X. ... End X.``
   or ``Declare Module X : T.``, which has only its type. When the walk takes a
   constant with a body, or an inductive, from the final environment outside
-  those libraries, it also walks the module implementation's own declaration of
-  it, with its typing flags, and follows what that declaration names in the
-  implementation. The walk followed terms only, so with a signature that gives
-  ``c`` an opaque body, ``h`` the body ``proj1_sig c`` and
+  those libraries, it also walks the object's implementation declarations, with
+  their typing flags, and follows what they name in the implementation: the one
+  on its user name and, where it differs (as for a copy made by ``Include``),
+  the one on its canonical name. The walk followed terms only, so with a
+  signature that gives ``c`` an opaque body, ``h`` the body ``proj1_sig c`` and
   ``u : h = 1`` no body, and an implementation whose ``c`` uses
   ``Axiom ax : False``, a proof of ``0 = 1`` from ``M.c`` and ``M.u`` was found
   to rest on no axiom; it now rests on ``M.ax``. A declaration the walk reaches

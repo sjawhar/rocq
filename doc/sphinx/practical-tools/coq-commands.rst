@@ -872,10 +872,11 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   with that declaration's relaxed typing flags, but in a module written
   ``Module X. ... End X.`` or ``Declare Module X : T.``, which has only its
   type. When a constant with a body or an inductive is selected from the
-  environment outside those roots, the report also lists what its
-  implementation declaration reaches in the implementation view, with that
-  declaration's relaxed typing flags. A declaration it reaches
-  through a name outside ``rocqchk``'s own library roots that lies in a module
+  environment outside those roots, the report also lists what its implementation
+  declarations reach in the implementation view, with their relaxed typing
+  flags: the one on its user name and, where it differs (as for a copy made by
+  ``Include``), the one on its canonical name. A declaration it reaches through
+  a name outside ``rocqchk``'s own library roots that lies in a module
   whose implementation ``rocqchk`` cannot read (a module whose reading cannot
   end, which only a library written by other means than the kernel holds, or a
   reading that nests more than 1024 readings of aliases and applications, after
