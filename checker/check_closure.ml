@@ -40,18 +40,21 @@
     selected. Outside those libraries, the closure also walks the object's
     declaration at each module that the reading of its implementation passes
     through (each alias step and each application step, with the step's
-    parameters bound to its arguments), in the type of that module's
-    implementation, in its environment type and in the types on its path, and
-    under each parent's reading, with typing flags ([step_layers]); it seals
-    nothing and adds no reading. Outside those libraries, it also follows the
-    object to each canonical name that an implementation's resolver gives its
-    user or canonical name where the environment does not: an [Include] inside
-    the body of a functor applied through a functor parameter leaves the applied
-    module's own name in the environment, and the application's implementation
-    resolver names the included object ([delta_targets]). At a seal, and at the
-    check of a functor's argument against its parameter's type, the kernel
-    checked the implementation's declaration of each object against the type's,
-    so a conversion there can rest on what only one of the two names. The sealed
+    parameters bound to its arguments), in the implementation view, with typing
+    flags ([step_layers]): in the type of the step's implementation, in the type
+    of a parameter that the step is reached through, in the type that each
+    module on the step's path gives it, but a module written
+    [Module X. ... End X.] or [Declare Module X : T.], and at the steps of each
+    parent's reading; it seals nothing and adds no reading. Outside those
+    libraries, it also follows the object to each canonical name that an
+    implementation's resolver gives its user or canonical name where the
+    environment does not: an [Include] inside the body of a functor applied
+    through a functor parameter leaves the applied module's own name in the
+    environment, and the application's implementation resolver names the
+    included object ([delta_targets]). At a seal, and at the check of a
+    functor's argument against its parameter's type, the kernel checked the
+    implementation's declaration of each object against the type's, so a
+    conversion there can rest on what only one of the two names. The sealed
     modules of a library the answer cannot write are not walked whole: in them
     the closure follows only the terms it reaches, as [Print Assumptions] does,
     unless the answer writes an alias, an Include or a functor application of
@@ -130,13 +133,9 @@ type field_index = {
   constants : constant_body Id.Map.t;
   minds : mutual_inductive_body Id.Map.t;
   modules : module_body Id.Map.t;
-  steps : (ModPath.t * ModPath.t list) list;
-  (* each module the reading of the module's implementation passes through
-     after the module itself (an alias step, or an application step with its
-     arguments as read where the application is written), in order *)
 }
 
-let index_fields delta fields steps =
+let index_fields delta fields =
   let add_mind label mib index =
     let minds = Id.Map.add label mib index.minds in
     let minds = Array.fold_left (fun minds mip ->
@@ -149,22 +148,24 @@ let index_fields delta fields steps =
       | SFBmodule mb -> { index with modules = Id.Map.add label mb index.modules }
       | SFBmodtype _ | SFBrules _ -> index)
     { structure = fields; delta; constants = Id.Map.empty; minds = Id.Map.empty;
-      modules = Id.Map.empty; steps }
+      modules = Id.Map.empty }
     fields
 
 (* The most readings that one reading of a module's implementation, or of a
    head, nests: aliases and applications read one inside another. A library
    written by other means than the kernel can hold a cycle, or a reading that
-   grows at each step, and the bound ends both; a chain that the kernel
-   writes deeper than the bound is unread too, and fails closed. *)
+   grows at each step, and the bound ends both; a chain that the kernel writes
+   deeper than the bound is unread too, and fails closed. [step_layers] takes
+   the layers of a module from those of its parents and of its steps' parents,
+   nested at most this deep. *)
 let max_reading_depth = 1024
 
 (* The most modules that the walk of one sealed implementation
    ([implementation_members]), or the check of what a module's type hides
-   ([hides]), reads, nested or side by side ([walk_one]). A library written
-   by other means than the kernel can make each module it reads hold more
-   modules to read, and the bound ends that; past it, the walk or the check
-   fails closed. *)
+   ([hides]), reads, nested or side by side ([walk_one]). A library written by
+   other means than the kernel can make each module it reads hold more modules
+   to read, and the bound ends that; past it, the walk or the check fails
+   closed. It also bounds the layers that [step_layers] gives one module. *)
 let max_walked_modules = 1 lsl 16
 
 (* A reading or a walk that cannot end. Each place that raises it:
@@ -173,15 +174,16 @@ let max_walked_modules = 1 lsl 16
    an expression with more parameters than its type; [seal_of_path], for a seal
    that needs itself; [head_seals], for a head whose seal is unread;
    [step_layers], past [max_walked_modules] layers for one module or
-   [max_reading_depth] nested step lookups; and [implementation_members], past
-   [max_walked_modules] modules or
+   [max_reading_depth] nested ones, or for a module whose layers failed before;
+   and [implementation_members], past [max_walked_modules] modules or
    [max_reading_depth] nested ones ([walk_one]). It fails the whole reading or
    walk it is part of, with no fallback to a signature on the way, so that
    nothing read below it is kept. The outermost module whose reading failed
    stays unread for the run ([fields_of_mp]); a module whose head reading failed
    is taken as sealed and unread, also when its own implementation can be read
-   ([seal_of_path]); and an object whose seals walk a sealed implementation
-   whose walk failed is an axiom ([closure]). *)
+   ([seal_of_path]); an object whose seals walk a sealed implementation whose
+   walk failed is an axiom ([closure]); and so is an object whose step layers
+   cannot be computed ([other_declarations]). *)
 exception Unreadable
 
 let find_module fields label = Id.Map.find_opt label fields.modules
@@ -197,15 +199,26 @@ let find_mind fields label = Id.Map.find_opt label fields.minds
    them. *)
 type seal = { sealed : bool; walks : ModPath.Set.t; unread : bool }
 
-(* How the implementation of a module path was read ([fields_of_mp]): its
-   fields; [Failed], a reading that cannot end ([Unreadable]), after which the
-   module stays unread for the run, so that every node and seal under it agrees;
-   or [Absent], a reading that finds no implementation to read ([Not_found]),
-   after which the environment holds what there is of the module. A reading that
-   ends, with fields or with nothing, is kept for the run wherever it happens;
-   of a reading that fails, only the outermost module is kept as [Failed], and a
-   module inside it keeps no entry and is read again by a later reading. *)
-type reading = Read of field_index | Failed | Absent
+(* A module that the reading of an implementation passes through after the
+   module itself ([fields_of_expr]): an alias step, or an application step with
+   its arguments as read where the application is written; and, for a step
+   reached through a functor parameter, that parameter's declared type descended
+   to the step, with the substitution in force there, which binds the parameter
+   to its argument. *)
+type step =
+  ModPath.t * ModPath.t list
+  * (module_signature * Mod_subst.substitution) option
+
+(* How the implementation of a module path was read ([fields_of_mp]): its fields
+   and the steps of its reading, in order; [Failed], a reading that cannot end
+   ([Unreadable]), after which the module stays unread for the run, so that
+   every node and seal under it agrees; or [Absent], a reading that finds no
+   implementation to read ([Not_found]), after which the environment holds what
+   there is of the module. A reading that ends, with fields or with nothing, is
+   kept for the run wherever it happens; of a reading that fails, only the
+   outermost module is kept as [Failed], and a module inside it keeps no entry
+   and is read again by a later reading. *)
+type reading = Read of field_index * step list | Failed | Absent
 
 (* Key node caches, reference sets and seen sets on both the user name and
    the canonical name: [seals], [other_declarations] and [delta_targets] read
@@ -222,11 +235,11 @@ end
 module RefMap = Stdlib.Map.Make (RefOrd)
 module RefSet = Stdlib.Set.Make (RefOrd)
 
-(* A signature that gives declarations of a module, with the substitutions,
-   in order, that move those declarations to that module. *)
+(* A structure that gives declarations of a module, indexed, with the
+   substitutions, in order, that move those declarations to that module. *)
 type layer = {
-  sign : module_signature;
-  index : field_index option Lazy.t;
+  struc : structure_body;
+  index : field_index Lazy.t;
   substs : Mod_subst.substitution list;
 }
 
@@ -258,9 +271,10 @@ type state = {
   mutable type_structures : field_index list ModPath.Map.t;
   (* the structures of each module path looked up so far in the types of the
      modules it lies in ([type_structures]) *)
-  mutable step_layers : layer list ModPath.Map.t;
-  (* the layers each module path's reading steps and parents' reading steps
-     give it ([step_layers]) *)
+  mutable step_layers : layer list option ModPath.Map.t;
+  (* the layers that the steps of each module path's reading, and of its
+     parents' readings, give it ([step_layers]), or [None] for one whose
+     layers cannot be computed *)
   mutable gen : int;
   keys : Constr.t array;
   gens : int array;
@@ -303,13 +317,17 @@ let bind_parameter st mbid mpa subs =
 
 (* The fields of a functor applied to [args], each argument already read at
    its application site ([fields_of_expr]), so that it names no parameter,
-   and bound to the parameter in its position ([bind_parameter]). *)
-let rec fields_of_functor st f subs mp0 args = function
-  | NoFunctor a -> f subs mp0 args a
-  | MoreFunctor (mbid, _, e) ->
+   and bound to the parameter in its position ([bind_parameter]), whose
+   declared type [params] records. *)
+let rec fields_of_functor st f subs params mp0 args = function
+  | NoFunctor a -> f subs params mp0 args a
+  | MoreFunctor (mbid, mtb, e) ->
     match args with
     | [] -> raise Not_found (* an unapplied functor has no fields *)
-    | mpa :: args -> fields_of_functor st f (bind_parameter st mbid mpa subs) mp0 args e
+    | mpa :: args ->
+      let subs = bind_parameter st mbid mpa subs in
+      let params = MBId.Map.add mbid (mod_type mtb) params in
+      fields_of_functor st f subs params mp0 args e
 
 (* Like [Modops.annotate_module_expression], which asserts that a module's
    expression has no more parameters than its type, but [Unreadable] where
@@ -338,6 +356,36 @@ let rec library_of = function
 (* Whether [mp] lies in a library the answer cannot write. *)
 let in_library st mp = Option.cata st.library false (library_of mp)
 
+(* The type that [sign] gives the module at [labels] below it, if it gives
+   one: none lies under a functor. [descend_in struc m labels] descends from
+   the module [m] that the structure [struc] declares. *)
+let rec descend sign = function
+  | [] -> Some sign
+  | m :: rest ->
+    match sign with
+    | MoreFunctor _ -> None
+    | NoFunctor struc -> descend_in struc m rest
+
+and descend_in struc m labels =
+  List.find_map (fun (l, field) -> match field with
+      | SFBmodule mb when Id.equal l m -> descend (mod_type mb) labels
+      | SFBmodule _ | SFBconst _ | SFBmind _ | SFBmodtype _
+      | SFBrules _ -> None)
+    struc
+
+(* The declared type, in [params], of the functor parameter that [mp] is or
+   lies in, descended to [mp] ([fields_of_functor]). *)
+let param_sign params mp =
+  let rec go labels = function
+    | MPbound mbid ->
+      (match MBId.Map.find_opt mbid params with
+       | Some sign -> descend sign labels
+       | None -> None)
+    | MPdot (mp, l) -> go (l :: labels) mp
+    | MPfile _ -> None
+  in
+  go [] mp
+
 (* As in vernac/assumptions.ml (#22533): a module whose parent's
    implementation cannot be read is taken from the environment, which holds
    its signature. *)
@@ -353,7 +401,7 @@ let rec lookup_module_in_impl st mp = match mp with
 
 and fields_of_mp st mp =
   let read () = match ModPath.Map.find_opt mp st.fields with
-    | Some (Read fields) -> fields
+    | Some (Read (fields, _)) -> fields
     | Some Failed -> raise Unreadable
     | Some Absent -> raise Not_found
     | None when ModPath.Set.mem mp st.reading -> raise Unreadable
@@ -361,8 +409,8 @@ and fields_of_mp st mp =
       st.reading <- ModPath.Set.add mp st.reading;
       let done_reading () = st.reading <- ModPath.Set.remove mp st.reading in
       match Fun.protect ~finally:done_reading (fun () -> read_fields st mp) with
-      | fields ->
-        st.fields <- ModPath.Map.add mp (Read fields) st.fields;
+      | fields, steps ->
+        st.fields <- ModPath.Map.add mp (Read (fields, steps)) st.fields;
         fields
       | exception Not_found ->
         st.fields <- ModPath.Map.add mp Absent st.fields;
@@ -377,7 +425,7 @@ and fields_of_mp st mp =
 and read_fields st mp =
   let mb = lookup_module_in_impl st mp in
   let struc, inner_mp, subs, reso, steps =
-    fields_of_mb st Mod_subst.empty_subst mp mb []
+    fields_of_mb st Mod_subst.empty_subst MBId.Map.empty mp mb []
   in
   (* A structure of [mp]'s own is read as it is. An expression that leads to
      another module reads that module's signature, strengthened to [mp]. One
@@ -408,38 +456,45 @@ and read_fields st mp =
         let subs = Mod_subst.add_mp inner_mp mp delta subs in
         delta, Mod_declarations.subst_structure Mod_declarations.subst_dom_codom subs inner_mp struc
   in
-  index_fields delta fields steps
+  index_fields delta fields, steps
 
 (* The structure that the implementation of [mp] applied to [args] leads to,
    the module path it lies at, the substitution of the parameters bound on the
-   way, the structure's own resolver, and the steps passed through on the way:
-   a [Struct] keeps its implementation's resolver apart, since its [mod_delta]
-   is its signature's; [FullStruct] and [Abstract] have one resolver. *)
-and fields_of_mb st subs mp mb args = match mod_expr mb with
+   way, the structure's own resolver, and the steps passed through on the way,
+   with [params] the declared types of the parameters bound so far: a [Struct]
+   keeps its implementation's resolver apart, since its [mod_delta] is its
+   signature's; [FullStruct] and [Abstract] have one resolver. *)
+and fields_of_mb st subs params mp mb args = match mod_expr mb with
   | Algebraic me ->
-    fields_of_functor st (fields_of_expr st) subs mp args (annotate me (mod_type mb))
+    fields_of_functor st (fields_of_expr st) subs params mp args
+      (annotate me (mod_type mb))
   | Struct (reso, struc) ->
-    fields_of_signature st reso subs mp args (Modops.annotate_struct_body struc (mod_type mb))
-  | Abstract | FullStruct -> fields_of_signature st (mod_delta mb) subs mp args (mod_type mb)
+    fields_of_signature st reso subs params mp args
+      (Modops.annotate_struct_body struc (mod_type mb))
+  | Abstract | FullStruct ->
+    fields_of_signature st (mod_delta mb) subs params mp args (mod_type mb)
 
-and fields_of_signature st reso subs mp args sign =
-  fields_of_functor st (fun subs mp0 args struc ->
+and fields_of_signature st reso subs params mp args sign =
+  fields_of_functor st (fun subs _ mp0 args struc ->
       if not (List.is_empty args) then raise Not_found;
       (struc, mp0, subs, reso, []))
-    subs mp args sign
+    subs params mp args sign
 
-and fields_of_expr st subs mp0 args = function
+and fields_of_expr st subs params mp0 args = function
   | MEident mp ->
+    (* A step reached through a parameter keeps the parameter's declared type,
+       which the kernel checked the argument against. *)
+    let param = Option.map (fun sign -> sign, subs) (param_sign params mp) in
     let mp = Mod_subst.subst_mp subs mp in
     let struc, inner_mp, subs, reso, steps =
       guarded st.reader_depth (fun () ->
-          fields_of_mb st subs mp (lookup_module_in_impl st mp) args)
+          fields_of_mb st subs params mp (lookup_module_in_impl st mp) args)
     in
-    (struc, inner_mp, subs, reso, (mp, args) :: steps)
+    (struc, inner_mp, subs, reso, (mp, args, param) :: steps)
   | MEapply (me, mp) ->
     (* The argument names a module where the application is written: read it
        through the parameters bound there, before the functor binds its own. *)
-    fields_of_expr st subs mp0 (Mod_subst.subst_mp subs mp :: args) me
+    fields_of_expr st subs params mp0 (Mod_subst.subst_mp subs mp :: args) me
   | MEwith _ -> raise Not_found (* no 'with' in an implementation *)
 
 let in_impl st get kn =
@@ -594,62 +649,70 @@ let test_unreadable_opaque kn =
     CErrors.user_err Pp.(str "test unreadable opaque body")
   | None | Some _ -> ()
 
+(* The index of the structure that [sign] gives [mp]; none for a functor: no
+   object lies under one. *)
+let index_of_sign mp = function
+  | NoFunctor struc ->
+    Some (index_fields (Mod_subst.empty_delta_resolver mp) struc)
+  | MoreFunctor _ -> None
+
+(* The type of the module [mb] where its implementation is apart from it
+   ([Struct] or [Algebraic]); [Module X. ... End X.] ([FullStruct]) and
+   [Declare Module X : T.] ([Abstract]) have only their type. *)
+let type_apart mb = match mod_expr mb with
+  | Struct _ | Algebraic _ -> Some (mod_type mb)
+  | Abstract | FullStruct -> None
+
+(* For each module [p] on the path [mp], [mp] included, the type that
+   [sign_of p] gives the module at [labels] below [mp], added to [acc] from
+   [mp] outward, so that the outermost module's comes first. *)
+let rec climb sign_of labels acc = function
+  | MPfile _ | MPbound _ -> acc
+  | MPdot (parent, m) as p ->
+    let acc = match sign_of p with
+      | Some sign ->
+        (match descend sign labels with
+         | Some sign -> sign :: acc
+         | None -> acc)
+      | None -> acc
+    in
+    climb sign_of (m :: labels) acc parent
+
 (* The structures that the types of the modules [mp] lies in, and [mp]'s own,
    give [mp], outside the libraries the answer cannot write: for each module on
-   the path, as its parent's implementation holds it, whose implementation is
-   apart from its type ([Struct] or [Algebraic]), the structure of [mp] inside
-   that type. At a seal, and at an application whose type is a functor
-   parameter's, the kernel checked the implementation's declarations against
-   these. At an alias, the module's type is the aliased module's type,
-   strengthened so each defined constant ([Def]) stays as it is and each other
-   constant gets a body naming the aliased module's constant; when the alias
-   chain ends at an application, the type holds that application's type
-   declarations, while [other_declarations] walks the implementation's,
-   and when the alias's reading fails, walking that type reaches the alias's
-   source. [Module X. ... End X.] ([FullStruct]) and [Declare Module X : T.]
-   ([Abstract]) have only their type. A functor's type holds no declaration of
-   an object here: no object lies under a functor; [step_layers] reads a
-   functor step's type with its parameters bound. Each module path's structures
-   are kept for the run. *)
+   the path, as its parent's implementation holds it ([lookup_module_in_impl]),
+   whose implementation is apart from its type ([type_apart]), the structure of
+   [mp] inside that type ([climb]), the outermost module's first. At a seal, and
+   at an application whose type is a functor parameter's, the kernel checked the
+   implementation's declarations against these. At an alias, the module's type
+   is the aliased module's type, strengthened so each defined constant ([Def])
+   stays as it is and each other constant gets a body naming the aliased
+   module's constant; when the alias chain ends at an application, the type
+   holds that application's type declarations, while [other_declarations] walks
+   the implementation's, and when the alias's reading fails, walking that type
+   reaches the alias's source. A functor's type holds no declaration of an
+   object here ([index_of_sign]): no object lies under a functor; [step_layers]
+   reads a functor step's type with its parameters bound. Each module path's
+   structures are kept for the run. *)
 let type_structures st mp =
   match ModPath.Map.find_opt mp st.type_structures with
   | Some indexes -> indexes
   | None ->
-    let rec find_in_sign labels = function
-      | MoreFunctor _ -> None
-      | NoFunctor struc ->
-        match labels with
-        | [] -> Some (index_fields (Mod_subst.empty_delta_resolver mp) struc [])
-        | m :: rest ->
-          List.find_map (fun (l, field) -> match field with
-              | SFBmodule mb when Id.equal l m -> find_in_sign rest (mod_type mb)
-              | SFBmodule _ | SFBconst _ | SFBmind _ | SFBmodtype _ | SFBrules _ -> None)
-            struc
+    let impl_type p = match lookup_module_in_impl st p with
+      | mb -> type_apart mb
+      | exception Not_found -> None
     in
-    let rec climb labels acc = function
-      | MPfile _ | MPbound _ -> acc
-      | MPdot (parent, m) as p ->
-        let acc = match lookup_module_in_impl st p with
-          | mb ->
-            (match mod_expr mb with
-             | Struct _ | Algebraic _ ->
-               Option.cata (fun d -> d :: acc) acc (find_in_sign labels (mod_type mb))
-             | Abstract | FullStruct -> acc)
-          | exception Not_found -> acc
-        in
-        climb (m :: labels) acc parent
+    let indexes =
+      if in_library st mp then []
+      else List.filter_map (index_of_sign mp) (climb impl_type [] [] mp)
     in
-    let indexes = if in_library st mp then [] else climb [] [] mp in
     st.type_structures <- ModPath.Map.add mp indexes st.type_structures;
     indexes
 
-let make_layer mp sign substs =
-  let index = lazy (match sign with
-    | NoFunctor struc ->
-      Some (index_fields (Mod_subst.empty_delta_resolver mp) struc [])
-    | MoreFunctor _ -> None)
-  in
-  { sign; index; substs }
+(* The layer of [q] that the structure [struc] gives, after [substs]. *)
+let make_layer q struc substs =
+  let index = lazy (index_fields (Mod_subst.empty_delta_resolver q) struc) in
+  { struc; index; substs }
 
 let lookup_env_module st mp =
   match Environ.lookup_module mp st.env with
@@ -661,23 +724,16 @@ let lookup_read st mp = match mp with
   | MPfile _ | MPbound _ -> lookup_env_module st mp
   | MPdot (p, l) ->
     match ModPath.Map.find_opt p st.fields with
-    | Some (Read f) ->
+    | Some (Read (f, _)) ->
       (match find_module f l with
        | Some _ as mb -> mb
        | None -> lookup_env_module st mp)
     | Some (Failed | Absent) | None -> lookup_env_module st mp
 
-let rec descend sign = function
-  | [] -> Some sign
-  | m :: rest ->
-    match sign with
-    | MoreFunctor _ -> None
-    | NoFunctor struc ->
-      List.find_map (fun (l, field) -> match field with
-          | SFBmodule mb when Id.equal l m -> descend (mod_type mb) rest
-          | SFBmodule _ | SFBconst _ | SFBmind _ | SFBmodtype _
-          | SFBrules _ -> None)
-        struc
+(* The steps of [mp]'s reading in the memo, starting no new reading. *)
+let read_steps st mp = match ModPath.Map.find_opt mp st.fields with
+  | Some (Read (_, steps)) -> steps
+  | Some (Failed | Absent) | None -> []
 
 let bind st sign args =
   let rec go subs sign args = match sign, args with
@@ -688,109 +744,124 @@ let bind st sign args =
   in
   go Mod_subst.empty_subst sign args
 
-(* The layers that each module passed through by the reading of [q] (and of its
-   parents) gives [q], outside the libraries the answer cannot write, computed
-   from memoized readings only. Each step contributes its implementation type,
-   its environment type, the types on its path descended to it, and its
-   parent's step layers descended to it, each bound to the step's arguments and
-   moved to [q]. *)
-let step_layers st q =
-  let rec go depth active q =
-    if depth >= max_reading_depth then raise Unreadable;
-    if in_library st q then []
-    else match ModPath.Map.find_opt q st.step_layers with
-      | Some layers -> layers
-      | None ->
-        if ModPath.Set.mem q active then []
-        else
-          let active = ModPath.Set.add q active in
-          let count = ref 0 in
-          let add acc layer =
-            incr count;
-            if !count > max_walked_modules then raise Unreadable;
-            layer :: acc
-          in
-          let add_bound acc x args sign prev_substs =
-            match bind st sign args with
-            | None -> acc
-            | Some (struc, subs) ->
-              let subs =
-                Mod_subst.add_mp x q (Mod_subst.empty_delta_resolver q) subs
-              in
-              add acc (make_layer q (NoFunctor struc) (prev_substs @ [subs]))
-          in
-          let types_of mp =
-            let impl = Option.map mod_type (lookup_read st mp) in
-            let env = Option.map mod_type (lookup_env_module st mp) in
-            match impl, env with
-            | Some s1, Some s2 when s1 == s2 -> [s1]
-            | Some s1, Some s2 -> [s1; s2]
-            | Some s, None | None, Some s -> [s]
-            | None, None -> []
-          in
-          let rec prefix_signs labels acc = function
-            | MPfile _ | MPbound _ -> acc
-            | MPdot (parent, m) as p ->
-              let acc =
-                List.fold_left (fun acc sign ->
-                    match descend sign labels with
-                    | Some s -> s :: acc
-                    | None -> acc)
-                  acc (types_of p)
-              in
-              prefix_signs (m :: labels) acc parent
-          in
-          let steps = match ModPath.Map.find_opt q st.fields with
-            | Some (Read f) -> f.steps
-            | Some (Failed | Absent) | None -> []
-          in
-          let acc =
-            List.fold_left (fun acc (x, args) ->
-                let prefixes = match x with
-                  | MPdot (parent, m) -> prefix_signs [m] [] parent
-                  | MPfile _ | MPbound _ -> []
-                in
-                let acc =
-                  List.fold_left (fun acc sign ->
-                      add_bound acc x args sign [])
-                    acc (types_of x @ prefixes)
-                in
-                match x with
-                | MPdot (MPdot _ as p, m) ->
-                  List.fold_left (fun acc layer ->
-                      match descend layer.sign [m] with
-                      | Some sign -> add_bound acc x args sign layer.substs
-                      | None -> acc)
-                    acc (go (depth + 1) active p)
-                | MPdot ((MPfile _ | MPbound _), _) | MPfile _ | MPbound _ ->
-                  acc)
-              [] steps
-          in
-          let acc = match q with
-            | MPdot (MPdot _ as p, m) ->
-              List.fold_left (fun acc layer ->
-                  match descend layer.sign [m] with
-                  | Some sign -> add acc (make_layer q sign layer.substs)
-                  | None -> acc)
-                acc (go (depth + 1) active p)
-            | MPdot ((MPfile _ | MPbound _), _) | MPfile _ | MPbound _ -> acc
-          in
-          let layers = List.rev acc in
-          st.step_layers <- ModPath.Map.add q layers st.step_layers;
-          layers
+(* [acc] with [layer], one more of a module's layers, which [count] counts:
+   past [max_walked_modules], the module's layers cannot be computed. *)
+let add_layer count acc layer =
+  incr count;
+  if !count > max_walked_modules then raise Unreadable;
+  layer :: acc
+
+(* [acc] with the layer that the signature [sign] of the step [x] gives [q]:
+   [sign] after [substs], bound to [args] and moved from [x] to [q], counted
+   in [count]; none where [args] do not fill [sign]'s parameters. *)
+let add_bound st count q x args substs acc sign =
+  match bind st sign args with
+  | None -> acc
+  | Some (struc, subs) ->
+    let subs = Mod_subst.add_mp x q (Mod_subst.empty_delta_resolver q) subs in
+    add_layer count acc (make_layer q struc (substs @ [subs]))
+
+(* The signatures that the step [x] has of its own, as the memo holds them
+   ([lookup_read]), without one physically equal to one before it: the type of
+   its implementation, then, for each strict prefix of [x] whose implementation
+   is apart from its type ([type_apart]), the outermost first, that prefix's
+   type descended to [x] ([climb]). *)
+let step_signs st x =
+  let prefixes = match x with
+    | MPdot (parent, m) ->
+      climb (fun p -> Option.bind (lookup_read st p) type_apart) [m] [] parent
+    | MPfile _ | MPbound _ -> []
   in
-  go 0 ModPath.Set.empty q
+  let signs = match lookup_read st x with
+    | Some mb -> mod_type mb :: prefixes
+    | None -> prefixes
+  in
+  List.rev (List.fold_left (fun taken sign ->
+      if List.memq sign taken then taken else sign :: taken) [] signs)
+
+(* The layers of [q], outside the libraries the answer cannot write: the
+   structures that give declarations of [q] at the modules that the reading of
+   [q]'s implementation, or of a parent's, passes through. Each step [x] of
+   [q]'s reading gives, with its arguments: its own signatures ([step_signs]);
+   for a step reached through a functor parameter, the parameter's declared
+   type, after the substitution in force there, which moves the parameter's own
+   names to [x], unless it is one of [x]'s own signatures ([==]); and the layers
+   of [x]'s parent descended to [x] ([parent_signs]). Each is bound to [x]'s
+   arguments and moved from [x] to [q] ([add_bound]). The layers of [q]'s parent
+   descended to [q] are [q]'s too. [x]'s environment type needs no layer of its
+   own: it is the type that the outermost prefix of [x] whose implementation is
+   apart from its type gives [x], or [x]'s own where no prefix is, and
+   [step_signs] takes both. [q]'s steps are taken after [fields_of_mp] reads
+   [q], so that they do not depend on whether an earlier lookup read it. The
+   steps of the modules that [go] follows from there, the parents of [q] and of
+   its steps, and theirs, are taken from the memo alone ([read_steps]), since a
+   module's reading reads its parent first, and a reading reads each step's
+   parent as it passes through the step. So each of them finished its reading
+   before the module that [go] follows it from, and the recursion ends; past
+   [max_reading_depth] nested modules, or past [max_walked_modules] layers for
+   one module, the layers cannot be computed ([Unreadable]). Each module's
+   layers are kept for the run; of a computation that fails, only [q] keeps the
+   failure, and a later call for [q] fails at once. It seals nothing and starts
+   no reading but [q]'s. *)
+let step_layers st q =
+  let rec go depth r =
+    if depth >= max_reading_depth then raise Unreadable;
+    if in_library st r then []
+    else match ModPath.Map.find_opt r st.step_layers with
+      | Some (Some layers) -> layers
+      | Some None -> raise Unreadable
+      | None ->
+        let count = ref 0 in
+        let parent_signs = function
+          | MPdot (MPdot _ as p, m) ->
+            List.filter_map (fun layer ->
+                match descend_in layer.struc m [] with
+                | Some sign -> Some (sign, layer.substs)
+                | None -> None)
+              (go (depth + 1) p)
+          | MPdot ((MPfile _ | MPbound _), _) | MPfile _ | MPbound _ -> []
+        in
+        let acc =
+          List.fold_left (fun acc (x, args, param) ->
+              let add = add_bound st count r x args in
+              let signs = step_signs st x in
+              let acc = List.fold_left (add []) acc signs in
+              let acc = match param with
+                | Some (sign, subs) when not (List.memq sign signs) ->
+                  add [subs] acc sign
+                | Some _ | None -> acc
+              in
+              List.fold_left (fun acc (sign, substs) -> add substs acc sign)
+                acc (parent_signs x))
+            [] (read_steps st r)
+        in
+        let acc =
+          List.fold_left (fun acc (sign, substs) -> match sign with
+              | NoFunctor struc ->
+                add_layer count acc (make_layer r struc substs)
+              | MoreFunctor _ -> acc)
+            acc (parent_signs r)
+        in
+        let layers = List.rev acc in
+        st.step_layers <- ModPath.Map.add r (Some layers) st.step_layers;
+        layers
+  in
+  (match fields_of_mp st q with
+   | _ -> ()
+   | exception Not_found -> ());
+  match go 0 q with
+  | layers -> layers
+  | exception Unreadable ->
+    st.step_layers <- ModPath.Map.add q None st.step_layers;
+    raise Unreadable
 
 let step_declarations st find subst kn =
   let lab = KerName.label kn in
   List.filter_map (fun layer ->
-      match Lazy.force layer.index with
+      match find (Lazy.force layer.index) lab with
       | None -> None
-      | Some index ->
-        match find index lab with
-        | None -> None
-        | Some d ->
-          Some (List.fold_left (fun d sub -> subst sub d) d layer.substs))
+      | Some d ->
+        Some (List.fold_left (fun d sub -> subst sub d) d layer.substs))
     (step_layers st (KerName.modpath kn))
 
 (* The declarations of the object [user] that the closure walks beside [decl],
@@ -811,14 +882,12 @@ let step_declarations st find subst kn =
    declarations at each module that the reading of [user]'s implementation
    passes through, and of [canonical]'s where it differs ([step_declarations]),
    returning [true] in the second component when computing those step layers
-   cannot end ([Unreadable]). At
-   a seal, or at the check of a functor's argument against its parameter's
-   type, the kernel checked such a declaration against the type's, so a
-   conversion there can rest on what only it names. A public constant
-   without a body is selected only where [user] has no implementation
+   cannot end ([Unreadable]). At a seal, or at the check of a functor's argument
+   against its parameter's type, the kernel checked such a declaration against
+   the type's, so a conversion there can rest on what only it names. A public
+   constant without a body is selected only where [user] has no implementation
    declaration. Each is walked apart, in a generation of its own, with its
-   flags, since [seen] keys a term alone and two declarations share
-   subterms. *)
+   flags, since [seen] keys a term alone and two declarations share subterms. *)
 let other_declarations st find subst view declaration_view decl user canonical =
   let lab = KerName.label user in
   let types =

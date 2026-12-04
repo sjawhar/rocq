@@ -2,11 +2,12 @@
    myadd 1 1), G7 defines Q with h := 2, M6 := WI6 G7 EI, FT6 declares Q :
    TQ2 (h := 2), G6 (X : EI0) := M6, PP := W6 G6 EI, and R := W2 PP.Q EI
    with FT2 giving h := 2. PP.Q is a step of R's reading, and TQI appears
-   only at M6, a step of PP's reading. thm's term names R.h. The closure
-   descends PP's step layers by Q and binds Z to EI, names Top.A.myadd,
-   which the config does not permit, and thm fails. A closure that walked
-   only where the reading ends (FT2's h and G7.Q's h := 2) would name only
-   int, which the config permits, and pass thm. *)
+   only at PP's steps G6, M6 and WI6, and at its step G7 through FTI6, the
+   declared type of the parameter H of WI6 that G7 is reached through. thm's
+   term names R.h. The closure descends PP's step layers by Q and binds Z to
+   EI, names Top.A.myadd, which the config does not permit, and thm fails. A
+   closure that walked only where the reading ends (FT2's h and G7.Q's h :=
+   2) would name only int, which the config permits, and pass thm. *)
 
 Require Img.Logic Img.Lib.
 From Corelib Require Import PrimInt63.

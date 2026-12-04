@@ -2630,6 +2630,26 @@ Module R := W2 PP.Q EI.
 """
 
 
+def step_param_type(ty, bad, good):
+    return f"""
+Module Type FT2 (X : EI0).
+  Definition h : {ty} := {bad}.
+End FT2.
+
+Module Type TW.
+  Definition h : {ty} := {good}.
+End TW.
+
+Module W (H : FT2) (Y : EI0) : TW := H Y.
+
+Module F1 (X : EI0).
+  Definition h : {ty} := {good}.
+End F1.
+
+Module R := W F1 EI.
+"""
+
+
 row("bad-step-sub",
     """(* A declaration inside a submodule at a step of its parent's reading:
     FTI declares Sub : TSubI with h := myadd 1 1, F1 defines Sub with h := 2,
@@ -2678,15 +2698,15 @@ Module R := W2 F2 EI.
     reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
 
 row("bad-step-env-type",
-    """(* The environment type of a step under a sealed parent: P : SP seals
-    the functor P.F with TSI (h := myadd 1 1), while P's implementation gives
-    F the body h := 2. R := W2 P.F EI, where FT2 gives h := 2. P.F is a step
-    of R's reading; its implementation holds h := 2, while its environment
-    type holds TSI. thm's term names R.h. The closure walks P.F's environment
-    type at that step, names Top.A.myadd, which the config does not permit,
-    and thm fails. A closure that walked only where the reading ends (FT2's
-    h and P.F's implementation h := 2) would name only int, which the config
-    permits, and pass thm. *)""",
+    """(* The type that a sealed parent gives a step: P : SP seals the functor
+    P.F with TSI (h := myadd 1 1), while P's implementation gives F the body
+    h := 2. R := W2 P.F EI, where FT2 gives h := 2. P.F is a step of R's
+    reading; its implementation holds h := 2, while P's type SP gives it TSI.
+    thm's term names R.h. The closure climbs P.F's path at that step,
+    descends SP to F and binds X to EI, names Top.A.myadd, which the config
+    does not permit, and thm fails. A closure that walked only where the
+    reading ends (FT2's h and P.F's implementation h := 2) would name only
+    int, which the config permits, and pass thm. *)""",
     require=PRIM_REQ,
     extra=IS2 + EI0_MOD + """
 Module Type TSI.
@@ -2804,11 +2824,13 @@ row("bad-step-parent-reading",
     (h := myadd 1 1), G7 defines Q with h := 2, M6 := WI6 G7 EI, FT6 declares
     Q : TQ2 (h := 2), G6 (X : EI0) := M6, PP := W6 G6 EI, and R := W2 PP.Q EI
     with FT2 giving h := 2. PP.Q is a step of R's reading, and TQI appears
-    only at M6, a step of PP's reading. thm's term names R.h. The closure
-    descends PP's step layers by Q and binds Z to EI, names Top.A.myadd,
-    which the config does not permit, and thm fails. A closure that walked
-    only where the reading ends (FT2's h and G7.Q's h := 2) would name only
-    int, which the config permits, and pass thm. *)""",
+    only at PP's steps G6, M6 and WI6, and at its step G7 through FTI6, the
+    declared type of the parameter H of WI6 that G7 is reached through.
+    thm's term names R.h. The closure descends PP's step layers by Q and
+    binds Z to EI, names Top.A.myadd, which the config does not permit, and
+    thm fails. A closure that walked only where the reading ends (FT2's h and
+    G7.Q's h := 2) would name only int, which the config permits, and pass
+    thm. *)""",
     require=PRIM_REQ,
     extra=IS2 + EI0_MOD + step_parent_reading("int", "myadd 1%uint63 1%uint63", "2%uint63"),
     proof="""  exact ((fun (_ : int) => real_proof) R.h).""",
@@ -2913,6 +2935,73 @@ Module R := W2 F2 EI.
 """,
     proof="""  exact ((fun (_ : int) => real_proof) R.h).""",
     reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
+
+row("bad-step-alias-sealed",
+    """(* An alias step with no arguments under a sealed parent: TN gives h the
+    body myadd 1 1, SP declares N : TN, M0 gives h the body 2, P : SP
+    defines N := M0, TR gives h the body 2, and R : TR := P.N. R's reading is
+    the alias step P.N, whose declaration in the type SP of its sealed parent
+    P gives h := myadd 1 1. thm's term names R.h. The closure climbs P.N's
+    path at that step and descends SP to N, names Top.A.myadd, which the
+    config does not permit, and thm fails. R's head P.N lies in the sealed P,
+    so the closure also walks P's implementation, whose P.N.h has the same
+    declaration in SP: a closure that skipped steps with no arguments would
+    still name Top.A.myadd through P.N.h, and no row of this tree tells the
+    two routes apart. A closure that walked neither (TR's h and M0's h := 2
+    only) would name only int, which the config permits, and pass thm. *)""",
+    require=PRIM_REQ,
+    extra=IS2 + """
+Module Type TN.
+  Definition h : int := myadd 1%uint63 1%uint63.
+End TN.
+
+Module Type SP.
+  Declare Module N : TN.
+End SP.
+
+Module M0.
+  Definition h : int := 2%uint63.
+End M0.
+
+Module P : SP.
+  Module N := M0.
+End P.
+
+Module Type TR.
+  Definition h : int := 2%uint63.
+End TR.
+
+Module R : TR := P.N.
+""",
+    proof="""  exact ((fun (_ : int) => real_proof) R.h).""",
+    reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
+
+row("bad-step-param-type",
+    """(* A step reached through a functor parameter: FT2 (X : EI0) gives h the
+    body myadd 1 1, TW gives h the body 2, W (H : FT2) (Y : EI0) : TW := H Y,
+    F1 (X : EI0) gives h the body 2, and R := W F1 EI. R's reading passes
+    through the parameter H of W, bound to F1; the kernel checked F1 against
+    H's declared type FT2, whose h is myadd 1 1. thm's term names R.h. The
+    closure walks that declaration at R's step F1, with X bound to EI, names
+    Top.A.myadd, which the config does not permit, and thm fails. A closure
+    that walked only the step's own module F1 and W's type TW would name only
+    int, which the config permits, and pass thm. *)""",
+    require=PRIM_REQ,
+    extra=IS2 + EI0_MOD + step_param_type("int", "myadd 1%uint63 1%uint63", "2%uint63"),
+    proof="""  exact ((fun (_ : int) => real_proof) R.h).""",
+    reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
+
+row("bad-step-param-type-false",
+    """(* bad-step-param-type with an axiom of False: FT2 gives h the body
+    (fun _ : False => 0) bot, where bot : False is the answer's axiom, TW and
+    F1 give h the body 0, W (H : FT2) (Y : EI0) : TW := H Y, and
+    R := W F1 EI. thm's term names R.h. The closure walks FT2's h at R's step
+    F1, reached through W's parameter H, names Top.A.bot, which the config
+    does not permit, and thm fails. A closure that walked only F1's h and
+    TW's h would name nothing and pass thm. *)""",
+    extra=STEP_BOT + step_param_type("nat", "(fun _ : False => 0) bot", "0"),
+    proof="""  exact ((fun (_ : nat) => real_proof) R.h).""",
+    reasons=[thm_fails(r"Top\.A\.bot"), THM2_PASSES])
 
 TOLERATE = """{"theorems": [{"name": "Top.A.thm"}, {"name": "Top.A.thm2"}],
  "permitted_axioms": ["Img.Logic.propositional_extensionality",

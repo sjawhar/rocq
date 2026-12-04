@@ -1,12 +1,12 @@
-(* The environment type of a step under a sealed parent: P : SP seals the
-   functor P.F with TSI (h := myadd 1 1), while P's implementation gives F
-   the body h := 2. R := W2 P.F EI, where FT2 gives h := 2. P.F is a step of
-   R's reading; its implementation holds h := 2, while its environment type
-   holds TSI. thm's term names R.h. The closure walks P.F's environment type
-   at that step, names Top.A.myadd, which the config does not permit, and
-   thm fails. A closure that walked only where the reading ends (FT2's h and
-   P.F's implementation h := 2) would name only int, which the config
-   permits, and pass thm. *)
+(* The type that a sealed parent gives a step: P : SP seals the functor P.F
+   with TSI (h := myadd 1 1), while P's implementation gives F the body h :=
+   2. R := W2 P.F EI, where FT2 gives h := 2. P.F is a step of R's reading;
+   its implementation holds h := 2, while P's type SP gives it TSI. thm's
+   term names R.h. The closure climbs P.F's path at that step, descends SP
+   to F and binds X to EI, names Top.A.myadd, which the config does not
+   permit, and thm fails. A closure that walked only where the reading ends
+   (FT2's h and P.F's implementation h := 2) would name only int, which the
+   config permits, and pass thm. *)
 
 Require Img.Logic Img.Lib.
 From Corelib Require Import PrimInt63.

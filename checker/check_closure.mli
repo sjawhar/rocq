@@ -97,19 +97,21 @@ END STATEMENT REPORT
     declaration is selected. Outside those libraries, the closure also walks the
     object's declaration at each module that the reading of its implementation
     passes through (each alias step and each application step, with the step's
-    parameters bound to its arguments), in the type of that module's
-    implementation, in its environment type and in the types on its path, and
-    under each parent's reading, in the implementation view, with typing flags;
-    it seals nothing and adds no reading, and an object whose step walk cannot
-    end (more than 65536 layers for one module, or step lookups nested more than
-    1024 deep) is an axiom too. Outside those libraries, it also follows the
-    object to each canonical name that an implementation's resolver gives its
-    user or canonical name where the environment does not: an [Include] inside
-    the body of a functor applied through a functor parameter leaves the applied
-    module's own name in the environment, and the application's implementation
-    resolver names the included object. An object reached that lies in a module
-    whose implementation the checker cannot read (a module whose reading cannot
-    end, which only a library written by other means than the kernel holds, or a
+    parameters bound to its arguments), in the implementation view, with typing
+    flags: in the type of the step's implementation, in the type of a parameter
+    that the step is reached through, in the type that each module on the step's
+    path gives it, but a module written [Module X. ... End X.] or
+    [Declare Module X : T.], and at the steps of each parent's reading; it seals
+    nothing and adds no reading, and an object whose step walk cannot end (more
+    than 65536 such types for one module, or step lookups nested more than 1024
+    deep) is an axiom too. Outside those libraries, it also follows the object
+    to each canonical name that an implementation's resolver gives its user or
+    canonical name where the environment does not: an [Include] inside the body
+    of a functor applied through a functor parameter leaves the applied module's
+    own name in the environment, and the application's implementation resolver
+    names the included object. An object reached that lies in a module whose
+    implementation the checker cannot read (a module whose reading cannot end,
+    which only a library written by other means than the kernel holds, or a
     reading that nests more than 1024 readings of aliases and applications,
     after which the module whose reading failed stays unread for the run; or,
     for an object reached through a name outside a library the answer cannot
