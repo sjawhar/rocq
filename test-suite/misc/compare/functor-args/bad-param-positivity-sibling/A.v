@@ -6,11 +6,11 @@
    keeps t with positivity checked where its implementation, FI's, declares t
    with assumed-positive, so R is sealed: the closure walks R's whole
    implementation, reaches R.t, names assumed-positive on R's t, which the
-   config does not tolerate, and thm fails. A closure that did not compare
-   inductive typing flags in hides would not seal R, would walk only R.d's
-   declarations, name no flag, and pass thm. Elimination schemes are off: coqc
-   gives FI's t no t_rect, so it would refuse W FI E for the t_rect of FTI
-   that FI lacks. *)
+   config does not tolerate, and thm fails. A closure that did not count a
+   relaxed typing flag of a kept inductive as something R's type hides would
+   not seal R, would walk only R.d's declarations, name no flag, and pass thm.
+   Elimination schemes are off: coqc gives FI's t no t_rect, so it would
+   refuse W FI E for the t_rect of FTI that FI lacks. *)
 
 Unset Elimination Schemes.
 

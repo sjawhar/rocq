@@ -2,14 +2,14 @@
    implementation is declared with the guard unchecked: W (H : FTG) (Y : E0)
    := H Y and R := W FG E. FTG gives c the body 0; FG's c is an unguarded
    fixpoint applied to 0, declared with bypass_check(guard), which reduces to
-   0, so the kernel's check of FG against FTG, where it types W FG E,
-   computes c through that fixpoint. thm is a correct proof whose term names
-   R.c. R's type, FTG's, keeps c with the guard checked where its
-   implementation, FG's, declares c with unsafe-fixpoint, so R is sealed: the
-   closure walks R's implementation, names unsafe-fixpoint on R's c, which
-   the config does not tolerate, and thm fails. A closure that neither
-   compared typing flags in hides nor walked R.c's implementation declaration
-   would read R.c's public declaration, FTG's, name no flag, and pass thm. *)
+   0, so the kernel's check of FG against FTG, where it types W FG E, computes
+   c through that fixpoint. thm is a correct proof whose term names R.c. R's
+   type, FTG's, keeps c with the guard checked where its implementation, FG's,
+   declares c with unsafe-fixpoint, so R is sealed: the closure walks R's
+   implementation, names unsafe-fixpoint on R's c, which the config does not
+   tolerate, and thm fails. A closure that neither counted a relaxed flag as
+   something R's type hides nor walked R.c's implementation declaration would
+   read R.c's public declaration, FTG's, name no flag, and pass thm. *)
 
 Module Type E0.
 End E0.

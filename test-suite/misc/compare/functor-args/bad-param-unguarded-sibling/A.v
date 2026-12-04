@@ -7,8 +7,9 @@
    implementation, FG's, declares c with unsafe-fixpoint, so R is sealed: the
    closure walks R's whole implementation, reaches R.c, names unsafe-fixpoint
    on R's c, which the config does not tolerate, and thm fails. A closure that
-   did not compare constant typing flags in hides would not seal R, would walk
-   only R.d's declarations, name no flag, and pass thm. *)
+   did not count a relaxed typing flag of a kept constant as something R's
+   type hides would not seal R, would walk only R.d's declarations, name no
+   flag, and pass thm. *)
 
 Module Type E0.
 End E0.
