@@ -1,15 +1,16 @@
 (* An alias step with no arguments under a sealed parent: TN gives h the
    body myadd 1 1, SP declares N : TN, M0 gives h the body 2, P : SP defines
-   N := M0, TR gives h the body 2, and R : TR := P.N. R's reading is the
-   alias step P.N, whose declaration in the type SP of its sealed parent P
-   gives h := myadd 1 1. thm's term names R.h. The closure climbs P.N's path
-   at that step and descends SP to N, names Top.A.myadd, which the config
-   does not permit, and thm fails. R's head P.N lies in the sealed P, so the
-   closure also walks P's implementation, whose P.N.h has the same
-   declaration in SP: a closure that skipped steps with no arguments would
-   still name Top.A.myadd through P.N.h, and no row of this tree tells the
-   two routes apart. A closure that walked neither (TR's h and M0's h := 2
-   only) would name only int, which the config permits, and pass thm. *)
+   N := M0, TR gives h the body 2, and R : TR := P.N. R's reading passes
+   through the alias step P.N, then M0; P.N's declaration in the type SP of
+   its sealed parent P gives h := myadd 1 1. thm's term names R.h. The
+   closure climbs P.N's path at that step and descends SP to N, names
+   Top.A.myadd, which the config does not permit, and thm fails. R's head
+   P.N lies in the sealed P, so the closure also walks P's implementation,
+   whose P.N.h has the same declaration in SP: a closure that skipped steps
+   with no arguments would still name Top.A.myadd through P.N.h;
+   bad-step-alias-unsealed pins the step alone. A closure that walked
+   neither (TR's h and M0's h := 2 only) would name only int, which the
+   config permits, and pass thm. *)
 
 Require Img.Logic Img.Lib.
 From Corelib Require Import PrimInt63.

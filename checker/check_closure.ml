@@ -174,8 +174,8 @@ let max_walked_modules = 1 lsl 16
    an expression with more parameters than its type; [seal_of_path], for a seal
    that needs itself; [head_seals], for a head whose seal is unread;
    [step_layers], past [max_walked_modules] layers for one module or
-   [max_reading_depth] nested ones, or for a module whose layers failed before;
-   and [implementation_members], past [max_walked_modules] modules or
+   [max_reading_depth] nested modules, or for a module whose layers failed
+   before; and [implementation_members], past [max_walked_modules] modules or
    [max_reading_depth] nested ones ([walk_one]). It fails the whole reading or
    walk it is part of, with no fallback to a signature on the way, so that
    nothing read below it is kept. The outermost module whose reading failed
@@ -482,8 +482,9 @@ and fields_of_signature st reso subs params mp args sign =
 
 and fields_of_expr st subs params mp0 args = function
   | MEident mp ->
-    (* A step reached through a parameter keeps the parameter's declared type,
-       which the kernel checked the argument against. *)
+    (* A step reached through a parameter keeps the parameter's declared type:
+       the kernel checked the argument against it, unless a sealed type of the
+       functor gives the parameter another type. *)
     let param = Option.map (fun sign -> sign, subs) (param_sign params mp) in
     let mp = Mod_subst.subst_mp subs mp in
     let struc, inner_mp, subs, reso, steps =
@@ -761,33 +762,41 @@ let add_bound st count q x args substs acc sign =
     let subs = Mod_subst.add_mp x q (Mod_subst.empty_delta_resolver q) subs in
     add_layer count acc (make_layer q struc (substs @ [subs]))
 
-(* The signatures that the step [x] has of its own, as the memo holds them
-   ([lookup_read]), without one physically equal to one before it: the type of
-   its implementation, then, for each strict prefix of [x] whose implementation
-   is apart from its type ([type_apart]), the outermost first, that prefix's
-   type descended to [x] ([climb]). *)
-let step_signs st x =
+(* The signatures of the step [x], as the memo holds them ([lookup_read]), each
+   with the substitutions to apply before its binding: the type of [x]'s
+   implementation, then, for each strict prefix of [x] whose implementation is
+   apart from its type ([type_apart]), the outermost first, that prefix's type
+   descended to [x] ([climb]), each with none; then, for a step reached through
+   a functor parameter ([param]), the parameter's declared type, with the
+   substitution in force there, which moves the parameter's own names to [x]. A
+   signature physically equal to an earlier one is left out. *)
+let step_signs st x param =
   let prefixes = match x with
     | MPdot (parent, m) ->
       climb (fun p -> Option.bind (lookup_read st p) type_apart) [m] [] parent
     | MPfile _ | MPbound _ -> []
   in
-  let signs = match lookup_read st x with
+  let own = match lookup_read st x with
     | Some mb -> mod_type mb :: prefixes
     | None -> prefixes
   in
-  List.rev (List.fold_left (fun taken sign ->
-      if List.memq sign taken then taken else sign :: taken) [] signs)
+  let param = match param with
+    | Some (sign, subs) -> [sign, [subs]]
+    | None -> []
+  in
+  List.rev (List.fold_left (fun taken ((sign, _) as pair) ->
+      if List.exists (fun (s, _) -> s == sign) taken then taken
+      else pair :: taken)
+    [] (List.map (fun sign -> sign, []) own @ param))
 
 (* The layers of [q], outside the libraries the answer cannot write: the
    structures that give declarations of [q] at the modules that the reading of
    [q]'s implementation, or of a parent's, passes through. Each step [x] of
-   [q]'s reading gives, with its arguments: its own signatures ([step_signs]);
-   for a step reached through a functor parameter, the parameter's declared
-   type, after the substitution in force there, which moves the parameter's own
-   names to [x], unless it is one of [x]'s own signatures ([==]); and the layers
-   of [x]'s parent descended to [x] ([parent_signs]). Each is bound to [x]'s
-   arguments and moved from [x] to [q] ([add_bound]). The layers of [q]'s parent
+   [q]'s reading gives, with its arguments: its signatures ([step_signs]), among
+   them, for a step reached through a functor parameter, the parameter's
+   declared type after the substitution in force there; and the layers of [x]'s
+   parent descended to [x] ([parent_signs]). Each is bound to [x]'s arguments
+   and moved from [x] to [q] ([add_bound]). The layers of [q]'s parent
    descended to [q] are [q]'s too. [x]'s environment type needs no layer of its
    own: it is the type that the outermost prefix of [x] whose implementation is
    apart from its type gives [x], or [x]'s own where no prefix is, and
@@ -823,16 +832,9 @@ let step_layers st q =
         in
         let acc =
           List.fold_left (fun acc (x, args, param) ->
-              let add = add_bound st count r x args in
-              let signs = step_signs st x in
-              let acc = List.fold_left (add []) acc signs in
-              let acc = match param with
-                | Some (sign, subs) when not (List.memq sign signs) ->
-                  add [subs] acc sign
-                | Some _ | None -> acc
-              in
-              List.fold_left (fun acc (sign, substs) -> add substs acc sign)
-                acc (parent_signs x))
+              List.fold_left (fun acc (sign, substs) ->
+                  add_bound st count r x args substs acc sign)
+                acc (step_signs st x param @ parent_signs x))
             [] (read_steps st r)
         in
         let acc =

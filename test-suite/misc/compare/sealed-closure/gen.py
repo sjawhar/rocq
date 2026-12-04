@@ -2939,16 +2939,17 @@ Module R := W2 F2 EI.
 row("bad-step-alias-sealed",
     """(* An alias step with no arguments under a sealed parent: TN gives h the
     body myadd 1 1, SP declares N : TN, M0 gives h the body 2, P : SP
-    defines N := M0, TR gives h the body 2, and R : TR := P.N. R's reading is
-    the alias step P.N, whose declaration in the type SP of its sealed parent
-    P gives h := myadd 1 1. thm's term names R.h. The closure climbs P.N's
-    path at that step and descends SP to N, names Top.A.myadd, which the
-    config does not permit, and thm fails. R's head P.N lies in the sealed P,
-    so the closure also walks P's implementation, whose P.N.h has the same
-    declaration in SP: a closure that skipped steps with no arguments would
-    still name Top.A.myadd through P.N.h, and no row of this tree tells the
-    two routes apart. A closure that walked neither (TR's h and M0's h := 2
-    only) would name only int, which the config permits, and pass thm. *)""",
+    defines N := M0, TR gives h the body 2, and R : TR := P.N. R's reading
+    passes through the alias step P.N, then M0; P.N's declaration in the
+    type SP of its sealed parent P gives h := myadd 1 1. thm's term names
+    R.h. The closure climbs P.N's path at that step and descends SP to N,
+    names Top.A.myadd, which the config does not permit, and thm fails. R's
+    head P.N lies in the sealed P, so the closure also walks P's
+    implementation, whose P.N.h has the same declaration in SP: a closure
+    that skipped steps with no arguments would still name Top.A.myadd
+    through P.N.h; bad-step-alias-unsealed pins the step alone. A closure
+    that walked neither (TR's h and M0's h := 2 only) would name only int,
+    which the config permits, and pass thm. *)""",
     require=PRIM_REQ,
     extra=IS2 + """
 Module Type TN.
@@ -2966,6 +2967,53 @@ End M0.
 Module P : SP.
   Module N := M0.
 End P.
+
+Module Type TR.
+  Definition h : int := 2%uint63.
+End TR.
+
+Module R : TR := P.N.
+""",
+    proof="""  exact ((fun (_ : int) => real_proof) R.h).""",
+    reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
+
+row("bad-step-alias-unsealed",
+    """(* A step with no arguments under an unsealed application: TN gives h
+    the body myadd 1 1, FTI (X : EI0) declares N : TN, M0 gives h the body
+    2, F1 (X : EI0) defines N := M0, WI (H : FTI) (Y : EI0) := H Y,
+    P := WI F1 EI, TR gives h the body 2, and R : TR := P.N. P is not sealed:
+    its type, FTI's body, gives N.h a body, so it hides nothing, and its
+    head WI is not sealed; so no seal walk reaches P.N.h. R's reading passes
+    through the step P.N, with no arguments, then M0. P's implementation is
+    apart from its type (Algebraic), and P's type, descended to N, gives
+    TN's h := myadd 1 1; so do P's own step layers descended to N (WI's
+    type, and FTI, the declared type of WI's parameter H that F1 is reached
+    through). thm's term names R.h. The closure walks R.h's declarations at
+    the step P.N, names Top.A.myadd, which the config does not permit, and
+    thm fails. A closure that skipped steps with no arguments (TR's h and
+    M0's h := 2 only) would name only int, which the config permits, and
+    pass thm. *)""",
+    require=PRIM_REQ,
+    extra=IS2 + EI0_MOD + """
+Module Type TN.
+  Definition h : int := myadd 1%uint63 1%uint63.
+End TN.
+
+Module Type FTI (X : EI0).
+  Declare Module N : TN.
+End FTI.
+
+Module M0.
+  Definition h : int := 2%uint63.
+End M0.
+
+Module F1 (X : EI0).
+  Module N := M0.
+End F1.
+
+Module WI (H : FTI) (Y : EI0) := H Y.
+
+Module P := WI F1 EI.
 
 Module Type TR.
   Definition h : int := 2%uint63.

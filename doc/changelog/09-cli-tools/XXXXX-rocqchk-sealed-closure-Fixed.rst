@@ -47,9 +47,9 @@
   environment, and the application's implementation resolver names the included
   declaration. The walk followed terms only, so with a signature that gives
   ``c`` an opaque body, ``h`` the body ``proj1_sig c`` and ``u : h = 1`` no
-  body, and an implementation whose ``c`` uses ``Axiom ax : False``, a
-  proof of ``0 = 1`` from ``M.c`` and ``M.u`` was found to rest on no
-  axiom; it now rests on ``M.ax``. A declaration the walk reaches
+  body, and an implementation whose ``c`` uses ``Axiom ax : False``, a proof of
+  ``0 = 1`` from ``M.c`` and ``M.u`` was found to rest on no axiom; it now
+  rests on ``M.ax``. A declaration the walk reaches
   through a name outside the libraries that the answer cannot write that lies in
   a module whose implementation it cannot read (a module whose reading cannot
   end, which only a library written by other means than the kernel holds, or a
