@@ -53,13 +53,15 @@
 # required cases, in the order the script judges them. A case is judged when
 # a line of expected.tsv gives it; only the required cases run.
 #
-# A build whose own source, ../vernac/assumptions.ml (the path is fixed: no
-# variable or flag of a run moves it), has no "Axiom (UncheckedOpaque" arm
-# in assumptions' fold skips the cases of the rows that the line of arms.tsv
-# for that arm names (its row column), and that line in the arm inventory:
-# the arm, and the Set Skip Qed Typecheck option those rows use, come from
-# other members of the release. A skipped case is not required, and gives,
-# in its place in the pin's order, the line
+# A build has no UncheckedOpaque arm when its ../vernac/assumptions.ml, a
+# fixed path that no variable or flag of a run moves, does not hold the text
+# "Axiom (UncheckedOpaque "; that arm, and the Set Skip Qed Typecheck option
+# its rows use, come from other members of the release.
+# Such a build skips each case of the rows that the rows column of the line
+# of arms.tsv whose where is const and whose fragment starts with "Axiom
+# (UncheckedOpaque " names, and leaves that line out of the arm inventory. A
+# skipped case is not required, and gives, in its place in the pin's order,
+# the line
 #
 #   skip <case>: this build has no UncheckedOpaque arm
 #
@@ -169,8 +171,8 @@ export LC_ALL=C
 unset ROCQ_ASSUMPTIONS_SHARED_DIR
 
 here=misc/print-assumptions-sealed-impl
-arms_source=${ASSUMPTIONS_ML:-../vernac/assumptions.ml}
 own_source=../vernac/assumptions.ml
+arms_source=${ASSUMPTIONS_ML:-$own_source}
 limit=60
 total=870
 # The query lines removed from a G, H or P row's file to make its library.
@@ -212,24 +214,8 @@ H10:il H10c:il H11:il H11c:il H12:ils H12c:ils
 
 passed=0
 failed=0
+skipped=0
 rc=0
-
-# The skip (see the header): decided from the build's own source alone. With
-# no UncheckedOpaque arm there, skip_rows holds the rows of arms.tsv's line
-# for that arm, and no_opaque_arm is 1.
-skip_rows=
-no_opaque_arm=0
-opaque_arm='Axiom (UncheckedOpaque '
-if [ ! -f "$own_source" ]; then
-  echo "FAIL setup: $own_source is absent"
-  failed=1
-elif ! grep -q -F "ContextObjectMap.add ($opaque_arm" "$own_source"; then
-  no_opaque_arm=1
-  if [ -f "$here/arms.tsv" ]; then
-    skip_rows=$(awk -F '\t' -v arm="$opaque_arm" \
-      '!/^#/ && $2 == "const" && index($3, arm) == 1 { gsub(",", " ", $5); printf "%s ", $5 }' "$here/arms.tsv")
-  fi
-fi
 
 # [verdict <case> <reason>]: "ok <case>" when <reason> is empty, else
 # "FAIL <case>: <reason>".
@@ -467,6 +453,19 @@ run_case() {
 
 scratch=$(mktemp -d) || { echo "FAIL setup: mktemp -d failed"; exit 1; }
 
+# The skip (see the header), decided from the build's own source alone: with
+# no UncheckedOpaque arm there, skip_rows holds the rows of arms.tsv's line
+# for that arm.
+skip_rows=
+opaque_arm='Axiom (UncheckedOpaque '
+if [ ! -f "$own_source" ]; then
+  echo "FAIL setup: $own_source is absent"
+  failed=1
+elif ! grep -q -F "$opaque_arm" "$own_source" && [ -f "$here/arms.tsv" ]; then
+  skip_rows=$(awk -F '\t' -v arm="$opaque_arm" \
+    '!/^#/ && $2 == "const" && index($3, arm) == 1 { gsub(",", " ", $5); printf "%s ", $5 }' "$here/arms.tsv")
+fi
+
 # The plan: from the pin and expected.tsv, one line per case of the pin in
 # its order, "<row> <leg> <what> <n> <file> <lib> <flags>" (tab-separated;
 # <what> is "run", "skip" for a case of a row of skip_rows, or the case's
@@ -549,7 +548,7 @@ PIN=$pin awk -F '\t' -v dir="$scratch" -v skip=" $skip_rows " '
     for (i = 1; i <= nk; i++) {
       if (!(keys[i] in pinned))
         print keyrow[keys[i]] "\t" keyleg[keys[i]] "\tnot a case of the pin\t-\t-\t-\t-"
-      if (!index(skip, " " keyrow[keys[i]] " ")) judged++
+      if (!(keyrow[keys[i]] != "" && index(skip, " " keyrow[keys[i]] " "))) judged++
     }
     print required + 0 > (dir "/required")
     print judged + 0 > (dir "/judged")
@@ -647,7 +646,7 @@ else
       }
     }' "$arms_source" > "$scratch/arms.src"
   awk -F '\t' -v src="$arms_source" -v rows=" $(cat "$scratch/rows") " \
-    -v noarm="$no_opaque_arm" -v opaque="$opaque_arm" '
+    -v noarm="${skip_rows:+1}" -v opaque="$opaque_arm" '
     function fail(s) { print "FAIL arms: " s; nfail++ }
     NR == FNR {
       if ($1 == "P") fail($2 " (" src ")")

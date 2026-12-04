@@ -629,10 +629,9 @@ let[@inline never] pop_type obj =
    there are, and the check is skipped for the constants of that view that
    share it. [verified_table_of] reads the view of [obj] from the declaration
    [lookup_constant] finds for it, once per check, and a constant with a body
-   is never in [last_type]. The object is passed rather than the value, and
-   the function is not inlined: its one caller is [record], which is not
-   inlined either and runs after a walk ends, so no walk's frame holds
-   anything for it. *)
+   is never in [last_type]. The object is passed rather than the value. Its
+   one caller is [record], which runs after a walk ends, so no walk's frame
+   holds anything for it. *)
 let[@inline never] edges_have_entries obj edges =
   let (o, typ) = !last_type in
   if o == obj then
@@ -1698,14 +1697,9 @@ let assumptions ?(add_opaque=false) ?(add_transparent=false) access st grs =
   (* the fold reads declarations ([lookup_constant]) through the readings the
      walk made: they go once it ends, also when it raises *)
   let map =
-    match GlobRef.Map_env.fold fold graph ContextObjectMap.empty with
-    | map -> map
-    | exception e ->
-      let e = Exninfo.capture e in
-      AssumptionsRead.reset ();
-      Exninfo.iraise e
+    Util.try_finally (fun () -> GlobRef.Map_env.fold fold graph ContextObjectMap.empty) ()
+      AssumptionsRead.reset ()
   in
-  let () = AssumptionsRead.reset () in
   let theory = {
     has_impredicative_set = !has_impredicative_set;
     has_rewrite_rules = !has_rewrite_rules;
