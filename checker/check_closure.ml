@@ -671,10 +671,11 @@ let other_declarations st find view declaration_view decl user canonical =
    cannot write: an [Include] inside the body of a functor applied through a
    functor parameter records the included object's canonical name in the
    functor body's resolver while leaving the applied module's environment
-   name with [user = canonical], so enqueuing
+   name with [user = canonical]. Each node takes at most one resolver step
+   (at most two targets, one from [user] and one from [canonical]); enqueuing
    [(view, (user, target))] lets [seals], [other_declarations] and further
-   [delta_targets] follow the chain through [closure]'s own seen set while
-   keeping [user]'s library boundary. *)
+   [delta_targets] follow the chain through [closure]'s own seen set, which
+   bounds any cycle or repeat, while keeping [user]'s library boundary. *)
 let delta_targets st user canonical =
   if in_library st (KerName.modpath user) then []
   else
