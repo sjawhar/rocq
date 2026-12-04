@@ -30,16 +30,24 @@
   its user name, where it takes a constant with a body or an inductive from the
   final environment, and, where its canonical name differs (as for a copy made
   by ``Include``), the one on its canonical name, whichever declaration it
-  takes. Outside those libraries, it also follows the object to each canonical
-  name that an implementation's resolver gives its user or canonical name where
-  the environment does not: an ``Include`` inside the body of a functor applied
+  takes. Outside those libraries, it also walks the object's declaration at each
+  module that the reading of its implementation passes through (each alias step
+  and each application step, with the step's parameters bound to its arguments),
+  in the type of that module's implementation, in its environment type and in
+  the types on its path, and under each parent's reading, in the implementation
+  view, with its typing flags; it seals nothing and adds no reading, and a
+  declaration whose step walk cannot end (more than 65536 layers for one module,
+  or step lookups nested more than 1024 deep) is an axiom too. Outside those
+  libraries, it also follows the object to each canonical name that an
+  implementation's resolver gives its user or canonical name where the
+  environment does not: an ``Include`` inside the body of a functor applied
   through a functor parameter leaves the applied module's own name in the
   environment, and the application's implementation resolver names the included
-  declaration. The walk followed terms only, so with a
-  signature that gives ``c`` an opaque body, ``h`` the body ``proj1_sig c`` and
-  ``u : h = 1`` no body, and an implementation whose ``c`` uses
-  ``Axiom ax : False``, a proof of ``0 = 1`` from ``M.c`` and ``M.u`` was found
-  to rest on no axiom; it now rests on ``M.ax``. A declaration the walk reaches
+  declaration. The walk followed terms only, so with a signature that gives
+  ``c`` an opaque body, ``h`` the body ``proj1_sig c`` and ``u : h = 1`` no
+  body, and an implementation whose ``c`` uses ``Axiom ax : False``, a proof of
+  ``0 = 1`` from ``M.c`` and ``M.u`` was found to rest on no axiom; it now
+  rests on ``M.ax``. A declaration the walk reaches
   through a name outside the libraries that the answer cannot write that lies in
   a module whose implementation it cannot read (a module whose reading cannot
   end, which only a library written by other means than the kernel holds, or a

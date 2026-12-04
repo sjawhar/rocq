@@ -876,16 +876,24 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   relaxed typing flags: the one on its user name, where a constant with a body
   or an inductive is selected from the environment, and, where its canonical
   name differs (as for a copy made by ``Include``), the one on its canonical
-  name, whichever declaration is selected. Outside those roots, it also follows
-  a declaration to each canonical name that an implementation's resolver gives
-  its user or canonical name where the environment does not: an ``Include``
-  inside the body of a functor applied through a functor parameter leaves the
-  applied module's own name in the environment, and the application's
-  implementation resolver names the included declaration. A declaration it
-  reaches through a name outside ``rocqchk``'s own library roots that lies in
-  a module
-  whose implementation ``rocqchk`` cannot read (a module whose reading cannot
-  end, which only a library written by other means than the kernel holds, or a
+  name, whichever declaration is selected. Outside those roots, it also lists
+  what the declaration of that object at each module that the reading of its
+  implementation passes through (each alias step and each application step, with
+  the step's parameters bound to its arguments), in the type of that module's
+  implementation, in its environment type and in the types on its path, and
+  under each parent's reading, reaches in the implementation view, with its
+  relaxed typing flags; it seals nothing and adds no reading, and a declaration
+  whose step walk cannot end (more than 65536 layers for one module, or step
+  lookups nested more than 1024 deep) is listed as an axiom too. Outside those
+  roots, it also follows a declaration to each canonical name that an
+  implementation's resolver gives its user or canonical name where the
+  environment does not: an ``Include`` inside the body of a functor applied
+  through a functor parameter leaves the applied module's own name in the
+  environment, and the application's implementation resolver names the included
+  declaration. A declaration it reaches through a name outside ``rocqchk``'s own
+  library roots that lies in a module whose implementation ``rocqchk`` cannot
+  read (a module whose reading cannot end, which only a library written by
+  other means than the kernel holds, or a
   reading that nests more than 1024 readings of aliases and applications, after
   which the module whose reading failed stays unread for the run; or a module of
   a library read from those roots that applies a functor whose body is a
