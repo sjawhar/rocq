@@ -693,8 +693,11 @@ let drops fields struc =
    constant, an inductive, a module or a rewrite rule that the implementation
    declares and the type drops, in [mp] or in a module inside it. A definition
    and a primitive are what a conversion can unfold or compute; a symbol
-   computes only through rewrite rules, which [drops] reads. The kernel checked
-   that implementation against the type in the environment of the whole
+   computes only through rewrite rules, which [drops] reads. A type holds a
+   primitive or a symbol only as its implementation's own declaration, where the
+   type is inferred from the implementation (kernel/subtyping.ml refuses one in
+   a signature), so it hides nothing there. The kernel checked that
+   implementation against the type in the environment of the whole
    implementation, so a field of the type can rest on what it hides through a
    conversion that no term records. An implementation that [fields_of_mp] cannot
    read may hide anything. A module of a library the answer cannot write hides
@@ -716,8 +719,8 @@ let hides st mp sign =
         || List.exists (fun (label, field) -> match field with
             | SFBconst cb ->
               (match cb.const_body with
-               | Def _ -> false
-               | Undef _ | OpaqueDef _ | Primitive _ | Symbol _ ->
+               | Def _ | Primitive _ | Symbol _ -> false
+               | Undef _ | OpaqueDef _ ->
                  match find_constant fields label with
                  | Some impl ->
                    (match impl.const_body with
