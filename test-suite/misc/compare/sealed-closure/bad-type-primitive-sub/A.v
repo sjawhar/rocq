@@ -1,9 +1,9 @@
 (* bad-type-primitive inside a sealed implementation: MV : SV holds Sub :
    TSub, where TSub gives u the type Is2 (myadd 1 1) and Sub gives it Is2 2
-   and the body is2, and MV.v matches on Sub.u. SV declares only v, so MV is
-   walked whole, and Sub.u is reached in the implementation view. thm names
-   MV.v. The closure walks the declaration of Sub.u in TSub beside Sub's,
-   names Top.A.myadd, and thm fails. *)
+   and the body is2, and MV.v matches on Sub.u. SV declares only v, so Sub.u
+   is reached only in the implementation view. thm names MV.v. The closure
+   walks the declaration of Sub.u in TSub beside Sub's, names Top.A.myadd,
+   and thm fails. *)
 
 Require Img.Logic Img.Lib.
 From Corelib Require Import PrimInt63.

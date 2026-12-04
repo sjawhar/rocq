@@ -21,9 +21,11 @@
   declaration in its implementation carries a relaxed typing flag that
   the type's does not, in it or in a module inside it, or when its
   implementation cannot be read. For each object the walk reaches outside the
-  libraries that the answer cannot write, it also walks the object's declaration
-  in the type of each module on its user path whose implementation is apart from
-  its type, with its typing flags. The walk followed terms only, so with a
+  libraries that the answer cannot write, it also walks the object's
+  declaration in the type of each module its name lies in, with that
+  declaration's typing flags, but in a module written ``Module X. ... End X.``
+  or ``Declare Module X : T.``, which has only its type. The walk followed
+  terms only, so with a
   signature that gives ``c`` an opaque body, ``h`` the body ``proj1_sig c`` and
   ``u : h = 1`` no body, and an implementation whose ``c`` uses
   ``Axiom ax : False``, a proof of ``0 = 1`` from ``M.c`` and ``M.u`` was found

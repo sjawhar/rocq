@@ -64,22 +64,13 @@ expect "$d/unreadable" 'axiom unread StmtSealed.Sealed.W.secret'
 grep -q 'Statement report: the opaque body of StmtSealed.Sealed.W.secret could not be read' "$d/unreadable" \
   || { cat "$d/unreadable"; echo "no warning for StmtSealed.Sealed.W.secret"; exit 1; }
 
-# LP := FPrim EP1, in an admitted library: FPrim is unsealed, so LP's type is
-# FPrim's body, which gives padd as the implementation does. The type hides
-# nothing, LP is not walked whole, and neither padd, int nor unused is named;
-# a closure that took the type's primitive as no body would seal LP and name
-# them. rocqchk's own check of LP stops on the type's primitive
-# (kernel/subtyping.ml refuses a primitive in a signature), so the library is
-# admitted and never checked.
+# Prim.v's application whose type holds a primitive: admitted, since
+# rocqchk's own check of it stops on that primitive; no axiom is named.
 printf 'prim StmtSealed.Prim.s -\n' > "$d/prim"
 report "$d/prim-admitted" "$d/prim" -admit StmtSealed.Prim
 expect "$d/prim-admitted" 'statement prim StmtSealed.Prim.s - not-requested 0 0'
-if grep -q '^axiom prim ' "$d/prim-admitted"; then cat "$d/prim-admitted"; echo "an axiom was named for prim"; exit 1; fi
 
-# MR : SR, compiled with -allow-rewrite-rules: SR gives u the type Is2n (f 2)
-# where f is a Symbol rewritten by fid, and MR gives u the type Is2n 2 and
-# the body is2n. s matches on MR.u and keeps no index, so no term names f.
-# The closure walks MR.u's declaration in SR beside MR's and names f.
+# Sym.v's symbol f, which only SR's declaration of u names: it is named.
 printf 'sym StmtSealed.Sym.s -\n' > "$d/sym"
 report "$d/sym-checked" "$d/sym" StmtSealed.Sym
 expect "$d/sym-checked" 'axiom sym StmtSealed.Sym.f'

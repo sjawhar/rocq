@@ -1,9 +1,9 @@
 (* bad-type-primitive-sub with an inductive: MVI : SVI holds Sub : TSubI,
    where TSubI gives the constructor mkw of w the argument type Is2 (myadd 1
    1) and Sub gives it Is2 2, and MVI.v builds Sub.mkw is2. SVI declares
-   only v, so MVI is walked whole, and Sub.w is reached in the
-   implementation view. thm names MVI.v. The closure walks the declaration
-   of Sub.w in TSubI beside Sub's, names Top.A.myadd, and thm fails. *)
+   only v, so Sub.w is reached only in the implementation view. thm names
+   MVI.v. The closure walks the declaration of Sub.w in TSubI beside Sub's,
+   names Top.A.myadd, and thm fails. *)
 
 Require Img.Logic Img.Lib.
 From Corelib Require Import PrimInt63.

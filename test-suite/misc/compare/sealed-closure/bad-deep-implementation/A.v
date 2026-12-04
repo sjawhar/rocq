@@ -3,9 +3,12 @@
    beside an Axiom ax : False that its c uses. goal_proof proves 0 = 1 from
    MD.c and MD.u, and thm from that. The walk of a sealed implementation
    reads modules nested at most 1024 deep, so the walk of MD cannot end:
-   each object under MD is an axiom, and thm fails naming MD.c. A closure
-   that took MD's objects as their terms give them, after a walk that cannot
-   end, would name nothing and pass thm. *)
+   each object under MD is an axiom, and thm fails naming MD.c among them.
+   MD.ax is named too, first: MD.h, reached in the implementation's view
+   from MD.u's implementation, is walked in SA's declaration as well, h :=
+   proj1_sig c, which the kernel checked in MD's implementation, where c is
+   MD's c. A closure that took MD's objects as their terms give them, after
+   a walk that cannot end, would not name MD.c. *)
 
 Require Img.Logic Img.Lib.
 

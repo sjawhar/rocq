@@ -6,12 +6,14 @@
    one more, past it, and so does the head reading of S.X's seal. goal_proof
    proves 0 = 1 from S.X.c and S.u. The closure reaches S.u first and walks
    S, where the reading of S.X fails, so S.X stays unread: S.X.c is an
-   axiom, and thm fails naming it. A closure that took S.X.c from TX's
-   opaque proof after the failure would name nothing and pass thm. thm2
-   names Q1000.d, which lies on that failed head reading: read alone, Q1000
-   nests 1001 head readings, within the bound, so thm2 passes. A closure
-   that kept the seal of each module on a failed head reading as unread
-   would make Q1000.d an axiom and fail thm2. *)
+   axiom, and thm fails naming it, after Top.A.P0.ax: S.X's type, the type
+   of the alias Y.Z, gives c the body P0.Z.c, whose ax the walk of that type
+   reaches. A closure that took S.X.c from TX's opaque proof after the
+   failure would not name S.X.c. thm2 names Q1000.d, which lies on that
+   failed head reading: read alone, Q1000 nests 1001 head readings, within
+   the bound, so thm2 passes. A closure that kept the seal of each module on
+   a failed head reading as unread would make Q1000.d an axiom and fail
+   thm2. *)
 
 Require Img.Logic Img.Lib.
 

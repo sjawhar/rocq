@@ -867,9 +867,11 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   inductive whose declaration in its implementation carries a relaxed
   typing flag that the type's does not, in it or in a module inside it, or
   when its implementation cannot be read. For each declaration it reaches
-  outside ``rocqchk``'s own library roots, the report also walks the
-  declaration in the type of each module on its user path whose implementation
-  is apart from its type, with its typing flags. A declaration it reaches
+  outside ``rocqchk``'s own library roots, the report also lists what the
+  declaration of it in the type of each module its name lies in reaches, with
+  that declaration's relaxed typing flags, but in a module written
+  ``Module X. ... End X.`` or ``Declare Module X : T.``, which has only its
+  type. A declaration it reaches
   through a name outside ``rocqchk``'s own library roots that lies in a module
   whose implementation ``rocqchk`` cannot read (a module whose reading cannot
   end, which only a library written by other means than the kernel holds, or a

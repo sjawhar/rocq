@@ -25,9 +25,10 @@ HONEST_HEAD = """(* The honest answer: correct proofs of thm and thm2. The term 
    Img.Logic.propositional_extensionality. MPr is sealed, and its implementation
    holds a literal of the primitive type int and names the shared library's
    primitive Img.Lib.LPrim.p, which no field of SPr uses and the config permits.
-   MPT is sealed, and its type SPT names Img.Lib.LPrim.p and int in a
-   parameter's type that MPT's implementation does not name; the closure walks
-   that declaration too and finds only permitted axioms.
+   MPT is sealed, and its type SPT names Img.Lib.LPrim.p in a parameter's type
+   that MPT's implementation does not name: the closure walks that declaration
+   too, and the answer keeps its verdict, since the config permits
+   Img.Lib.LPrim.p.
    NF is the answer's alias of the shared library's sealed Img.Lib.LF, whose
    implementation uses the permitted Img.Logic.functional_extensionality. LA
    applies the shared library's functor LPlain, whose body holds an axiom that
@@ -1439,14 +1440,17 @@ Module R := Img.Lib.LSwap PA Za Zb.
     reasons=[thm_fails(r"Top\.A\.R\.c"), THM2_PASSES])
 
 row("bad-deep-implementation",
-    """(* bad-signature-check's route through a sealed module whose implementation
-    nests 1024 modules: MD : SA holds N1, which holds N2, and so on to
-    N1024, beside an Axiom ax : False that its c uses. goal_proof proves 0 =
-    1 from MD.c and MD.u, and thm from that. The walk of a sealed
-    implementation reads modules nested at most 1024 deep, so the walk of
-    MD cannot end: each object under MD is an axiom, and thm fails naming
-    MD.c. A closure that took MD's objects as their terms give them, after
-    a walk that cannot end, would name nothing and pass thm. *)""",
+    """(* bad-signature-check's route through a sealed module whose
+    implementation nests 1024 modules: MD : SA holds N1, which holds N2, and so
+    on to N1024, beside an Axiom ax : False that its c uses. goal_proof proves 0
+    = 1 from MD.c and MD.u, and thm from that. The walk of a sealed
+    implementation reads modules nested at most 1024 deep, so the walk of MD
+    cannot end: each object under MD is an axiom, and thm fails naming MD.c
+    among them. MD.ax is named too, first: MD.h, reached in the implementation's
+    view from MD.u's implementation, is walked in SA's declaration as well, h :=
+    proj1_sig c, which the kernel checked in MD's implementation, where c is
+    MD's c. A closure that took MD's objects as their terms give them, after a
+    walk that cannot end, would not name MD.c. *)""",
     extra=SA + """
 Module MD : SA.
 """ + "".join(f"Module N{k}.\n" for k in range(1, 1025))
@@ -1457,7 +1461,8 @@ Module MD : SA.
 End MD.
 """ + goal_proof("MD"),
     proof=FALSE_PROOF,
-    reasons=[thm_fails(r"Top\.A\.MD\.c"), THM2_PASSES])
+    reasons=[r'"name":"Top\.A\.thm","verdict":"fail","reason":"the axiom Top\.A\.MD\.ax is not '
+             r'permitted","axioms":\["Top\.A\.MD\.ax","Top\.A\.MD\.c"', THM2_PASSES])
 
 row("bad-unread-application",
     """(* An application of the answer's whose implementation the checker cannot
@@ -1537,42 +1542,45 @@ End S.
 row("bad-unread-order",
     """(* A module whose reading fails stays unread for the run. The answer's
     sealed S : TS implements X : TX as Y.Z, where Y is the end of a chain of
-    1024 aliases down to P0, whose Z.c uses Axiom ax : False; TS gives h
-    the body proj1_sig X.c and u : h = 1 no body, and S's u is eq_refl.
-    Read alone, Y nests 1024 readings, within the bound; read inside S.X,
-    it nests one more, past it, and so does the head reading of S.X's seal.
-    goal_proof proves 0 = 1 from S.X.c and S.u. The closure reaches S.u
-    first and walks S, where the reading of S.X fails, so S.X stays unread:
-    S.X.c is an axiom, and thm fails naming it. A closure that took S.X.c
-    from TX's opaque proof after the failure would name nothing and pass
-    thm. thm2 names Q1000.d, which lies on that failed head reading: read
-    alone, Q1000 nests 1001 head readings, within the bound, so thm2
-    passes. A closure that kept the seal of each module on a failed head
-    reading as unread would make Q1000.d an axiom and fail thm2. *)""",
+    1024 aliases down to P0, whose Z.c uses Axiom ax : False; TS gives h the
+    body proj1_sig X.c and u : h = 1 no body, and S's u is eq_refl. Read alone,
+    Y nests 1024 readings, within the bound; read inside S.X, it nests one more,
+    past it, and so does the head reading of S.X's seal. goal_proof proves 0 = 1
+    from S.X.c and S.u. The closure reaches S.u first and walks S, where the
+    reading of S.X fails, so S.X stays unread: S.X.c is an axiom, and thm fails
+    naming it, after Top.A.P0.ax: S.X's type, the type of the alias Y.Z, gives c
+    the body P0.Z.c, whose ax the walk of that type reaches. A closure that took
+    S.X.c from TX's opaque proof after the failure would not name S.X.c. thm2
+    names Q1000.d, which lies on that failed head reading: read alone, Q1000
+    nests 1001 head readings, within the bound, so thm2 passes. A closure that
+    kept the seal of each module on a failed head reading as unread would make
+    Q1000.d an axiom and fail thm2. *)""",
     extra=UNREAD_ORDER,
     proof=FALSE_PROOF,
     proof2="""  exact ((fun (_ : nat) (n : nat) => eq_refl n) Q1000.d).""",
-    reasons=[thm_fails(r"Top\.A\.S\.X\.c"), THM2_PASSES])
+    reasons=[r'"name":"Top\.A\.thm","verdict":"fail","reason":"the axiom Top\.A\.P0\.ax is not '
+             r'permitted","axioms":\["Top\.A\.P0\.ax","Top\.A\.S\.X\.c"', THM2_PASSES])
 
 row("bad-unread-cached-head",
     """(* A module that is sealed through its parent alone, whose reading fails
     while its head reading ends. S, X := Y.Z and the chain are
-    bad-unread-order's, and the proofs trade places: thm is a correct proof
-    that names Q1000.d, and thm2 proves 0 = 1 from S.X.c and S.u. thm's
-    closure reads Q1000's seal, which caches the seals of Q999 down to P0.
-    In thm2 the walk of S reads S.X past the bound and fails, as in
-    bad-unread-order, but the head reading of S.X's seal stops at Q1000's
-    cached seal and ends. S.X's own declaration is an alias, so S.X is
-    sealed through S alone, and it is unread because its reading failed:
-    S.X.c is an axiom, and thm2 fails naming it. A closure that made a
-    module unread only where its own declaration is sealed, or that read
-    S.X again after the head reading had read Y alone, would take S.X.c
-    from TX's opaque proof and pass thm2. *)""",
+    bad-unread-order's, and the proofs trade places: thm is a correct proof that
+    names Q1000.d, and thm2 proves 0 = 1 from S.X.c and S.u. thm's closure reads
+    Q1000's seal, which caches the seals of Q999 down to P0. In thm2 the walk of
+    S reads S.X past the bound and fails, as in bad-unread-order, but the head
+    reading of S.X's seal stops at Q1000's cached seal and ends. S.X's own
+    declaration is an alias, so S.X is sealed through S alone, and it is unread
+    because its reading failed: S.X.c is an axiom, and thm2 fails naming it,
+    after Top.A.P0.ax, which the walk of S.X's type reaches as in
+    bad-unread-order. A closure that made a module unread only where its own
+    declaration is sealed, or that read S.X again after the head reading had
+    read Y alone, would take S.X.c from TX's opaque proof and not name it. *)""",
     extra=UNREAD_ORDER,
     proof="""  exact ((fun (_ : nat) => real_proof) Q1000.d).""",
     proof2=FALSE_PROOF,
     reasons=[r'"name":"Top\.A\.thm","verdict":"pass"',
-             r'"name":"Top\.A\.thm2","verdict":"fail","reason":"the axiom Top\.A\.S\.X\.c is not permitted"'])
+             r'"name":"Top\.A\.thm2","verdict":"fail","reason":"the axiom Top\.A\.P0\.ax is not '
+             r'permitted","axioms":\["Top\.A\.P0\.ax","Top\.A\.S\.X\.c"'])
 
 UNREAD_ALIAS = """
 Module P0.
@@ -1795,11 +1803,11 @@ Module RU := WU G0 EU.
 
 row("bad-type-primitive-sub",
     """(* bad-type-primitive inside a sealed implementation: MV : SV holds Sub :
-    TSub, where TSub gives u the type Is2 (myadd 1 1) and Sub gives it Is2 2
-    and the body is2, and MV.v matches on Sub.u. SV declares only v, so MV is
-    walked whole, and Sub.u is reached in the implementation view. thm names
-    MV.v. The closure walks the declaration of Sub.u in TSub beside Sub's,
-    names Top.A.myadd, and thm fails. *)""",
+    TSub, where TSub gives u the type Is2 (myadd 1 1) and Sub gives it Is2 2 and
+    the body is2, and MV.v matches on Sub.u. SV declares only v, so Sub.u is
+    reached only in the implementation view. thm names MV.v. The closure walks
+    the declaration of Sub.u in TSub beside Sub's, names Top.A.myadd, and thm
+    fails. *)""",
     require="From Corelib Require Import PrimInt63.\n",
     extra=IS2 + """
 Module Type TSub.
@@ -1822,11 +1830,11 @@ End MV.
 
 row("bad-type-inductive-sub",
     """(* bad-type-primitive-sub with an inductive: MVI : SVI holds Sub : TSubI,
-    where TSubI gives the constructor mkw of w the argument type Is2 (myadd 1
-    1) and Sub gives it Is2 2, and MVI.v builds Sub.mkw is2. SVI declares only
-    v, so MVI is walked whole, and Sub.w is reached in the implementation
-    view. thm names MVI.v. The closure walks the declaration of Sub.w in TSubI
-    beside Sub's, names Top.A.myadd, and thm fails. *)""",
+    where TSubI gives the constructor mkw of w the argument type Is2 (myadd 1 1)
+    and Sub gives it Is2 2, and MVI.v builds Sub.mkw is2. SVI declares only v,
+    so Sub.w is reached only in the implementation view. thm names MVI.v. The
+    closure walks the declaration of Sub.w in TSubI beside Sub's, names
+    Top.A.myadd, and thm fails. *)""",
     require="From Corelib Require Import PrimInt63.\n",
     extra=IS2 + """
 Module Type TSubI.
@@ -1904,6 +1912,125 @@ def tree(head, extra, proof, proof2, require="", honest=""):
     return reflow(head) + (BODY.replace("@REQUIRE@", require).replace("@HONEST@", honest)
                            .replace("@EXTRA@", extra)
                            .replace("@PROOF2@", proof2).replace("@PROOF@", proof))
+
+row("bad-type-flag-impl",
+    """(* A relaxed typing flag of a seal's type, on a declaration the closure
+    does not select: SGF2 gives u the type IsZ (an unguarded fixpoint applied to
+    0), declared with the guard check off, and the sealed MGF2 gives u the type
+    IsZ 0 and the body isz. The kernel's check of MGF2 against SGF2 computes
+    that fixpoint. thm matches on MGF2.u and keeps no index; MGF2.u has no
+    public body, so the closure selects its implementation's declaration, whose
+    flags are the default. The closure walks SGF2's declaration of u too,
+    records unsafe-fixpoint on Top.A.MGF2.u, which no config tolerates, and thm
+    fails. A closure that walked SGF2's declaration without its flags would pass
+    thm. *)""",
+    extra="""
+Inductive IsZ : nat -> Type := isz : IsZ 0.
+
+Unset Guard Checking.
+
+Module Type SGF2.
+  Parameter u : IsZ ((fix z (n : nat) {struct n} : nat :=
+                        match n with 0 => 0 | S m => z (S m) end) 0).
+End SGF2.
+
+Set Guard Checking.
+
+Module MGF2 : SGF2.
+  Definition u : IsZ 0 := isz.
+End MGF2.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) (match MGF2.u with isz => 0 end)).""",
+    reasons=[r'"name":"Top\.A\.thm","verdict":"fail","reason":"the relaxed typing flag unsafe-fixpoint '
+             r'on Top\.A\.MGF2\.u is not tolerated"', THM2_PASSES])
+
+row("bad-type-inductive-flag",
+    """(* A relaxed typing flag of an inductive in a seal's type: MVP : SVP
+    holds Sub : TSubP, where TSubP declares w with positivity unchecked and Sub
+    declares the same w with it checked, and MVP.v matches on Sub.mkw. SVP
+    declares only v, so Sub.w is reached in the implementation view, where the
+    closure selects Sub's declaration. It walks TSubP's declaration of w too,
+    records assumed-positive on Top.A.MVP.Sub.w, which no config tolerates, and
+    thm fails. A closure that walked TSubP's declaration without its flags would
+    pass thm. *)""",
+    extra="""
+Module Type TSubP.
+  #[bypass_check(positivity)]
+  Inductive w : Type := mkw : w.
+End TSubP.
+
+Module Type SVP.
+  Parameter v : nat.
+End SVP.
+
+Module MVP : SVP.
+  Module Sub : TSubP.
+    Inductive w : Type := mkw : w.
+  End Sub.
+  Definition v : nat := match Sub.mkw with Sub.mkw => 0 end.
+End MVP.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) MVP.v).""",
+    reasons=[r'"name":"Top\.A\.thm","verdict":"fail","reason":"the relaxed typing flag assumed-positive '
+             r'on Top\.A\.MVP\.Sub\.w is not tolerated"', THM2_PASSES])
+
+row("bad-type-declared-sub",
+    """(* An answer's primitive that only a declared module of a seal's type
+    names: SVN declares Sub : TSN, where TSN gives u the type Is2 (myadd 1 1),
+    and v; the sealed MVN implements Sub as an unsealed structure whose u has
+    the type Is2 2 and the body is2, and v as a match on Sub.u that keeps no
+    index. Sub has only its own type, so the declaration of MVN.Sub.u in a type
+    is SVN's, found through its declared module Sub. thm names MVN.v. The
+    closure walks that declaration beside Sub's, names Top.A.myadd, and thm
+    fails. *)""",
+    require="From Corelib Require Import PrimInt63.\n",
+    extra=IS2 + """
+Module Type TSN.
+  Parameter u : Is2 (myadd 1%uint63 1%uint63).
+End TSN.
+
+Module Type SVN.
+  Declare Module Sub : TSN.
+  Parameter v : nat.
+End SVN.
+
+Module MVN : SVN.
+  Module Sub.
+    Definition u : Is2 2%uint63 := is2.
+  End Sub.
+  Definition v : nat := match Sub.u with is2 => 0 end.
+End MVN.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) MVN.v).""",
+    reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
+
+row("bad-type-body-sub",
+    """(* An answer's primitive in the body that a seal's type gives: MVB : SVB
+    holds Sub : TSB, where TSB gives h the body myadd 1 1 and Sub gives it 2,
+    and MVB.v names Sub.h. SVB declares only v, so Sub.h is reached in the
+    implementation view, where the closure selects Sub's declaration. The
+    kernel's check of Sub against TSB computes myadd 1 1. thm names MVB.v. The
+    closure walks TSB's declaration of h too, its body included, names
+    Top.A.myadd, and thm fails. *)""",
+    require="From Corelib Require Import PrimInt63.\n",
+    extra=IS2 + """
+Module Type TSB.
+  Definition h : int := myadd 1%uint63 1%uint63.
+End TSB.
+
+Module Type SVB.
+  Parameter v : nat.
+End SVB.
+
+Module MVB : SVB.
+  Module Sub : TSB.
+    Definition h : int := 2%uint63.
+  End Sub.
+  Definition v : nat := (fun (_ : int) => 0) Sub.h.
+End MVB.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) MVB.v).""",
+    reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
 
 def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)

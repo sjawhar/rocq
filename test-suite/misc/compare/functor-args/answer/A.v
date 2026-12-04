@@ -5,8 +5,9 @@
    through a parameter type, FTH, that keeps each declaration of FH with the
    same body and the same typing flags, so RH's type hides nothing and RH is not
    walked whole: the axiom ax, on which e rests, is not named, since no term
-   uses e. Neither Za, Zb nor Plus holds an axiom, so thm passes with no
-   axiom. *)
+   uses e. thm gives its witness with exact, which keeps the match on RH.mk
+   (exists would store it reduced to 0). Neither Za, Zb nor Plus holds an
+   axiom, so thm passes with no axiom. *)
 
 Module Type FT.
   Parameter p : nat.

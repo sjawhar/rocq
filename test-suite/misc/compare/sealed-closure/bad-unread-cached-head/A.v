@@ -7,10 +7,11 @@
    bad-unread-order, but the head reading of S.X's seal stops at Q1000's
    cached seal and ends. S.X's own declaration is an alias, so S.X is sealed
    through S alone, and it is unread because its reading failed: S.X.c is an
-   axiom, and thm2 fails naming it. A closure that made a module unread only
-   where its own declaration is sealed, or that read S.X again after the
-   head reading had read Y alone, would take S.X.c from TX's opaque proof
-   and pass thm2. *)
+   axiom, and thm2 fails naming it, after Top.A.P0.ax, which the walk of
+   S.X's type reaches as in bad-unread-order. A closure that made a module
+   unread only where its own declaration is sealed, or that read S.X again
+   after the head reading had read Y alone, would take S.X.c from TX's
+   opaque proof and not name it. *)
 
 Require Img.Logic Img.Lib.
 

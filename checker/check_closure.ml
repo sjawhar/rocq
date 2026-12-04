@@ -22,12 +22,18 @@
     library was checked, loaded with -norec, or admitted. Beyond what [Print
     Assumptions] walks, the closure also walks the implementations of the
     sealed modules that the objects it reaches lie in, or that a head on
-    their paths is or lies in (Sealed implementations, below). The sealed
-    modules of a library the answer cannot write are not walked whole: in
-    them the closure follows only the terms it reaches, as [Print
-    Assumptions] does, unless the answer writes an alias, an Include or a
-    functor application of one of them or of a module that lies in one
-    ([seals]). *)
+    their paths is or lies in (Sealed implementations, below); and, for each
+    object it reaches outside the libraries the answer cannot write, the
+    object's declaration in the type of each module its user name lies in, with
+    that declaration's typing flags, but in a module written
+    [Module X. ... End X.] or [Declare Module X : T.], whose type is all there
+    is of it ([type_structures]): at a seal the kernel checked the
+    implementation's declaration against that one, so a conversion there can
+    rest on what only the type's declaration names. The sealed modules of a
+    library the answer cannot write are not walked whole: in them the closure
+    follows only the terms it reaches, as [Print Assumptions] does, unless the
+    answer writes an alias, an Include or a functor application of one of them
+    or of a module that lies in one ([seals]). *)
 
 open Util
 open Names
@@ -86,6 +92,10 @@ let read_requests file =
     the walk reaches is walked too ([seal_of_path], [closure]). *)
 
 type view = Public | Implementation
+
+let same_view v1 v2 = match v1, v2 with
+  | Public, Public | Implementation, Implementation -> true
+  | Public, Implementation | Implementation, Public -> false
 
 type vref = view * GlobRef.t
 
@@ -194,6 +204,9 @@ type state = {
   mutable sealed_members : vref list option ModPath.Map.t;
   (* the declarations of the implementation of each sealed module walked so
      far, or [None] for one whose walk cannot end *)
+  mutable type_structures : field_index list ModPath.Map.t;
+  (* the structures of each module path looked up so far in the types of the
+     modules it lies in ([type_structures]) *)
   mutable gen : int;
   keys : Constr.t array;
   gens : int array;
@@ -494,15 +507,13 @@ let uses_uip mib =
       && Int.equal (List.length (fst mip.mind_nf_lc.(0))) (List.length mib.mind_params_ctxt))
     mib.mind_packets
 
-(* The flags an inductive block's declaration gives it, in the order
-   [mind_node] reports them; [uip] only with [~uip:true], since it comes from
-   the block's shape rather than from its typing flags. *)
-let mind_flags ~uip obj mib =
+(* The flags an inductive block's declaration gives it, added to [acc]. *)
+let mind_flags obj mib acc =
   let tf = mib.mind_typing_flags in
   let add cond kind flags = if cond then (kind, obj) :: flags else flags in
-  typing_flags obj tf []
+  typing_flags obj tf acc
   |> add (not tf.check_positive) "assumed-positive"
-  |> add (uip && uses_uip mib) "uip"
+  |> add (uses_uip mib) "uip"
   |> add (not tf.indices_matter
           && Array.exists (fun mip -> mip.mind_relies_on_indices_not_mattering)
             mib.mind_packets)
@@ -521,25 +532,27 @@ let test_unreadable_opaque kn =
     CErrors.user_err Pp.(str "test unreadable opaque body")
   | None | Some _ -> ()
 
-(* The declarations of the object [kn] in the module types on its user path,
-   outside the libraries the answer cannot write: at each module whose
-   implementation is apart from its type ([Struct] or [Algebraic]), the
-   kernel checked the implementation's declaration against the module type's,
-   so the closure walks the module type's declaration too, with its typing
-   flags. *)
-let type_declarations st get kn =
-  let mp = KerName.modpath kn in
-  if in_library st mp then []
-  else
-    let lab = KerName.label kn in
+(* The structures that the types of the modules [mp] lies in, and [mp]'s own,
+   give [mp], outside the libraries the answer cannot write: for each module
+   on the path, as its parent's implementation holds it, whose implementation
+   is apart from its type ([Struct] or [Algebraic]), the structure of [mp]
+   inside that type. At a seal, and at an application whose type is a functor
+   parameter's, the kernel checked the implementation's declarations against
+   these; at an alias, or an application whose type is inferred from the
+   functor's body, these are the declarations the implementation's reading
+   gives, so walking them adds nothing. [Module X. ... End X.] ([FullStruct])
+   and [Declare Module X : T.] ([Abstract]) have only their type. A functor's
+   type holds no declaration of an object: no object lies under a functor.
+   Each module path's structures are kept for the run. *)
+let type_structures st mp =
+  match ModPath.Map.find_opt mp st.type_structures with
+  | Some indexes -> indexes
+  | None ->
     let rec find_in_sign labels = function
       | MoreFunctor _ -> None
       | NoFunctor struc ->
         match labels with
-        | [] ->
-          List.find_map (fun (l, field) ->
-              if Id.equal l lab then get field else None)
-            struc
+        | [] -> Some (index_fields (Mod_subst.empty_delta_resolver mp) struc)
         | m :: rest ->
           List.find_map (fun (l, field) -> match field with
               | SFBmodule mb when Id.equal l m -> find_in_sign rest (mod_type mb)
@@ -555,11 +568,19 @@ let type_declarations st get kn =
              | Struct _ | Algebraic _ ->
                Option.cata (fun d -> d :: acc) acc (find_in_sign labels (mod_type mb))
              | Abstract | FullStruct -> acc)
-          | exception (Not_found | Unreadable) -> acc
+          | exception Not_found -> acc
         in
         climb (m :: labels) acc parent
     in
-    climb [] [] mp
+    let indexes = if in_library st mp then [] else climb [] [] mp in
+    st.type_structures <- ModPath.Map.add mp indexes st.type_structures;
+    indexes
+
+(* The declarations of the object [kn] that [find] gives in the structures of
+   [type_structures]. *)
+let type_declarations st find kn =
+  let lab = KerName.label kn in
+  List.filter_map (fun index -> find index lab) (type_structures st (KerName.modpath kn))
 
 let constant_node st view kn =
   match lookup_constant st view kn with
@@ -589,47 +610,53 @@ let constant_node st view kn =
       | Undef _ | Primitive _ | Symbol _ -> [], true
     in
     let obj = GlobRef.ConstRef kn in
-    let todo, flags =
-      List.fold_left (fun (todo, flags) cb' ->
-          if cb' == cb then todo, flags
-          else
-            let todo = (view, cb'.const_type) :: todo in
-            let todo = match cb'.const_body with
-              | Def c -> (view, c) :: todo
-              | OpaqueDef _ | Undef _ | Primitive _ | Symbol _ -> todo
-            in
-            todo, typing_flags obj cb'.const_typing_flags flags)
-        ((declaration_view, cb.const_type) :: body, typing_flags obj cb.const_typing_flags [])
-        (type_declarations st
-           (function SFBconst cb -> Some cb
-                   | SFBmind _ | SFBmodule _ | SFBmodtype _ | SFBrules _ -> None)
-           (Constant.user kn))
+    (* Each declaration of [kn] in the types of the modules on its user path
+       ([type_declarations]), with its flags, in this node's own view: the
+       view in which the term that reached [kn] was typed. Each is walked
+       apart, in a generation of its own, since [seen] keys a term alone and
+       two declarations share subterms. *)
+    let types =
+      List.filter (fun cb' -> not (cb' == cb && same_view view declaration_view))
+        (type_declarations st find_constant (Constant.user kn))
     in
-    let refs = walk st (fresh_gen st) empty_refs todo in
+    let refs =
+      walk st (fresh_gen st) empty_refs ((declaration_view, cb.const_type) :: body)
+    in
+    let refs, flags =
+      List.fold_left (fun (refs, flags) cb' ->
+          let terms = match cb'.const_body with
+            | Def c -> [view, cb'.const_type; view, c]
+            | OpaqueDef _ | Undef _ | Primitive _ | Symbol _ -> [view, cb'.const_type]
+          in
+          walk st (fresh_gen st) refs terms, typing_flags obj cb'.const_typing_flags flags)
+        (refs, typing_flags obj cb.const_typing_flags []) types
+    in
     { refs = refs_to_list refs; axiom; flags }
 
 let mind_node st view mind =
   match lookup_mind st view mind with
   | None -> unresolved
   | Some (declaration_view, mib) ->
-    let push_mind v mib todo =
+    let push_mind v mib =
       Array.fold_left (fun todo mip ->
           push_context v mip.mind_arity_ctxt
             (Array.fold_left (fun todo c -> (v, c) :: todo) todo mip.mind_user_lc))
-        (push_context v mib.mind_params_ctxt todo) mib.mind_packets
+        (push_context v mib.mind_params_ctxt []) mib.mind_packets
     in
     let obj = GlobRef.IndRef (mind, 0) in
-    let todo, flags =
-      List.fold_left (fun (todo, flags) mib' ->
-          if mib' == mib then todo, flags
-          else push_mind view mib' todo, List.rev_append (mind_flags ~uip:true obj mib') flags)
-        (push_mind declaration_view mib [], mind_flags ~uip:true obj mib)
-        (type_declarations st
-           (function SFBmind mib -> Some mib
-                   | SFBconst _ | SFBmodule _ | SFBmodtype _ | SFBrules _ -> None)
-           (MutInd.user mind))
+    (* The declarations of [mind] in the module types on its user path, as in
+       [constant_node]. *)
+    let types =
+      List.filter (fun mib' -> not (mib' == mib && same_view view declaration_view))
+        (type_declarations st find_mind (MutInd.user mind))
     in
-    let refs = walk st (fresh_gen st) empty_refs todo in
+    let refs, flags =
+      List.fold_left (fun (refs, flags) mib' ->
+          walk st (fresh_gen st) refs (push_mind view mib'), mind_flags obj mib' flags)
+        (walk st (fresh_gen st) empty_refs (push_mind declaration_view mib),
+         mind_flags obj mib [])
+        types
+    in
     Array.iter (fun mip ->
         if not (CheckNames.valid_id mip.mind_typename) then
           CErrors.user_err
@@ -731,11 +758,7 @@ module FlagSet = Stdlib.Set.Make (struct
     there cannot be walked. A module whose head reading cannot end is taken as
     sealed and unread, also when its own implementation can be read
     ([seal_of_path]), and an object whose seals walk a sealed implementation
-    whose walk cannot end is an axiom ([closure]). The closure also walks, for
-    each object it reaches outside the libraries the answer cannot write, the
-    object's declaration in the type of each module on its user path whose
-    implementation is apart from its type, with its typing flags
-    ([type_declarations], [constant_node], [mind_node]). *)
+    whose walk cannot end is an axiom ([closure]). *)
 
 (* A module expression without its functor parameters: the body of [Module
    F (X : T) := E] is [E]. *)
@@ -769,28 +792,27 @@ let relaxes impl typ =
   List.exists (fun (kind, ()) -> not (List.mem_assoc kind typ)) impl
 
 (* Whether the type [sign] of the module [mp] hides what the implementation of
-   [mp] gives, in [mp] or in a module inside it: a constant that the type
-   leaves without a body, or opaque, and that the implementation defines, gives
-   as a primitive, or lacks; a constant, an inductive, a module or a rewrite
-   rule that the implementation declares and the type drops; or a constant or
-   an inductive that the type keeps and whose declaration in the implementation
+   [mp] gives, in [mp] or in a module inside it: a constant that the type leaves
+   without a body, or opaque, and that the implementation defines, gives as a
+   primitive, or lacks; a constant, an inductive, a module or a rewrite rule
+   that the implementation declares and the type drops; or a constant or an
+   inductive that the type keeps and whose declaration in the implementation
    carries a relaxed typing flag that the type's does not ([relaxes] over the
-   flags the closure reports: [typing_flags] for a constant, and [mind_flags]
-   for an inductive without [uip], which comes from the block's shape that the
-   type keeps). A definition and a primitive are what a conversion can unfold
+   flags the closure reports, [typing_flags] for a constant and [mind_flags] for
+   an inductive). A definition and a primitive are what a conversion can unfold
    or compute; a symbol computes only through rewrite rules, which [drops]
    reads. A type holds a primitive or a symbol only as its implementation's own
    declaration, where the type is inferred from the implementation
    (kernel/subtyping.ml refuses one in a signature), so it hides nothing there.
    rocqchk's own check of such a module (checker/mod_checking.ml) stops on that
    refusal, so only a library that rocqchk does not check, an admitted one,
-   reaches this case. The kernel checked that implementation against the type
-   in the environment of the whole implementation, so a field of the type can
-   rest on what it hides through a conversion that no term records. An
-   implementation that [fields_of_mp] cannot read may hide anything. A module
-   of a library the answer cannot write hides nothing: a term reaches its
-   fields as the environment declares them, and only a head on the way seals
-   it. The check reads at most [max_walked_modules] modules, nested at most
+   reaches this case. The kernel checked that implementation against the type in
+   the environment of the whole implementation, so a field of the type can rest
+   on what it hides through a conversion that no term records. An implementation
+   that [fields_of_mp] cannot read may hide anything. A module of a library the
+   answer cannot write hides nothing: a term reaches its fields as the
+   environment declares them, and only a head on the way seals it. The check
+   reads at most [max_walked_modules] modules, nested at most
    [max_reading_depth] deep ([walk_one]); past either, the type may hide
    anything. *)
 let hides st mp sign =
@@ -806,26 +828,22 @@ let hides st mp sign =
         drops fields struc
         || List.exists (fun (label, field) -> match field with
             | SFBconst cb ->
-              let impl = find_constant fields label in
-              (match impl with
+              let bodyless = match cb.const_body with
+                | Def _ | Primitive _ | Symbol _ -> false
+                | Undef _ | OpaqueDef _ -> true
+              in
+              (match find_constant fields label with
+               | None -> bodyless
                | Some impl ->
                  relaxes (typing_flags () impl.const_typing_flags [])
                    (typing_flags () cb.const_typing_flags [])
-               | None -> false)
-              || (match cb.const_body with
-                  | Def _ | Primitive _ | Symbol _ -> false
-                  | Undef _ | OpaqueDef _ ->
-                    match impl with
-                    | Some impl ->
-                      (match impl.const_body with
-                       | Def _ | Primitive _ -> true
-                       | Undef _ | OpaqueDef _ | Symbol _ -> false)
-                    | None -> true)
+                 || bodyless
+                    && (match impl.const_body with
+                        | Def _ | Primitive _ -> true
+                        | Undef _ | OpaqueDef _ | Symbol _ -> false))
             | SFBmind mib ->
               (match find_mind fields label with
-               | Some impl ->
-                 relaxes (mind_flags ~uip:false () impl)
-                   (mind_flags ~uip:false () mib)
+               | Some impl -> relaxes (mind_flags () impl []) (mind_flags () mib [])
                | None -> false)
             | SFBmodule mb -> go (depth + 1) (MPdot (mp, label)) (mod_type mb)
             | SFBrules _ | SFBmodtype _ -> false)
@@ -1204,7 +1222,7 @@ let closure_state ~library env access = {
   public_nodes = GlobRef.Map_env.empty; implementation_nodes = GlobRef.Map_env.empty;
   seals = ModPath.Map.empty; sealing = ModPath.Set.empty; reading = ModPath.Set.empty;
   reader_depth = ref 0; head_depth = ref 0;
-  sealed_members = ModPath.Map.empty; gen = 0;
+  sealed_members = ModPath.Map.empty; type_structures = ModPath.Map.empty; gen = 0;
   keys = Array.make cache_size Constr.mkProp; gens = Array.make cache_size (-1);
 }
 

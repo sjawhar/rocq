@@ -8,22 +8,22 @@
    implementation holds a literal of the primitive type int and names the
    shared library's primitive Img.Lib.LPrim.p, which no field of SPr uses
    and the config permits. MPT is sealed, and its type SPT names
-   Img.Lib.LPrim.p and int in a parameter's type that MPT's implementation
-   does not name; the closure walks that declaration too and finds only
-   permitted axioms. NF is the answer's alias of the shared library's sealed
-   Img.Lib.LF, whose implementation uses the permitted
-   Img.Logic.functional_extensionality. LA applies the shared library's
-   functor LPlain, whose body holds an axiom that no term uses, LA2 applies
-   LAlias, the answer's alias of LPlain, and LA3 and LA4 apply LPlain2, a
-   functor of the same kind in the library's Outer, through MyOuter, the
-   answer's alias of Outer, and through Outer: the type of none of these
-   applications hides a body of its implementation, so none is sealed or
-   walked whole, whatever name the answer applies, and no axiom of their
-   bodies is named. NH is the answer's alias of the shared library's LH, an
-   application whose type hides a body: a library's module is not sealed by
-   what its type hides, so NH is not walked whole, and LH's unused axiom is
-   not named. MApp is sealed and holds A := FA0 KA, the application of a
-   functor whose body is a structure, which its d uses; MFH is the
+   Img.Lib.LPrim.p in a parameter's type that MPT's implementation does not
+   name: the closure walks that declaration too, and the answer keeps its
+   verdict, since the config permits Img.Lib.LPrim.p. NF is the answer's
+   alias of the shared library's sealed Img.Lib.LF, whose implementation
+   uses the permitted Img.Logic.functional_extensionality. LA applies the
+   shared library's functor LPlain, whose body holds an axiom that no term
+   uses, LA2 applies LAlias, the answer's alias of LPlain, and LA3 and LA4
+   apply LPlain2, a functor of the same kind in the library's Outer, through
+   MyOuter, the answer's alias of Outer, and through Outer: the type of none
+   of these applications hides a body of its implementation, so none is
+   sealed or walked whole, whatever name the answer applies, and no axiom of
+   their bodies is named. NH is the answer's alias of the shared library's
+   LH, an application whose type hides a body: a library's module is not
+   sealed by what its type hides, so NH is not walked whole, and LH's unused
+   axiom is not named. MApp is sealed and holds A := FA0 KA, the application
+   of a functor whose body is a structure, which its d uses; MFH is the
    application of the sealed functor FH, whose body is M1's; ND := MD.F E
    applies the functor F that the sealed MD declares in its signature and
    implements. The closure reads the implementation of each application, the
