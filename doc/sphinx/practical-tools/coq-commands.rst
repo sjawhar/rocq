@@ -933,16 +933,23 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   Assumptions`` lists is not listed; a field it leaves without a body is
   read in the application's body. On the way, an alias or an application
   that reaches another module is replaced by the module it reaches.
-  Where an alias, an identity application or an ascription copies a module
-  type that holds a functor -- ``Module N := O.Sub``, with ``O : U`` sealed
-  and ``U`` writing the functor ``Sub.FF`` -- the environment holds ``N.FF``
-  as the abstract functor ``U`` writes, with no link to ``O``'s own
-  ``Sub.FF``. An application of ``N.FF`` is read through ``O``'s hidden
-  implementation, and each field ``U`` leaves without a body is listed as an
-  assumption as well, so the answer lists no fewer names than a reading that
-  compares ``N.FF`` by ``U``'s text. An unsealed module's own functor, which
-  the environment holds with an implementation, is read through that
-  implementation alone.
+  Where the functor an application reaches is a copy of a sealed module's
+  type -- ``Module N := O.Sub``, with ``O : U`` sealed and ``U`` writing the
+  functor ``Sub.FF`` -- the environment holds ``N.FF`` as the abstract
+  functor ``U`` writes, with no link to ``O``'s own ``Sub.FF``. The
+  application of ``N.FF`` is read through ``O``'s hidden implementation, and
+  each field ``U`` leaves without a body is listed as an assumption as well,
+  so the answer lists no fewer names than a reading that compares ``N.FF`` by
+  ``U``'s text. The copy is decided once, at the functor the walk resolves,
+  canonical through aliases, identity applications and ``Include``, so every
+  route to it is listed the same way: an alias of ``O.Sub``, an alias of
+  ``O`` or of a module that encloses it, a chain of such aliases, an identity
+  application, a functor whose parameter is bound to it, an ``Include`` of
+  ``O.Sub`` or of ``O``, nesting in a module or a functor body, and the
+  direct ``O.Sub.FF Z`` alike. An unsealed module's own functor, which the
+  environment holds with an implementation, and a functor declared directly
+  in a sealed module whose implementation the environment holds, are read
+  through that implementation alone and list no such field.
   Applications are read with
   the walk of ``-o``, started anew for each module path, with its bounds: an
   application read inside 64 nested applications, or a walk that would take
@@ -958,7 +965,10 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   ``[statement-report-walk] walk <path>: <answer>, <n> steps``, and a path
   whose answer is a module implemented by an expression has that module
   read too, with a line of its own, so that the lines name the application
-  an alias leads to; the report is the same with or without the flag.
+  an alias leads to; and each application the walk reads prints one more line,
+  ``[statement-report-walk] application <path>: <copy or not, and why>``,
+  telling whether its functor is a copy of a sealed module's type. The
+  report is the same with or without the flag.
   The report is printed between the lines ``STATEMENT REPORT`` and
   ``END STATEMENT REPORT``, one line per statement, axiom and condition:
 

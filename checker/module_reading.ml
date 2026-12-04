@@ -89,7 +89,7 @@ let labels_below m p =
    alias leads to even where the closure needs only the alias; without
    the flag, the closure resolves only the paths it needs, and the answers
    are the same either way. *)
-let walk_debug_flag, _ = CDebug.create_full ~name:"statement-report-walk" ()
+let walk_debug_flag = Mod_impl.walk_debug_flag
 
 (* [Mod_impl.resolve]'s answer for the module at [mp]. Where its walk
    stops, the answer is [No_body]: nothing is read, and the closure keeps
@@ -197,7 +197,7 @@ and fields_of_mp st mp =
            in
            let alias = Modops.strengthen_and_subst_module_body source source_mb mp false in
            fields_of_signature (mod_type alias)
-         | Mod_impl.Functor_body { structure; subst } ->
+         | Mod_impl.Functor_body { structure; subst; _ } ->
            Mod_declarations.subst_structure Mod_declarations.subst_dom_codom subst mp structure
          | Mod_impl.No_body -> raise Not_found)
       | Struct (_, struc) -> fields_of_signature (Modops.annotate_struct_body struc (mod_type mb))
@@ -353,19 +353,21 @@ let through_application st p =
     found
 
 (* Whether the module at [mp] is the application of a functor that a copy of
-   a type holds ([Mod_impl.applies_copied_type]) and the walk reads a functor
-   body for it. [Module N := O.Sub], with [O : U] sealed and [U] writing the
-   functor [Sub.FF], holds [N.FF] as the abstract functor [U] writes, with no
-   link to [O]'s own [Sub.FF], while [resolution] reads [O]'s hidden
-   implementation for [N.FF A]. The report then names each field [U] leaves
-   without a body as an assumption, which the union keeps, beside what the
-   hidden implementation reaches. An unsealed module's own functor (its
-   environment declaration has an implementation) is not one. *)
+   a sealed module's type holds, and the walk reads a functor body for it.
+   [Module N := O.Sub], with [O : U] sealed and [U] writing the functor
+   [Sub.FF], holds [N.FF] as the abstract functor [U] writes, with no link to
+   [O]'s own [Sub.FF], while [resolution] reads [O]'s hidden implementation
+   for [N.FF A] and records, at the functor it resolves, that it is a copy
+   ([Mod_impl.Functor_body]'s [copy]). The report then names each field [U]
+   leaves without a body as an assumption, which the union keeps, beside what
+   the hidden implementation reaches. The decision is at the resolved
+   functor, so every route to it agrees. An unsealed module's own functor,
+   and a functor declared directly in a sealed module whose implementation
+   the environment holds, are not copies. *)
 let copies_type st mp =
-  Mod_impl.applies_copied_type (fun encl -> resolution st encl) st.env mp
-  && (match resolution st mp with
-      | Mod_impl.Functor_body _ -> true
-      | Mod_impl.Module _ | Mod_impl.No_body -> false)
+  match resolution st mp with
+  | Mod_impl.Functor_body { copy; _ } -> copy
+  | Mod_impl.Module _ | Mod_impl.No_body -> false
 
 (* [Mod_impl.declared] at [q], cached for the state. *)
 let declared st q =
@@ -706,6 +708,25 @@ let manifest_behind st kn cb through =
     manifest_source st kn
   | _ -> None
 
+(* A constant an [Include] of a sealed module brought in has no body of its
+   own, and its canonical name is the constant it was included from, in a
+   module the walk reads (an application's body, another structure). Where
+   the including module is itself no alias or identity application (so the
+   field is not one a strengthening gave a manifest body in place), the
+   source implementation it reads at that canonical name names what the
+   field reaches, as Print Assumptions does: [Module A1. Include A0. End A1.]
+   reads [A1.q] as [A0.q], through to the axiom A0's functor body holds.
+   [None] where [kn] is no such included constant, or the source has no
+   body either. *)
+let include_source st kn =
+  if algebraic st (KerName.modpath (Constant.user kn)) then None
+  else
+    let can = Constant.canonical kn in
+    if KerName.equal (Constant.user kn) can then None
+    else match in_impl st find_constant can with
+      | Some cb when Declareops.constant_has_body cb -> Some cb
+      | Some _ | None -> None
+
 (* A public term uses its final-environment declaration. When that declaration
    has no body, its proof witness is the implementation. A term already
    reached from an implementation keeps that implementation view where an
@@ -729,11 +750,16 @@ let rec lookup_constant st view kn =
          implementation; where [kn]'s module is read through a functor
          application, read that implementation, which it hides, so the view
          names what it reaches (check_closure.mli, the read-implementation
-         rule). The source is read where [resolution] places it. *)
+         rule). The source is read where [resolution] places it. A constant
+         an [Include] brought in with no body of its own is read through to
+         the module it was included from ([include_source]). *)
       (match manifest_behind st (Constant.user kn) cb (KerName.modpath (Constant.user kn)) with
        | Some _ as src -> src
-       | None -> found)
-    | None -> None
+       | None ->
+         if Declareops.constant_has_body cb then found
+         else (match include_source st kn with Some _ as src -> src | None -> found))
+    | None ->
+      (match include_source st kn with Some _ as src -> src | None -> None)
   in
   match st.earlier, view with
   | None, _ -> Earlier.lookup_constant st view kn

@@ -58,10 +58,13 @@ val resolve_path : Closure_types.state -> Names.ModPath.t -> Names.ModPath.t
 
 val copies_type : Closure_types.state -> Names.ModPath.t -> bool
 (** Whether the module at [mp] is the application of a functor that a copy of
-    a type holds ([Mod_impl.applies_copied_type]) and the walk reads a functor
-    body for it. [Module N := O.Sub], with [O : U] sealed and [U] writing the
-    functor [Sub.FF], holds [N.FF] as the abstract functor [U] writes, while
-    the walk reads [O]'s hidden implementation for [N.FF A]. The report then
-    names each field [U] leaves without a body as an assumption, beside what
-    the hidden implementation reaches. [Check_closure.union_closure] keeps
-    such a field of the reading that does not enter functor applications. *)
+    a sealed module's type holds ([Mod_impl.Functor_body]'s [copy], decided at
+    the functor the walk resolves). [Module N := O.Sub], with [O : U] sealed
+    and [U] writing the functor [Sub.FF], holds [N.FF] as the abstract functor
+    [U] writes, while the walk reads [O]'s hidden implementation for [N.FF A].
+    The report then names each field [U] leaves without a body as an
+    assumption, beside what the hidden implementation reaches.
+    [Check_closure.union_closure] keeps such a field of the reading that does
+    not enter functor applications. Any route to the resolved functor counts,
+    the direct [O.Sub.FF Z] included; a functor declared directly in a sealed
+    module whose implementation the environment holds is not one. *)

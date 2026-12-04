@@ -276,13 +276,18 @@ END STATEMENT REPORT
     only when the head does not name it and its implementation reading gives
     it a body, and a flag, never a sealed parameter, is always kept. One
     field is kept though the head reads a body for it: a field that a functor
-    a copy of a type holds leaves without a body. [Module N := O.Sub], with
-    [O : U] sealed and [U] writing the functor [Sub.FF], holds [N.FF] as the
-    abstract functor [U] writes, with no link to [O]'s own [Sub.FF], while an
-    application of [N.FF] reads [O]'s hidden implementation through the alias
-    (an identity application or an ascription of [O.Sub] alike): the
-    environment declares [N.FF] with no implementation, where an unsealed
-    module's own functor has one. The earlier reading names the field the
+    a copy of a sealed module's type holds leaves without a body.
+    [Module N := O.Sub], with [O : U] sealed and [U] writing the functor
+    [Sub.FF], holds [N.FF] as the abstract functor [U] writes, with no link to
+    [O]'s own [Sub.FF], while an application of [N.FF] reads [O]'s hidden
+    implementation through the alias (an identity application, an ascription
+    of [O.Sub] or an [Include] alike). The copy is decided at the functor the
+    walk resolves, so every route to it agrees, the direct [O.Sub.FF Z]
+    included; the environment declares that functor with no implementation,
+    under a module it declares only by a type, where an unsealed module's own
+    functor has a body and a functor declared directly in a sealed module
+    whose implementation the environment holds has an enclosing module that
+    is not a bare type. The earlier reading names the field the
     type leaves without a body, and the kernel's term can rest on the
     abstract functor; so the union keeps it as an assumption beside what the
     hidden implementation reaches, and the answer fails closed whichever

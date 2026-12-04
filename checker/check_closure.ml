@@ -294,9 +294,11 @@ let closure ?stop st root =
    it a body ([lookup_constant] reads the implementation view and finds one):
    the head names what the implementation reaches in its place. One field is
    kept though its implementation reading gives it a body: a field that a
-   functor a copy of a type holds leaves without a body, which the
-   application reads through the sealed source's hidden implementation
-   ([Module_reading.copies_type]). The earlier reading names it, and the
+   functor a copy of a sealed module's type holds leaves without a body,
+   which the application reads through the sealed source's hidden
+   implementation. The copy is decided at the functor the walk resolves, so
+   every route to it agrees ([Module_reading.copies_type]). The earlier
+   reading names it, and the
    kernel's term can rest on the abstract functor the type writes, so the
    union keeps it as an assumption beside what the hidden implementation
    reaches, and fails closed whichever reading the term rests on. The union

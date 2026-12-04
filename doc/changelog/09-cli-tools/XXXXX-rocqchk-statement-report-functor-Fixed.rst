@@ -139,20 +139,28 @@
   constructor. A declaration reached
   under an alias's name and under its target's is listed once, under the
   target's.
-  Where an alias, an identity application or an ascription copies a module
-  type that holds a functor, ``Module N := O.Sub``, with ``O : U`` sealed
-  and ``U`` writing the functor ``Sub.FF``, the environment holds ``N.FF``
-  as the abstract functor ``U`` writes, with no link to ``O``'s own
-  ``Sub.FF``; an application of ``N.FF`` is read through ``O``'s hidden
-  implementation, and each field ``U`` leaves without a body is listed as
-  an assumption as well, so the report lists no fewer names than a reading
-  that compares ``N.FF`` by ``U``'s text and fails closed whichever reading
-  the term rests on. An unsealed module's own functor, which the
-  environment holds with an implementation, is read through that
-  implementation alone.
+  Where the functor an application reaches is a copy of a sealed module's
+  type, ``Module N := O.Sub``, with ``O : U`` sealed and ``U`` writing the
+  functor ``Sub.FF``, the environment holds ``N.FF`` as the abstract functor
+  ``U`` writes, with no link to ``O``'s own ``Sub.FF``; the application is
+  read through ``O``'s hidden implementation, and each field ``U`` leaves
+  without a body is listed as an assumption as well, so the report lists no
+  fewer names than a reading that compares ``N.FF`` by ``U``'s text and fails
+  closed whichever reading the term rests on. The copy is decided once, at
+  the functor the walk resolves, canonical through aliases, identity
+  applications and ``Include``, so every route to it is listed the same way:
+  an alias of ``O.Sub``, an alias of ``O`` or of a module that encloses it, a
+  chain of such aliases, an identity application, a functor whose parameter
+  is bound to it, an ``Include`` of ``O.Sub`` or of ``O``, nesting in a
+  module or a functor body, and the direct ``O.Sub.FF Z`` alike. An unsealed
+  module's own functor, which the environment holds with an implementation,
+  and a functor declared directly in a sealed module whose implementation the
+  environment holds (``Ps : PT`` holding the functor ``F``, ``M := Ps.F Z``),
+  are read through that implementation alone and list no such field.
   With ``-d statement-report-walk``, each module path read this way prints
-  what the walk found and the steps it took, and a path that leads to a
-  module implemented by an expression has that module read too, with a
-  line of its own
+  what the walk found and the steps it took, a path that leads to a module
+  implemented by an expression has that module read too, with a line of its
+  own, and each application the walk reads prints whether its functor is a
+  copy by this rule, and why
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).

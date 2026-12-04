@@ -75,6 +75,7 @@ type resolution =
   | Functor_body of {
       structure : Mod_declarations.structure_body;
       subst : Mod_subst.substitution;
+      copy : bool;
     }
   (** The body of the functor an application reaches, followed through
       functor aliases, partial applications and functors an expression
@@ -90,7 +91,18 @@ type resolution =
       of an application it read on the way, such as a submodule of a
       sealed identity application of an application: [structure] is that
       module's implementation as the body declares it, and [subst] the
-      substitution of that body. *)
+      substitution of that body.
+
+      [copy] is [true] where the functor this body reaches is a copy of a
+      sealed module's type: the environment holds it without a body under a
+      module it declares only by a type, that is, a submodule a sealed
+      owner's type declares. A field the type's text leaves without a body is
+      then named as an assumption beside what the implementation reaches. It
+      is decided at the functor the walk resolves, so every route to that
+      functor gives the same answer. [false] for a functor whose own
+      environment declaration has a body (its owner is not sealed) or one
+      declared directly in a sealed module whose implementation the
+      environment holds. *)
   | No_body
   (** Nothing is read: no implementation leads to the module; it is a
       functor; it is not implemented by an expression and the walk finds it
@@ -200,18 +212,11 @@ val declared : Environ.env -> Names.ModPath.t -> declared
     functor's body, an alias where it leads). It reads with a walk of its
     own, as [resolve] does. *)
 
-val applies_copied_type :
-  (Names.ModPath.t -> resolution) -> Environ.env -> Names.ModPath.t -> bool
-(** Whether the module at this path is the application of a functor that a
-    copy of a type holds: [Module N := O.Sub], with [O : U] sealed and [U]
-    writing the functor [Sub.FF], holds [N.FF] as the abstract functor [U]
-    writes, declared with no implementation, while [resolve] reads a functor
-    body for [N.FF A] through [O]'s hidden implementation. The application of
-    an unsealed module's own functor, whose environment declaration has an
-    implementation, is not one. The decision is at the functor the walk
-    applies, following the functor aliases and expressions the walk follows.
-    The first argument gives the enclosing module's resolution, so the walk's
-    own and cached with it. *)
+val walk_debug_flag : CDebug.flag
+(** The [-d statement-report-walk] flag. The resolution walk prints a line
+    for each module path it resolves and, below, one for each application it
+    reads: whether that application's functor is a copy of a sealed module's
+    type (see [Functor_body]'s [copy]), and why. *)
 
 val debug_counts : Environ.env -> unit
 (** With [-d checker-summary], print how many steps the walk took for this
