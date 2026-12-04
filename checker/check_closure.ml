@@ -521,6 +521,46 @@ let test_unreadable_opaque kn =
     CErrors.user_err Pp.(str "test unreadable opaque body")
   | None | Some _ -> ()
 
+(* The declarations of the object [kn] in the module types on its user path,
+   outside the libraries the answer cannot write: at each module whose
+   implementation is apart from its type ([Struct] or [Algebraic]), the
+   kernel checked the implementation's declaration against the module type's,
+   so the closure walks the module type's declaration too, with its typing
+   flags. *)
+let type_declarations st get kn =
+  let mp = KerName.modpath kn in
+  if in_library st mp then []
+  else
+    let lab = KerName.label kn in
+    let rec find_in_sign labels = function
+      | MoreFunctor _ -> None
+      | NoFunctor struc ->
+        match labels with
+        | [] ->
+          List.find_map (fun (l, field) ->
+              if Id.equal l lab then get field else None)
+            struc
+        | m :: rest ->
+          List.find_map (fun (l, field) -> match field with
+              | SFBmodule mb when Id.equal l m -> find_in_sign rest (mod_type mb)
+              | SFBmodule _ | SFBconst _ | SFBmind _ | SFBmodtype _ | SFBrules _ -> None)
+            struc
+    in
+    let rec climb labels acc = function
+      | MPfile _ | MPbound _ -> acc
+      | MPdot (parent, m) as p ->
+        let acc = match lookup_module_in_impl st p with
+          | mb ->
+            (match mod_expr mb with
+             | Struct _ | Algebraic _ ->
+               Option.cata (fun d -> d :: acc) acc (find_in_sign labels (mod_type mb))
+             | Abstract | FullStruct -> acc)
+          | exception (Not_found | Unreadable) -> acc
+        in
+        climb (m :: labels) acc parent
+    in
+    climb [] [] mp
+
 let constant_node st view kn =
   match lookup_constant st view kn with
   | None -> unresolved
@@ -548,19 +588,46 @@ let constant_node st view kn =
            [], true)
       | Undef _ | Primitive _ | Symbol _ -> [], true
     in
-    let refs = walk st (fresh_gen st) empty_refs ((declaration_view, cb.const_type) :: body) in
-    { refs = refs_to_list refs; axiom;
-      flags = typing_flags (GlobRef.ConstRef kn) cb.const_typing_flags [] }
+    let obj = GlobRef.ConstRef kn in
+    let todo, flags =
+      List.fold_left (fun (todo, flags) cb' ->
+          if cb' == cb then todo, flags
+          else
+            let todo = (view, cb'.const_type) :: todo in
+            let todo = match cb'.const_body with
+              | Def c -> (view, c) :: todo
+              | OpaqueDef _ | Undef _ | Primitive _ | Symbol _ -> todo
+            in
+            todo, typing_flags obj cb'.const_typing_flags flags)
+        ((declaration_view, cb.const_type) :: body, typing_flags obj cb.const_typing_flags [])
+        (type_declarations st
+           (function SFBconst cb -> Some cb
+                   | SFBmind _ | SFBmodule _ | SFBmodtype _ | SFBrules _ -> None)
+           (Constant.user kn))
+    in
+    let refs = walk st (fresh_gen st) empty_refs todo in
+    { refs = refs_to_list refs; axiom; flags }
 
 let mind_node st view mind =
   match lookup_mind st view mind with
   | None -> unresolved
   | Some (declaration_view, mib) ->
-    let todo =
+    let push_mind v mib todo =
       Array.fold_left (fun todo mip ->
-          push_context declaration_view mip.mind_arity_ctxt
-            (Array.fold_left (fun todo c -> (declaration_view, c) :: todo) todo mip.mind_user_lc))
-        (push_context declaration_view mib.mind_params_ctxt []) mib.mind_packets
+          push_context v mip.mind_arity_ctxt
+            (Array.fold_left (fun todo c -> (v, c) :: todo) todo mip.mind_user_lc))
+        (push_context v mib.mind_params_ctxt todo) mib.mind_packets
+    in
+    let obj = GlobRef.IndRef (mind, 0) in
+    let todo, flags =
+      List.fold_left (fun (todo, flags) mib' ->
+          if mib' == mib then todo, flags
+          else push_mind view mib' todo, List.rev_append (mind_flags ~uip:true obj mib') flags)
+        (push_mind declaration_view mib [], mind_flags ~uip:true obj mib)
+        (type_declarations st
+           (function SFBmind mib -> Some mib
+                   | SFBconst _ | SFBmodule _ | SFBmodtype _ | SFBrules _ -> None)
+           (MutInd.user mind))
     in
     let refs = walk st (fresh_gen st) empty_refs todo in
     Array.iter (fun mip ->
@@ -570,7 +637,6 @@ let mind_node st view mind =
                      CheckNames.quote (Id.to_string mip.mind_typename) ^
                      ", which is not an identifier.")))
       mib.mind_packets;
-    let flags = mind_flags ~uip:true (GlobRef.IndRef (mind, 0)) mib in
     { refs = refs_to_list refs; axiom = false; flags }
 
 let node st view obj =
@@ -665,7 +731,11 @@ module FlagSet = Stdlib.Set.Make (struct
     there cannot be walked. A module whose head reading cannot end is taken as
     sealed and unread, also when its own implementation can be read
     ([seal_of_path]), and an object whose seals walk a sealed implementation
-    whose walk cannot end is an axiom ([closure]). *)
+    whose walk cannot end is an axiom ([closure]). The closure also walks, for
+    each object it reaches outside the libraries the answer cannot write, the
+    object's declaration in the type of each module on its user path whose
+    implementation is apart from its type, with its typing flags
+    ([type_declarations], [constant_node], [mind_node]). *)
 
 (* A module expression without its functor parameters: the body of [Module
    F (X : T) := E] is [E]. *)

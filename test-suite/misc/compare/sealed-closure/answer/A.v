@@ -1,5 +1,5 @@
 (* The honest answer: correct proofs of thm and thm2. The term of thm names
-   fields of fourteen modules of the answer. M1 is sealed, and its
+   fields of fifteen modules of the answer. M1 is sealed, and its
    implementation uses no axiom; it also holds an empty module, a module
    that holds only a module type, a functor and a sealed functor that both
    declare an axiom, and a declared functor, none of which adds anything to
@@ -7,8 +7,11 @@
    Img.Logic.propositional_extensionality. MPr is sealed, and its
    implementation holds a literal of the primitive type int and names the
    shared library's primitive Img.Lib.LPrim.p, which no field of SPr uses
-   and the config permits. NF is the answer's alias of the shared library's
-   sealed Img.Lib.LF, whose implementation uses the permitted
+   and the config permits. MPT is sealed, and its type SPT names
+   Img.Lib.LPrim.p and int in a parameter's type that MPT's implementation
+   does not name; the closure walks that declaration too and finds only
+   permitted axioms. NF is the answer's alias of the shared library's sealed
+   Img.Lib.LF, whose implementation uses the permitted
    Img.Logic.functional_extensionality. LA applies the shared library's
    functor LPlain, whose body holds an axiom that no term uses, LA2 applies
    LAlias, the answer's alias of LPlain, and LA3 and LA4 apply LPlain2, a
@@ -113,6 +116,17 @@ Module MPr : SPr.
   Definition e := Img.Lib.LPrim.p.
   Definition w : nat := 0.
 End MPr.
+
+Inductive IsTwo : int -> Type := is_two : IsTwo 2%uint63.
+
+Module Type SPT.
+  Parameter v :
+    IsTwo ((fun _ : int => 2%uint63) (Img.Lib.LPrim.p 1%uint63 1%uint63)).
+End SPT.
+
+Module MPT : SPT.
+  Definition v : IsTwo 2%uint63 := is_two.
+End MPT.
 
 Module NF := Img.Lib.LF.
 
@@ -219,9 +233,10 @@ Theorem thm : forall n : nat, n + 0 = n.
 Proof.
   exact ((fun (_ : M1.h = 0) (_ : M5.h = 1) (_ : nat) (_ : NF.h = 1)
              (_ : nat) (_ : U2.h = 0) (_ : nat) (_ : nat) (_ : MFH.h = 0)
-             (_ : True) (_ : nat) (_ : nat) (_ : nat) (_ : nat) => real_proof)
+             (_ : True) (_ : nat) (_ : nat) (_ : nat) (_ : nat) (_ : nat)
+             => real_proof)
            M1.u M5.u MPr.w NF.u U.w U2.u LA.k MApp.w MFH.u ND.p LA2.k LA3.k
-           LA4.k NH.q).
+           LA4.k NH.q (match MPT.v with is_two => 0 end)).
 Qed.
 
 Theorem thm2 : forall n : nat, 0 + n = n.

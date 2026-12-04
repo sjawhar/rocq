@@ -866,7 +866,10 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   a rewrite rule that its implementation declares, or keeps a constant or an
   inductive whose declaration in its implementation carries a relaxed
   typing flag that the type's does not, in it or in a module inside it, or
-  when its implementation cannot be read. A declaration it reaches
+  when its implementation cannot be read. For each declaration it reaches
+  outside ``rocqchk``'s own library roots, the report also walks the
+  declaration in the type of each module on its user path whose implementation
+  is apart from its type, with its typing flags. A declaration it reaches
   through a name outside ``rocqchk``'s own library roots that lies in a module
   whose implementation ``rocqchk`` cannot read (a module whose reading cannot
   end, which only a library written by other means than the kernel holds, or a

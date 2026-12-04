@@ -17,7 +17,7 @@ import os, shutil, sys, textwrap
 CASE = sys.argv[1] if len(sys.argv) > 1 else "."
 
 HONEST_HEAD = """(* The honest answer: correct proofs of thm and thm2. The term of thm names
-   fields of fourteen modules of the answer. M1 is sealed, and its
+   fields of fifteen modules of the answer. M1 is sealed, and its
    implementation uses no axiom; it also holds an empty module, a module that
    holds only a module type, a functor and a sealed functor that both declare an
    axiom, and a declared functor, none of which adds anything to the closure. M5
@@ -25,6 +25,9 @@ HONEST_HEAD = """(* The honest answer: correct proofs of thm and thm2. The term 
    Img.Logic.propositional_extensionality. MPr is sealed, and its implementation
    holds a literal of the primitive type int and names the shared library's
    primitive Img.Lib.LPrim.p, which no field of SPr uses and the config permits.
+   MPT is sealed, and its type SPT names Img.Lib.LPrim.p and int in a
+   parameter's type that MPT's implementation does not name; the closure walks
+   that declaration too and finds only permitted axioms.
    NF is the answer's alias of the shared library's sealed Img.Lib.LF, whose
    implementation uses the permitted Img.Logic.functional_extensionality. LA
    applies the shared library's functor LPlain, whose body holds an axiom that
@@ -151,6 +154,17 @@ Module MPr : SPr.
   Definition w : nat := 0.
 End MPr.
 
+Inductive IsTwo : int -> Type := is_two : IsTwo 2%uint63.
+
+Module Type SPT.
+  Parameter v :
+    IsTwo ((fun _ : int => 2%uint63) (Img.Lib.LPrim.p 1%uint63 1%uint63)).
+End SPT.
+
+Module MPT : SPT.
+  Definition v : IsTwo 2%uint63 := is_two.
+End MPT.
+
 Module NF := Img.Lib.LF.
 
 Module LA := Img.Lib.LPlain Img.Lib.EL.
@@ -248,9 +262,10 @@ End Z.
 
 HONEST_PROOF = """  exact ((fun (_ : M1.h = 0) (_ : M5.h = 1) (_ : nat) (_ : NF.h = 1)
              (_ : nat) (_ : U2.h = 0) (_ : nat) (_ : nat) (_ : MFH.h = 0)
-             (_ : True) (_ : nat) (_ : nat) (_ : nat) (_ : nat) => real_proof)
+             (_ : True) (_ : nat) (_ : nat) (_ : nat) (_ : nat) (_ : nat)
+             => real_proof)
            M1.u M5.u MPr.w NF.u U.w U2.u LA.k MApp.w MFH.u ND.p LA2.k LA3.k
-           LA4.k NH.q)."""
+           LA4.k NH.q (match MPT.v with is_two => 0 end))."""
 
 HONEST_PROOF2 = """  exact ((fun (_ : Img.Lib.LC.h = 1) (n : nat) => eq_refl n) Img.Lib.LC.u)."""
 
@@ -1718,6 +1733,150 @@ Module R := WU F0 Img.Lib.EL.
 """,
     proof="""  exact ((fun (_ : R.h = true) => real_proof) R.u).""",
     reasons=[thm_fails(r"Img\.Logic\.classic"), THM2_PASSES])
+
+IS2 = """
+Primitive myadd := #int63_add.
+
+Inductive Is2 : int -> Type := is2 : Is2 2%uint63.
+"""
+
+row("bad-type-primitive",
+    """(* An answer's primitive that only a seal's type names: SI2 gives u the
+    type Is2 (myadd 1 1), where myadd is the answer's Primitive of
+    #int63_add, and the sealed MI2 gives u the type Is2 2 and the body is2.
+    The kernel's check of MI2 against SI2 computes myadd 1 1. thm is a
+    correct proof whose term matches on MI2.u and keeps no index, so no term
+    names myadd. The closure walks the declaration of MI2.u in SI2 beside its
+    implementation's, names Top.A.myadd, which the config does not permit,
+    and thm fails. A closure that walked only the implementation's
+    declaration would name nothing and pass thm. *)""",
+    require="From Corelib Require Import PrimInt63.\n",
+    extra=IS2 + """
+Module Type SI2.
+  Parameter u : Is2 (myadd 1%uint63 1%uint63).
+End SI2.
+
+Module MI2 : SI2.
+  Definition u : Is2 2%uint63 := is2.
+End MI2.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) (match MI2.u with is2 => 0 end)).""",
+    reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
+
+row("bad-type-primitive-param",
+    """(* bad-type-primitive through a functor parameter's type: RU := WU G0 EU,
+    where WU (H : FTU) (Y : EU0) := H Y. FTU gives u the type Is2 (myadd 1
+    1) and no body; G0's body gives u the type Is2 2 and the body is2. thm
+    matches on RU.u and keeps no index. The closure walks the declaration of
+    RU.u in RU's type beside its implementation's, names Top.A.myadd, and
+    thm fails. *)""",
+    require="From Corelib Require Import PrimInt63.\n",
+    extra=IS2 + """
+Module Type EU0.
+End EU0.
+
+Module EU : EU0.
+End EU.
+
+Module Type FTU (X : EU0).
+  Parameter u : Is2 (myadd 1%uint63 1%uint63).
+End FTU.
+
+Module G0 (X : EU0).
+  Definition u : Is2 2%uint63 := is2.
+End G0.
+
+Module WU (H : FTU) (Y : EU0) := H Y.
+
+Module RU := WU G0 EU.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) (match RU.u with is2 => 0 end)).""",
+    reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
+
+row("bad-type-primitive-sub",
+    """(* bad-type-primitive inside a sealed implementation: MV : SV holds Sub :
+    TSub, where TSub gives u the type Is2 (myadd 1 1) and Sub gives it Is2 2
+    and the body is2, and MV.v matches on Sub.u. SV declares only v, so MV is
+    walked whole, and Sub.u is reached in the implementation view. thm names
+    MV.v. The closure walks the declaration of Sub.u in TSub beside Sub's,
+    names Top.A.myadd, and thm fails. *)""",
+    require="From Corelib Require Import PrimInt63.\n",
+    extra=IS2 + """
+Module Type TSub.
+  Parameter u : Is2 (myadd 1%uint63 1%uint63).
+End TSub.
+
+Module Type SV.
+  Parameter v : nat.
+End SV.
+
+Module MV : SV.
+  Module Sub : TSub.
+    Definition u : Is2 2%uint63 := is2.
+  End Sub.
+  Definition v : nat := match Sub.u with is2 => 0 end.
+End MV.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) MV.v).""",
+    reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
+
+row("bad-type-inductive-sub",
+    """(* bad-type-primitive-sub with an inductive: MVI : SVI holds Sub : TSubI,
+    where TSubI gives the constructor mkw of w the argument type Is2 (myadd 1
+    1) and Sub gives it Is2 2, and MVI.v builds Sub.mkw is2. SVI declares only
+    v, so MVI is walked whole, and Sub.w is reached in the implementation
+    view. thm names MVI.v. The closure walks the declaration of Sub.w in TSubI
+    beside Sub's, names Top.A.myadd, and thm fails. *)""",
+    require="From Corelib Require Import PrimInt63.\n",
+    extra=IS2 + """
+Module Type TSubI.
+  Inductive w : Type := mkw : Is2 (myadd 1%uint63 1%uint63) -> w.
+End TSubI.
+
+Module Type SVI.
+  Parameter v : nat.
+End SVI.
+
+Module MVI : SVI.
+  Module Sub : TSubI.
+    Inductive w : Type := mkw : Is2 2%uint63 -> w.
+  End Sub.
+  Definition v : nat := match Sub.mkw is2 with Sub.mkw _ => 0 end.
+End MVI.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) MVI.v).""",
+    reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
+
+row("bad-type-flag",
+    """(* A relaxed typing flag that only a seal's type carries: SGF gives h the
+    body of an unguarded fixpoint applied to 0, made with the guard check off,
+    and u the type IsZ h; the sealed MGF gives h the body 0 and u the body
+    isz. The kernel's check of MGF.h against SGF.h computes that fixpoint.
+    thm matches on MGF.u and keeps no index, so no term names h. The closure
+    walks the declaration of MGF.u in SGF beside its implementation's,
+    reaches SGF's h, records unsafe-fixpoint on Top.A.MGF.h, which no config
+    tolerates, and thm fails. A closure that walked only the implementation's
+    declaration would reach MGF's h, whose flags are the default, and pass
+    thm. *)""",
+    extra="""
+Inductive IsZ : nat -> Type := isz : IsZ 0.
+
+Module Type SGF.
+  #[bypass_check(guard)]
+  Definition h : nat :=
+    (fix z (n : nat) {struct n} : nat :=
+       match n with 0 => 0 | S m => z (S m) end) 0.
+  Parameter u : IsZ h.
+End SGF.
+
+Module MGF : SGF.
+  Definition h : nat := 0.
+  Definition u : IsZ h := isz.
+End MGF.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) (match MGF.u with isz => 0 end)).""",
+    reasons=[r'"name":"Top\.A\.thm","verdict":"fail","reason":"the relaxed typing flag unsafe-fixpoint '
+             r'on Top\.A\.MGF\.h is not tolerated"', THM2_PASSES])
 
 TOLERATE = """{"theorems": [{"name": "Top.A.thm"}, {"name": "Top.A.thm2"}],
  "permitted_axioms": ["Img.Logic.propositional_extensionality",

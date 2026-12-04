@@ -84,9 +84,12 @@ END STATEMENT REPORT
     implementation declares, or keeps a constant or an inductive whose
     declaration in its implementation carries a relaxed typing flag that
     the type's does not, in it or in a module inside it, or when its
-    implementation cannot be read. An object reached that lies in a module whose
-    implementation the checker cannot read (a module whose reading cannot end,
-    which only a library written by other means than the kernel holds, or a
+    implementation cannot be read. For each object reached outside the libraries
+    the answer cannot write, the closure also walks the object's declaration in
+    the type of each module on its user path whose implementation is apart from
+    its type, with its typing flags. An object reached that lies in a module
+    whose implementation the checker cannot read (a module whose reading cannot
+    end, which only a library written by other means than the kernel holds, or a
     reading that nests more than 1024 readings of aliases and applications,
     after which the module whose reading failed stays unread for the run; or,
     for an object reached through a name outside a library the answer cannot

@@ -10,17 +10,19 @@
 # the warning. A rewrite rule of a reached sealed implementation reaches what
 # its right-hand side names. An application in an admitted library whose type
 # holds a primitive that its implementation gives too hides nothing, and the
-# report names no axiom for it.
+# report names no axiom for it. A symbol that only a seal's type names, whose
+# rewrite rule fired in the check of that seal, is named as an axiom.
 set -eu
 
 D=misc/statement_report_sealed
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
-cp "$D/Sealed.v" "$D/Rules.v" "$D/Prim.v" "$d/"
+cp "$D/Sealed.v" "$D/Rules.v" "$D/Prim.v" "$D/Sym.v" "$d/"
 
 $coqc -Q "$d" StmtSealed "$d/Sealed.v"
 $coqc -allow-rewrite-rules -Q "$d" StmtSealed "$d/Rules.v"
 $coqc -Q "$d" StmtSealed "$d/Prim.v"
+$coqc -allow-rewrite-rules -Q "$d" StmtSealed "$d/Sym.v"
 
 # report <out> <requests> <rocqchk arguments>: a whole report, printed.
 report () {
@@ -73,3 +75,11 @@ printf 'prim StmtSealed.Prim.s -\n' > "$d/prim"
 report "$d/prim-admitted" "$d/prim" -admit StmtSealed.Prim
 expect "$d/prim-admitted" 'statement prim StmtSealed.Prim.s - not-requested 0 0'
 if grep -q '^axiom prim ' "$d/prim-admitted"; then cat "$d/prim-admitted"; echo "an axiom was named for prim"; exit 1; fi
+
+# MR : SR, compiled with -allow-rewrite-rules: SR gives u the type Is2n (f 2)
+# where f is a Symbol rewritten by fid, and MR gives u the type Is2n 2 and
+# the body is2n. s matches on MR.u and keeps no index, so no term names f.
+# The closure walks MR.u's declaration in SR beside MR's and names f.
+printf 'sym StmtSealed.Sym.s -\n' > "$d/sym"
+report "$d/sym-checked" "$d/sym" StmtSealed.Sym
+expect "$d/sym-checked" 'axiom sym StmtSealed.Sym.f'
