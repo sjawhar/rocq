@@ -78,24 +78,20 @@ let labels_below m p =
   in
   below p []
 
-(* With [-d statement-report-walk], one line for each module path the
-   closure resolves through [Mod_impl.resolve], when it resolves it:
-   "walk <path>: <answer>, <n> steps", the answer being "module <path>",
-   "functor body", "no body", or "stop: " and where and why the walk
-   stopped, and <n> the steps the walk took. The whole line is one string,
-   so that the printer cannot break it. With the flag, a path whose answer
-   is a module implemented by an expression has that module resolved
-   too, with a line of its own, so that the lines name the application an
-   alias leads to even where the closure needs only the alias; without
-   the flag, the closure resolves only the paths it needs, and the answers
-   are the same either way. *)
-let walk_debug_flag = Mod_impl.walk_debug_flag
-
-(* [Mod_impl.resolve]'s answer for the module at [mp]. Where its walk
-   stops, the answer is [No_body]: nothing is read, and the closure keeps
-   the public declaration. Each path is resolved once for a state, and the
-   answer is kept before the debug channel resolves its module, so that a
-   cycle of such answers ends. *)
+(* [Mod_impl.resolve]'s answer for the module at [mp], kept once for a state.
+   Where its walk stops, the answer is [No_body]: nothing is read, and the
+   closure keeps the public declaration. The answer is kept before the debug
+   channel resolves its module, so that a cycle of such answers ends.
+   With [-d statement-report-walk] ([Mod_impl.walk_debug_flag]) it prints one
+   line for each module path it resolves, "walk <path>: <answer>, <n> steps",
+   the answer being "module <path>", "functor body", "no body", or "stop: "
+   and where and why the walk stopped, and <n> the steps the walk took; the
+   whole line is one string, so the printer cannot break it. With the flag, a
+   path whose answer is a module implemented by an expression has that module
+   resolved too, with a line of its own, so that the lines name the
+   application an alias leads to even where the closure needs only the alias;
+   without the flag, the closure resolves only the paths it needs, and the
+   answers are the same either way. *)
 let rec resolution st mp =
   match ModPath.Map.find_opt mp st.resolutions with
   | Some r -> r
@@ -111,13 +107,13 @@ let rec resolution st mp =
         Mod_impl.No_body, steps,
         (fun () -> "stop: " ^ Pp.string_of_ppcmds at ^ ", " ^ Pp.string_of_ppcmds why)
     in
-    if CDebug.get_flag walk_debug_flag then
+    if CDebug.get_flag Mod_impl.walk_debug_flag then
       Feedback.msg_debug
         (Pp.str (Printf.sprintf "[statement-report-walk] walk %s: %s, %d steps"
                    (ModPath.to_string mp) (answer ()) steps));
     st.resolutions <- ModPath.Map.add mp r st.resolutions;
     (match r with
-     | Mod_impl.Module s when CDebug.get_flag walk_debug_flag && algebraic st s ->
+     | Mod_impl.Module s when CDebug.get_flag Mod_impl.walk_debug_flag && algebraic st s ->
        ignore (resolution st s : Mod_impl.resolution)
      | Mod_impl.Module _ | Mod_impl.Functor_body _ | Mod_impl.No_body -> ());
     r

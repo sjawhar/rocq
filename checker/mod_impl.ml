@@ -446,7 +446,7 @@ let walk_debug_flag, walk_debug = CDebug.create_full ~name:"statement-report-wal
 let copy_verdict env fr =
   match fr with
   | MPfile _ | MPbound _ ->
-    false, Pp.(str "not a copy: " ++ ModPath.print fr ++ str " is not a submodule")
+    false, (fun () -> Pp.(str "not a copy: " ++ ModPath.print fr ++ str " is not a submodule"))
   | MPdot (encl, _) ->
     let functor_abstract = match lookup_module env fr with
       | Some mb -> (match mod_type mb, mod_expr mb with MoreFunctor _, Abstract -> true | _ -> false)
@@ -457,16 +457,16 @@ let copy_verdict env fr =
       | None -> false
     in
     if functor_abstract && encl_abstract then
-      true, Pp.(str "a copy: the functor " ++ ModPath.print fr
+      true, (fun () -> Pp.(str "a copy: the functor " ++ ModPath.print fr
                 ++ str " is held without a body, under " ++ ModPath.print encl
-                ++ str " which the environment declares only by a type")
+                ++ str " which the environment declares only by a type"))
     else if not functor_abstract then
-      false, Pp.(str "not a copy: the functor " ++ ModPath.print fr
-                 ++ str " has a body in the environment (its owner is not sealed)")
+      false, (fun () -> Pp.(str "not a copy: the functor " ++ ModPath.print fr
+                 ++ str " has a body in the environment (its owner is not sealed)"))
     else
-      false, Pp.(str "not a copy: the functor " ++ ModPath.print fr
+      false, (fun () -> Pp.(str "not a copy: the functor " ++ ModPath.print fr
                  ++ str " is declared directly in a sealed module whose \
-                         implementation the environment holds")
+                         implementation the environment holds"))
 
 (* The body [struc] of the functor an application [app] reaches, read in
    [ctx] ([instantiate]), with the resolved functor at [fr]. For the
@@ -481,7 +481,7 @@ let body : type a. a reading -> w:walk -> app:ModPath.t -> fr:ModPath.t ->
       let copy, reason = copy_verdict w.env fr in
       walk_debug (fun () ->
           Pp.seq [Pp.str "[statement-report-walk] application "; ModPath.print app;
-                  Pp.str ": "; reason]);
+                  Pp.str ": "; reason ()]);
       Functor_body { structure = struc; subst = ctx.subst; copy }
 
 (* An application of a functor that has no body ([applied]): [struc] is
@@ -689,13 +689,14 @@ and applied : type a. a reading -> walk -> ModPath.t -> context -> context ->
       unread reading ctx (functor_result sign) types
     in
     (* [f], of type [sign], declared where [ctx] says as [impl] gives it. *)
-    let functor_at ctx sign = function
-      | Struct (_, struc) ->
+    let functor_at ctx sign =
+      let read_body struc' =
         body reading ~w ~app ~fr:(Mod_subst.subst_mp ctx.declared ctx.raw)
-          (instantiate w app site ctx sign args) struc
-      | FullStruct ->
-        body reading ~w ~app ~fr:(Mod_subst.subst_mp ctx.declared ctx.raw)
-          (instantiate w app site ctx sign args) (functor_result sign)
+          (instantiate w app site ctx sign args) struc'
+      in
+      function
+      | Struct (_, struc) -> read_body struc
+      | FullStruct -> read_body (functor_result sign)
       | Abstract -> no_body ctx sign (functor_result sign :: outer)
       | Algebraic fe ->
         (* [bind_expression] gives [MENoFunctor me] back as [me], with
