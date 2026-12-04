@@ -36,5 +36,5 @@ Module R := W FI E.
 
 Theorem thm : exists n : nat, n = n.
 Proof.
-  exists (match R.mk with R.mk => 0 end). reflexivity.
+  exact (ex_intro (fun n => n = n) (match R.mk with R.mk => 0 end) eq_refl).
 Qed.

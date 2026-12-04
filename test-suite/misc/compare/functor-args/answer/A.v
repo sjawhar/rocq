@@ -64,5 +64,6 @@ Module RH := WH FH E.
 
 Theorem thm : exists n : nat, n = n.
 Proof.
-  exists (R.p + Q.r + RH.c + match RH.mk with RH.mk => 0 end). reflexivity.
+  exact (ex_intro (fun n => n = n)
+           (R.p + Q.r + RH.c + match RH.mk with RH.mk => 0 end) eq_refl).
 Qed.
