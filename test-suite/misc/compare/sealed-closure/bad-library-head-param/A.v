@@ -2,12 +2,12 @@
    answer's sealed functor: R := Img.Lib.LSwap PA Za Zb with PA :=
    Img.Lib.LSwap Fst, where LSwap (X) (A) (B) := X B A and Fst (A) (B) : STL
    is sealed, so R is Fst Za Zb. thm is a correct proof whose term names R.c
-   alone. R's type, F2L's, gives c an opaque body that R's implementation,
-   Fst's body, defines, so R is sealed. The closure reads that
-   implementation through LSwap's parameter X bound to PA, and PA's to Fst,
-   with A bound to Za and B to Zb: it walks R, names Top.A.R.ax, and thm
-   fails. A closure that did not follow the parameter would read R.c's
-   public body, name nothing, and pass thm. *)
+   alone. R is sealed twice over: its head leads, through LSwap's parameter
+   X bound to PA and PA's to Fst, to the sealed Fst, and its type, F2L's,
+   gives c an opaque body that its implementation, Fst's body, defines. The
+   closure reads that implementation with A bound to Za and B to Zb: it
+   walks R, names Top.A.R.ax, and thm fails. A closure that sealed R by
+   neither would read R.c's opaque public body, name nothing, and pass thm. *)
 
 Require Img.Logic Img.Lib.
 

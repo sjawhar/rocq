@@ -1013,10 +1013,12 @@ Module N := M.F E.
     proof=names("N", "1"),
     reasons=[thm_fails(r"Top\.A\.N\.ax")])
 
-# BET-2118's rows A24U, A25 and A26U: the answer's sealed M : S, where S
-# declares the functor F (Declare Module F (X : E0) : U) and M implements F
-# with no signature of its own; N := M.F E. U24 is A24U's U, U25 A25's (A18's
-# signature).
+# The answer's sealed M : SD, where SD declares the functor F (Declare
+# Module F (X : E0) : U) and M implements F with no signature of its own;
+# N := M.F E. U_TRUE leaves p : True without a body, and F_TRUE defines it
+# from c; U_FALSE leaves p : False without a body, and F_FALSE defines it
+# from Axiom ax : False; U_CHECK and F_CHECK are bad-signature-check's
+# signature and implementation.
 def declared(u, f_body, before_f="", after=""):
     return """
 Module Type E0.
@@ -1036,7 +1038,7 @@ Module M : SD.
 End M.
 """ + after
 
-U24 = """
+U_TRUE = """
 Module Type U.
   Lemma c : {n : nat | n = 0 \\/ False}.
   Proof. exists 0. left. reflexivity. Qed.
@@ -1044,7 +1046,7 @@ Module Type U.
 End U.
 """
 
-U25 = """
+U_CHECK = """
 Module Type U.
   Lemma c : {n : nat | n = 0 \\/ False}.
   Proof. exists 0. left. reflexivity. Qed.
@@ -1053,10 +1055,10 @@ Module Type U.
 End U.
 """
 
-F24 = """    Definition c : {n : nat | n = 0 \\/ False} := exist _ 0 (or_introl eq_refl).
+F_TRUE = """    Definition c : {n : nat | n = 0 \\/ False} := exist _ 0 (or_introl eq_refl).
     Definition p : True := match c with exist _ _ _ => I end."""
 
-F25 = """    Axiom ax : False.
+F_CHECK = """    Axiom ax : False.
     Definition c : {n : nat | n = 0 \\/ False} := exist _ 1 (or_intror ax).
     Definition h : nat := 1.
     Definition u : h = 1 := eq_refl."""
@@ -1086,7 +1088,7 @@ row("bad-functor-declared-unused",
     walks every declaration of M's implementation, names M.unused, and thm
     fails. A closure that did not walk M would read N.p's body from N's
     implementation, F's body, name nothing, and pass thm. *)""",
-    extra=declared(U24, F24, before_f=UNUSED, after=APPLIED),
+    extra=declared(U_TRUE, F_TRUE, before_f=UNUSED, after=APPLIED),
     proof=NAMES_P,
     reasons=[thm_fails(r"Top\.A\.M\.unused"), THM2_PASSES])
 
@@ -1096,7 +1098,7 @@ row("bad-functor-declared-unused-public",
     under M's seal, so the closure walks M's implementation and names
     M.unused, and thm fails. A closure that did not take N to be under M's
     seal would read N.c's public body, name nothing, and pass thm. *)""",
-    extra=declared(U24, F24, before_f=UNUSED, after=APPLIED),
+    extra=declared(U_TRUE, F_TRUE, before_f=UNUSED, after=APPLIED),
     proof=NAMES_C,
     reasons=[thm_fails(r"Top\.A\.M\.unused"), THM2_PASSES])
 
@@ -1110,7 +1112,7 @@ row("bad-functor-declared-interface",
     closure reads its implementation, F's body: it walks N, names Top.A.N.ax,
     and thm fails. A closure that did not walk N would read N.c's public body
     and N.u's body eq_refl, name nothing, and pass thm. *)""",
-    extra=declared(U25, F25, after=APPLIED) + goal_proof("N"),
+    extra=declared(U_CHECK, F_CHECK, after=APPLIED) + goal_proof("N"),
     proof=FALSE_PROOF,
     reasons=[thm_fails(r"Top\.A\.N\.ax")])
 
@@ -1120,7 +1122,7 @@ row("bad-functor-declared-alias-unused",
     under M's seal, the closure names M.unused, and thm fails. A closure that
     did not follow FG to M.F would read N.p's body from N's implementation,
     name nothing, and pass thm. *)""",
-    extra=declared(U24, F24, before_f=UNUSED, after=APPLIED_ALIAS),
+    extra=declared(U_TRUE, F_TRUE, before_f=UNUSED, after=APPLIED_ALIAS),
     proof=NAMES_P,
     reasons=[thm_fails(r"Top\.A\.M\.unused"), THM2_PASSES])
 
@@ -1129,7 +1131,7 @@ row("bad-functor-declared-alias-unused-public",
     which U gives an opaque body: N is under M's seal through FG, the closure
     names M.unused, and thm fails. A closure that did not follow FG to M.F
     would read N.c's public body, name nothing, and pass thm. *)""",
-    extra=declared(U24, F24, before_f=UNUSED, after=APPLIED_ALIAS),
+    extra=declared(U_TRUE, F_TRUE, before_f=UNUSED, after=APPLIED_ALIAS),
     proof=NAMES_C,
     reasons=[thm_fails(r"Top\.A\.M\.unused"), THM2_PASSES])
 
@@ -1150,13 +1152,13 @@ End E0.
 
 Module E : E0.
 End E.
-""" + U24 + """
+""" + U_TRUE + """
 Module Type FU (A : E0).
   Include U.
 End FU.
 
 Module Outside.
-""" + F24 + """
+""" + F_TRUE + """
 End Outside.
 
 Module Type SD.
@@ -1187,7 +1189,7 @@ row("bad-alias-chain",
     fails. N.p and P40.p take their bodies from N's implementation, F's
     body, so a closure that did not walk M would name nothing and pass
     thm. *)""",
-    extra=declared(U24, F24, before_f=UNUSED, after="\n"
+    extra=declared(U_TRUE, F_TRUE, before_f=UNUSED, after="\n"
         + "Module G1 := M.F.\n" + "".join(f"Module G{k} := G{k - 1}.\n" for k in range(2, 41))
         + "\nModule N := G40 E.\n"
         + "\nModule P1 := N.\n" + "".join(f"Module P{k} := P{k - 1}.\n" for k in range(2, 41))),
@@ -1196,7 +1198,7 @@ row("bad-alias-chain",
              + r',"axioms":\["Top\.A\.M\.unused"\]',
              THM2_PASSES])
 
-U24F = """
+U_FALSE = """
 Module Type U.
   Lemma c : {n : nat | n = 0 \\/ False}.
   Proof. exists 0. left. reflexivity. Qed.
@@ -1204,7 +1206,7 @@ Module Type U.
 End U.
 """
 
-F24F = """    Axiom ax : False.
+F_FALSE = """    Axiom ax : False.
     Definition c : {n : nat | n = 0 \\/ False} := exist _ 0 (or_introl eq_refl).
     Definition p : False := ax."""
 
@@ -1216,7 +1218,7 @@ row("bad-functor-declared-body-axiom",
     where p is ax: it names Top.A.N.ax, and thm fails. A checker that could
     not read N's implementation would fail naming N.p, which U leaves
     without a body. *)""",
-    extra=declared(U24F, F24F, after=APPLIED),
+    extra=declared(U_FALSE, F_FALSE, after=APPLIED),
     proof="""  exfalso. exact N.p.""",
     reasons=[thm_fails(r"Top\.A\.N\.ax"), THM2_PASSES])
 
@@ -1225,12 +1227,13 @@ row("bad-library-head-param",
     the answer's sealed functor: R := Img.Lib.LSwap PA Za Zb with PA :=
     Img.Lib.LSwap Fst, where LSwap (X) (A) (B) := X B A and Fst (A) (B) :
     STL is sealed, so R is Fst Za Zb. thm is a correct proof whose term
-    names R.c alone. R's type, F2L's, gives c an opaque body that R's
-    implementation, Fst's body, defines, so R is sealed. The closure reads that
-    implementation through LSwap's parameter X bound to PA, and PA's to Fst,
-    with A bound to Za and B to Zb: it walks R, names Top.A.R.ax, and thm fails.
-    A closure that did not follow the parameter would read R.c's public body,
-    name nothing, and pass thm. *)""",
+    names R.c alone. R is sealed twice over: its head leads, through LSwap's
+    parameter X bound to PA and PA's to Fst, to the sealed Fst, and its type,
+    F2L's, gives c an opaque body that its implementation, Fst's body,
+    defines. The closure reads that implementation with A bound to Za and B
+    to Zb: it walks R, names Top.A.R.ax, and thm fails. A closure that sealed
+    R by neither would read R.c's opaque public body, name nothing, and pass
+    thm. *)""",
     extra="""
 Module Type STL.
   Lemma c : nat.
@@ -1485,8 +1488,8 @@ Module R := WA F0 EA.
     reasons=[r'"name":"Top\.A\.thm","verdict":"pass"',
              r'"name":"Top\.A\.thm2","verdict":"fail","reason":"the axiom Top\.A\.R\.c is not permitted"'])
 
-# A module whose reading fails stays unread for the run: the deep review's
-# input at 0fc4417a, with the chain cut to the bound of 1024.
+# A module whose reading fails stays unread for the run, with the chain cut
+# to the reading bound of 1024.
 UNREAD_ORDER = """
 Module Type TX.
   Lemma c : {n : nat | n = 0 \\/ False}.
