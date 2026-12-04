@@ -845,9 +845,11 @@ row("bad-param-primitive",
     names R.h. R's type shows h and drops nothing, and leaves p opaque where
     its implementation gives the primitive, so R is sealed: the closure
     walks R's implementation and names Top.A.R.p, a primitive of the answer,
-    which the config does not permit, and thm fails. A closure that took a
-    primitive as no body would not seal R, would read R.h and R.p's opaque
-    public body, name only int, which the config permits, and pass thm. *)""",
+    which the config does not permit, and thm fails. A closure that neither
+    took a primitive as a body nor walked the reading's steps in the
+    implementation view would not seal R, would read R.h and R.p's opaque
+    public body, name only int, which the config permits, and pass thm;
+    bad-param-primitive-sibling pins the primitive rule of sealing alone. *)""",
     require="From Corelib Require Import PrimInt63.\n",
     extra="""
 Module Type E0P.
@@ -2250,10 +2252,10 @@ row("bad-impl-include-sealed",
     of h is the copy with the body 0 and the canonical name RB.h. The closure
     walks the implementation declaration of the canonical name RB.h whichever
     declaration it selects, reaches F1B's h, names Top.A.bot, which the config
-    does not permit, and thm fails. A closure that checked the canonical name's
-    implementation declaration only when the public declaration was selected
-    would read only declarations of h with the body 0, R5's copy and S5's,
-    name nothing, and pass thm. *)""",
+    does not permit, and thm fails. A closure that neither checked the
+    canonical name's implementation declaration in the implementation view nor
+    walked its reading steps would read only declarations of h with the body
+    0, R5's copy and S5's, name nothing, and pass thm. *)""",
     extra=RB_BOT + """
 Module Type S5.
   Definition h : nat := 0.
@@ -3050,6 +3052,49 @@ row("bad-step-param-type-false",
     extra=STEP_BOT + step_param_type("nat", "(fun _ : False => 0) bot", "0"),
     proof="""  exact ((fun (_ : nat) => real_proof) R.h).""",
     reasons=[thm_fails(r"Top\.A\.bot"), THM2_PASSES])
+
+row("bad-param-primitive-sibling",
+    """(* bad-param-primitive reached through a sibling field R.d: R := WP F1
+    EP, where WP (H : FTP) (Y : E0P) := H Y, F1 holds Primitive p :=
+    #int63_add, h := 2 and d := 2, and FTP gives p an opaque body, h the
+    body p 1 1 and d the body 2. The kernel's check of F1 against FTP
+    computes h through p. thm is a correct proof whose term names R.d alone.
+    Every declaration of R.d on the public, implementation and step paths
+    gives 2 and names only int, which the config permits. R's type shows h
+    and d and drops nothing, and leaves p opaque where its implementation
+    gives the primitive, so R is sealed: the closure walks R's whole
+    implementation, reaches R.p, names Top.A.R.p, which the config does not
+    permit, and thm fails. A closure that took a primitive as no body would
+    not seal R, would walk only R.d's declarations, name only int, and pass
+    thm. *)""",
+    require="From Corelib Require Import PrimInt63.\n",
+    extra="""
+Module Type E0P.
+End E0P.
+
+Module EP : E0P.
+End EP.
+
+Module Type FTP (X : E0P).
+  Lemma p : int -> int -> int.
+  Proof. exact (fun _ _ => 0%uint63). Qed.
+  Definition h : int := p 1%uint63 1%uint63.
+  Definition d : int := 2%uint63.
+End FTP.
+
+Module F1 (X : E0P).
+  Primitive p := #int63_add.
+  Definition h : int := 2%uint63.
+  Definition d : int := 2%uint63.
+End F1.
+
+Module WP (H : FTP) (Y : E0P) := H Y.
+
+Module R := WP F1 EP.
+""",
+    proof="""  exact ((fun (_ : int) => real_proof) R.d).""",
+    reasons=[thm_fails(r"Top\.A\.R\.p"), THM2_PASSES])
+
 
 TOLERATE = """{"theorems": [{"name": "Top.A.thm"}, {"name": "Top.A.thm2"}],
  "permitted_axioms": ["Img.Logic.propositional_extensionality",

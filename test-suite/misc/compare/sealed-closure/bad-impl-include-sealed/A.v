@@ -7,10 +7,10 @@
    h is the copy with the body 0 and the canonical name RB.h. The closure
    walks the implementation declaration of the canonical name RB.h whichever
    declaration it selects, reaches F1B's h, names Top.A.bot, which the
-   config does not permit, and thm fails. A closure that checked the
-   canonical name's implementation declaration only when the public
-   declaration was selected would read only declarations of h with the body
-   0, R5's copy and S5's, name nothing, and pass thm. *)
+   config does not permit, and thm fails. A closure that neither checked the
+   canonical name's implementation declaration in the implementation view
+   nor walked its reading steps would read only declarations of h with the
+   body 0, R5's copy and S5's, name nothing, and pass thm. *)
 
 Require Img.Logic Img.Lib.
 

@@ -6,9 +6,11 @@
    names R.h. R's type shows h and drops nothing, and leaves p opaque where
    its implementation gives the primitive, so R is sealed: the closure walks
    R's implementation and names Top.A.R.p, a primitive of the answer, which
-   the config does not permit, and thm fails. A closure that took a
-   primitive as no body would not seal R, would read R.h and R.p's opaque
-   public body, name only int, which the config permits, and pass thm. *)
+   the config does not permit, and thm fails. A closure that neither took a
+   primitive as a body nor walked the reading's steps in the implementation
+   view would not seal R, would read R.h and R.p's opaque public body, name
+   only int, which the config permits, and pass thm;
+   bad-param-primitive-sibling pins the primitive rule of sealing alone. *)
 
 Require Img.Logic Img.Lib.
 From Corelib Require Import PrimInt63.
