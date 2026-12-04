@@ -2460,6 +2460,83 @@ Inductive w : (fun _ : Is2 (myadd 1%uint63 1%uint63) => Set) is2 := mkw : w.
     proof="""  exact ((fun (_ : nat) => real_proof) (match mkw with mkw => 0 end)).""",
     reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
 
+row("bad-alg-functor-impl-check",
+    """(* The implementation side of the check of a functor's argument, where
+    the argument is a functor whose body is an application: M := WI F1 EI,
+    where WI (H : FTI) (Y : EI0) := H Y, FTI gives h the body myadd 1 1 and F1
+    gives h the body 2, so M.h's public declaration has the body myadd 1 1.
+    F2 (X : EI0) := M, and R := W2 F2 EI, where W2 (H : FT2) (Y : EI0) := H Y
+    and FT2 gives h the body 2. The kernel's check of F2 against FT2 converts
+    M.h's body myadd 1 1 with 2. thm's term names R.h. The closure walks the
+    declaration that the check compared, M.h's public one, names Top.A.myadd,
+    which the config does not permit, and thm fails. A closure that walked
+    only FT2's h and the h that R's reading gives, F1's h := 2, would name
+    only int, which the config permits, and pass thm. *)""",
+    require="From Corelib Require Import PrimInt63.\n",
+    extra=IS2 + EI0_MOD + """
+Module Type FTI (X : EI0).
+  Definition h : int := myadd 1%uint63 1%uint63.
+End FTI.
+
+Module F1 (X : EI0).
+  Definition h : int := 2%uint63.
+End F1.
+
+Module WI (H : FTI) (Y : EI0) := H Y.
+
+Module M := WI F1 EI.
+
+Module Type FT2 (X : EI0).
+  Definition h : int := 2%uint63.
+End FT2.
+
+Module F2 (X : EI0) := M.
+
+Module W2 (H : FT2) (Y : EI0) := H Y.
+
+Module R := W2 F2 EI.
+""",
+    proof="""  exact ((fun (_ : int) => real_proof) R.h).""",
+    reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
+
+row("bad-alg-functor-impl-check-false",
+    """(* bad-alg-functor-impl-check with an axiom of False: M := WB F1B EI,
+    where WB (H : FTB) (Y : EI0) := H Y, FTB gives h the body (fun _ : False
+    => 0) bot, where bot : False is the answer's axiom, and F1B gives h the
+    body 0, so M.h's public declaration has the body (fun _ : False => 0) bot.
+    F2 (X : EI0) := M, and R := W2 F2 EI, where FT2 gives h the body 0. The
+    kernel's check of F2 against FT2 converts M.h's body with 0. thm's term
+    names R.h. The closure walks M.h's public declaration, names Top.A.bot,
+    which the config does not permit, and thm fails. A closure that walked
+    only FT2's h and F1B's h would name nothing and pass thm. *)""",
+    extra="""
+Axiom bot : False.
+""" + EI0_MOD + """
+Module Type FTB (X : EI0).
+  Definition h : nat := (fun _ : False => 0) bot.
+End FTB.
+
+Module F1B (X : EI0).
+  Definition h : nat := 0.
+End F1B.
+
+Module WB (H : FTB) (Y : EI0) := H Y.
+
+Module M := WB F1B EI.
+
+Module Type FT2 (X : EI0).
+  Definition h : nat := 0.
+End FT2.
+
+Module F2 (X : EI0) := M.
+
+Module W2 (H : FT2) (Y : EI0) := H Y.
+
+Module R := W2 F2 EI.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) R.h).""",
+    reasons=[thm_fails(r"Top\.A\.bot"), THM2_PASSES])
+
 TOLERATE = """{"theorems": [{"name": "Top.A.thm"}, {"name": "Top.A.thm2"}],
  "permitted_axioms": ["Img.Logic.propositional_extensionality",
                       "Img.Logic.functional_extensionality", "Img.Lib.LPrim.p",
