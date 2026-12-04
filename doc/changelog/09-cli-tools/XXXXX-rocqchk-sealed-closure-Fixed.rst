@@ -24,12 +24,12 @@
   libraries that the answer cannot write, it also walks the object's
   declaration in the type of each module its user name lies in, with that
   declaration's typing flags, but in a module written ``Module X. ... End X.``
-  or ``Declare Module X : T.``, which has only its type. When a constant with a
-  body or an inductive is selected from the environment outside those
-  libraries, it also walks the object's implementation declaration in the
-  implementation view, with its typing flags. The walk followed terms only, so
-  with a
-  signature that gives ``c`` an opaque body, ``h`` the body ``proj1_sig c`` and
+  or ``Declare Module X : T.``, which has only its type. When the walk takes a
+  constant with a body, or an inductive, from the final environment outside
+  those libraries, it also walks the module implementation's own declaration of
+  it, with its typing flags, and follows what that declaration names in the
+  implementation. The walk followed terms only, so with a signature that gives
+  ``c`` an opaque body, ``h`` the body ``proj1_sig c`` and
   ``u : h = 1`` no body, and an implementation whose ``c`` uses
   ``Axiom ax : False``, a proof of ``0 = 1`` from ``M.c`` and ``M.u`` was found
   to rest on no axiom; it now rests on ``M.ax``. A declaration the walk reaches

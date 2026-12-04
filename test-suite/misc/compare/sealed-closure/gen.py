@@ -1549,8 +1549,9 @@ row("bad-unread-order",
     from S.X.c and S.u. The closure reaches S.u first and walks S, where the
     reading of S.X fails, so S.X stays unread: S.X.c is an axiom, and thm fails
     naming it, after Top.A.P0.ax: S.X's type, the type of the alias Y.Z, keeps
-    P0.Z.c's own body (with ax substituted along the alias chain to P0.ax),
-    which the walk of that type reaches. A closure that took S.X.c from TX's
+    P0.Z.c's own body, whose ax the alias chain substitutes to Y.ax (whose
+    strengthened body is P0.ax), which the walk of that type reaches. A closure
+    that took S.X.c from TX's
     opaque proof after the failure would not name S.X.c. thm2 names Q1000.d,
     which lies on that failed head reading: read alone, Q1000 nests 1001 head
     readings, within the bound, so thm2 passes. A closure that kept the seal of
@@ -2073,6 +2074,106 @@ Module WII (H : FTII) (Y : EII0) := H Y.
 Module RII := WII FII EII.
 """,
     proof="""  exact ((fun (_ : nat) => real_proof) (match RII.mkw is2 with RII.mkw _ => 0 end)).""",
+    reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
+
+row("bad-impl-inductive-arity",
+    """(* An answer's primitive that only an implementation's inductive arity
+    names, where the functor parameter's type keeps the inductive: RIA := WIA
+    FIA EIA, where WIA (H : FTIA) (Y : EIA0) := H Y. FTIA declares w : Set;
+    FIA declares w with arity (fun _ : Is2 (myadd 1 1) => Set) is2, whose
+    reduced mind_arity_ctxt is empty while its unreduced mind_user_arity
+    computes myadd 1 1. RIA's type keeps w with default flags and hides
+    nothing, so RIA is not sealed. thm matches on RIA.mkw and keeps the match
+    with exact. The closure selects RIA.w's public declaration and also walks
+    its implementation declaration, including mind_user_arity, names
+    Top.A.myadd, which the config does not permit, and thm fails. A closure
+    that walked only mind_arity_ctxt would name nothing and pass thm. *)""",
+    require="From Corelib Require Import PrimInt63.\n",
+    extra=IS2 + """
+Module Type EIA0.
+End EIA0.
+
+Module EIA : EIA0.
+End EIA.
+
+Module Type FTIA (X : EIA0).
+  Inductive w : Set := mkw : w.
+End FTIA.
+
+Module FIA (X : EIA0).
+  Inductive w : (fun _ : Is2 (myadd 1%uint63 1%uint63) => Set) is2 := mkw : w.
+End FIA.
+
+Module WIA (H : FTIA) (Y : EIA0) := H Y.
+
+Module RIA := WIA FIA EIA.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) (match RIA.mkw with RIA.mkw => 0 end)).""",
+    reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
+
+row("bad-type-inductive-arity",
+    """(* An answer's primitive that only a seal's inductive arity names: MVA :
+    SVA holds Sub : TSubA, where TSubA declares w with arity
+    (fun _ : Is2 (myadd 1 1) => Set) is2 and Sub declares w : Set, and MVA.v
+    matches on Sub.mkw. SVA declares only v, so Sub.w is reached only in the
+    implementation view. thm names MVA.v. The closure walks Sub.w's
+    declaration in TSubA, including mind_user_arity, names Top.A.myadd, and
+    thm fails. A closure that walked only mind_arity_ctxt would name nothing
+    and pass thm. *)""",
+    require="From Corelib Require Import PrimInt63.\n",
+    extra=IS2 + """
+Module Type TSubA.
+  Inductive w : (fun _ : Is2 (myadd 1%uint63 1%uint63) => Set) is2 := mkw : w.
+End TSubA.
+
+Module Type SVA.
+  Parameter v : nat.
+End SVA.
+
+Module MVA : SVA.
+  Module Sub : TSubA.
+    Inductive w : Set := mkw : w.
+  End Sub.
+  Definition v : nat := match Sub.mkw with Sub.mkw => 0 end.
+End MVA.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) MVA.v).""",
+    reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
+
+row("bad-sealed-inductive-arity",
+    """(* An answer's primitive that only a sealed implementation's inductive
+    arity names: MVA2 : SVA2 declares w with arity
+    (fun _ : Is2 (myadd 1 1) => Set) is2 and v := 0, and thm names MVA2.v.
+    The closure walks MVA2's implementation, including w's mind_user_arity,
+    names Top.A.myadd, and thm fails. A closure that walked only
+    mind_arity_ctxt would name nothing and pass thm. *)""",
+    require="From Corelib Require Import PrimInt63.\n",
+    extra=IS2 + """
+Module Type SVA2.
+  Parameter v : nat.
+End SVA2.
+
+Module MVA2 : SVA2.
+  Inductive w : (fun _ : Is2 (myadd 1%uint63 1%uint63) => Set) is2 := mkw : w.
+  Definition v : nat := 0.
+End MVA2.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) MVA2.v).""",
+    reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
+
+row("bad-top-inductive-arity",
+    """(* An answer's primitive that only a top-level inductive's unreduced arity
+    names: w has arity (fun _ : Is2 (myadd 1 1) => Set) is2, whose reduced
+    mind_arity_ctxt is empty while its unreduced mind_user_arity computes myadd
+    1 1. thm matches on mkw and keeps the match with exact. The closure walks
+    w's mind_user_arity, names Top.A.myadd, and thm fails. A closure that
+    walked only mind_arity_ctxt, as Print Assumptions does, would name nothing
+    and pass thm. *)""",
+    require="From Corelib Require Import PrimInt63.\n",
+    extra=IS2 + """
+Inductive w : (fun _ : Is2 (myadd 1%uint63 1%uint63) => Set) is2 := mkw : w.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) (match mkw with mkw => 0 end)).""",
     reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
 
 TOLERATE = """{"theorems": [{"name": "Top.A.thm"}, {"name": "Top.A.thm2"}],
