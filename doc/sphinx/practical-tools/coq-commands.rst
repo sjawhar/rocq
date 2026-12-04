@@ -871,11 +871,16 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   declaration of it in the type of each module its user name lies in reaches,
   with that declaration's relaxed typing flags, but in a module written
   ``Module X. ... End X.`` or ``Declare Module X : T.``, which has only its
-  type. When a constant with a body or an inductive is selected from the
-  environment outside those roots, the report also lists what its implementation
-  declarations reach in the implementation view, with their relaxed typing
-  flags: the one on its user name and, where it differs (as for a copy made by
-  ``Include``), the one on its canonical name. A declaration it reaches through
+  type. Outside those roots, the report also lists what the implementation
+  declarations of a declaration's user name, where a constant with a body or an
+  inductive is selected from the environment, and, where its canonical name
+  differs (as for a copy made by ``Include``), of its canonical name, whichever
+  declaration is selected, reach in the implementation view, with their relaxed
+  typing flags. It also follows a declaration to each canonical name that an
+  implementation's resolver gives its user or canonical name and the environment
+  does not: an ``Include`` inside an applied functor's body leaves the applied
+  module's own name in the environment, and the application's implementation
+  resolver names the included declaration. A declaration it reaches through
   a name outside ``rocqchk``'s own library roots that lies in a module
   whose implementation ``rocqchk`` cannot read (a module whose reading cannot
   end, which only a library written by other means than the kernel holds, or a

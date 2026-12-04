@@ -24,12 +24,17 @@
   libraries that the answer cannot write, it also walks the object's
   declaration in the type of each module its user name lies in, with that
   declaration's typing flags, but in a module written ``Module X. ... End X.``
-  or ``Declare Module X : T.``, which has only its type. When the walk takes a
-  constant with a body, or an inductive, from the final environment outside
-  those libraries, it also walks the object's implementation declarations, with
-  their typing flags, and follows what they name in the implementation: the one
-  on its user name and, where it differs (as for a copy made by ``Include``),
-  the one on its canonical name. The walk followed terms only, so with a
+  or ``Declare Module X : T.``, which has only its type. Outside those
+  libraries, it also walks the implementation declarations of the object's user
+  name, where it takes a constant with a body, or an inductive, from the final
+  environment, and, where its canonical name differs (as for a copy made by
+  ``Include``), of its canonical name, whichever declaration it takes, with
+  their typing flags, and follows what they name in the implementation. It also
+  follows the object to each canonical name that an implementation's resolver
+  gives its user or canonical name where the environment does not: an
+  ``Include`` inside an applied functor's body leaves the applied module's own
+  name in the environment, and the application's implementation resolver names
+  the included declaration. The walk followed terms only, so with a
   signature that gives ``c`` an opaque body, ``h`` the body ``proj1_sig c`` and
   ``u : h = 1`` no body, and an implementation whose ``c`` uses
   ``Axiom ax : False``, a proof of ``0 = 1`` from ``M.c`` and ``M.u`` was found

@@ -31,13 +31,18 @@
     type of each module its user name lies in, with that declaration's typing
     flags, but in a module written [Module X. ... End X.] or
     [Declare Module X : T.], whose type is all there is of it
-    ([type_structures]). When a constant with a body or an inductive is
-    selected from the environment, outside those libraries, the closure also
-    walks the object's implementation declarations, in the implementation
-    view, with their typing flags: the one on its user name and, where it
-    differs, as for a copy made by [Include], the one on its canonical name
-    ([other_declarations]). At a seal, and at the check of a functor's
-    argument against its parameter's type, the kernel checked the
+    ([type_structures]). Outside those libraries, the closure also walks the
+    implementation declarations of the object's user name, where a constant
+    with a body or an inductive is selected from the environment, and, where
+    its canonical name differs (as for a copy made by [Include]), of its
+    canonical name, whichever declaration is selected, in the implementation
+    view, with their typing flags ([other_declarations]). It also follows the
+    object to each canonical name that an implementation's resolver gives its
+    user or canonical name where the environment does not: an [Include]
+    inside an applied functor's body leaves the applied module's own name in
+    the environment, and the application's implementation resolver names the
+    included object ([delta_targets]). At a seal, and at the check of a
+    functor's argument against its parameter's type, the kernel checked the
     implementation's declaration of each object against the type's, so a
     conversion there can rest on what only one of the two names.
     The sealed modules of a library the answer cannot write are not walked
@@ -190,6 +195,21 @@ type seal = { sealed : bool; walks : ModPath.Set.t; unread : bool }
    module inside it keeps no entry and is read again by a later reading. *)
 type reading = Read of field_index | Failed | Absent
 
+(* Key node caches, reference sets and seen sets on both the user name and
+   the canonical name: [seals], [other_declarations] and [delta_targets] read
+   both, so two references with the same user name and different canonical
+   names (as when a sealed module that [Include]s another is reached first
+   through its public signature and then through its implementation) must not
+   collide. Reported [axioms] stay keyed by [GlobRef.Set_env] (user name). *)
+module RefOrd = struct
+  type t = GlobRef.t
+  let compare x y =
+    let c = GlobRef.UserOrd.compare x y in
+    if Int.equal c 0 then GlobRef.CanOrd.compare x y else c
+end
+module RefMap = Stdlib.Map.Make (RefOrd)
+module RefSet = Stdlib.Set.Make (RefOrd)
+
 type state = {
   env : Environ.env;
   access : Opaqueproof.opaque -> Opaqueproof.opaque_proofterm;
@@ -198,8 +218,8 @@ type state = {
      from: its sealed modules are never walked whole *)
   mutable fields : reading ModPath.Map.t;
   (* how the implementation of each module looked up so far was read *)
-  mutable public_nodes : node GlobRef.Map_env.t;
-  mutable implementation_nodes : node GlobRef.Map_env.t;
+  mutable public_nodes : node RefMap.t;
+  mutable implementation_nodes : node RefMap.t;
   (* each object reached so far, keyed by its constant or by the first
      inductive of its block, in the declaration view that typed its use *)
   mutable seals : seal ModPath.Map.t;
@@ -227,11 +247,8 @@ type state = {
 and node = {
   refs : vref list;
   (* the objects that the node's declarations mention, each with the view it
-     was walked in: the selected one and the others ([other_declarations]):
-     the object's declarations in the types of the modules its user name lies
-     in, and, where the public one is selected, its implementation
-     declarations on its user name and, where it differs, on its canonical
-     name *)
+     was walked in: the selected one and the others ([other_declarations]),
+     plus any canonical targets of [delta_targets] *)
   axiom : bool;
   (* no body: a constant without one, an opaque constant whose body cannot be
      read, or an object neither the environment nor an implementation
@@ -455,11 +472,11 @@ let seen st gen c =
     false
   end
 
-let empty_refs = GlobRef.Set_env.empty, GlobRef.Set_env.empty
+let empty_refs = RefSet.empty, RefSet.empty
 
 let add_ref view obj (public, implementation) = match view with
-  | Public -> GlobRef.Set_env.add obj public, implementation
-  | Implementation -> public, GlobRef.Set_env.add obj implementation
+  | Public -> RefSet.add obj public, implementation
+  | Implementation -> public, RefSet.add obj implementation
 
 let add_mind view mind refs = add_ref view (GlobRef.IndRef (mind, 0)) refs
 
@@ -469,8 +486,8 @@ let add_prim view prim refs = match prim with
   | None -> refs
 
 let refs_to_list (public, implementation) =
-  List.map (fun obj -> Public, obj) (GlobRef.Set_env.elements public)
-  @ List.map (fun obj -> Implementation, obj) (GlobRef.Set_env.elements implementation)
+  List.map (fun obj -> Public, obj) (RefSet.elements public)
+  @ List.map (fun obj -> Implementation, obj) (RefSet.elements implementation)
 
 (* The walk keeps its own list of terms to visit, so its depth does not depend
    on the depth of the terms. A term retains the declaration view that typed
@@ -600,17 +617,22 @@ let type_structures st mp =
    walked in. First, its declarations that [find] gives in the structures of
    [type_structures], in [view], the view in which the term that reached the
    object was typed, without [decl] where the two views are the same. Then,
-   where [decl] is the public declaration and [user] lies outside the
-   libraries the answer cannot write, its implementation declarations other
-   than [decl], in the implementation view: the one on [user] and, where
-   [canonical] differs from it, as for a copy made by [Include], the one on
-   [canonical], a declaration both give walked once. At a seal, or at the
-   check of a functor's argument against its parameter's type, the kernel
-   checked such a declaration against the type's, so a conversion there can
-   rest on what only it names. A public constant without a body is selected
-   only where [user] has no implementation declaration. Each is walked apart,
-   in a generation of its own, with its flags, since [seen] keys a term alone
-   and two declarations share subterms. *)
+   where [user] lies outside the libraries the answer cannot write, its
+   implementation declarations, in the implementation view: the one on
+   [user], where [decl] is the public declaration; and, where [canonical]
+   differs from [user], as for a copy made by [Include], the one on
+   [canonical], whichever view [decl] was selected in, also where [decl]
+   comes from a sealed module's [Struct] implementation, which holds the
+   included module's public copy rather than its implementation. The two are
+   looked up in that order, [user] first, and compared by physical equality:
+   one that is [decl] is left out, and one that both give is walked once. At
+   a seal, or at the check of a functor's argument against its parameter's
+   type, the kernel checked such a declaration against the type's, so a
+   conversion there can rest on what only it names. A public constant
+   without a body is selected only where [user] has no implementation
+   declaration. Each is walked apart, in a generation of its own, with its
+   flags, since [seen] keys a term alone and two declarations share
+   subterms. *)
 let other_declarations st find view declaration_view decl user canonical =
   let lab = KerName.label user in
   let types =
@@ -623,23 +645,52 @@ let other_declarations st find view declaration_view decl user canonical =
       (type_structures st (KerName.modpath user))
   in
   let implementation =
-    if same_view declaration_view Public
-       && not (in_library st (KerName.modpath user))
-    then
+    if not (in_library st (KerName.modpath user)) then
       let impl_of kn = match in_impl st find kn with
         | Some impl when impl != decl -> Some impl
         | Some _ | None -> None
       in
-      match impl_of user,
-            (if KerName.equal user canonical then None else impl_of canonical)
-      with
+      let u =
+        if same_view declaration_view Public then impl_of user else None
+      in
+      let c =
+        if KerName.equal user canonical then None else impl_of canonical
+      in
+      match u, c with
+      | Some u, Some c when u != c -> [Implementation, u; Implementation, c]
+      | Some d, _ | None, Some d -> [Implementation, d]
       | None, None -> []
-      | Some u, None | None, Some u -> [Implementation, u]
-      | Some u, Some c when u == c -> [Implementation, u]
-      | Some u, Some c -> [Implementation, u; Implementation, c]
     else []
   in
   types @ implementation
+
+(* Canonical targets that an implementation's resolver ([fields.delta]) binds
+   for [user] or [canonical], outside the libraries the answer cannot write:
+   an [Include] inside a functor's body records the included object's
+   canonical name in the functor body's resolver while leaving the applied
+   module's environment name with [user = canonical], so enqueuing
+   [(view, (user, target))] lets [seals], [other_declarations] and further
+   [delta_targets] follow the chain through [closure]'s own seen set while
+   keeping [user]'s library boundary. *)
+let delta_targets st user canonical =
+  if in_library st (KerName.modpath user) then []
+  else
+    let target_of kn =
+      match fields_of_mp st (KerName.modpath kn) with
+      | fields ->
+        let target = Mod_subst.kn_of_delta fields.delta kn in
+        if KerName.equal target kn || KerName.equal target canonical then None
+        else Some target
+      | exception Not_found -> None
+    in
+    let u = target_of user in
+    let c =
+      if KerName.equal user canonical then None else target_of canonical
+    in
+    match u, c with
+    | Some u, Some c when not (KerName.equal u c) -> [u; c]
+    | Some t, _ | None, Some t -> [t]
+    | None, None -> []
 
 let constant_node st view kn =
   match lookup_constant st view kn with
@@ -687,6 +738,12 @@ let constant_node st view kn =
           typing_flags obj cb'.const_typing_flags flags)
         (refs, typing_flags obj cb.const_typing_flags []) others
     in
+    let user = Constant.user kn in
+    let refs =
+      List.fold_left (fun refs t ->
+          add_ref view (GlobRef.ConstRef (Constant.make user t)) refs)
+        refs (delta_targets st user (Constant.canonical kn))
+    in
     { refs = refs_to_list refs; axiom; flags }
 
 let mind_node st view mind =
@@ -725,6 +782,11 @@ let mind_node st view mind =
          mind_flags obj mib [])
         others
     in
+    let user = MutInd.user mind in
+    let refs =
+      List.fold_left (fun refs t -> add_mind view (MutInd.make user t) refs)
+        refs (delta_targets st user (MutInd.canonical mind))
+    in
     Array.iter (fun mip ->
         if not (CheckNames.valid_id mip.mind_typename) then
           CErrors.user_err
@@ -739,7 +801,7 @@ let node st view obj =
     | Public -> st.public_nodes
     | Implementation -> st.implementation_nodes
   in
-  match GlobRef.Map_env.find_opt obj nodes with
+  match RefMap.find_opt obj nodes with
   | Some n -> n
   | None ->
     let n = match obj with
@@ -748,8 +810,9 @@ let node st view obj =
       | GlobRef.VarRef _ -> { refs = []; axiom = false; flags = [] }
     in
     begin match view with
-    | Public -> st.public_nodes <- GlobRef.Map_env.add obj n st.public_nodes
-    | Implementation -> st.implementation_nodes <- GlobRef.Map_env.add obj n st.implementation_nodes
+    | Public -> st.public_nodes <- RefMap.add obj n st.public_nodes
+    | Implementation ->
+      st.implementation_nodes <- RefMap.add obj n st.implementation_nodes
     end;
     n
 
@@ -1119,8 +1182,8 @@ let closure st root =
     | [] -> axioms, flags
     | (view, obj) :: todo ->
       let seen = match view with
-        | Public -> GlobRef.Set_env.mem obj public_seen
-        | Implementation -> GlobRef.Set_env.mem obj implementation_seen
+        | Public -> RefSet.mem obj public_seen
+        | Implementation -> RefSet.mem obj implementation_seen
       in
       if seen then loop public_seen implementation_seen walked axioms flags todo
       else
@@ -1138,8 +1201,8 @@ let closure st root =
         let axioms = if axiom then GlobRef.Set_env.add obj axioms else axioms in
         let flags = List.fold_left (fun flags f -> FlagSet.add f flags) flags n.flags in
         let public_seen, implementation_seen = match view with
-          | Public -> GlobRef.Set_env.add obj public_seen, implementation_seen
-          | Implementation -> public_seen, GlobRef.Set_env.add obj implementation_seen
+          | Public -> RefSet.add obj public_seen, implementation_seen
+          | Implementation -> public_seen, RefSet.add obj implementation_seen
         in
         let walked, todo =
           ModPath.Set.fold (fun root (walked, todo) ->
@@ -1149,7 +1212,7 @@ let closure st root =
         in
         loop public_seen implementation_seen walked axioms flags (List.rev_append n.refs todo)
   in
-  loop GlobRef.Set_env.empty GlobRef.Set_env.empty ModPath.Set.empty
+  loop RefSet.empty RefSet.empty ModPath.Set.empty
     GlobRef.Set_env.empty FlagSet.empty [Public, root]
 
 (* The printed names of the axioms and flags, for the report's lines. They
@@ -1287,7 +1350,7 @@ let test_fault () =
 (* The walk's caches, which a run keeps across the constants it asks for. *)
 let closure_state ~library env access = {
   env; access; library; fields = ModPath.Map.empty;
-  public_nodes = GlobRef.Map_env.empty; implementation_nodes = GlobRef.Map_env.empty;
+  public_nodes = RefMap.empty; implementation_nodes = RefMap.empty;
   seals = ModPath.Map.empty; sealing = ModPath.Set.empty; reading = ModPath.Set.empty;
   reader_depth = ref 0; head_depth = ref 0;
   sealed_members = ModPath.Map.empty; type_structures = ModPath.Map.empty; gen = 0;

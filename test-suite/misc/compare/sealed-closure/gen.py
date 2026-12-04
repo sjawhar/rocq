@@ -2156,11 +2156,10 @@ row("bad-hides-include-of-app",
     """(* A control for bad-impl-include-of-app-false, where FTB leaves h
     without a body, so RB is sealed: RB := WB F1B EI, and R5 includes RB. F1B
     gives h the body (fun _ : False => 0) bot, where bot : False is the
-    answer's axiom, and RB's type hides that body. thm names R5.h. R5's h
-    has the canonical name and strengthened body RB.h, which lies in the sealed
-    RB, so the closure
-    walks RB's whole implementation, names Top.A.bot, which the config does
-    not permit, and thm fails. *)""",
+    answer's axiom, and RB's type hides that body. thm names R5.h. R5's h has
+    the canonical name and strengthened body RB.h, which lies in the sealed
+    RB, so the closure walks RB's whole implementation, names Top.A.bot,
+    which the config does not permit, and thm fails. *)""",
     extra="""
 Axiom bot : False.
 
@@ -2188,6 +2187,173 @@ End R5.
 """,
     proof="""  exact ((fun (_ : nat) => real_proof) R5.h).""",
     reasons=[thm_fails(r"Top\.A\.bot"), THM2_PASSES])
+
+row("bad-impl-include-sealed",
+    """(* bad-impl-include-of-app-false's Include copy in a sealed module:
+    R5 : S5 includes RB, where RB := WB F1B EI. FTB and S5 give h the body 0;
+    F1B gives h the body (fun _ : False => 0) bot, where bot : False is the
+    answer's axiom. thm names R5.h. R5 is sealed, so the closure walks R5's
+    implementation and reaches R5.h in the implementation view, where R5's
+    own declaration of h is the copy with the body 0 and the canonical name
+    RB.h. The closure walks the implementation declaration of the canonical
+    name RB.h whichever declaration it selects, reaches F1B's h, names
+    Top.A.bot, which the config does not permit, and thm fails. *)""",
+    extra="""
+Axiom bot : False.
+
+Module Type EI0.
+End EI0.
+
+Module EI : EI0.
+End EI.
+
+Module Type FTB (X : EI0).
+  Definition h : nat := 0.
+End FTB.
+
+Module F1B (X : EI0).
+  Definition h : nat := (fun _ : False => 0) bot.
+End F1B.
+
+Module WB (H : FTB) (Y : EI0) := H Y.
+
+Module RB := WB F1B EI.
+
+Module Type S5.
+  Definition h : nat := 0.
+End S5.
+
+Module R5 : S5.
+  Include RB.
+End R5.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) R5.h).""",
+    reasons=[thm_fails(r"Top\.A\.bot"), THM2_PASSES])
+
+row("bad-functor-include-sealed",
+    """(* An Include of a sealed module in the body of a functor applied
+    through a functor parameter: MB : SB declares Axiom bot : False, F2
+    includes MB, and R2 := W2 F2 EI, where W2 (H : FT2) (Y : EI0) := H Y. SB,
+    MB and FT2 give h the body 0. thm names R2.h. R2 is not sealed, and the
+    environment gives R2.h the canonical name R2.h, while R2's implementation
+    resolver maps R2.h to MB.h. The closure follows that target, reaches the
+    sealed MB, walks its whole implementation, names Top.A.MB.bot, which the
+    config does not permit, and thm fails. *)""",
+    extra="""
+Module Type SB.
+  Definition h : nat := 0.
+End SB.
+
+Module MB : SB.
+  Axiom bot : False.
+  Definition h : nat := 0.
+End MB.
+
+Module Type EI0.
+End EI0.
+
+Module EI : EI0.
+End EI.
+
+Module Type FT2 (X : EI0).
+  Definition h : nat := 0.
+End FT2.
+
+Module F2 (X : EI0).
+  Include MB.
+End F2.
+
+Module W2 (H : FT2) (Y : EI0) := H Y.
+
+Module R2 := W2 F2 EI.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) R2.h).""",
+    reasons=[thm_fails(r"Top\.A\.MB\.bot"), THM2_PASSES])
+
+row("bad-functor-include-app",
+    """(* bad-functor-include-sealed's functor with an Include of an unsealed
+    application: RB := WB F1B EI, F2 includes RB, and R2 := W2 F2 EI. FTB and
+    FT2 give h the body 0; F1B gives h the body (fun _ : False => 0) bot,
+    where bot : False is the answer's axiom. thm names R2.h. R2 is not
+    sealed, and the environment gives R2.h the canonical name R2.h, while
+    R2's implementation resolver maps R2.h to RB.h. The closure follows that
+    target, walks the implementation declaration of RB.h, F1B's h, names
+    Top.A.bot, which the config does not permit, and thm fails. *)""",
+    extra="""
+Axiom bot : False.
+
+Module Type EI0.
+End EI0.
+
+Module EI : EI0.
+End EI.
+
+Module Type FTB (X : EI0).
+  Definition h : nat := 0.
+End FTB.
+
+Module F1B (X : EI0).
+  Definition h : nat := (fun _ : False => 0) bot.
+End F1B.
+
+Module WB (H : FTB) (Y : EI0) := H Y.
+
+Module RB := WB F1B EI.
+
+Module Type FT2 (X : EI0).
+  Definition h : nat := 0.
+End FT2.
+
+Module F2 (X : EI0).
+  Include RB.
+End F2.
+
+Module W2 (H : FT2) (Y : EI0) := H Y.
+
+Module R2 := W2 F2 EI.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) R2.h).""",
+    reasons=[thm_fails(r"Top\.A\.bot"), THM2_PASSES])
+
+row("bad-include-seen-collision",
+    """(* One user name reached with two canonical names: MB : SB declares
+    Axiom bot : False, R4 : S4 includes MB, and M_use : S_use defines v as
+    R4.h. SB, MB and S4 give h the body 0. thm names M_use.v, which S_use
+    leaves without a body, so the closure walks M_use's implementation, which
+    names R4.h in the implementation view with the canonical name R4.h, from
+    S4. R4 is sealed, and walking its implementation reaches R4.h again, with
+    the canonical name MB.h. The closure keys its seen sets and node caches
+    on both names, so the second R4.h does not collide with the first: the
+    closure reaches the sealed MB, walks its whole implementation, names
+    Top.A.MB.bot, which the config does not permit, and thm fails. *)""",
+    extra="""
+Module Type SB.
+  Definition h : nat := 0.
+End SB.
+
+Module MB : SB.
+  Axiom bot : False.
+  Definition h : nat := 0.
+End MB.
+
+Module Type S4.
+  Definition h : nat := 0.
+End S4.
+
+Module R4 : S4.
+  Include MB.
+End R4.
+
+Module Type S_use.
+  Parameter v : nat.
+End S_use.
+
+Module M_use : S_use.
+  Definition v : nat := R4.h.
+End M_use.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) M_use.v).""",
+    reasons=[thm_fails(r"Top\.A\.MB\.bot"), THM2_PASSES])
 
 row("bad-impl-inductive-primitive",
     """(* An answer's primitive that only an implementation's inductive
