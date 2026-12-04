@@ -2041,6 +2041,82 @@ Module RI := WI F1I EI.
     proof="""  exact ((fun (_ : int) => real_proof) RI.h).""",
     reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
 
+row("bad-impl-include-of-app",
+    """(* An Include copy of an application whose functor parameter's type
+    gives the constant a body: RI := WI F1I EI, and R4 includes RI. FTI gives
+    h the body 2; F1I gives h the body myadd 1 1, where myadd is the answer's
+    Primitive of #int63_add. R4's h keeps the canonical name RI.h, whose
+    implementation declaration is F1I's h, which the kernel checked against
+    FTI. thm names R4.h. The closure walks the implementation declaration of
+    the canonical name as well as of the user name, names Top.A.myadd, which
+    the config does not permit, and thm fails. A closure that read only the
+    user name's implementation declaration would find none under R4, name only
+    int, and pass thm. *)""",
+    require="From Corelib Require Import PrimInt63.\n",
+    extra=IS2 + """
+Module Type EI0.
+End EI0.
+
+Module EI : EI0.
+End EI.
+
+Module Type FTI (X : EI0).
+  Definition h : int := 2%uint63.
+End FTI.
+
+Module F1I (X : EI0).
+  Definition h : int := myadd 1%uint63 1%uint63.
+End F1I.
+
+Module WI (H : FTI) (Y : EI0) := H Y.
+
+Module RI := WI F1I EI.
+
+Module R4.
+  Include RI.
+End R4.
+""",
+    proof="""  exact ((fun (_ : int) => real_proof) R4.h).""",
+    reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
+
+row("bad-impl-include-of-app-false",
+    """(* bad-impl-include-of-app's Include copy with an axiom of False:
+    RB := WB F1B EI, and R5 includes RB. FTB gives h the body 0; F1B gives h
+    the body (fun _ : False => 0) bot, where bot : False is the answer's
+    axiom. R5's h keeps the canonical name RB.h, whose implementation
+    declaration is F1B's h. thm names R5.h. The closure walks the
+    implementation declaration of the canonical name, names Top.A.bot, which
+    the config does not permit, and thm fails. A closure that read only the
+    user name's implementation declaration would find none under R5, name
+    nothing, and pass thm. *)""",
+    extra="""
+Axiom bot : False.
+
+Module Type EI0.
+End EI0.
+
+Module EI : EI0.
+End EI.
+
+Module Type FTB (X : EI0).
+  Definition h : nat := 0.
+End FTB.
+
+Module F1B (X : EI0).
+  Definition h : nat := (fun _ : False => 0) bot.
+End F1B.
+
+Module WB (H : FTB) (Y : EI0) := H Y.
+
+Module RB := WB F1B EI.
+
+Module R5.
+  Include RB.
+End R5.
+""",
+    proof="""  exact ((fun (_ : nat) => real_proof) R5.h).""",
+    reasons=[thm_fails(r"Top\.A\.bot"), THM2_PASSES])
+
 row("bad-impl-inductive-primitive",
     """(* An answer's primitive that only an implementation's inductive
     declaration names, where the functor parameter's type keeps the inductive:
