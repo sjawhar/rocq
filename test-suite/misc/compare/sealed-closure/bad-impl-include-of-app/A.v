@@ -3,11 +3,13 @@
    body 2; F1I gives h the body myadd 1 1, where myadd is the answer's
    Primitive of #int63_add. R4's h keeps the canonical name RI.h, whose
    implementation declaration is F1I's h, which the kernel checked against
-   FTI. thm names R4.h. The closure walks the implementation declaration of
-   the canonical name as well as of the user name, names Top.A.myadd, which
-   the config does not permit, and thm fails. A closure that read only the
-   user name's implementation declaration would find none under R4, name
-   only int, and pass thm. *)
+   FTI. thm names R4.h. The closure walks the canonical name's declarations
+   as well as the user name's: its implementation declaration, F1I's h, and
+   its declaration at each step of its reading, where RI's reading passes
+   through F1I. It names Top.A.myadd, which the config does not permit, and
+   thm fails. A closure that read only the user name's declarations, and
+   neither the canonical name's implementation declaration nor its reading
+   steps, would find none under R4, name only int, and pass thm. *)
 
 Require Img.Logic Img.Lib.
 From Corelib Require Import PrimInt63.

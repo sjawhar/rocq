@@ -2,10 +2,13 @@
    F1B EI, and R5 includes RB. FTB gives h the body 0; F1B gives h the body
    (fun _ : False => 0) bot, where bot : False is the answer's axiom. R5's h
    keeps the canonical name RB.h, whose implementation declaration is F1B's
-   h. thm names R5.h. The closure walks the implementation declaration of
-   the canonical name, names Top.A.bot, which the config does not permit,
-   and thm fails. A closure that read only the user name's implementation
-   declaration would find none under R5, name nothing, and pass thm. *)
+   h. thm names R5.h. The closure walks the canonical name's implementation
+   declaration and its declaration at each step of its reading, where RB's
+   reading passes through F1B, names Top.A.bot, which the config does not
+   permit, and thm fails. A closure that read only the user name's
+   declarations, and neither the canonical name's implementation declaration
+   nor its reading steps, would find none under R5, name nothing, and pass
+   thm. *)
 
 Require Img.Logic Img.Lib.
 
