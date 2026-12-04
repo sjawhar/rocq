@@ -868,8 +868,8 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   typing flag that the type's does not, in it or in a module inside it, or
   when its implementation cannot be read. For each declaration it reaches
   outside ``rocqchk``'s own library roots, the report also lists what the
-  declaration of it in the type of each module its name lies in reaches, with
-  that declaration's relaxed typing flags, but in a module written
+  declaration of it in the type of each module its user name lies in reaches,
+  with that declaration's relaxed typing flags, but in a module written
   ``Module X. ... End X.`` or ``Declare Module X : T.``, which has only its
   type. A declaration it reaches
   through a name outside ``rocqchk``'s own library roots that lies in a module

@@ -1886,33 +1886,6 @@ End MGF.
     reasons=[r'"name":"Top\.A\.thm","verdict":"fail","reason":"the relaxed typing flag unsafe-fixpoint '
              r'on Top\.A\.MGF\.h is not tolerated"', THM2_PASSES])
 
-TOLERATE = """{"theorems": [{"name": "Top.A.thm"}, {"name": "Top.A.thm2"}],
- "permitted_axioms": ["Img.Logic.propositional_extensionality",
-                      "Img.Logic.functional_extensionality", "Img.Lib.LPrim.p",
-                      "Corelib.Numbers.Cyclic.Int63.PrimInt63.int", "Top.A.G.hidden"],
- "tolerated_flags": [@TOLERATED@, {"kind": "uip"}, {"kind": "indices-not-mattering"}],
- "rewrite_rules": false,
- "prechecked": [@PRECHECKED@],
- "challenge_files": [{"path": "A.vo", "sha256": "@SHA256:A.vo@"}]}
-"""
-
-def reflow(head):
-    """A comment of paragraphs, each wrapped at 76 columns."""
-    text = head.strip()
-    assert text.startswith("(* ") and text.endswith(" *)"), text[:40]
-    paras = [" ".join(p.split()) for p in text[3:-3].split("\n\n")]
-    out = []
-    for i, p in enumerate(paras):
-        out.append(textwrap.fill(p, 76, initial_indent="(* " if i == 0 else "   ",
-                                 subsequent_indent="   ", break_on_hyphens=False,
-                                 break_long_words=False))
-    return "\n\n".join(out) + " *)\n"
-
-def tree(head, extra, proof, proof2, require="", honest=""):
-    return reflow(head) + (BODY.replace("@REQUIRE@", require).replace("@HONEST@", honest)
-                           .replace("@EXTRA@", extra)
-                           .replace("@PROOF2@", proof2).replace("@PROOF@", proof))
-
 row("bad-type-flag-impl",
     """(* A relaxed typing flag of a seal's type, on a declaration the closure
     does not select: SGF2 gives u the type IsZ (an unguarded fixpoint applied to
@@ -2031,6 +2004,33 @@ End MVB.
 """,
     proof="""  exact ((fun (_ : nat) => real_proof) MVB.v).""",
     reasons=[thm_fails(r"Top\.A\.myadd"), THM2_PASSES])
+
+TOLERATE = """{"theorems": [{"name": "Top.A.thm"}, {"name": "Top.A.thm2"}],
+ "permitted_axioms": ["Img.Logic.propositional_extensionality",
+                      "Img.Logic.functional_extensionality", "Img.Lib.LPrim.p",
+                      "Corelib.Numbers.Cyclic.Int63.PrimInt63.int", "Top.A.G.hidden"],
+ "tolerated_flags": [@TOLERATED@, {"kind": "uip"}, {"kind": "indices-not-mattering"}],
+ "rewrite_rules": false,
+ "prechecked": [@PRECHECKED@],
+ "challenge_files": [{"path": "A.vo", "sha256": "@SHA256:A.vo@"}]}
+"""
+
+def reflow(head):
+    """A comment of paragraphs, each wrapped at 76 columns."""
+    text = head.strip()
+    assert text.startswith("(* ") and text.endswith(" *)"), text[:40]
+    paras = [" ".join(p.split()) for p in text[3:-3].split("\n\n")]
+    out = []
+    for i, p in enumerate(paras):
+        out.append(textwrap.fill(p, 76, initial_indent="(* " if i == 0 else "   ",
+                                 subsequent_indent="   ", break_on_hyphens=False,
+                                 break_long_words=False))
+    return "\n\n".join(out) + " *)\n"
+
+def tree(head, extra, proof, proof2, require="", honest=""):
+    return reflow(head) + (BODY.replace("@REQUIRE@", require).replace("@HONEST@", honest)
+                           .replace("@EXTRA@", extra)
+                           .replace("@PROOF2@", proof2).replace("@PROOF@", proof))
 
 def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)

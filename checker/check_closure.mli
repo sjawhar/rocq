@@ -86,8 +86,8 @@ END STATEMENT REPORT
     the type's does not, in it or in a module inside it, or when its
     implementation cannot be read. For each object reached outside the libraries
     the answer cannot write, the closure also walks the object's declaration in
-    the type of each module its name lies in, with that declaration's typing
-    flags, but in a module written [Module X. ... End X.] or
+    the type of each module its user name lies in, with that declaration's
+    typing flags, but in a module written [Module X. ... End X.] or
     [Declare Module X : T.], which has only its type. An object reached that
     lies in a module whose implementation the checker cannot read (a module
     whose reading cannot end, which only a library written by other means than
