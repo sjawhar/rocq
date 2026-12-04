@@ -1,12 +1,16 @@
-(* bad-impl-include-of-app-false's Include copy in a sealed module: R5 : S5
-   includes RB, where RB := WB F1B EI. FTB and S5 give h the body 0; F1B
-   gives h the body (fun _ : False => 0) bot, where bot : False is the
-   answer's axiom. thm names R5.h. R5 is sealed, so the closure walks R5's
-   implementation and reaches R5.h in the implementation view, where R5's
-   own declaration of h is the copy with the body 0 and the canonical name
-   RB.h. The closure walks the implementation declaration of the canonical
-   name RB.h whichever declaration it selects, reaches F1B's h, names
-   Top.A.bot, which the config does not permit, and thm fails. *)
+(* bad-impl-include-of-app-false's Include copy in a sealed module, reached
+   only through the seal walk: R5 : S5 includes RB and defines k := 0, where
+   RB := WB F1B EI. FTB and S5 give h the body 0; F1B gives h the body (fun
+   _ : False => 0) bot, where bot : False is the answer's axiom. thm names
+   R5.k alone, so the closure reaches R5.h only when walking the sealed R5's
+   implementation, in the implementation view, where R5's own declaration of
+   h is the copy with the body 0 and the canonical name RB.h. The closure
+   walks the implementation declaration of the canonical name RB.h whichever
+   declaration it selects, reaches F1B's h, names Top.A.bot, which the
+   config does not permit, and thm fails. A closure that checked the
+   canonical name's implementation declaration only when the public
+   declaration was selected would read R5's copy 0 alone, name nothing, and
+   pass thm. *)
 
 Require Img.Logic Img.Lib.
 
@@ -48,10 +52,12 @@ Module RB := WB F1B EI.
 
 Module Type S5.
   Definition h : nat := 0.
+  Definition k : nat := 0.
 End S5.
 
 Module R5 : S5.
   Include RB.
+  Definition k : nat := 0.
 End R5.
 
 Lemma real_proof : forall n : nat, n + 0 = n.
@@ -63,7 +69,7 @@ Qed.
 
 Theorem thm : forall n : nat, n + 0 = n.
 Proof.
-  exact ((fun (_ : nat) => real_proof) R5.h).
+  exact ((fun (_ : nat) => real_proof) R5.k).
 Qed.
 
 Theorem thm2 : forall n : nat, 0 + n = n.

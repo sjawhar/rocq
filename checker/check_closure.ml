@@ -32,17 +32,19 @@
     flags, but in a module written [Module X. ... End X.] or
     [Declare Module X : T.], whose type is all there is of it
     ([type_structures]). Outside those libraries, the closure also walks the
-    implementation declarations of the object's user name, where a constant
-    with a body or an inductive is selected from the environment, and, where
-    its canonical name differs (as for a copy made by [Include]), of its
-    canonical name, whichever declaration is selected, in the implementation
-    view, with their typing flags ([other_declarations]). It also follows the
-    object to each canonical name that an implementation's resolver gives its
-    user or canonical name where the environment does not: an [Include]
-    inside an applied functor's body leaves the applied module's own name in
-    the environment, and the application's implementation resolver names the
-    included object ([delta_targets]). At a seal, and at the check of a
-    functor's argument against its parameter's type, the kernel checked the
+    object's implementation declarations, in the implementation view, with
+    their typing flags ([other_declarations]): the one on its user name,
+    where a constant with a body or an inductive is selected from the
+    environment, and, where its canonical name differs (as for a copy made by
+    [Include]), the one on its canonical name, whichever declaration is
+    selected. Outside those libraries, it also follows the object to each
+    canonical name that an implementation's resolver gives its user or
+    canonical name where the environment does not: an [Include] inside the
+    body of a functor applied through a functor parameter leaves the applied
+    module's own name in the environment, and the application's
+    implementation resolver names the included object ([delta_targets]). At a
+    seal, and at the check of a functor's argument against its parameter's
+    type, the kernel checked the
     implementation's declaration of each object against the type's, so a
     conversion there can rest on what only one of the two names.
     The sealed modules of a library the answer cannot write are not walked
@@ -665,10 +667,11 @@ let other_declarations st find view declaration_view decl user canonical =
   types @ implementation
 
 (* Canonical targets that an implementation's resolver ([fields.delta]) binds
-   for [user] or [canonical], outside the libraries the answer cannot write:
-   an [Include] inside a functor's body records the included object's
-   canonical name in the functor body's resolver while leaving the applied
-   module's environment name with [user = canonical], so enqueuing
+   for [user] or [canonical], for a [user] outside the libraries the answer
+   cannot write: an [Include] inside the body of a functor applied through a
+   functor parameter records the included object's canonical name in the
+   functor body's resolver while leaving the applied module's environment
+   name with [user = canonical], so enqueuing
    [(view, (user, target))] lets [seals], [other_declarations] and further
    [delta_targets] follow the chain through [closure]'s own seen set while
    keeping [user]'s library boundary. *)

@@ -89,16 +89,17 @@ END STATEMENT REPORT
     the type of each module its user name lies in, with that declaration's
     typing flags, but in a module written [Module X. ... End X.] or
     [Declare Module X : T.], which has only its type. Outside those
-    libraries, the closure also walks the implementation declarations of the
-    object's user name, where a constant with a body or an inductive is
+    libraries, the closure also walks the object's implementation
+    declarations, in the implementation view, with their typing flags: the
+    one on its user name, where a constant with a body or an inductive is
     selected from the environment, and, where its canonical name differs (as
-    for a copy made by [Include]), of its canonical name, whichever
-    declaration is selected, in the implementation view, with their typing
-    flags. It also follows the object to each canonical name that an
-    implementation's resolver gives its user or canonical name where the
-    environment does not: an [Include] inside an applied functor's body
-    leaves the applied module's own name in the environment, and the
-    application's implementation resolver names the included object. An
+    for a copy made by [Include]), the one on its canonical name, whichever
+    declaration is selected. Outside those libraries, it also follows the
+    object to each canonical name that an implementation's resolver gives its
+    user or canonical name where the environment does not: an [Include]
+    inside the body of a functor applied through a functor parameter leaves
+    the applied module's own name in the environment, and the application's
+    implementation resolver names the included object. An
     object reached that lies in a module whose implementation the checker
     cannot read (a module whose reading cannot end, which only a library
     written by other means than the kernel holds, or a reading that nests
