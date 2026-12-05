@@ -3,10 +3,10 @@
    (gen_shapes.py, depth 4). As F211 (S4_15741362), but M1 := M0 is a plain
    alias of the declared M0, not an identity application, and M3.Sub3 is
    unsealed. s := M4.Sub3.x2 reads, through F2's and Gd2's parameters, the
-   field M3.M1.Sub0.x0 that the alias M1 gives; the tested patch read it as
-   M3.M1.Sub0.x0 from one view and, through M1's strengthening, as its target
-   M3.M0.Sub0.x0 from another, and named both. The report now resolves the
-   alias M1 and the outer alias M4, so it names the one declaration once,
+   field M3.M1.Sub0.x0 that the alias M1 gives, which one view reads as
+   M3.M1.Sub0.x0 and, through M1's strengthening, another as its target
+   M3.M0.Sub0.x0. The report resolves the alias M1 and the outer alias M4,
+   so it names the one declaration once,
    under the target T.S4_15691184.M3.M0.Sub0.x0, with
    T.S4_15691184.M4.Sub3.R2.p2, where Print Assumptions names it under the
    outer alias, T.S4_15691184.M4.M1.Sub0.x0, as on F37. *)

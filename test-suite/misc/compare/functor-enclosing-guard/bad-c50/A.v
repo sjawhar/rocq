@@ -10,13 +10,13 @@
    not tolerate. A reading that drops Ms from the modules Sub's terms were
    typed inside, as C reaches Sub through an identity application, reads
    Ms.f as TS's opaque proof, names no flag and no axiom, and passes. The
-   answer does not prove False from f, as the review of this reading's
-   gap proposed (bad : False := n_Sn (f 0 0) (eq_refl : f 0 0 = S (f 0
-   0)), with TC declaring bad): coqc stops with "Stack overflow" on each
-   form tried, the review's two-argument f and a one-argument one, with
-   that Definition, with exact_no_check of the term, and with change on
-   n_Sn (f 0)'s type, since checking f 0 against S (f 0) unfolds the
-   fixpoint again at each comparison. *)
+   answer cannot prove False from f (bad : False := n_Sn (f 0 0) (eq_refl :
+   f 0 0 = S (f 0 0)), with TC declaring bad): coqc stops with "Stack
+   overflow" on each form tried, a two-argument f and a one-argument
+   one, with that Definition, with exact_no_check of the term, and with
+   change on n_Sn (f 0)'s type, since checking f 0 against S (f 0)
+   unfolds the fixpoint again at each comparison, so the term is never
+   checked. *)
 
 Module Type T0. End T0.
 Module Type TC. Parameter q : nat. End TC.

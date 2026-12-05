@@ -265,9 +265,9 @@ Print Assumptions f50.
 (* F51: a sealed alias, under no application, of the module A of the
    application RG51, whose own type, SIG2m43, defines A.x as 0 while its
    body defines it from the axiom ax. The environment holds RG51.A with
-   that definition, so the report reads it and is closed, as it was before
-   rocqchk read functor applications; Print Assumptions reads the body and
-   names ax. *)
+   that definition, so the report reads it and is closed, as the reading
+   that does not enter functor applications is; Print Assumptions reads
+   the body and names ax. *)
 Module RG51 := G243 A5.Sub.
 Module C51 : S := RG51.A.
 Definition f51 := C51.x.
