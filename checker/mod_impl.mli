@@ -127,7 +127,12 @@ type resolution =
       - Below a sealed owner, each submodule of its type is held only by a
         type, whichever constructor the text used ([Declare Module Sub : US],
         [Module Sub. ... End Sub.], [Module Sub : US. ... End Sub.], or a
-        module nested in one).
+        module nested in one), and whatever the owner's implementation
+        gives for it: with [Na : U], [Na.Sub.FF] is a copy where [Na]'s
+        implementation is [Include Ou], or writes [Module Sub := Ou.Sub],
+        [Module Sub := IdS Ou.Sub] or [Module Sub := Hid] with a sibling
+        [Hid]; the walk follows that alias or application to read the body,
+        and keeps [Na] on the path.
       - A functor that is a direct field of a sealed owner, declared
         directly in it, is not a copy unless it is itself a sealed owner:
         [Ps.F] with [Ps : PT], [RS.G] with
@@ -236,8 +241,10 @@ type resolution =
       identity application's path ([Rgi.In.G], [Rgr2.G]), and the identity
       application takes the kind of its target ([Rgb], [Rgr]); through one
       of an ascribed application ([Ars := J3 RS]), [E.F] passes through
-      that sealed owner ([RS.G]). [F] is not a copy where the walk holds no
-      entry on its path. [None] also for a module that is not implemented
+      that sealed owner ([RS.G]). Where the walk holds no entry on [F]'s
+      path, as on a link's target, it fails closed: [F] is a copy, whose
+      text is the result type of [F]'s own entry. [None] also for a module
+      that is not implemented
       by an expression. Where the environment holds the applied functor
       only by a type, with no link to an implementation, as after an
       [Include] of a bare functor, the walk reads no body, and the field is
@@ -263,14 +270,18 @@ val resolve :
     kind on the path to the target of an alias or identity application
     there, and at each module on that path whose entry in a type's text
     the kernel links to another module ([Sub] in
-    [U with Module Sub := Ou.Sub]). Re-entry on a path whose answer is not
-    yet cached cannot happen: before the walk for [mp] enters
-    [copy_verdict] for a functor,
-    it has already read, to find that functor, the fields of every module
-    along its path, of every hidden one in [w.read], and of every alias or
-    identity target those expressions reached, so any chain leading back
-    to [mp] hits [mp] in the walk's [reading] set and stops there before
-    [copy_verdict] is called. Each call reads with a walk of
+    [U with Module Sub := Ou.Sub]). Before the walk for [mp] enters
+    [copy_verdict] for a functor, it has already read, to find that
+    functor, the fields of every module along its path, of every hidden one
+    in [w.read], and of every alias or identity target those expressions
+    reached, so a chain of implementations leading back to [mp] hits [mp]
+    in the walk's [reading] set and stops there. A link the walk follows on
+    a resolver alone is no such chain: a crafted library whose resolver
+    makes a module another name for an application can lead
+    [copy_verdict] back to [mp] while [mp]'s answer is not yet known, and
+    the caller then answers [No_body] for [mp] there
+    ([Module_reading.resolution]), so the walk fails closed and ends.
+    Each call reads with a walk of
     its own, which starts with no step taken and nothing read but the
     fields of the libraries, which every walk of the environment shares
     since they depend on it alone: its answer depends on the environment

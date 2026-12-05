@@ -45,6 +45,9 @@ type state = {
      stop of its walk kept as [No_body] ([resolution]); only the state that
      has an [earlier] state fills it, since the earlier state reads with
      [Earlier] alone *)
+  mutable resolving : ModPath.Set.t;
+  (* the module paths whose resolution is running ([resolution]): one asked
+     again while it runs is answered [No_body] there *)
   mutable bodies :
     field_index option Mod_impl.implementation ModPath.Map.t;
   (* [Mod_impl.implementation]'s answer for each module path it was asked

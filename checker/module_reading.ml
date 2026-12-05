@@ -88,7 +88,11 @@ let labels_below m p =
    walk reaches ([Mod_impl.Functor_body]'s [copy]).
    Where its walk stops, the answer is [No_body]: nothing is read, and the
    closure keeps the public declaration. The answer is kept before the debug
-   channel resolves its module, so that a cycle of such answers ends.
+   channel resolves its module, so that a cycle of such answers ends. A path
+   is marked while its walk runs ([resolving]); where that walk asks the
+   path again, as a crafted resolver that makes a module another name for
+   an application can lead [Mod_impl.copy_verdict] to do, the answer there
+   is [No_body], so the walk fails closed and ends.
    With [-d statement-report-walk] ([Mod_impl.walk_debug_flag]) it prints one
    line for each module path it resolves, "walk <path>: <answer>, <n> steps",
    the answer being "module <path>", "functor body", "no body", or "stop: "
@@ -98,26 +102,38 @@ let labels_below m p =
    resolved too, with a line of its own, so that the lines name the
    application an alias leads to even where the closure needs only the alias;
    without the flag, the closure resolves only the paths it needs, and the
-   answers are the same either way. *)
+   answers are the same either way. The path asked again while its walk runs
+   has a stop line of its own. *)
 let rec resolution st mp =
-  match ModPath.Map.find_opt mp st.resolutions with
-  | Some r -> r
-  | None ->
-    let r, steps, answer =
-      match Mod_impl.resolve (resolution st) st.env mp with
-      | r, steps ->
-        r, steps, (fun () -> match r with
-            | Mod_impl.Module source -> "module " ^ ModPath.to_string source
-            | Mod_impl.Functor_body _ -> "functor body"
-            | Mod_impl.No_body -> "no body")
-      | exception Mod_impl.Stop { at; why; steps } ->
-        Mod_impl.No_body, steps,
-        (fun () -> "stop: " ^ Pp.string_of_ppcmds at ^ ", " ^ Pp.string_of_ppcmds why)
-    in
+  let walk_line mp answer steps =
     if CDebug.get_flag Mod_impl.walk_debug_flag then
       Feedback.msg_debug
         (Pp.str (Printf.sprintf "[statement-report-walk] walk %s: %s, %d steps"
-                   (ModPath.to_string mp) (answer ()) steps));
+                   (ModPath.to_string mp) (answer ()) steps))
+  in
+  match ModPath.Map.find_opt mp st.resolutions with
+  | Some r -> r
+  | None when ModPath.Set.mem mp st.resolving ->
+    walk_line mp (fun () ->
+        "stop: the module " ^ ModPath.to_string mp
+        ^ ", whose resolution it is already reading: the resolutions form a cycle") 0;
+    Mod_impl.No_body
+  | None ->
+    st.resolving <- ModPath.Set.add mp st.resolving;
+    let r, steps, answer =
+      Fun.protect ~finally:(fun () -> st.resolving <- ModPath.Set.remove mp st.resolving)
+        (fun () ->
+           match Mod_impl.resolve (resolution st) st.env mp with
+           | r, steps ->
+             r, steps, (fun () -> match r with
+                 | Mod_impl.Module source -> "module " ^ ModPath.to_string source
+                 | Mod_impl.Functor_body _ -> "functor body"
+                 | Mod_impl.No_body -> "no body")
+           | exception Mod_impl.Stop { at; why; steps } ->
+             Mod_impl.No_body, steps,
+             (fun () -> "stop: " ^ Pp.string_of_ppcmds at ^ ", " ^ Pp.string_of_ppcmds why))
+    in
+    walk_line mp answer steps;
     st.resolutions <- ModPath.Map.add mp r st.resolutions;
     (match r with
      | Mod_impl.Module s when CDebug.get_flag Mod_impl.walk_debug_flag && algebraic st s ->

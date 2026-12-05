@@ -507,6 +507,7 @@ let closure_state env access =
   in
   let empty earlier = {
     env; access; fields = ModPath.Map.empty; resolutions = ModPath.Map.empty;
+    resolving = ModPath.Set.empty;
     bodies = ModPath.Map.empty; applications = ModPath.Map.empty; declared = ModPath.Map.empty;
     scopes = ModPath.Map.empty;
     public_nodes = GlobRef.Map_env.empty; implementation_nodes = GlobRef.Map_env.empty;

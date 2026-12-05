@@ -21,11 +21,12 @@
     holds, past [Mod_impl.max_steps] steps of nested reads that take
     arguments, where the -o walk stops too, and past its budget. And its
     [fields_of_expr] binds each functor argument where the application writes
-    it, as Print Assumptions does: a reading that joined each argument's
-    binding onto the substitution in scope captures an argument when a functor
-    is entered again with its arguments in another order, so that the stop of
-    [rocqchk -compare] at a permitted constant could take a node that hides an
-    axiom the proof rests on (row P59 of misc/statement_report_functor.sh). It
+    it. That is this reading's own rule: a reading that joined each
+    argument's binding onto the substitution in scope captures an argument
+    when a functor is entered again with its arguments in another order, so
+    that the stop of [rocqchk -compare] at a permitted constant could take a
+    node that hides an axiom the proof rests on (row P59 of
+    misc/statement_report_functor.sh). It
     reads an application of a functor that an expression defines, such as an
     identity functor, through to the module that expression reaches; at an
     application of a functor that a structure or a declaration implements, it

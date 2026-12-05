@@ -87,7 +87,15 @@ open Mod_declarations
    The two stay apart because only that decision reads [sealed]: [declared]
    names the module at which an implementation declares the structure, as
    the answers of [reached] and the lists of [inside] need, and [Na.Sub]
-   is declared by no implementation, [Ou.Sub] is.
+   is declared by no implementation, [Ou.Sub] is. [owned] says that the
+   structure is read as a sealed owner's implementation or below one: a
+   module ascribed a type, [Na : U. ... End Na], or the structure that a
+   sealed owner implemented by an expression reaches ([seal]). Where the
+   walk follows an alias or an application out of a module of such a
+   structure, [Module Sub := Ou.Sub], [Module Sub := Id Ou.Sub], the alias
+   that [Include Ou] makes, or [Module Sub := Hid] with a sibling [Hid], it
+   keeps that module on the path as it keeps a sealed owner ([read_module]):
+   [Sub] is held only by [U], whatever the implementation gives for it.
    [depth] counts the applications it is read inside of. [inside] lists,
    for a structure read inside an application, the modules whose
    implementation its terms were typed inside, each with the modules below
@@ -106,6 +114,7 @@ type context = {
   subst : Mod_subst.substitution;
   declared : Mod_subst.substitution;
   sealed : Mod_subst.substitution;
+  owned : bool;
   depth : int;
   inside : ModPath.t list;
   params : ModPath.t list;
@@ -113,7 +122,7 @@ type context = {
 
 let root_context mp =
   { raw = mp; subst = Mod_subst.empty_subst; declared = Mod_subst.empty_subst;
-    sealed = Mod_subst.empty_subst; depth = 0; inside = []; params = [] }
+    sealed = Mod_subst.empty_subst; owned = false; depth = 0; inside = []; params = [] }
 
 (* What one module's implementation declares, read by label: the modules
    under it, which the walk goes through, and whether each constant has a
@@ -610,7 +619,11 @@ let copy_verdict w resolved fr impl_ctx impl =
     let owner what = at Owner (Type (p, what)) what in
     (* An alias or an identity application takes the kind of its target
        [t]; an ascribed one, a sealed owner ([ascribed]), is an owner where
-       that target has no type of its own. *)
+       that target has no type of its own. A link to a sealed owner is read
+       where the walk read that owner's own entry ([ts.scope]), so that a
+       functor declared directly in it is no copy wherever the link sits:
+       through [Sub] in [U] with [Module Sub := M0] and [M0 : USUB], the
+       owner's [Sub.FF] is [M0]'s own [FF]. *)
     let link ascribed t =
       let link what () = "an alias or identity application of " ^ name t ^ ", " ^ what () in
       match target seen t with
@@ -619,7 +632,7 @@ let copy_verdict w resolved fr impl_ctx impl =
         match ts.scope, ts.holder with
         | Type _, _ -> typed (link (fun () -> "read in " ^ read_in ts.scope))
         | (Env | Body _), Typed -> typed (link ts.what)
-        | (Env | Body _), Owner -> owner (link ts.what)
+        | (Env | Body _), Owner -> { (owner (link ts.what)) with scope = ts.scope }
         | (Env | Body _), Open when ascribed ->
           owner (fun () -> "a sealed owner (an ascribed alias or identity application of "
                            ^ name t ^ ")")
@@ -711,9 +724,12 @@ let copy_verdict w resolved fr impl_ctx impl =
     Some (index_copied (functor_result (mod_type mb))), (fun () -> "a copy: " ^ why ())
   in
   let not_a_copy why = None, (fun () -> "not a copy: " ^ why ()) in
+  (* A path the walk holds no entry on fails closed, as a link's target
+     does: a copy, whose text is the result type of the functor's own
+     entry. *)
   let none_at missing =
-    not_a_copy (fun () -> "the walk holds no entry at " ^ name missing ^ ", on the path of "
-                          ^ functor_ ())
+    copy impl (fun () -> "the walk holds no entry at " ^ name missing ^ ", on the path of "
+                         ^ functor_ ())
   in
   if seals impl_ctx.raw impl then
     copy impl (fun () ->
@@ -834,9 +850,9 @@ let application_context app site ctx sign args =
   in
   Option.map (fun subst ->
       let subst = Mod_subst.add_mp ctx.raw app (Mod_subst.empty_delta_resolver app) subst in
-      let declared, sealed = match sign with
-        | NoFunctor _ -> ctx.declared, ctx.sealed
-        | MoreFunctor _ -> subst, subst
+      let declared, sealed, owned = match sign with
+        | NoFunctor _ -> ctx.declared, ctx.sealed, ctx.owned
+        | MoreFunctor _ -> subst, subst, false
       in
       let declared_path = Mod_subst.subst_mp ctx.declared ctx.raw in
       let enclosing = Option.map (Mod_subst.subst_mp subst) (outermost_enclosing declared_path) in
@@ -845,7 +861,7 @@ let application_context app site ctx sign args =
         | MoreFunctor _ -> []
       in
       let inside = app :: reached @ Option.List.cons enclosing ctx.inside in
-      { raw = ctx.raw; subst; declared; sealed; depth = site.depth + 1; inside;
+      { raw = ctx.raw; subst; declared; sealed; owned; depth = site.depth + 1; inside;
         params = arguments sign args @ ctx.params })
     (bind ctx.subst sign args)
 
@@ -892,14 +908,18 @@ let not_a_functor w mp =
    links it seals in [pending] ([finish]), an application there, a module
    that an application reaches with no argument left ([applied]), and an
    alias or an application that a declared module's type writes
-   ([declared_below]). The seal cannot be kept with the module where the
-   walk enters it: the structure is reached through the target's own
-   context, and the target's own fields, kept for its own path, stay
-   unsealed. A functor that is a sealed owner is not sealed so: the walk
-   decides at that functor itself, on the chain of functors it follows
-   ([applied]). *)
+   ([declared_below]). The alias loop and an application there also seal
+   a module that a sealed owner's implementation declares ([owned]), such
+   as [Sub] in [Na : U. Include Ou. End Na], so that the owner stays on
+   the path; the structure a seal reaches is read as owned too. The seal
+   cannot be kept with the module where the walk enters it: the structure
+   is reached through the target's own context, and the target's own
+   fields, kept for its own path, stay unsealed. A functor that is a sealed
+   owner is not sealed so: the walk decides at that functor itself, on the
+   chain of functors it follows ([applied]). *)
 let seal owner raw ctx =
-  { ctx with sealed = Mod_subst.add_mp raw owner (Mod_subst.empty_delta_resolver owner) ctx.sealed }
+  { ctx with sealed = Mod_subst.add_mp raw owner (Mod_subst.empty_delta_resolver owner) ctx.sealed;
+             owned = true }
 
 let seal_fields owner fields =
   if fields.implemented then { fields with ctx = seal owner fields.ctx.raw fields.ctx } else fields
@@ -934,9 +954,14 @@ let rec read_module w read pending ctx mb =
        walk reaches but through an application. *)
     finish w read pending no_fields
   | NoFunctor _, Algebraic (MENoFunctor (MEident target)) ->
-    (* [Module M := N] and [Module M : T := N]: N is the implementation. *)
+    (* [Module M := N] and [Module M : T := N]: N is the implementation. M
+       seals where it is a sealed owner ([seals]) and where a sealed owner's
+       implementation declares it ([owned]): the alias that [Include] makes
+       is one of these. *)
     let target = alias_target w w.reading (List.hd read) ctx target in
-    let read, pending = if seals ctx.raw mb then [], read :: pending else read, pending in
+    let read, pending =
+      if seals ctx.raw mb || ctx.owned then [], read :: pending else read, pending
+    in
     (match ModPath.Map.find_opt target w.read with
      | Some fields -> finish w read pending fields
      | None ->
@@ -945,14 +970,18 @@ let rec read_module w read pending ctx mb =
        | Some (mb, ctx) ->
          start_reading w target; read_module w (target :: read) pending ctx mb)
   | NoFunctor _, Algebraic (MENoFunctor (MEapply _ as me)) ->
-    (* [Module R := F A] and [Module R : T := F A]: F's body, instantiated. *)
+    (* [Module R := F A] and [Module R : T := F A]: F's body, instantiated,
+       sealed as an alias seals. *)
     let app = List.hd read in
     let fields = applied Fields w app ctx ctx [] None me [] in
-    finish w read pending (sealed_by app ctx.raw mb fields)
+    finish w read pending
+      (if seals ctx.raw mb || ctx.owned then seal_fields app fields else fields)
   | NoFunctor _, Algebraic (MENoFunctor (MEwith _) | MEMoreFunctor _) ->
     not_a_functor w (List.hd read)
   | NoFunctor _, Struct (_, struc) ->
-    finish w read pending (fields_of_structure ctx struc)
+    (* [Module M : T. ... End M]: a sealed owner, whose implementation is
+       read as one ([owned]). *)
+    finish w read pending (fields_of_structure { ctx with owned = true } struc)
   | NoFunctor struc, FullStruct ->
     (* [Module M. ... End M]: the type is the implementation. *)
     finish w read pending (fields_of_structure ctx struc)

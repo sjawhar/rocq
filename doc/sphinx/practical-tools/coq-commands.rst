@@ -971,8 +971,12 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   its result type, is read through, whether that body is a structure or an
   expression (``G (X : FT) : ST := F X``). Below a sealed owner,
   each submodule of its type is held only by a type,
-  whichever constructor the text used, and a functor in it is a copy
-  whatever its own entry in that text holds: where ``U`` defines
+  whichever constructor the text used and whatever the owner's
+  implementation gives for it (an ``Include``, an alias, an identity
+  application or a hidden sibling, which the walk follows to read the body
+  and keeps the owner on the path), and a functor in it is a copy, unless
+  the text gives it as an alias with no type that the walk reads as its
+  implementation (below): where ``U`` defines
   ``Sub.FF`` with a body that ``FF``'s own result type seals, the
   application's fields still have no body in the environment. A functor
   that a declared module, the result type of such a copy, or the result

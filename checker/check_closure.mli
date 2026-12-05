@@ -311,10 +311,13 @@ END STATEMENT REPORT
     is itself a sealed owner is a copy, held only by its type. Below a
     sealed owner, each submodule of its type is held only by a
     type, whichever constructor the text used (a declared module, a
-    structure, a sealed structure, or a module nested in one), and a functor
-    in it is a copy, whatever its own entry in that text holds but a link
-    the text gives it that the walk follows, and whatever functor its hidden implementation
-    names; so is a
+    structure, a sealed structure, or a module nested in one) and whatever
+    the owner's implementation gives for it ([Include Ou],
+    [Module Sub := Ou.Sub], [Module Sub := IdS Ou.Sub] or a hidden sibling,
+    which the walk follows to read the body, keeping the owner on the
+    path), and a functor in it is a copy, whatever its own entry in that
+    text holds but a link the text gives it that the walk follows, and
+    whatever functor its hidden implementation names; so is a
     functor that a declared module, the result type of such a copy, or the
     result type of a functor whose body the walk does not read declares,
     directly or in a submodule, applied as [R.G A] or [R.In.G A] with

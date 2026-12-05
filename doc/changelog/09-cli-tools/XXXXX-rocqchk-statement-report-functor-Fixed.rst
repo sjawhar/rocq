@@ -172,8 +172,12 @@
   parameter and a body of its own, sealed by its result type, is read
   through, whether that body is a structure or an expression.
   Below a sealed owner, each submodule of its type is held only by a type,
-  whichever constructor the text used, and a functor in it is a copy
-  whatever its own entry in that text holds, as where ``U`` defines
+  whichever constructor the text used and whatever the owner's
+  implementation gives for it (an ``Include``, an alias, an identity
+  application or a hidden sibling, which the walk follows to read the body
+  and keeps the owner on the path), and a functor in it is a copy, unless
+  the text gives it as an alias with no type that the walk reads as its
+  implementation (below), as where ``U`` defines
   ``Sub.FF`` with a body that ``FF``'s own result type seals; a functor
   that a declared module, the result type of such a copy, or the result
   type of a functor whose body the walk does not read declares, directly
