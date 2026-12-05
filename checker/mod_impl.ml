@@ -557,8 +557,10 @@ let seals raw mb =
    sealed owner.
    [resolved] is the caller's answer for each module path: the walk asks it
    of each expression on the path that it reads in the environment or in
-   an implementation, and the same of the path to the target of each alias
-   or identity application there, each target walked once. *)
+   an implementation, of each module on the path whose entry in a type's
+   text the kernel links to another module, and the same of the path to
+   the target of each alias or identity application there, each target
+   walked once. *)
 let copy_verdict w resolved fr impl_ctx impl =
   let name = ModPath.to_string in
   let read_in = function
@@ -630,14 +632,18 @@ let copy_verdict w resolved fr impl_ctx impl =
        with [Big.O : U := Ou Z]), and a link a type's text gives where the
        walk read its target as the implementation at [p]. The link of a
        type's text is tested at the path the text declares the module at,
-       where the kernel gave it, and both targets are mapped as their
-       declaring structures are ([declared]). The kernel compares the
-       owner's [Sub] with the text by module type alone (kernel/subtyping.ml),
-       which ties none of its functors to [X]'s, whether the text writes
-       [with Module Sub := X] or [Module Sub := X], and the owner may
-       implement [Sub] otherwise. The module the walk follows the link to
-       decides, and the implementation it reads through the link is that
-       module's. *)
+       where the kernel gave it, and its target is mapped as its declaring
+       structure is ([declared]). The implementation at [p] is the module
+       [resolved] finds there, which reads [p] from its root whatever route
+       reached the owner, an alias or an identity application of it
+       included: with [O : UT with Module Sub := Ou.Sub := Ou] and
+       [Oa := O], [Oa.Sub] reaches [O.Sub], whose implementation is [Ou.Sub].
+       The kernel compares the owner's [Sub] with the text by module type
+       alone (kernel/subtyping.ml), which ties none of its functors to [X]'s,
+       whether the text writes [with Module Sub := X] or [Module Sub := X],
+       and the owner may implement [Sub] otherwise. The module the walk
+       follows the link to decides, and the implementation it reads through
+       the link is that module's. *)
     let followed = match scope with
       | Body _ -> None
       | (Env | Type _) when not (linked ctx.raw mb) -> None
@@ -646,11 +652,9 @@ let copy_verdict w resolved fr impl_ctx impl =
         match scope with
         | Env -> Some t
         | Type _ | Body _ ->
-          match ModPath.Map.find_opt p w.read with
-          | Some fields when fields.implemented
-                             && ModPath.equal (Mod_subst.subst_mp fields.ctx.declared fields.ctx.raw) t ->
-            Some t
-          | Some _ | None -> None
+          match resolved p with
+          | Module read when ModPath.equal read t -> Some t
+          | Module _ | Functor_body _ | No_body -> None
     in
     match scope, followed with
     | _, Some t -> link false t

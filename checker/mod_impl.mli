@@ -212,7 +212,10 @@ type resolution =
       and an entry of a type's text that the kernel links to another module
       at the path the text declares it at, where the walk read that module's
       structure as the implementation ([Sub] in [U with Module Sub :=
-      Ou.Sub]). Otherwise a type's text that links [Sub] to [X], as
+      Ou.Sub]), on every route to the owner: [O : U with Module Sub :=
+      Ou.Sub := Ou] reached as [O], as [Oa := O] or as [Id O] alike, since
+      the implementation at [O.Sub] is [Ou.Sub] on each. Otherwise a type's
+      text that links [Sub] to [X], as
       [Module Sub := X] or [with Module Sub := X], ties none of its functors
       to [X]'s: the kernel compares the owner's [Sub] with the text by
       module type alone, and the owner may implement [Sub] otherwise, so
