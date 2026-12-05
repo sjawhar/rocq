@@ -1,0 +1,2 @@
+the axiom Top\.A\.Rgx\.C\.a is not permitted
+"name":"Top\.A\.thma","verdict":"fail","reason":"([^"\\]|\\.)*","axioms":\["Top\.A\.Rgx\.C\.a","Top\.A\.Rgx\.C\.q"\]

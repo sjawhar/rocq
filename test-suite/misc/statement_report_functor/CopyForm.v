@@ -27,9 +27,10 @@
    application of a copy, of a functor whose body the walk does not read, or
    one that is not ascribed, and an identity application of an application
    that is not ascribed, whose path the walk keeps, which takes its target's
-   kind (F300 to F302), also where the walk reads that target in a type
-   (F326); an identity application of an ascribed one reaches a sealed
-   owner, which the walk keeps on the path instead (F316, F317).
+   kind (F300 to F302); an identity application of an ascribed one reaches
+   a sealed owner, which the walk keeps on the path instead (F316, F317),
+   as it keeps a module that a sealed owner's implementation declares
+   (F326).
    Four steps of the decision have
    no row, as no compiled library reaches them: a functor that is not a
    submodule (the walk reads a functor parameter only bound to its
@@ -97,8 +98,8 @@
      closed (pinned).
    - F283 (a field of a copy's application that its type gives a body, read
      in the public view): UTPUB declares Sub : USUB and R : STDEF, whose q
-     is 0, and Opub implements R := Sub.FF Z: Opub.R.q names nothing, as
-     Print Assumptions does.
+     is 0, and Opub implements R := Sub.FF Z:
+     Opub.R.q names nothing, as Print Assumptions does.
    - F284 (a copy's field that only the reading that does not enter functor
      applications reaches): Puk.p := Yuk.y, where Yuk : YUK := R1uk.Sub and
      R1uk := FUK Z, whose type FUKT gives Sub the type SUBUK, whose y is
@@ -277,9 +278,10 @@
      where Print Assumptions, which reads UTX's body, is closed (pinned).
    - F326 (a copy, an identity application of a submodule of a sealed
      owner's type): T2 declares App : STB, Os2 : T2 implements App :=
-     Ogbu.Sub.FF Z, and Rgx := J Os2.App takes the kind of its target,
-     which the walk reads in T2: Sgx := Rgx.In.G Z names Sgx.q and Sgx.a;
-     Print Assumptions names Sgx.a (pinned).
+     Ogbu.Sub.FF Z, and Rgx := J Os2.App reaches App, which Os2's
+     implementation declares, so the walk keeps Os2.App on the path and
+     reads G in T2: Sgx := Rgx.In.G Z names Sgx.q and Sgx.a; Print
+     Assumptions names Sgx.a (pinned).
    - F327 (a copy, an ascribed alias that a declared module's type writes):
      DTE writes E : UT := Ou and De : DTE is declared: Rde := De.E.Sub.FF Z
      names Rde.q and Rde.a; Print Assumptions names Rde.a (pinned).

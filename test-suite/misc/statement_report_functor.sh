@@ -16,7 +16,7 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F383, U3 to U9, E1
+#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F548, U3 to U9, E1
 #       rocqchk -silent -statement-report on the statement alone, at -j 1
 #       and at -j 2, each run under timeout 60.
 #       A row passes when, at both widths, the run exits 0 and prints
@@ -455,8 +455,8 @@
 #       application that its type writes), in the type of an application of a copy (F286, F290, and
 #       F300 and F301 through an identity application of the copy), in the
 #       type of an application of a declared functor (F320), in the type
-#       of an identity application of a submodule of a sealed owner's type
-#       (F326), and where the functor is itself a sealed owner, an alias or
+#       of a sealed owner whose implementation gives the submodule, through
+#       an identity application of it (F326), and where the functor is itself a sealed owner, an alias or
 #       application ascribed a type (F333, F341 through an ascribed alias of
 #       it, F342 through an alias with no type, F343 through a partial
 #       application of one, F344 an ascribed partial application, F345 in a
@@ -519,10 +519,11 @@
 #       closed. F279, F281 to F284 and
 #       F314 read a copy's field through an alias of its application
 #       (F279), beside a field the type does not declare (F281) or declares
-#       with a body (F282), in the public view where the type gives the field
-#       a body (F283), through the reading that does not enter functor
+#       with a body (F282), through the reading that does not enter functor
 #       applications alone (F284), and where the type gives the field a body
-#       that stays visible through the functor's result type (F314). F275 to
+#       that stays visible through the functor's result type (F314), and
+#       in the public view where the type gives the field a body (F283).
+#       F275 to
 #       F277, and F356, are the routes where the
 #       environment holds the applied functor only by a type, an Include of a
 #       bare functor, after an identity application or after a typed
@@ -572,7 +573,52 @@
 #       field q beside the axiom, since UT alone holds Sub; F383, the same
 #       Include in a module that is not sealed, is not a copy and names
 #       nothing. Print Assumptions is closed for each but F379, where it
-#       names R1a.a (pinned).
+#       names R1a.a (pinned). F384 to F391 reach the same owners through an
+#       identity application of the owner (IdU Na, F384 to F387) or of its
+#       Sub (IdS Na.Sub, F388 to F391), and are copies too; F392 and F393
+#       do so through the unsealed Nu and are not. Print Assumptions is closed
+#       for each (pinned for F384 to F391). The walk does not take the view of
+#       the term, a limit that fails closed: an application written inside a
+#       sealed owner's implementation reads Sub in the owner's type, as one
+#       written outside does, so each of these is a copy and names the field
+#       q, where Print Assumptions is closed (pinned): F394 to F397 read Nc.c
+#       := R.q with R := Sub.FF Z written inside Nc (F398, the same in the
+#       unsealed Ncu, is not a copy). F399 to F422 (OwnView.v): R := Sub.FF Y
+#       in the body of a functor H declared in a sealed owner Nh : UTH and
+#       read through RH := Nh.H Z outside it (F399 to F402, in the four
+#       forms), the same with a functor G that its result type seals (F404 to
+#       F407), the application that the owner's type writes as its
+#       implementation does (F409 to F412), an alias of the owner (F414 to
+#       F417), Np.c, whose Sub is a structure (F419), and KK := K Sub written
+#       inside the sealed Nk (F421): each is a copy; F403, F408, F413, F418
+#       and F420, the same in a module that is not sealed, are not. F422, K
+#       applied outside Nh1 to Nh1.Sub, is a copy and names KKo.R.q (pinned).
+#       F423 to F440 (OwnViewAx.v) are those shapes with the axiom a in FF's
+#       body: F423 to F439 name a and the field q, Print Assumptions a alone
+#       (pinned), and F440, whose field has no definition, names that field.
+#       F441 to F484 (OwnBind.v) bind a functor parameter to a sealed owner's
+#       own Sub: a functor that the owner declares, applied outside it to its
+#       Sub (F441 to F444, F445 to F448 with a functor that its result type
+#       does not seal, F449 to F452 with the parameter aliased in the body,
+#       F453 to F456 with an alias of Sub as the argument, F457 to F460 with
+#       an identity application of the parameter in the body), is a copy and
+#       names the field q; Print Assumptions is closed (pinned). Under the
+#       limit, so are the same functor applied inside the owner (F461 to
+#       F464), a body that reaches Sub through an alias it writes itself (F466
+#       to F469), and R := Sub.FF Y written inside a sealed Na that a functor
+#       body declares, read through an alias of Na (F471 to F474), directly
+#       (F475 to F478) or through an identity application (F480 to F483); in a
+#       module that is not sealed (F465, F470, F479, F484) none is a copy.
+#       F485 to F528 (OwnBindAx.v) are those shapes with the axiom a in FF's
+#       body: each copy names a and q, Print Assumptions a alone (pinned).
+#       F529 to F538 (OwnNest.v) reach the parameter through an alias in a
+#       submodule of the body, Module S. Module Y := X. End S.: a functor that
+#       the owner declares, applied outside it to its Sub, whose body applies
+#       S.Y.FF (F529 to F532) or applies another functor of the owner to S.Y
+#       (F534 to F537), is a copy and names the field q, Print Assumptions
+#       closed (pinned); F533 and F538, in a module that is not sealed, are
+#       not. F539 to F548 (OwnNestAx.v) are those shapes with the axiom a in
+#       FF's body.
 #       An F row and U4 to U9 also need, at each width, rocqchk -compare on
 #       a theorem thm_<id> : nat proved by the statement to record exactly
 #       the axioms and flags of the row's report block, with the verdict pass
@@ -768,6 +814,12 @@ F328 F329 F330 F331 F332 F333 F334 F335 F336 F337 F338 F339 F340
 F341 F342 F343 F344 F345 F346 F347 F348 F349 F350 F351 F352 F353 F354 F355 F356 F357 F358
 F359 F360 F361 F362 F363 F364 F365 F366 F367 F368 F369 F370 F371 F372 F373 F374 F375 F376
 F377 F378 F379 F380 F381 F382 F383
+F384 F385 F386 F387 F388 F389 F390 F391 F392 F393 F394 F395 F396 F397 F398
+F399 F400 F401 F402 F403 F404 F405 F406 F407 F408 F409 F410 F411 F412 F413 F414 F415 F416 F417 F418 F419 F420 F421 F422
+F423 F424 F425 F426 F427 F428 F429 F430 F431 F432 F433 F434 F435 F436 F437 F438 F439 F440
+F441 F442 F443 F444 F445 F446 F447 F448 F449 F450 F451 F452 F453 F454 F455 F456 F457 F458 F459 F460 F461 F462 F463 F464 F465 F466 F467 F468 F469 F470 F471 F472 F473 F474 F475 F476 F477 F478 F479 F480 F481 F482 F483 F484
+F485 F486 F487 F488 F489 F490 F491 F492 F493 F494 F495 F496 F497 F498 F499 F500 F501 F502 F503 F504 F505 F506 F507 F508 F509 F510 F511 F512 F513 F514 F515 F516 F517 F518 F519 F520 F521 F522 F523 F524 F525 F526 F527 F528
+F529 F530 F531 F532 F533 F534 F535 F536 F537 F538 F539 F540 F541 F542 F543 F544 F545 F546 F547 F548
 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 B1 B2 B3 B4 B5 B6
 E1 E2 E3 X1 D1
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
@@ -786,9 +838,9 @@ stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 B3 B6
 compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45 C48 C49 C55 C56 C60 P59 P59b
 compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 E3
 fresh-walk: D1
-copy: F269 F278 F285 F286 F290 F292 F296 F298 F299 F300 F301 F304 F305 F309 F310 F311 F315 F317 F318 F320 F321 F322 F323 F325 F326 F327 F328 F329 F330 F331 F332 F333 F334 F335 F336 F337 F338 F339 F340 F341 F342 F343 F344 F345 F346 F347 F349 F350 F351 F352 F353 F354 F358 F359 F360 F364 F365 F366 F367 F368 F371 F372 F377 F378 F379 F380 F381 F382
+copy: F269 F278 F285 F286 F290 F292 F296 F298 F299 F300 F301 F304 F305 F309 F310 F311 F315 F317 F318 F320 F321 F322 F323 F325 F326 F327 F328 F329 F330 F331 F332 F333 F334 F335 F336 F337 F338 F339 F340 F341 F342 F343 F344 F345 F346 F347 F349 F350 F351 F352 F353 F354 F358 F359 F360 F364 F365 F366 F367 F368 F371 F372 F377 F378 F379 F380 F381 F382 F384 F385 F386 F387 F388 F389 F390 F391 F394 F395 F396 F397 F399 F400 F401 F402 F404 F405 F406 F407 F409 F410 F411 F412 F414 F415 F416 F417 F419 F421 F422 F423 F424 F425 F426 F427 F428 F429 F430 F431 F432 F433 F434 F435 F436 F437 F438 F439 F441 F442 F443 F444 F445 F446 F447 F448 F449 F450 F451 F452 F453 F454 F455 F456 F457 F458 F459 F460 F461 F462 F463 F464 F466 F467 F468 F469 F471 F472 F473 F474 F475 F476 F477 F478 F480 F481 F482 F483 F485 F486 F487 F488 F489 F490 F491 F492 F493 F494 F495 F496 F497 F498 F499 F500 F501 F502 F503 F504 F505 F506 F507 F508 F510 F511 F512 F513 F515 F516 F517 F518 F519 F520 F521 F522 F524 F525 F526 F527 F529 F530 F531 F532 F534 F535 F536 F537 F539 F540 F541 F542 F544 F545 F546 F547
 copy-field: F270 F271 F279 F281 F282 F283 F284 F314 F357 F363
-not-copy-body: F272 F274 F348 F355 F361 F362 F369 F370 F373 F374 F375 F383
+not-copy-body: F272 F274 F348 F355 F361 F362 F369 F370 F373 F374 F375 F383 F392 F393 F398 F403 F408 F413 F418 F420 F440 F465 F470 F479 F484 F509 F514 F523 F528 F533 F538 F543 F548
 not-copy-sealed: F273 F288 F289 F293 F294 F297 F303 F306 F307 F308 F316 F324
 not-copy-application: F280 F287 F291 F295 F302 F312 F313 F319
 type-only: F275 F276 F277 F356'
@@ -1206,6 +1258,171 @@ row F380 OwnSub T.OwnSub.f380 copy T.OwnSub.R2.q -
 row F381 OwnSub T.OwnSub.f381 copy T.OwnSub.R3.q -
 row F382 OwnSub T.OwnSub.f382 copy T.OwnSub.R4.q -
 row F383 OwnSub T.OwnSub.f383 not-copy-body - -
+row F384 OwnSub T.OwnSub.f384 copy T.OwnSub.Ri1.q -
+row F385 OwnSub T.OwnSub.f385 copy T.OwnSub.Ri2.q -
+row F386 OwnSub T.OwnSub.f386 copy T.OwnSub.Ri3.q -
+row F387 OwnSub T.OwnSub.f387 copy T.OwnSub.Ri4.q -
+row F388 OwnSub T.OwnSub.f388 copy T.OwnSub.Rs1.q -
+row F389 OwnSub T.OwnSub.f389 copy T.OwnSub.Rs2.q -
+row F390 OwnSub T.OwnSub.f390 copy T.OwnSub.Rs3.q -
+row F391 OwnSub T.OwnSub.f391 copy T.OwnSub.Rs4.q -
+row F392 OwnSub T.OwnSub.f392 not-copy-body - -
+row F393 OwnSub T.OwnSub.f393 not-copy-body - -
+row F394 OwnSub T.OwnSub.f394 copy T.OwnSub.Nc1.R.q -
+row F395 OwnSub T.OwnSub.f395 copy T.OwnSub.Nc2.R.q -
+row F396 OwnSub T.OwnSub.f396 copy T.OwnSub.Nc3.R.q -
+row F397 OwnSub T.OwnSub.f397 copy T.OwnSub.Nc4.R.q -
+row F398 OwnSub T.OwnSub.f398 not-copy-body - -
+row F399 OwnView T.OwnView.f399 copy T.OwnView.RH1.R.q -
+row F400 OwnView T.OwnView.f400 copy T.OwnView.RH2.R.q -
+row F401 OwnView T.OwnView.f401 copy T.OwnView.RH3.R.q -
+row F402 OwnView T.OwnView.f402 copy T.OwnView.RH4.R.q -
+row F403 OwnView T.OwnView.f403 not-copy-body - -
+row F404 OwnView T.OwnView.f404 copy T.OwnView.Rg1.C.q -
+row F405 OwnView T.OwnView.f405 copy T.OwnView.Rg2.C.q -
+row F406 OwnView T.OwnView.f406 copy T.OwnView.Rg3.C.q -
+row F407 OwnView T.OwnView.f407 copy T.OwnView.Rg4.C.q -
+row F408 OwnView T.OwnView.f408 not-copy-body - -
+row F409 OwnView T.OwnView.f409 copy T.OwnView.Nr1.R.q -
+row F410 OwnView T.OwnView.f410 copy T.OwnView.Nr2.R.q -
+row F411 OwnView T.OwnView.f411 copy T.OwnView.Nr3.R.q -
+row F412 OwnView T.OwnView.f412 copy T.OwnView.Nr4.R.q -
+row F413 OwnView T.OwnView.f413 not-copy-body - -
+row F414 OwnView T.OwnView.f414 copy T.OwnView.Nd1.R.q -
+row F415 OwnView T.OwnView.f415 copy T.OwnView.Nd2.R.q -
+row F416 OwnView T.OwnView.f416 copy T.OwnView.Nd3.R.q -
+row F417 OwnView T.OwnView.f417 copy T.OwnView.Nd4.R.q -
+row F418 OwnView T.OwnView.f418 not-copy-body - -
+row F419 OwnView T.OwnView.f419 copy T.OwnView.Np.R.q -
+row F420 OwnView T.OwnView.f420 not-copy-body - -
+row F421 OwnView T.OwnView.f421 copy T.OwnView.Nk.KK.R.q -
+row F422 OwnView T.OwnView.f422 copy T.OwnView.KKo.R.q -
+row F423 OwnViewAx T.OwnViewAx.f423 copy T.OwnViewAx.RHa1.R.a,T.OwnViewAx.RHa1.R.q -
+row F424 OwnViewAx T.OwnViewAx.f424 copy T.OwnViewAx.RHa2.R.a,T.OwnViewAx.RHa2.R.q -
+row F425 OwnViewAx T.OwnViewAx.f425 copy T.OwnViewAx.RHa3.R.a,T.OwnViewAx.RHa3.R.q -
+row F426 OwnViewAx T.OwnViewAx.f426 copy T.OwnViewAx.RHa4.R.a,T.OwnViewAx.RHa4.R.q -
+row F427 OwnViewAx T.OwnViewAx.f427 copy T.OwnViewAx.Rga1.C.a,T.OwnViewAx.Rga1.C.q -
+row F428 OwnViewAx T.OwnViewAx.f428 copy T.OwnViewAx.Rga2.C.a,T.OwnViewAx.Rga2.C.q -
+row F429 OwnViewAx T.OwnViewAx.f429 copy T.OwnViewAx.Rga3.C.a,T.OwnViewAx.Rga3.C.q -
+row F430 OwnViewAx T.OwnViewAx.f430 copy T.OwnViewAx.Rga4.C.a,T.OwnViewAx.Rga4.C.q -
+row F431 OwnViewAx T.OwnViewAx.f431 copy T.OwnViewAx.Nra1.R.a,T.OwnViewAx.Nra1.R.q -
+row F432 OwnViewAx T.OwnViewAx.f432 copy T.OwnViewAx.Nra2.R.a,T.OwnViewAx.Nra2.R.q -
+row F433 OwnViewAx T.OwnViewAx.f433 copy T.OwnViewAx.Nra3.R.a,T.OwnViewAx.Nra3.R.q -
+row F434 OwnViewAx T.OwnViewAx.f434 copy T.OwnViewAx.Nra4.R.a,T.OwnViewAx.Nra4.R.q -
+row F435 OwnViewAx T.OwnViewAx.f435 copy T.OwnViewAx.Nda1.R.a,T.OwnViewAx.Nda1.R.q -
+row F436 OwnViewAx T.OwnViewAx.f436 copy T.OwnViewAx.Nda2.R.a,T.OwnViewAx.Nda2.R.q -
+row F437 OwnViewAx T.OwnViewAx.f437 copy T.OwnViewAx.Nda3.R.a,T.OwnViewAx.Nda3.R.q -
+row F438 OwnViewAx T.OwnViewAx.f438 copy T.OwnViewAx.Nda4.R.a,T.OwnViewAx.Nda4.R.q -
+row F439 OwnViewAx T.OwnViewAx.f439 copy T.OwnViewAx.Npa.R.a,T.OwnViewAx.Npa.R.q -
+row F440 OwnViewAx T.OwnViewAx.f440 not-copy-body T.OwnViewAx.Npp.R.q -
+row F441 OwnBind T.OwnBind.f441 copy T.OwnBind.RGa1.C.q -
+row F442 OwnBind T.OwnBind.f442 copy T.OwnBind.RGa2.C.q -
+row F443 OwnBind T.OwnBind.f443 copy T.OwnBind.RGa3.C.q -
+row F444 OwnBind T.OwnBind.f444 copy T.OwnBind.RGa4.C.q -
+row F445 OwnBind T.OwnBind.f445 copy T.OwnBind.RHb1.R.q -
+row F446 OwnBind T.OwnBind.f446 copy T.OwnBind.RHb2.R.q -
+row F447 OwnBind T.OwnBind.f447 copy T.OwnBind.RHb3.R.q -
+row F448 OwnBind T.OwnBind.f448 copy T.OwnBind.RHb4.R.q -
+row F449 OwnBind T.OwnBind.f449 copy T.OwnBind.RGy1.C.q -
+row F450 OwnBind T.OwnBind.f450 copy T.OwnBind.RGy2.C.q -
+row F451 OwnBind T.OwnBind.f451 copy T.OwnBind.RGy3.C.q -
+row F452 OwnBind T.OwnBind.f452 copy T.OwnBind.RGy4.C.q -
+row F453 OwnBind T.OwnBind.f453 copy T.OwnBind.RGn1.C.q -
+row F454 OwnBind T.OwnBind.f454 copy T.OwnBind.RGn2.C.q -
+row F455 OwnBind T.OwnBind.f455 copy T.OwnBind.RGn3.C.q -
+row F456 OwnBind T.OwnBind.f456 copy T.OwnBind.RGn4.C.q -
+row F457 OwnBind T.OwnBind.f457 copy T.OwnBind.RGj1.C.q -
+row F458 OwnBind T.OwnBind.f458 copy T.OwnBind.RGj2.C.q -
+row F459 OwnBind T.OwnBind.f459 copy T.OwnBind.RGj3.C.q -
+row F460 OwnBind T.OwnBind.f460 copy T.OwnBind.RGj4.C.q -
+row F461 OwnBind T.OwnBind.f461 copy T.OwnBind.Gi1.Rgi.C.q -
+row F462 OwnBind T.OwnBind.f462 copy T.OwnBind.Gi2.Rgi.C.q -
+row F463 OwnBind T.OwnBind.f463 copy T.OwnBind.Gi3.Rgi.C.q -
+row F464 OwnBind T.OwnBind.f464 copy T.OwnBind.Gi4.Rgi.C.q -
+row F465 OwnBind T.OwnBind.f465 not-copy-body - -
+row F466 OwnBind T.OwnBind.f466 copy T.OwnBind.RGs1.C.q -
+row F467 OwnBind T.OwnBind.f467 copy T.OwnBind.RGs2.C.q -
+row F468 OwnBind T.OwnBind.f468 copy T.OwnBind.RGs3.C.q -
+row F469 OwnBind T.OwnBind.f469 copy T.OwnBind.RGs4.C.q -
+row F470 OwnBind T.OwnBind.f470 not-copy-body - -
+row F471 OwnBind T.OwnBind.f471 copy T.OwnBind.RO1.Na.R.q -
+row F472 OwnBind T.OwnBind.f472 copy T.OwnBind.RO2.Na.R.q -
+row F473 OwnBind T.OwnBind.f473 copy T.OwnBind.RO3.Na.R.q -
+row F474 OwnBind T.OwnBind.f474 copy T.OwnBind.RO4.Na.R.q -
+row F475 OwnBind T.OwnBind.f475 copy T.OwnBind.RO1.Na.R.q -
+row F476 OwnBind T.OwnBind.f476 copy T.OwnBind.RO2.Na.R.q -
+row F477 OwnBind T.OwnBind.f477 copy T.OwnBind.RO3.Na.R.q -
+row F478 OwnBind T.OwnBind.f478 copy T.OwnBind.RO4.Na.R.q -
+row F479 OwnBind T.OwnBind.f479 not-copy-body - -
+row F480 OwnBind T.OwnBind.f480 copy T.OwnBind.RO1.Na.R.q -
+row F481 OwnBind T.OwnBind.f481 copy T.OwnBind.RO2.Na.R.q -
+row F482 OwnBind T.OwnBind.f482 copy T.OwnBind.RO3.Na.R.q -
+row F483 OwnBind T.OwnBind.f483 copy T.OwnBind.RO4.Na.R.q -
+row F484 OwnBind T.OwnBind.f484 not-copy-body - -
+row F485 OwnBindAx T.OwnBindAx.f485 copy T.OwnBindAx.RGaa1.C.a,T.OwnBindAx.RGaa1.C.q -
+row F486 OwnBindAx T.OwnBindAx.f486 copy T.OwnBindAx.RGaa2.C.a,T.OwnBindAx.RGaa2.C.q -
+row F487 OwnBindAx T.OwnBindAx.f487 copy T.OwnBindAx.RGaa3.C.a,T.OwnBindAx.RGaa3.C.q -
+row F488 OwnBindAx T.OwnBindAx.f488 copy T.OwnBindAx.RGaa4.C.a,T.OwnBindAx.RGaa4.C.q -
+row F489 OwnBindAx T.OwnBindAx.f489 copy T.OwnBindAx.RHba1.R.a,T.OwnBindAx.RHba1.R.q -
+row F490 OwnBindAx T.OwnBindAx.f490 copy T.OwnBindAx.RHba2.R.a,T.OwnBindAx.RHba2.R.q -
+row F491 OwnBindAx T.OwnBindAx.f491 copy T.OwnBindAx.RHba3.R.a,T.OwnBindAx.RHba3.R.q -
+row F492 OwnBindAx T.OwnBindAx.f492 copy T.OwnBindAx.RHba4.R.a,T.OwnBindAx.RHba4.R.q -
+row F493 OwnBindAx T.OwnBindAx.f493 copy T.OwnBindAx.RGya1.C.a,T.OwnBindAx.RGya1.C.q -
+row F494 OwnBindAx T.OwnBindAx.f494 copy T.OwnBindAx.RGya2.C.a,T.OwnBindAx.RGya2.C.q -
+row F495 OwnBindAx T.OwnBindAx.f495 copy T.OwnBindAx.RGya3.C.a,T.OwnBindAx.RGya3.C.q -
+row F496 OwnBindAx T.OwnBindAx.f496 copy T.OwnBindAx.RGya4.C.a,T.OwnBindAx.RGya4.C.q -
+row F497 OwnBindAx T.OwnBindAx.f497 copy T.OwnBindAx.RGna1.C.a,T.OwnBindAx.RGna1.C.q -
+row F498 OwnBindAx T.OwnBindAx.f498 copy T.OwnBindAx.RGna2.C.a,T.OwnBindAx.RGna2.C.q -
+row F499 OwnBindAx T.OwnBindAx.f499 copy T.OwnBindAx.RGna3.C.a,T.OwnBindAx.RGna3.C.q -
+row F500 OwnBindAx T.OwnBindAx.f500 copy T.OwnBindAx.RGna4.C.a,T.OwnBindAx.RGna4.C.q -
+row F501 OwnBindAx T.OwnBindAx.f501 copy T.OwnBindAx.RGja1.C.a,T.OwnBindAx.RGja1.C.q -
+row F502 OwnBindAx T.OwnBindAx.f502 copy T.OwnBindAx.RGja2.C.a,T.OwnBindAx.RGja2.C.q -
+row F503 OwnBindAx T.OwnBindAx.f503 copy T.OwnBindAx.RGja3.C.a,T.OwnBindAx.RGja3.C.q -
+row F504 OwnBindAx T.OwnBindAx.f504 copy T.OwnBindAx.RGja4.C.a,T.OwnBindAx.RGja4.C.q -
+row F505 OwnBindAx T.OwnBindAx.f505 copy T.OwnBindAx.Gia1.Rgi.C.a,T.OwnBindAx.Gia1.Rgi.C.q -
+row F506 OwnBindAx T.OwnBindAx.f506 copy T.OwnBindAx.Gia2.Rgi.C.a,T.OwnBindAx.Gia2.Rgi.C.q -
+row F507 OwnBindAx T.OwnBindAx.f507 copy T.OwnBindAx.Gia3.Rgi.C.a,T.OwnBindAx.Gia3.Rgi.C.q -
+row F508 OwnBindAx T.OwnBindAx.f508 copy T.OwnBindAx.Gia4.Rgi.C.a,T.OwnBindAx.Gia4.Rgi.C.q -
+row F509 OwnBindAx T.OwnBindAx.f509 not-copy-body T.OwnBindAx.RGaau.C.a -
+row F510 OwnBindAx T.OwnBindAx.f510 copy T.OwnBindAx.RGsa1.C.a,T.OwnBindAx.RGsa1.C.q -
+row F511 OwnBindAx T.OwnBindAx.f511 copy T.OwnBindAx.RGsa2.C.a,T.OwnBindAx.RGsa2.C.q -
+row F512 OwnBindAx T.OwnBindAx.f512 copy T.OwnBindAx.RGsa3.C.a,T.OwnBindAx.RGsa3.C.q -
+row F513 OwnBindAx T.OwnBindAx.f513 copy T.OwnBindAx.RGsa4.C.a,T.OwnBindAx.RGsa4.C.q -
+row F514 OwnBindAx T.OwnBindAx.f514 not-copy-body T.OwnBindAx.RGsau.C.a -
+row F515 OwnBindAx T.OwnBindAx.f515 copy T.OwnBindAx.ROa1.Na.R.a,T.OwnBindAx.ROa1.Na.R.q -
+row F516 OwnBindAx T.OwnBindAx.f516 copy T.OwnBindAx.ROa2.Na.R.a,T.OwnBindAx.ROa2.Na.R.q -
+row F517 OwnBindAx T.OwnBindAx.f517 copy T.OwnBindAx.ROa3.Na.R.a,T.OwnBindAx.ROa3.Na.R.q -
+row F518 OwnBindAx T.OwnBindAx.f518 copy T.OwnBindAx.ROa4.Na.R.a,T.OwnBindAx.ROa4.Na.R.q -
+row F519 OwnBindAx T.OwnBindAx.f519 copy T.OwnBindAx.ROa1.Na.R.a,T.OwnBindAx.ROa1.Na.R.q -
+row F520 OwnBindAx T.OwnBindAx.f520 copy T.OwnBindAx.ROa2.Na.R.a,T.OwnBindAx.ROa2.Na.R.q -
+row F521 OwnBindAx T.OwnBindAx.f521 copy T.OwnBindAx.ROa3.Na.R.a,T.OwnBindAx.ROa3.Na.R.q -
+row F522 OwnBindAx T.OwnBindAx.f522 copy T.OwnBindAx.ROa4.Na.R.a,T.OwnBindAx.ROa4.Na.R.q -
+row F523 OwnBindAx T.OwnBindAx.f523 not-copy-body T.OwnBindAx.ROau.Na.R.a -
+row F524 OwnBindAx T.OwnBindAx.f524 copy T.OwnBindAx.ROa1.Na.R.a,T.OwnBindAx.ROa1.Na.R.q -
+row F525 OwnBindAx T.OwnBindAx.f525 copy T.OwnBindAx.ROa2.Na.R.a,T.OwnBindAx.ROa2.Na.R.q -
+row F526 OwnBindAx T.OwnBindAx.f526 copy T.OwnBindAx.ROa3.Na.R.a,T.OwnBindAx.ROa3.Na.R.q -
+row F527 OwnBindAx T.OwnBindAx.f527 copy T.OwnBindAx.ROa4.Na.R.a,T.OwnBindAx.ROa4.Na.R.q -
+row F528 OwnBindAx T.OwnBindAx.f528 not-copy-body T.OwnBindAx.ROau.Na.R.a -
+row F529 OwnNest T.OwnNest.f529 copy T.OwnNest.RGb1.C.q -
+row F530 OwnNest T.OwnNest.f530 copy T.OwnNest.RGb2.C.q -
+row F531 OwnNest T.OwnNest.f531 copy T.OwnNest.RGb3.C.q -
+row F532 OwnNest T.OwnNest.f532 copy T.OwnNest.RGb4.C.q -
+row F533 OwnNest T.OwnNest.f533 not-copy-body - -
+row F534 OwnNest T.OwnNest.f534 copy T.OwnNest.R41.KK.C.q -
+row F535 OwnNest T.OwnNest.f535 copy T.OwnNest.R42.KK.C.q -
+row F536 OwnNest T.OwnNest.f536 copy T.OwnNest.R43.KK.C.q -
+row F537 OwnNest T.OwnNest.f537 copy T.OwnNest.R44.KK.C.q -
+row F538 OwnNest T.OwnNest.f538 not-copy-body - -
+row F539 OwnNestAx T.OwnNestAx.f539 copy T.OwnNestAx.RGba1.C.a,T.OwnNestAx.RGba1.C.q -
+row F540 OwnNestAx T.OwnNestAx.f540 copy T.OwnNestAx.RGba2.C.a,T.OwnNestAx.RGba2.C.q -
+row F541 OwnNestAx T.OwnNestAx.f541 copy T.OwnNestAx.RGba3.C.a,T.OwnNestAx.RGba3.C.q -
+row F542 OwnNestAx T.OwnNestAx.f542 copy T.OwnNestAx.RGba4.C.a,T.OwnNestAx.RGba4.C.q -
+row F543 OwnNestAx T.OwnNestAx.f543 not-copy-body T.OwnNestAx.RGbau.C.a -
+row F544 OwnNestAx T.OwnNestAx.f544 copy T.OwnNestAx.R4a1.KK.C.a,T.OwnNestAx.R4a1.KK.C.q -
+row F545 OwnNestAx T.OwnNestAx.f545 copy T.OwnNestAx.R4a2.KK.C.a,T.OwnNestAx.R4a2.KK.C.q -
+row F546 OwnNestAx T.OwnNestAx.f546 copy T.OwnNestAx.R4a3.KK.C.a,T.OwnNestAx.R4a3.KK.C.q -
+row F547 OwnNestAx T.OwnNestAx.f547 copy T.OwnNestAx.R4a4.KK.C.a,T.OwnNestAx.R4a4.KK.C.q -
+row F548 OwnNestAx T.OwnNestAx.f548 not-copy-body T.OwnNestAx.R4au.KK.C.a -
 row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
 row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
 row U5 Al T.Al.u5 outcome-1 - -
@@ -1362,7 +1579,7 @@ F=misc/statement_report_functor
 
 # The libraries of the F rows and of U4 to U9, each compiled from $F/<name>.v,
 # in this order: T.Use requires T.Lib, and T.Hide requires T.Sib.
-flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide HidInd DeclFun Below DeclApp DeclMod X1_0000061 X1_0000121 X2_0000241 X2_0008993 PArgs PLocal PSelf PWrap PBody PMani S2_0017667 S4_23277468 AlSrc ArgInd HidDecl EnclFix S4_17535850 S4_29218047 M3_0027682 PAlFun EnclIn DeclLev PIn PAlOut POpq PInd PSelfD PAlU PHid2 Once DeclLevApp PFull EnclIn3 PFr PEnv PDL2 PDLm PTie4 PTie5 Fal FalArg FalInd AppIn AlArg SealIn Opq AlApp IdIn NestApp SubK TopZ OwnInd AlIn SealSub SealAl O2_0007299 O3_0649795 AppSeal AppBody SealBody AppSealW AlBody IdBody AppSealR SealFixBody SealW AlW AlSub IndK O3_0397546 Q2_0001199 Q2_0001200 IdSeal ScopeTwo GOut ImplSeal SubChain HidApp S3_0017700 M3_0019833 M2_0003761 M2_0003793 ArgSeal ArgAl ArgDecl ArgHid ArgSub M2_0000258 S4_2465020 S4_15741362 S4_15691184 ChnII PArgFix PArgAx POutFix POutAx PInWFix PInWAx PReadFix PReadAx PChainFix PChainAx PDeepFix PDeepAx PDeclFix PDeclAx PDeclSubFix PDeclSubAx RdAx RdFix RdAsm RdDecl RdOAx RdOFix RdOAsm RdODecl Z2 Z6 Z8 Z9 Z10 A2 A4 A6 X16 X17 X18 X19 X20 X32 A4Q Z2Q Z8Q Copy STsub P1 CopyForm OwnSub'
+flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide HidInd DeclFun Below DeclApp DeclMod X1_0000061 X1_0000121 X2_0000241 X2_0008993 PArgs PLocal PSelf PWrap PBody PMani S2_0017667 S4_23277468 AlSrc ArgInd HidDecl EnclFix S4_17535850 S4_29218047 M3_0027682 PAlFun EnclIn DeclLev PIn PAlOut POpq PInd PSelfD PAlU PHid2 Once DeclLevApp PFull EnclIn3 PFr PEnv PDL2 PDLm PTie4 PTie5 Fal FalArg FalInd AppIn AlArg SealIn Opq AlApp IdIn NestApp SubK TopZ OwnInd AlIn SealSub SealAl O2_0007299 O3_0649795 AppSeal AppBody SealBody AppSealW AlBody IdBody AppSealR SealFixBody SealW AlW AlSub IndK O3_0397546 Q2_0001199 Q2_0001200 IdSeal ScopeTwo GOut ImplSeal SubChain HidApp S3_0017700 M3_0019833 M2_0003761 M2_0003793 ArgSeal ArgAl ArgDecl ArgHid ArgSub M2_0000258 S4_2465020 S4_15741362 S4_15691184 ChnII PArgFix PArgAx POutFix POutAx PInWFix PInWAx PReadFix PReadAx PChainFix PChainAx PDeepFix PDeepAx PDeclFix PDeclAx PDeclSubFix PDeclSubAx RdAx RdFix RdAsm RdDecl RdOAx RdOFix RdOAsm RdODecl Z2 Z6 Z8 Z9 Z10 A2 A4 A6 X16 X17 X18 X19 X20 X32 A4Q Z2Q Z8Q Copy STsub P1 CopyForm OwnSub OwnView OwnViewAx OwnBind OwnBindAx OwnNest OwnNestAx'
 
 # shellcheck source=misc/rocqchk_summary_common.bash
 . misc/rocqchk_summary_common.bash
@@ -1443,6 +1660,32 @@ declare -A pa_pin=([F37]='T.Al.CB.a|-' [F38]='T.Al.EB.a|-'
   [F363]='-|-' [F364]='-|-' [F365]='-|-' [F366]='-|-' [F367]='-|-' [F368]='-|-'
   [F371]='-|-' [F372]='T.CopyForm.Rxwa.a|-' [F376]='T.Al.C51.ax|-'
   [F377]='-|-' [F378]='-|-' [F379]='T.OwnSub.R1a.a|-' [F380]='-|-' [F381]='-|-' [F382]='-|-'
+  [F384]='-|-' [F385]='-|-' [F386]='-|-' [F387]='-|-' [F388]='-|-' [F389]='-|-' [F390]='-|-' [F391]='-|-'
+  [F422]='-|-'
+  [F529]='-|-' [F530]='-|-' [F531]='-|-' [F532]='-|-' [F534]='-|-' [F535]='-|-'
+  [F536]='-|-' [F537]='-|-' [F539]='T.OwnNestAx.RGba1.C.a|-' [F540]='T.OwnNestAx.RGba2.C.a|-' [F541]='T.OwnNestAx.RGba3.C.a|-' [F542]='T.OwnNestAx.RGba4.C.a|-'
+  [F544]='T.OwnNestAx.R4a1.KK.C.a|-' [F545]='T.OwnNestAx.R4a2.KK.C.a|-' [F546]='T.OwnNestAx.R4a3.KK.C.a|-' [F547]='T.OwnNestAx.R4a4.KK.C.a|-'
+  [F394]='-|-' [F395]='-|-' [F396]='-|-' [F397]='-|-' [F399]='-|-' [F400]='-|-'
+  [F401]='-|-' [F402]='-|-' [F404]='-|-' [F405]='-|-' [F406]='-|-' [F407]='-|-'
+  [F409]='-|-' [F410]='-|-' [F411]='-|-' [F412]='-|-' [F414]='-|-' [F415]='-|-'
+  [F416]='-|-' [F417]='-|-' [F419]='-|-' [F421]='-|-' [F423]='T.OwnViewAx.RHa1.R.a|-' [F424]='T.OwnViewAx.RHa2.R.a|-'
+  [F425]='T.OwnViewAx.RHa3.R.a|-' [F426]='T.OwnViewAx.RHa4.R.a|-' [F427]='T.OwnViewAx.Rga1.C.a|-' [F428]='T.OwnViewAx.Rga2.C.a|-' [F429]='T.OwnViewAx.Rga3.C.a|-' [F430]='T.OwnViewAx.Rga4.C.a|-'
+  [F431]='T.OwnViewAx.Nra1.R.a|-' [F432]='T.OwnViewAx.Nra2.R.a|-' [F433]='T.OwnViewAx.Nra3.R.a|-' [F434]='T.OwnViewAx.Nra4.R.a|-' [F435]='T.OwnViewAx.Nda1.R.a|-' [F436]='T.OwnViewAx.Nda2.R.a|-'
+  [F437]='T.OwnViewAx.Nda3.R.a|-' [F438]='T.OwnViewAx.Nda4.R.a|-' [F439]='T.OwnViewAx.Npa.R.a|-' [F461]='-|-' [F462]='-|-' [F463]='-|-'
+  [F464]='-|-' [F466]='-|-' [F467]='-|-' [F468]='-|-' [F469]='-|-' [F471]='-|-'
+  [F472]='-|-' [F473]='-|-' [F474]='-|-' [F475]='-|-' [F476]='-|-' [F477]='-|-'
+  [F478]='-|-' [F480]='-|-' [F481]='-|-' [F482]='-|-' [F483]='-|-' [F505]='T.OwnBindAx.Gia1.Rgi.C.a|-'
+  [F506]='T.OwnBindAx.Gia2.Rgi.C.a|-' [F507]='T.OwnBindAx.Gia3.Rgi.C.a|-' [F508]='T.OwnBindAx.Gia4.Rgi.C.a|-' [F510]='T.OwnBindAx.RGsa1.C.a|-' [F511]='T.OwnBindAx.RGsa2.C.a|-' [F512]='T.OwnBindAx.RGsa3.C.a|-'
+  [F513]='T.OwnBindAx.RGsa4.C.a|-' [F515]='T.OwnBindAx.ROa1.Na.R.a|-' [F516]='T.OwnBindAx.ROa2.Na.R.a|-' [F517]='T.OwnBindAx.ROa3.Na.R.a|-' [F518]='T.OwnBindAx.ROa4.Na.R.a|-' [F519]='T.OwnBindAx.ROa1.Na.R.a|-'
+  [F520]='T.OwnBindAx.ROa2.Na.R.a|-' [F521]='T.OwnBindAx.ROa3.Na.R.a|-' [F522]='T.OwnBindAx.ROa4.Na.R.a|-' [F524]='T.OwnBindAx.ROa1.Na.R.a|-' [F525]='T.OwnBindAx.ROa2.Na.R.a|-' [F526]='T.OwnBindAx.ROa3.Na.R.a|-'
+  [F527]='T.OwnBindAx.ROa4.Na.R.a|-'
+  [F441]='-|-' [F442]='-|-' [F443]='-|-' [F444]='-|-' [F445]='-|-' [F446]='-|-'
+  [F447]='-|-' [F448]='-|-' [F449]='-|-' [F450]='-|-' [F451]='-|-' [F452]='-|-'
+  [F453]='-|-' [F454]='-|-' [F455]='-|-' [F456]='-|-' [F457]='-|-' [F458]='-|-'
+  [F459]='-|-' [F460]='-|-' [F485]='T.OwnBindAx.RGaa1.C.a|-' [F486]='T.OwnBindAx.RGaa2.C.a|-' [F487]='T.OwnBindAx.RGaa3.C.a|-' [F488]='T.OwnBindAx.RGaa4.C.a|-'
+  [F489]='T.OwnBindAx.RHba1.R.a|-' [F490]='T.OwnBindAx.RHba2.R.a|-' [F491]='T.OwnBindAx.RHba3.R.a|-' [F492]='T.OwnBindAx.RHba4.R.a|-' [F493]='T.OwnBindAx.RGya1.C.a|-' [F494]='T.OwnBindAx.RGya2.C.a|-'
+  [F495]='T.OwnBindAx.RGya3.C.a|-' [F496]='T.OwnBindAx.RGya4.C.a|-' [F497]='T.OwnBindAx.RGna1.C.a|-' [F498]='T.OwnBindAx.RGna2.C.a|-' [F499]='T.OwnBindAx.RGna3.C.a|-' [F500]='T.OwnBindAx.RGna4.C.a|-'
+  [F501]='T.OwnBindAx.RGja1.C.a|-' [F502]='T.OwnBindAx.RGja2.C.a|-' [F503]='T.OwnBindAx.RGja3.C.a|-' [F504]='T.OwnBindAx.RGja4.C.a|-'
   [F101]='-|-' [F102]='T.PMani.Ru.p|-' [F103]='T.PMani.Rs.p|-' [F104]='-|-'
   [F108]='-|-' [F109]='-|-' [F110]='-|-' [F130]='-|-' [F131]='-|-' [F132]='-|-'
   [F159]='-|-' [F201]='-|-'
@@ -1517,7 +1760,7 @@ declare -A app_pin=(
   [F323]='T.CopyForm.Raid: a copy: the functor T.CopyForm.Aid.Sub.FF, below T.CopyForm.Aid.Sub, is read in the type of T.CopyForm.Aid, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou)'
   [F324]='T.CopyForm.Rnau: not a copy: the functor T.CopyForm.Nau.FF is declared directly in T.CopyForm.Nau, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou.Sub), read in the environment'
   [F325]='T.CopyForm.Rdx: a copy: the functor T.CopyForm.Dx.FF is read in the type of T.CopyForm.Dx, a declared module'
-  [F326]='T.CopyForm.Sgx: a copy: the functor T.CopyForm.Rgx.In.G, below T.CopyForm.Rgx.In, is read in the type of T.CopyForm.Rgx, an alias or identity application of T.CopyForm.Os2.App, read in the type of T.CopyForm.Os2, a sealed owner (a module ascribed a type)'
+  [F326]='T.CopyForm.Sgx: a copy: the functor T.CopyForm.Os2.App.In.G, below T.CopyForm.Os2.App.In, is read in the type of T.CopyForm.Os2, a sealed owner (a module ascribed a type)'
   [F327]='T.CopyForm.Rde: a copy: the functor T.CopyForm.De.E.Sub.FF, below T.CopyForm.De.E.Sub, is read in the type of T.CopyForm.De, a declared module'
   [F328]='T.CopyForm.Sin: a copy: the functor T.CopyForm.Na2.Sub.FF, below T.CopyForm.Na2.Sub, is read in the type of T.CopyForm.Na2, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou)'
   [F329]='T.CopyForm.Sia: a copy: the functor T.CopyForm.Aid.Sub.FF, below T.CopyForm.Aid.Sub, is read in the type of T.CopyForm.Aid, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou)'
@@ -1565,7 +1808,8 @@ declare -A app_pin=(
   [F372]='T.CopyForm.Rxwa: a copy: the functor T.CopyForm.Owxa.Sub.FF, below T.CopyForm.Owxa.Sub, is read in the type of T.CopyForm.Owxa, a sealed owner (a module ascribed a type)'
   [F373]='T.CopyForm.Rwma: not a copy: the functor T.CopyForm.Owm.Sub.FF, below T.CopyForm.Owm.Sub, an alias or identity application of T.CopyForm.Ouw.Sub, a structure with no type of its own, is read in the environment'
   [F374]='T.CopyForm.Rwmb: not a copy: the functor T.CopyForm.Owm.Sub.FF, below T.CopyForm.Owm.Sub, an alias or identity application of T.CopyForm.Ouw.Sub, a structure with no type of its own, is read in the environment'
-  [F375]='T.CopyForm.Rwmi: not a copy: the functor T.CopyForm.Owm.Sub.FF, below T.CopyForm.Owm.Sub, an alias or identity application of T.CopyForm.Ouw.Sub, a structure with no type of its own, is read in the environment')
+  [F375]='T.CopyForm.Rwmi: not a copy: the functor T.CopyForm.Owm.Sub.FF, below T.CopyForm.Owm.Sub, an alias or identity application of T.CopyForm.Ouw.Sub, a structure with no type of its own, is read in the environment'
+  [F422]='T.OwnView.KKo.R: a copy: the functor T.OwnView.Nh1.Sub.FF, below T.OwnView.Nh1.Sub, is read in the type of T.OwnView.Nh1, a sealed owner (a module ascribed a type)')
 
 # A log, indented, so that none of its lines reads as one of this test's.
 show() { sed -n '1,60s/^/    | /p' "$1"; }
