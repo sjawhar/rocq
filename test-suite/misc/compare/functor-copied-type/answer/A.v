@@ -36,7 +36,9 @@
    O3, which is not sealed, through Oi3 := IdU2 O3, N3 := Oi3.Sub, an
    identity application I3 and an Include: the kernel's strengthening
    gives Oi3.Sub the type USUB2 that UT2 declares it with, and links it to
-   O3.Sub, so it is no sealed owner; and Rtr.q
+   O3.Sub, so it is no sealed owner; Rui.q applies Ou's FF through Nui, a
+   module that is not sealed and includes Ou, whose Sub the kernel links to
+   Ou.Sub, so it is no owner; and Rtr.q
    applies the one copy, a functor that the type UTTR of the sealed Otr
    defines with a body, q := 0, which stays visible through the functor's
    result type, so the copy names no field. Each application is read
@@ -210,12 +212,14 @@ Module I3 (X : USUB2) := X.
 Module C31 := I3 N3.
 Module C32. Include C31. End C32.
 Module A3 := C32.Sub2.FF Z.
+Module Nui. Include Ou. End Nui.
+Module Rui := Nui.Sub.FF Z.
 
 Theorem thmc : exists n : nat, n = n.
 Proof.
   exists (Ru.q + Rhu.q + Rur.Inner.q + Rdu.q + Sgu.q + Rdal.q + Mhp.q + Ohu.R.q + Rhhu.q + Sgbu.q
           + Sgiu.q + Sgnu.q + Srs.q + Ohd.R.q + Rhd.q + Rgt.q + Rge2.q + Rtr.q + Sars.q + Rnau.q
-          + Rgf.q + A3.q).
+          + Rgf.q + A3.q + Rui.q).
   reflexivity.
 Qed.
 Theorem thma : exists n : nat, n = n.

@@ -1,5 +1,5 @@
 (* Row F232 (f232) of misc/statement_report_functor.sh, library T.RdAsm: the
-   tester's trials19 shape
+   functor that reads a field of its parameter, RdAx's shape,
    with A's implementation giving f no body (Axiom f), itself an assumption.
    The argument A's own declaration gives f no body, and the enclosing seal TS
    redeclares A with the opaque lemma KT2. The report reads A's implementation

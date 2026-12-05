@@ -1,5 +1,5 @@
 (* Rows F1 to F23 and U3 of misc/statement_report_functor.sh: the module
-   shapes of the comparison (version 2), one
+   shapes of functor applications and their fields, one
    statement per row, in the library T.Rep. The test compiles this file
    with coqc -Q <dir> T, reads the output of each Print Assumptions below,
    and runs rocqchk -statement-report on the same statements. Each comment
