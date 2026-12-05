@@ -2307,10 +2307,9 @@ let answer_rewrite_rule env libs =
    challenge declares.
    The same rule, on the inductive block's kernel name, decides whether a
    tolerated flag's object is the task's own. An axiom that is no constant
-   (an inductive that no library declares, one that lies under a module of a
-   sealed implementation that the closure cannot read, or one for which the
-   closure's reading of its declarations cannot end or passed its bounds) is
-   counted as no declaration of the task's without asking this rule. *)
+   (an inductive that no library declares, or one that the closure counts as
+   an axiom for a cause that [why_not_task] names) is counted as no
+   declaration of the task's without asking this rule. *)
 let task_declares t ~challenge_env ~answer_env = function
   | GlobRef.ConstRef c ->
     rooted_one_file t (Constant.modpath c)
@@ -2335,15 +2334,15 @@ let why_not_task ~challenge_env ~answer_env obj =
     match obj with
     | GlobRef.VarRef _ -> "a section variable is no declaration of the task's"
     (* Both environments resolve it, so the closure made no axiom of it for a
-       missing declaration: only a module of a sealed implementation that it
-       cannot read did, or a reading of its declarations that cannot end or
-       passed its bounds (its step layers, or the walk of a sealed
-       implementation it lies in). *)
+       missing declaration, only for one of the causes that this text names
+       ([Check_closure.print]'s documentation). *)
     | GlobRef.IndRef _ | GlobRef.ConstructRef _ when ch && an ->
       "an inductive is an axiom here only because it lies under a module of a sealed \
-       implementation that the checker cannot read, or because the checker's reading \
-       of its declarations cannot end or passed its bounds, and such an inductive is \
-       never counted as the task's declaration (fail closed)"
+       implementation that the checker cannot read (or under one whose head reading \
+       cannot end, which the checker takes as sealed and unread), because its step walk \
+       cannot end, or because its seals walk a sealed implementation whose walk cannot \
+       end, and such an inductive is never counted as the task's declaration (fail \
+       closed)"
     | _ ->
       if ch && not an then
         "the challenge declares it but the answer does not export it, and it lies under no \
