@@ -4,11 +4,10 @@
    where the argument lies hidden in a sealed module. F1 (X1 : TM0), whose
    body reads X1.Sub.x0, is applied as Sub2 := F1 M0 to the argument
    M0 : TM0, which lies inside the sealed M2 : MT2. The report reads M0's
-   own seal TM0, whose Sub : SubT gives x0 := 0, so it is closed. M0's
-   implementation of Sub gives x0 a body that rests on the axiom ax0, which
-   the sealing type MT2 hides from the environment, so Print Assumptions
-   names T.ArgSub.M2.M0.Sub.ax0; the report does not, since it reads the
-   argument's public declaration, not its implementation. *)
+   own seal TM0, whose Sub : SubT gives x0 := 0, and M0's implementation
+   with it. That implementation gives x0 a body that rests on the axiom
+   ax0, which the sealing type MT2 hides from the environment, so the
+   report names T.ArgSub.M2.M0.Sub.ax0, as Print Assumptions does. *)
 Set Printing Fully Qualified.
 Module Type SubT. Definition x0 : nat := 0. End SubT.
 Module Type TM0. Declare Module Sub : SubT. End TM0.

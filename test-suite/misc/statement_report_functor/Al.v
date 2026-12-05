@@ -1,4 +1,4 @@
-(* Rows U4 (u4) to U9 (u9) and F37 (f37) to F52 (f52) of
+(* Rows U4 (u4) to U9 (u9), F37 (f37) to F52 (f52) and F376 (f376) of
    misc/statement_report_functor.sh, in the library T.Al: a module that a
    module alias or an identity functor makes another name for. U4 to U9
    read it at a submodule (U4, U5, U7, U9) or at a target that no
@@ -35,7 +35,8 @@
    Assumptions names that fixpoint under RG, T.Al.O46.RG.A.g; F47 and F48
    name the unguarded fixpoint under the
    alias, T.Al.C47.g and T.Al.R48.C.g, as Print Assumptions does; F49, F50
-   and F52 are closed, as Print Assumptions says; F51 is closed, where
+   and F52 are closed, as Print Assumptions says; F51, and F376, which
+   reads F51's alias as the argument of an application, are closed, where
    Print Assumptions names the axiom of the application's body. *)
 Set Printing Fully Qualified.
 Module Type S. Parameter x : nat. End S.
@@ -287,3 +288,14 @@ Module RG52 := G52 A5.Sub.
 Module O52 : OS. Definition y := RG52.x. End O52.
 Definition f52 := O52.y.
 Print Assumptions f52.
+
+(* F376: F51's alias C51 as the argument of the application R376 of FA376,
+   whose body reads it through the parameter X. The report reads C51's own
+   declaration, which gives x no body, and C51's implementation, which F51
+   reads: the environment's RG51.A, whose x is 0. So it is closed, as on
+   F51, where Print Assumptions names the axiom of RG51's body under C51,
+   T.Al.C51.ax (pinned). *)
+Module FA376 (X : S). Definition p := X.x. End FA376.
+Module R376 := FA376 C51.
+Definition f376 := R376.p.
+Print Assumptions f376.

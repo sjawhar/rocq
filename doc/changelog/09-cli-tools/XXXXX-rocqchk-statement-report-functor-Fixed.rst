@@ -152,7 +152,8 @@
   of the functor's result type, and whether a term reaches it directly or
   through the hidden body of a sealed functor that holds the application, so
   the report lists no fewer names than a reading that compares ``N.FF`` by
-  ``U``'s text and fails closed whichever reading the term rests on. The
+  ``U``'s text, or than ``Print Assumptions`` lists, and fails closed
+  whichever reading the term rests on. The
   rule is that a copy needs a sealed owner: (a) a module ascribed a type
   and implemented by a structure, ``O : U``; or (b) an ascribed module or
   functor whose expression is an alias or an application, with no

@@ -3,15 +3,14 @@
    application whose source lies under a functor application, over PBody.v's
    argument Mm, sealed by TM, which gives x the definition 0, while Mm's
    implementation of x reads the axiom ax. A term of the functor's body
-   rests on Mm.x as Mm's public declaration gives it: the report is closed
-   on each. F107: C5 : T0 := R5.Sub, where Sub := A in F5's body, so that
+   rests on Mm.x as Mm's public declaration gives it, and the report also
+   reads Mm's implementation, so it names T.AlSrc.Mm.ax on each. F107:
+   C5 : T0 := R5.Sub, where Sub := A in F5's body, so that
    the alias leads to the argument Mm itself; Print Assumptions reads Mm's
-   implementation there, under C5, and names T.AlSrc.C5.ax: F107 is in
-   F51's class, an alias under no application whose source the environment
-   holds with a definition. F108:
+   implementation there, under C5, and names T.AlSrc.C5.ax (pinned). F108:
    C6 : TY := R6.Sub, Sub a structure of F6's body whose y is A.x; F109:
    C7 : TY := Id6 R6.Sub; F110: C8 : TY := R8.Sub, with F8 sealed. On F108
-   to F110 Print Assumptions is closed too. *)
+   to F110 Print Assumptions is closed (pinned). *)
 Set Printing Fully Qualified.
 Module Type T0. Parameter x : nat. End T0.
 Module Type TM. Definition x : nat := 0. End TM.

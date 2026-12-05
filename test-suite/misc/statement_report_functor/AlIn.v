@@ -2,11 +2,9 @@
    T.AlIn: in Outer's body, L := K for the body's own unsealed K, whose g is
    0; Outer's type shows L with KT's g := (fun _ => 0) ax. y in Outer's body
    names L.g, which the alias makes K's g: the term was typed inside K's
-   implementation, so the report is closed, where Print Assumptions names
-   T.AlIn.ax (pinned). This is F51's class from inside: F51's term was typed
-   against the public declaration, and the report takes the public body;
-   here the term was typed against the implementation, and the report takes
-   the implementation. *)
+   implementation, whose g is 0, while Outer's type gives L the g of KT,
+   which rests on the axiom. The report names T.AlIn.ax, as Print
+   Assumptions does (pinned). *)
 Set Printing Fully Qualified.
 Axiom ax : nat.
 Module Type T0. End T0.

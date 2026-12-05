@@ -343,7 +343,10 @@ END STATEMENT REPORT
     sealed functor that holds the application, or through the reading that
     does not enter functor applications, beside what the hidden
     implementation reaches; the answer fails closed whichever reading the
-    term rests on. Where the environment holds the applied functor only by a
+    term rests on. So on a copy route the closure never names less than
+    [Print Assumptions]. It names once a declaration that [Print
+    Assumptions] can name under two names (below). Where the environment
+    holds the applied functor only by a
     type, with no link to any implementation, as an [Include] of a bare
     functor leaves it ([Module N. Include O.Sub. End N.], or an [Include]
     after an identity application or a typed parameter), no implementation
@@ -367,6 +370,33 @@ END STATEMENT REPORT
     link, an alias or an identity application of a submodule of an identity
     application, is reached under two canonical names that this resolution,
     not the kernel's, tells are one.
+
+    Off copy routes the closure keeps, on purpose, two omissions of the
+    reading that does not enter functor applications. In each, the
+    declaration that the closure reads gives a field a ground definition,
+    one that names no constant, while the declaration that [Print
+    Assumptions] reads defines the field from an axiom. [Print Assumptions]
+    then names that axiom, and the closure and [rocqchk -compare] name none.
+    The rows of misc/statement_report_functor.sh are F51 and F162. F51 reads
+    a sealed alias under no application, [C51 : S := RG51.A], of a module of
+    the application [RG51 := G243 A5.Sub]: the type of [G243] defines [A.x]
+    as [0], and the body of [G243] defines it from the axiom. The closure
+    reads the definition that the environment gives [RG51.A], which stands
+    for the application's body (the rule above for an alias under no
+    application), while [Print Assumptions] reads that body. F162 reads a
+    term of a plain sealed module that names [K.g], for a module [K : KT]
+    sealed inside that module, where [K] defines [g] as [0] and [KT] defines
+    it from the axiom. No application is read, so the closure reads [K]'s
+    implementation, as the reading that does not enter functor applications
+    reads it, while [Print Assumptions] reads [KT], which the term was typed
+    against. Row F376 reads F51's alias as the argument of a functor
+    application, through the functor's parameter, and the omission stays
+    there: the closure names nothing where [Print Assumptions] names the
+    axiom. Row F158 reads F162's shape through an application, and there
+    the closure names the axiom, as [Print Assumptions] does. So do rows
+    F118 and F209, which read an argument's own manifest definition through
+    a functor's parameter: the closure also reads the implementation behind
+    that manifest.
 
     The names on [axiom] and [flag] lines are printed names, not identities:
     the constant [g] of a module [Q] of the library [R.P] and the constant
@@ -439,7 +469,10 @@ val axioms_and_flags :
     an axiom or a flag that the earlier reading did not reach, in a term or
     in the declared type of a permitted constant (rows C30b and C46); from
     fail to pass where the earlier reading named an axiom or a flag that the
-    comparator refuses and this closure names none (rows C1, C4 and C47).
+    comparator refuses and this closure names none (rows C1 and C4). Row C47
+    is not among them: with nothing permitted its theorem fails, naming
+    Pre.Shared.bz, which the answer's implementation reaches, so an honest
+    answer of that shape fails unless bz is permitted.
     Everything else is read as the statement report reads it. Every theorem
     walks the earlier closure, for the union the report also builds; with
     [permitted] it uses that closure for the stop as well. *)

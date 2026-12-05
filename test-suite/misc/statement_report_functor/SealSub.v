@@ -2,8 +2,8 @@
    T.SealSub: a module K sealed by KT inside Outer's body; u in K's own
    submodule N names K's g, which K defines as 0 and KT as
    (fun _ => 0) ax. u lies inside K, so it was typed against K's
-   implementation: the report is closed, where Print Assumptions names
-   T.SealSub.ax (pinned). This is F51's class from inside, as F172 is. *)
+   implementation, whose g is 0, while KT's g rests on the axiom. The
+   report names T.SealSub.ax, as Print Assumptions does (pinned). *)
 Set Printing Fully Qualified.
 Axiom ax : nat.
 Module Type T0. End T0.

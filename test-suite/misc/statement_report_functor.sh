@@ -16,7 +16,7 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F375, U3 to U9, E1
+#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F376, U3 to U9, E1
 #       rocqchk -silent -statement-report on the statement alone, at -j 1
 #       and at -j 2, each run under timeout 60.
 #       A row passes when, at both widths, the run exits 0 and prints
@@ -130,11 +130,14 @@
 #       names the object the field's type rests on once. F107 to F110
 #       (AlSrc.v) read PBody.v's argument through an alias or an identity
 #       application whose source lies under an application: the alias
-#       leads to the argument itself (F107, in F51's class; Print Assumptions
-#       names the argument's implementation under the alias), or the source
+#       leads to the argument itself (F107; Print Assumptions names the
+#       argument's implementation under the alias), or the source
 #       is a structure of the functor's body, read through an alias (F108),
 #       an identity application (F109), or an alias of a submodule of a
-#       sealed application (F110). F111 and F112 (ArgInd.v) read an
+#       sealed application (F110). The report names the axiom of the
+#       argument's implementation, T.AlSrc.Mm.ax, on each, where Print
+#       Assumptions names it under the alias on F107, T.AlSrc.C5.ax, and is
+#       closed on F108 to F110 (pinned). F111 and F112 (ArgInd.v) read an
 #       argument's inductive, which its sealing type declares with a
 #       constructor whose type rests on an axiom, from the argument's public
 #       declaration, as the functor's body was typed against it, in a sealed
@@ -150,10 +153,12 @@
 #       comparison where one declaration is reached under two names that an
 #       alias or an identity application links: the report names it once,
 #       under the target's name, where Print Assumptions names it under the
-#       alias's, as on F37. F118 (M3_0027682), also generated, is in F51's
-#       class: an argument sealed with a manifest definition, read through
-#       an application inside a sealed module, which the report reads as
-#       that manifest and Print Assumptions reads behind it. F119 and F120
+#       alias's, as on F37. F118 (M3_0027682), also generated, reads an
+#       argument sealed with a manifest definition through an application
+#       inside a sealed module: the report reads the implementation behind
+#       that manifest and names its axiom under the alias's target,
+#       T.M3_0027682.M3.M0.ax0, where Print Assumptions names it under the
+#       alias, T.M3_0027682.M3.M1.ax0 (pinned). F119 and F120
 #       (PAlFun.v) read a sealed application of a functor that the type of
 #       a declared module defines as an alias of a functor with a body,
 #       unsealed (F119) or sealed (F120): the walk of the implementations
@@ -274,10 +279,11 @@
 #       alias, in a functor's body, of the body's own unsealed module, which
 #       a term of that body names (F172, AlIn.v), and a term in a submodule
 #       of a module sealed in a functor's body that names that module's own
-#       constant (F173, SealSub.v), each F51's class from inside: the term
-#       was typed against the implementation, so the report reads it, where
-#       Print Assumptions names the axiom of the sealing type's manifest
-#       (pinned); a term of a functor's body, outside a module K sealed in
+#       constant (F173, SealSub.v): the term was typed against the
+#       implementation, which defines the constant as 0, while the sealing
+#       type's manifest defines it from the axiom, and the report names the
+#       axiom, as Print Assumptions does (pinned); a term of a functor's
+#       body, outside a module K sealed in
 #       it, that names a constant of an alias in K (F174, SealAl.v), which
 #       names the axiom, as Print Assumptions does; and the generated
 #       opaque shapes O2_0007299 and O3_0649795 (F175, F176), where the
@@ -346,14 +352,15 @@
 #       the argument's seal ST rest x0 on the axiom ax, convertible to the
 #       parameter PT's x0 := 0, so each names T.<lib>.ax; each names what
 #       Print Assumptions names. F208 (ArgSub) and F209 (M2_0000258) are
-#       shapes where the argument lies hidden in a sealed module and the
-#       report, reading the argument's own declaration, is closed: F208, a
+#       shapes where the argument lies hidden in a sealed module and its own
+#       declaration gives x0 := 0: F208, a
 #       sealed Sub : SubT hidden in M0 : TM0 inside the sealed M2, whose seal
 #       gives x0 := 0 (hand-authored); F209, the manifest set's argument
-#       sealed with a manifest x0 := 0 (F51's class, as F118). The
+#       sealed with a manifest x0 := 0, as F118's is. The
 #       argument's implementation rests x0 on the axiom, which the sealing
-#       type hides, so Print Assumptions names T.ArgSub.M2.M0.Sub.ax0 and
-#       T.M2_0000258.M2.M0.ax0, where the report is closed (pinned). F210 to
+#       type hides. The report reads that implementation with the argument's
+#       own declaration, so it names T.ArgSub.M2.M0.Sub.ax0 and
+#       T.M2_0000258.M2.M0.ax0, as Print Assumptions does (pinned). F210 to
 #       F212 are generated-comparison shapes of defect A reached through a
 #       second link, where one declaration is named under two names that the
 #       kernel's canonical name does not tell are one: the report resolves
@@ -553,7 +560,11 @@
 #       definition, as the reading that does not enter functor applications does,
 #       and misses an axiom or a relaxed typing flag of the application's
 #       body that Print Assumptions names: for F51 the report is closed,
-#       where Print Assumptions names the axiom of RG51's body.
+#       where Print Assumptions names the axiom of RG51's body. F376 (Al.v)
+#       reads F51's alias C51 as the argument of an application, through
+#       the functor's parameter: the report reads C51's own declaration and
+#       C51's implementation, which F51 reads, and is closed too, where Print
+#       Assumptions names T.Al.C51.ax (pinned).
 #       An F row and U4 to U9 also need, at each width, rocqchk -compare on
 #       a theorem thm_<id> : nat proved by the statement to record exactly
 #       the axioms and flags of the row's report block, with the verdict pass
@@ -743,7 +754,7 @@ F285 F286 F287 F288 F289 F290 F291 F292 F293 F294 F295 F296 F297 F298 F299 F300 
 F310 F311 F312 F313 F314 F315 F316 F317 F318 F319 F320 F321 F322 F323 F324 F325 F326 F327
 F328 F329 F330 F331 F332 F333 F334 F335 F336 F337 F338 F339 F340
 F341 F342 F343 F344 F345 F346 F347 F348 F349 F350 F351 F352 F353 F354 F355 F356 F357 F358
-F359 F360 F361 F362 F363 F364 F365 F366 F367 F368 F369 F370 F371 F372 F373 F374 F375
+F359 F360 F361 F362 F363 F364 F365 F366 F367 F368 F369 F370 F371 F372 F373 F374 F375 F376
 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 B1 B2 B3 B4 B5 B6
 E1 E2 E3 X1 D1
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
@@ -755,7 +766,7 @@ P59 P59b'
 # U2 are statement_report_view.sh's rows of outcome-1 (alias_module and
 # fun_alias): the map names them, and this script does not run or count them.
 paths='not-algebraic: U3 F162 F190
-outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 F147 F148 F148b F150 F154 F155 F156 F157 F163 F164 F165 F166 F169 F175 F176 F191 F196 F197 F198 F201 F202 F203 F204 F205 F206 F207 F208 F209 F210 F211 F212 F213 F238 F239 F240 F241 F242 F243 F244 F245 F247 F248 F249 F250 F252 F254 F256 F258 F267 F268 U4 U5 U6 U7 U8 U9
+outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 F147 F148 F148b F150 F154 F155 F156 F157 F163 F164 F165 F166 F169 F175 F176 F191 F196 F197 F198 F201 F202 F203 F204 F205 F206 F207 F208 F209 F210 F211 F212 F213 F238 F239 F240 F241 F242 F243 F244 F245 F247 F248 F249 F250 F252 F254 F256 F258 F267 F268 F376 U4 U5 U6 U7 U8 U9
 outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 F101 F104 F111 F112 F115 F118 F122 F123 F130 F131 F132 F139 F149 F151 F152 F153 F158 F159 F160 F161 F167 F168 F170 F171 F172 F173 F174 F177 F178 F179 F180 F181 F182 F183 F184 F185 F186 F187 F188 F189 F192 F193 F194 F195 F199 F214 F215 F216 F217 F218 F219 F220 F221 F222 F223 F224 F225 F226 F227 F228 F229 F230 F231 F232 F233 F234 F235 F236 F237 F246 F251 F253 F255 F257 F259 F260 F261 F262 F263 F264 F265 F266 B1 B2 B4 B5 E1 E2 X1
 no-body: F17 F34 F35 F79 F80 F86 F87 F88 F89 F90 F91 F92 F93 F94 F95 F96 F97 F98 F99 F100 F102 F103 F105 F106 F113 F114 F119 F120 F124 F125 F133 F137 F138 F140 F142 F143 F144 F145 F146 F200
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 B3 B6
@@ -1174,6 +1185,7 @@ row F372 CopyForm T.CopyForm.f372 copy T.CopyForm.Rxwa.a,T.CopyForm.Rxwa.q -
 row F373 CopyForm T.CopyForm.f373 not-copy-body - -
 row F374 CopyForm T.CopyForm.f374 not-copy-body - -
 row F375 CopyForm T.CopyForm.f375 not-copy-body - -
+row F376 Al T.Al.f376 outcome-1 - -
 row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
 row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
 row U5 Al T.Al.u5 outcome-1 - -
@@ -1408,7 +1420,7 @@ declare -A pa_pin=([F37]='T.Al.CB.a|-' [F38]='T.Al.EB.a|-'
   [F353]='T.CopyForm.Rfni.a|-' [F354]='T.CopyForm.Rpsf.a|-' [F357]='-|-'
   [F358]='T.CopyForm.Rdn.a|-' [F359]='T.CopyForm.Rg0.a|-' [F360]='T.CopyForm.Sl.a|-'
   [F363]='-|-' [F364]='-|-' [F365]='-|-' [F366]='-|-' [F367]='-|-' [F368]='-|-'
-  [F371]='-|-' [F372]='T.CopyForm.Rxwa.a|-'
+  [F371]='-|-' [F372]='T.CopyForm.Rxwa.a|-' [F376]='T.Al.C51.ax|-'
   [F101]='-|-' [F102]='T.PMani.Ru.p|-' [F103]='T.PMani.Rs.p|-' [F104]='-|-'
   [F108]='-|-' [F109]='-|-' [F110]='-|-' [F130]='-|-' [F131]='-|-' [F132]='-|-'
   [F159]='-|-' [F201]='-|-'

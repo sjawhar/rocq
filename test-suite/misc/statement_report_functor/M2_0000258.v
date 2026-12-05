@@ -4,10 +4,9 @@
    F1 (X1 : TM0), applied as Sub2 := F1 M0 inside the sealed M2 : MT2 to the
    argument M0 : TM0. The reference M0.x0, read through F1's parameter, takes
    the argument M0's own declaration: its seal TM0 gives x0 := 0, a manifest
-   definition, so the report is closed. M0's implementation gives x0 a body
-   that rests on ax0, which MT2 hides, so Print Assumptions names
-   T.M2_0000258.M2.M0.ax0; the report reads the argument's public
-   declaration, not its implementation, so it names none. *)
+   definition. The report reads M0's implementation with it, which gives x0
+   a body that rests on ax0, which MT2 hides, so it names
+   T.M2_0000258.M2.M0.ax0, as Print Assumptions does. *)
 Set Printing Fully Qualified.
 Module Type TM0. Definition x0 : nat := 0. End TM0.
 Module Type MT1. Parameter x1 : nat. End MT1.
