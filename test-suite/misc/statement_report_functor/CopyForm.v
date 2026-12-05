@@ -1,4 +1,4 @@
-(* Rows F269 to F372 of misc/statement_report_functor.sh, library
+(* Rows F269 to F375 of misc/statement_report_functor.sh, library
    T.CopyForm: the outcomes that a compiled library reaches of the decision
    whether the functor an application reaches is a copy of a sealed module's
    type (mod_impl.mli states the rule), and the routes where the environment
@@ -43,7 +43,8 @@
    module the application's type does), which the walk would read in the
    application's type. Each hidden body rests on its axiom a, except F278's,
    F280 to F284's, F288's, F314's, F339's, F340's, F355 to F357's, F363 to
-   F368's and F371's; the functors of F320 and F325 have no hidden body.
+   F368's, F371's and F373 to F375's; the functors of F320 and F325 have no
+   hidden body.
    - F269 (a copy): the type UTS of the sealed Os writes Sub as a structure,
      Module Sub. Declare Module FF ... End Sub., so the environment holds
      Os.Sub as UTS writes it, under the sealed Os: Rs := Ns.FF Z, Ns := Os.Sub,
@@ -419,7 +420,19 @@
      ties none of its functors to Xm's: Rxw := Owx.Sub.FF Z names Rxw.q,
      Print Assumptions is closed (pinned), and Rxwa := Owxa.Sub.FF Z,
      whose FF defines q from the axiom a, names Rxwa.a and Rxwa.q, where
-     Print Assumptions names Rxwa.a (pinned). *)
+     Print Assumptions names Rxwa.a (pinned).
+   - F373 to F375 (not a copy, through the link a type's text makes, on
+     every route to its owner): Owm : (UT with Module Sub := Ouw.Sub) :=
+     Ouw, whose own Sub is Ouw.Sub, the link's target, is reached through
+     an alias (Owma := Owm, F373), an alias of that alias (Owmb := Owma,
+     F374) and an identity application (Owmi := IdU0 Owm, F375), and the
+     walk follows the link on each, as on the route through Owm itself:
+     Rwma, Rwmb and Rwmi apply Ouw's FF, whose body is closed, and name
+     nothing; Print Assumptions is closed. Their forms with an axiom are the
+     compare cases bad-with-module-alias-owner-axiom,
+     bad-with-module-alias-chain-axiom and bad-with-module-identity-owner-axiom,
+     since Print Assumptions stops on them with an anomaly
+     (vernac/assumptions.ml). *)
 Set Printing Fully Qualified.
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.
@@ -1125,6 +1138,17 @@ Module Owxa : UT with Module Sub := Xm.
   Module Sub. Module FF (Y : FT) : ST. Axiom a : nat. Definition q := a. End FF. End Sub.
 End Owxa.
 Module Rxwa := Owxa.Sub.FF Z.
+Module Ouw. Module Sub. Module FF (X : FT) : ST. Definition q := 0. End FF. End Sub. End Ouw.
+Module Owm : (UT with Module Sub := Ouw.Sub) := Ouw.
+Module Owma := Owm.
+Module Nwma := Owma.Sub.
+Module Rwma := Nwma.FF Z.
+Module Owmb := Owma.
+Module Nwmb := Owmb.Sub.
+Module Rwmb := Nwmb.FF Z.
+Module Owmi := IdU0 Owm.
+Module Nwmi := Owmi.Sub.
+Module Rwmi := Nwmi.FF Z.
 
 Definition f269 : nat := Rs.q.
 Definition f270 : nat := Rn.Inner.q.
@@ -1230,6 +1254,9 @@ Definition f369 : nat := Rhn.q.
 Definition f370 : nat := Rho.q.
 Definition f371 : nat := Rxw.q.
 Definition f372 : nat := Rxwa.q.
+Definition f373 : nat := Rwma.q.
+Definition f374 : nat := Rwmb.q.
+Definition f375 : nat := Rwmi.q.
 Print Assumptions f269.
 Print Assumptions f270.
 Print Assumptions f271.
@@ -1334,3 +1361,6 @@ Print Assumptions f369.
 Print Assumptions f370.
 Print Assumptions f371.
 Print Assumptions f372.
+Print Assumptions f373.
+Print Assumptions f374.
+Print Assumptions f375.

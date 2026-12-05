@@ -16,7 +16,7 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F372, U3 to U9, E1
+#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F375, U3 to U9, E1
 #       rocqchk -silent -statement-report on the statement alone, at -j 1
 #       and at -j 2, each run under timeout 60.
 #       A row passes when, at both widths, the run exits 0 and prints
@@ -417,7 +417,7 @@
 #       closed, ax pinned beside), and on goal (F251, F253, F255, F257, F259),
 #       which names ax through the implementation's d. Their -compare bad cases
 #       C93 to C96 (X32, A4Q, Z2Q, Z8Q) fail with nothing permitted; the pf
-#       queries have none. F269 to F372 (CopyForm.v) are the outcomes that a
+#       queries have none. F269 to F375 (CopyForm.v) are the outcomes that a
 #       compiled library reaches of the decision whether the functor an
 #       application reaches is a copy of a sealed module's type, the rows
 #       app_pin names with their application line pinned, which names where
@@ -478,7 +478,10 @@
 #       is linked to its target and is no owner, and F361 and F362, where a
 #       type's text links Sub to Ou.Sub with Module Sub := Ou.Sub and the
 #       walk follows that link, F369 with that text in a functor's body,
-#       read through an application), in the implementation
+#       read through an application, and F373 to F375, where the owner of
+#       a with Module text implemented by the link's target is reached
+#       through an alias, an alias of it or an identity application of
+#       it), in the implementation
 #       of a hiding seal (F274) or in the body of an application that is not
 #       ascribed (F280, F287, F291 with Declare Module in its result type,
 #       F370, where a type's text in the functor's body links Sub to the
@@ -502,7 +505,8 @@
 #       in F314, whose type leaves no field without a body and whose hidden
 #       body rests on no axiom, which names nothing; each other row names
 #       the axiom alone, or none where its
-#       hidden body is closed (F280, F288, F355). F357 names the field
+#       hidden body is closed (F280, F288, F355, F373 to F375). F357 names
+#       the field
 #       A5.In.q, whose body q := 1 a seal in the type's text hides, though
 #       Print Assumptions finds it closed (pinned): that answer fails
 #       closed. F279, F281 to F284 and
@@ -739,7 +743,7 @@ F285 F286 F287 F288 F289 F290 F291 F292 F293 F294 F295 F296 F297 F298 F299 F300 
 F310 F311 F312 F313 F314 F315 F316 F317 F318 F319 F320 F321 F322 F323 F324 F325 F326 F327
 F328 F329 F330 F331 F332 F333 F334 F335 F336 F337 F338 F339 F340
 F341 F342 F343 F344 F345 F346 F347 F348 F349 F350 F351 F352 F353 F354 F355 F356 F357 F358
-F359 F360 F361 F362 F363 F364 F365 F366 F367 F368 F369 F370 F371 F372
+F359 F360 F361 F362 F363 F364 F365 F366 F367 F368 F369 F370 F371 F372 F373 F374 F375
 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 B1 B2 B3 B4 B5 B6
 E1 E2 E3 X1 D1
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
@@ -760,7 +764,7 @@ compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 
 fresh-walk: D1
 copy: F269 F278 F285 F286 F290 F292 F296 F298 F299 F300 F301 F304 F305 F309 F310 F311 F315 F317 F318 F320 F321 F322 F323 F325 F326 F327 F328 F329 F330 F331 F332 F333 F334 F335 F336 F337 F338 F339 F340 F341 F342 F343 F344 F345 F346 F347 F349 F350 F351 F352 F353 F354 F358 F359 F360 F364 F365 F366 F367 F368 F371 F372
 copy-field: F270 F271 F279 F281 F282 F283 F284 F314 F357 F363
-not-copy-body: F272 F274 F348 F355 F361 F362 F369 F370
+not-copy-body: F272 F274 F348 F355 F361 F362 F369 F370 F373 F374 F375
 not-copy-sealed: F273 F288 F289 F293 F294 F297 F303 F306 F307 F308 F316 F324
 not-copy-application: F280 F287 F291 F295 F302 F312 F313 F319
 type-only: F275 F276 F277 F356'
@@ -1167,6 +1171,9 @@ row F369 CopyForm T.CopyForm.f369 not-copy-body T.CopyForm.Rhn.a -
 row F370 CopyForm T.CopyForm.f370 not-copy-body T.CopyForm.Rho.a -
 row F371 CopyForm T.CopyForm.f371 copy T.CopyForm.Rxw.q -
 row F372 CopyForm T.CopyForm.f372 copy T.CopyForm.Rxwa.a,T.CopyForm.Rxwa.q -
+row F373 CopyForm T.CopyForm.f373 not-copy-body - -
+row F374 CopyForm T.CopyForm.f374 not-copy-body - -
+row F375 CopyForm T.CopyForm.f375 not-copy-body - -
 row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
 row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
 row U5 Al T.Al.u5 outcome-1 - -
@@ -1521,7 +1528,10 @@ declare -A app_pin=(
   [F369]='T.CopyForm.Rhn: not a copy: the functor T.CopyForm.RWn.Nh.Sub.FF, below T.CopyForm.RWn.Nh.Sub, an alias or identity application of T.CopyForm.Ou.Sub, a structure with no type of its own, is read in the environment'
   [F370]='T.CopyForm.Rho: not a copy: the functor T.CopyForm.RWo.Nho.Sub.FF, below T.CopyForm.RWo.Nho.Sub, an alias or identity application of T.CopyForm.RWo.Ouh.Sub, a structure with no type of its own, is read in the implementation of T.CopyForm.RWo.Nho.Sub that the walk read'
   [F371]='T.CopyForm.Rxw: a copy: the functor T.CopyForm.Owx.Sub.FF, below T.CopyForm.Owx.Sub, is read in the type of T.CopyForm.Owx, a sealed owner (a module ascribed a type)'
-  [F372]='T.CopyForm.Rxwa: a copy: the functor T.CopyForm.Owxa.Sub.FF, below T.CopyForm.Owxa.Sub, is read in the type of T.CopyForm.Owxa, a sealed owner (a module ascribed a type)')
+  [F372]='T.CopyForm.Rxwa: a copy: the functor T.CopyForm.Owxa.Sub.FF, below T.CopyForm.Owxa.Sub, is read in the type of T.CopyForm.Owxa, a sealed owner (a module ascribed a type)'
+  [F373]='T.CopyForm.Rwma: not a copy: the functor T.CopyForm.Owm.Sub.FF, below T.CopyForm.Owm.Sub, an alias or identity application of T.CopyForm.Ouw.Sub, a structure with no type of its own, is read in the environment'
+  [F374]='T.CopyForm.Rwmb: not a copy: the functor T.CopyForm.Owm.Sub.FF, below T.CopyForm.Owm.Sub, an alias or identity application of T.CopyForm.Ouw.Sub, a structure with no type of its own, is read in the environment'
+  [F375]='T.CopyForm.Rwmi: not a copy: the functor T.CopyForm.Owm.Sub.FF, below T.CopyForm.Owm.Sub, an alias or identity application of T.CopyForm.Ouw.Sub, a structure with no type of its own, is read in the environment')
 
 # A log, indented, so that none of its lines reads as one of this test's.
 show() { sed -n '1,60s/^/    | /p' "$1"; }
