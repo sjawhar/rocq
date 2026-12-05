@@ -6,8 +6,9 @@
    q, where Print Assumptions names a alone (pinned): F423 to F426
    RHa<n> := Nha<n>.H Z, F427 to F430 Rga<n> := Nga<n>.G Z, F431 to F434
    Nra<n> : UTR, F435 to F438 Oda<n> := Nda<n>, and F439 Npa.c, whose Sub is
-   a structure. F440: Npp.c names Npp.R.q, the field that FF declares with
-   no definition, as Print Assumptions does. *)
+   a structure. F440: Npp.c is a copy too, whose field q FF declares with
+   no definition, so it names Npp.R.q alone, the set Print Assumptions
+   names. *)
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.
 Module Z : FT. Definition p := 0. End Z.

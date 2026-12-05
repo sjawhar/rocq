@@ -595,7 +595,9 @@
 #       applied outside Nh1 to Nh1.Sub, is a copy and names KKo.R.q (pinned).
 #       F423 to F440 (OwnViewAx.v) are those shapes with the axiom a in FF's
 #       body: F423 to F439 name a and the field q, Print Assumptions a alone
-#       (pinned), and F440, whose field has no definition, names that field.
+#       (pinned), and F440, a copy whose field has no definition in FF,
+#       names that field, the set Print Assumptions names (application line
+#       pinned).
 #       F441 to F484 (OwnBind.v) bind a functor parameter to a sealed owner's
 #       own Sub: a functor that the owner declares, applied outside it to its
 #       Sub (F441 to F444, F445 to F448 with a functor that its result type
@@ -838,9 +840,9 @@ stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 B3 B6
 compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45 C48 C49 C55 C56 C60 P59 P59b
 compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 E3
 fresh-walk: D1
-copy: F269 F278 F285 F286 F290 F292 F296 F298 F299 F300 F301 F304 F305 F309 F310 F311 F315 F317 F318 F320 F321 F322 F323 F325 F326 F327 F328 F329 F330 F331 F332 F333 F334 F335 F336 F337 F338 F339 F340 F341 F342 F343 F344 F345 F346 F347 F349 F350 F351 F352 F353 F354 F358 F359 F360 F364 F365 F366 F367 F368 F371 F372 F377 F378 F379 F380 F381 F382 F384 F385 F386 F387 F388 F389 F390 F391 F394 F395 F396 F397 F399 F400 F401 F402 F404 F405 F406 F407 F409 F410 F411 F412 F414 F415 F416 F417 F419 F421 F422 F423 F424 F425 F426 F427 F428 F429 F430 F431 F432 F433 F434 F435 F436 F437 F438 F439 F441 F442 F443 F444 F445 F446 F447 F448 F449 F450 F451 F452 F453 F454 F455 F456 F457 F458 F459 F460 F461 F462 F463 F464 F466 F467 F468 F469 F471 F472 F473 F474 F475 F476 F477 F478 F480 F481 F482 F483 F485 F486 F487 F488 F489 F490 F491 F492 F493 F494 F495 F496 F497 F498 F499 F500 F501 F502 F503 F504 F505 F506 F507 F508 F510 F511 F512 F513 F515 F516 F517 F518 F519 F520 F521 F522 F524 F525 F526 F527 F529 F530 F531 F532 F534 F535 F536 F537 F539 F540 F541 F542 F544 F545 F546 F547
+copy: F269 F278 F285 F286 F290 F292 F296 F298 F299 F300 F301 F304 F305 F309 F310 F311 F315 F317 F318 F320 F321 F322 F323 F325 F326 F327 F328 F329 F330 F331 F332 F333 F334 F335 F336 F337 F338 F339 F340 F341 F342 F343 F344 F345 F346 F347 F349 F350 F351 F352 F353 F354 F358 F359 F360 F364 F365 F366 F367 F368 F371 F372 F377 F378 F379 F380 F381 F382 F384 F385 F386 F387 F388 F389 F390 F391 F394 F395 F396 F397 F399 F400 F401 F402 F404 F405 F406 F407 F409 F410 F411 F412 F414 F415 F416 F417 F419 F421 F422 F423 F424 F425 F426 F427 F428 F429 F430 F431 F432 F433 F434 F435 F436 F437 F438 F439 F440 F441 F442 F443 F444 F445 F446 F447 F448 F449 F450 F451 F452 F453 F454 F455 F456 F457 F458 F459 F460 F461 F462 F463 F464 F466 F467 F468 F469 F471 F472 F473 F474 F475 F476 F477 F478 F480 F481 F482 F483 F485 F486 F487 F488 F489 F490 F491 F492 F493 F494 F495 F496 F497 F498 F499 F500 F501 F502 F503 F504 F505 F506 F507 F508 F510 F511 F512 F513 F515 F516 F517 F518 F519 F520 F521 F522 F524 F525 F526 F527 F529 F530 F531 F532 F534 F535 F536 F537 F539 F540 F541 F542 F544 F545 F546 F547
 copy-field: F270 F271 F279 F281 F282 F283 F284 F314 F357 F363
-not-copy-body: F272 F274 F348 F355 F361 F362 F369 F370 F373 F374 F375 F383 F392 F393 F398 F403 F408 F413 F418 F420 F440 F465 F470 F479 F484 F509 F514 F523 F528 F533 F538 F543 F548
+not-copy-body: F272 F274 F348 F355 F361 F362 F369 F370 F373 F374 F375 F383 F392 F393 F398 F403 F408 F413 F418 F420 F465 F470 F479 F484 F509 F514 F523 F528 F533 F538 F543 F548
 not-copy-sealed: F273 F288 F289 F293 F294 F297 F303 F306 F307 F308 F316 F324
 not-copy-application: F280 F287 F291 F295 F302 F312 F313 F319
 type-only: F275 F276 F277 F356'
@@ -1314,7 +1316,7 @@ row F436 OwnViewAx T.OwnViewAx.f436 copy T.OwnViewAx.Nda2.R.a,T.OwnViewAx.Nda2.R
 row F437 OwnViewAx T.OwnViewAx.f437 copy T.OwnViewAx.Nda3.R.a,T.OwnViewAx.Nda3.R.q -
 row F438 OwnViewAx T.OwnViewAx.f438 copy T.OwnViewAx.Nda4.R.a,T.OwnViewAx.Nda4.R.q -
 row F439 OwnViewAx T.OwnViewAx.f439 copy T.OwnViewAx.Npa.R.a,T.OwnViewAx.Npa.R.q -
-row F440 OwnViewAx T.OwnViewAx.f440 not-copy-body T.OwnViewAx.Npp.R.q -
+row F440 OwnViewAx T.OwnViewAx.f440 copy T.OwnViewAx.Npp.R.q -
 row F441 OwnBind T.OwnBind.f441 copy T.OwnBind.RGa1.C.q -
 row F442 OwnBind T.OwnBind.f442 copy T.OwnBind.RGa2.C.q -
 row F443 OwnBind T.OwnBind.f443 copy T.OwnBind.RGa3.C.q -
@@ -1809,7 +1811,8 @@ declare -A app_pin=(
   [F373]='T.CopyForm.Rwma: not a copy: the functor T.CopyForm.Owm.Sub.FF, below T.CopyForm.Owm.Sub, an alias or identity application of T.CopyForm.Ouw.Sub, a structure with no type of its own, is read in the environment'
   [F374]='T.CopyForm.Rwmb: not a copy: the functor T.CopyForm.Owm.Sub.FF, below T.CopyForm.Owm.Sub, an alias or identity application of T.CopyForm.Ouw.Sub, a structure with no type of its own, is read in the environment'
   [F375]='T.CopyForm.Rwmi: not a copy: the functor T.CopyForm.Owm.Sub.FF, below T.CopyForm.Owm.Sub, an alias or identity application of T.CopyForm.Ouw.Sub, a structure with no type of its own, is read in the environment'
-  [F422]='T.OwnView.KKo.R: a copy: the functor T.OwnView.Nh1.Sub.FF, below T.OwnView.Nh1.Sub, is read in the type of T.OwnView.Nh1, a sealed owner (a module ascribed a type)')
+  [F422]='T.OwnView.KKo.R: a copy: the functor T.OwnView.Nh1.Sub.FF, below T.OwnView.Nh1.Sub, is read in the type of T.OwnView.Nh1, a sealed owner (a module ascribed a type)'
+  [F440]='T.OwnViewAx.Npp.R: a copy: the functor T.OwnViewAx.Npp.Sub.FF, below T.OwnViewAx.Npp.Sub, is read in the type of T.OwnViewAx.Npp, a sealed owner (a module ascribed a type)')
 
 # A log, indented, so that none of its lines reads as one of this test's.
 show() { sed -n '1,60s/^/    | /p' "$1"; }
