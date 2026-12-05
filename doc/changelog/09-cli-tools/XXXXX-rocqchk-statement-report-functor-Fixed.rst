@@ -175,10 +175,12 @@
   whichever constructor the text used and whatever the owner's
   implementation gives for it (an ``Include``, an alias, an identity
   application or a hidden sibling, which the walk follows to read the body
-  and keeps the owner on the path), and a functor in it is a copy, unless
+  and keeps the owner on the path, also through an identity application of
+  the owner or of its ``Sub``), wherever the application is written, and a
+  functor in it is a copy, unless
   the text gives it as an alias with no type that the walk reads as its
   implementation (below), as where ``U`` defines
-  ``Sub.FF`` with a body that ``FF``'s own result type seals; a functor
+  ``Sub.FF`` with a body that ``FF``'s own result type seals. A functor
   that a declared module, the result type of such a copy, or the result
   type of a functor whose body the walk does not read declares, directly
   or in a submodule, is a copy too (``R.G A`` or ``R.In.G A`` with
@@ -237,7 +239,13 @@
   holds; so is an answer that rests on a copy's field whose body a seal in
   the type's text hides (``q := 1`` in ``Module In : ST`` of ``U``'s
   ``FF``), which ``Print Assumptions`` finds closed through the owner's
-  hidden body.
+  hidden body; and so is an answer through an application written inside
+  a sealed owner's implementation of the owner's own ``Sub`` (given by an
+  ``Include``, an alias, an identity application or a hidden sibling, or
+  written as a structure), also in the body of a functor declared there or
+  as the argument of a functor applied there (``KK := K Sub``):
+  the walk reads ``Sub`` in the owner's type, and names the field, though
+  the kernel typed the application against the implementation's ``Sub``.
   With ``-d statement-report-walk``, each module path read this way prints
   what the walk found and the steps it took, a path that leads to a module
   implemented by an expression has that module read too, with a line of its

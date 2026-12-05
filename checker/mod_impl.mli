@@ -131,8 +131,9 @@ type resolution =
         gives for it: with [Na : U], [Na.Sub.FF] is a copy where [Na]'s
         implementation is [Include Ou], or writes [Module Sub := Ou.Sub],
         [Module Sub := IdS Ou.Sub] or [Module Sub := Hid] with a sibling
-        [Hid]; the walk follows that alias or application to read the body,
-        and keeps [Na] on the path.
+        [Hid], also where an identity application reaches [Na] or [Na.Sub]
+        ([IdU Na], [IdS Na.Sub]); the walk follows that alias or
+        application to read the body, and keeps [Na] on the path.
       - A functor that is a direct field of a sealed owner, declared
         directly in it, is not a copy unless it is itself a sealed owner:
         [Ps.F] with [Ps : PT], [RS.G] with
@@ -186,7 +187,17 @@ type resolution =
       text hides ([q := 1] in [Module In : ST] of [U]'s [FF]): Print
       Assumptions finds it closed through the owner's hidden body, and
       naming it fails closed, a cost beside that of a functor the
-      environment holds only by a type (below). A functor that is no
+      environment holds only by a type (below). So does an application
+      written inside a sealed owner's implementation of the owner's own
+      [Sub], whether the implementation gives [Sub] by an [Include], an
+      alias, an identity application or a hidden sibling, or writes it as a
+      structure ([R := Sub.FF Z] written inside
+      [Na : U. Include Ou. ... End Na], also in the body of a functor
+      declared there and applied outside [Na], or as the argument of a
+      functor applied there, [KK := K Sub]): the walk reads [Sub] in the
+      owner's type wherever the application is written, so it is a copy and
+      its field is named, though the kernel typed it against the
+      implementation's [Sub]. A functor that is no
       sealed owner is no copy where the walk reads its entry in the
       environment, with no seal above it, or in the body the walk read,
       below an application that is not ascribed or below a seal that hides
@@ -234,7 +245,14 @@ type resolution =
       with no argument left: with [Na : U := Ou], [Na.Sub.FF], [N.FF] with
       [N := Na.Sub], [R.Sub.FF] with [R := Id Na], and [Aid.Sub.FF] with
       [Aid : U := Id Ou] are read as [Na.Sub.FF] and [Aid.Sub.FF], where
-      [Na] and [Aid] are sealed owners, and not as [Ou.Sub.FF]. Through an
+      [Na] and [Aid] are sealed owners, and not as [Ou.Sub.FF]. It also
+      keeps each module that a sealed owner's implementation declares by an
+      alias or an application ([owned] in mod_impl.ml), also where an
+      application reaches that module or that owner: with
+      [Oa : UTA. Module Sub := M0. End Oa] and [Ra := Oa.Sub.FF Z], [E.F] is
+      [Oa.Sub.FF], not [M0.FF]; with [N := Hid.Sub] in the implementation of
+      a sealed [Ohh2], [R := N.FF Z] in it is read at [Ohh2.N.FF], not at
+      [Ohh2.Hid.Sub.FF]. Through an
       identity application of an application that is not ascribed
       ([Rgi := J Rgb], [Rgr2 := J3 Rgr]) the walk reads the application's
       functor body as the identity application's own, so [E.F] keeps the

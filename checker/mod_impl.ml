@@ -89,13 +89,16 @@ open Mod_declarations
    the answers of [reached] and the lists of [inside] need, and [Na.Sub]
    is declared by no implementation, [Ou.Sub] is. [owned] says that the
    structure is read as a sealed owner's implementation or below one: a
-   module ascribed a type, [Na : U. ... End Na], or the structure that a
-   sealed owner implemented by an expression reaches ([seal]). Where the
-   walk follows an alias or an application out of a module of such a
-   structure, [Module Sub := Ou.Sub], [Module Sub := Id Ou.Sub], the alias
-   that [Include Ou] makes, or [Module Sub := Hid] with a sibling [Hid], it
-   keeps that module on the path as it keeps a sealed owner ([read_module]):
-   [Sub] is held only by [U], whatever the implementation gives for it.
+   module ascribed a type, [Na : U. ... End Na], read on its own path or
+   as what an application reaches with no argument left, as [Id Na] does,
+   or the structure that a sealed owner implemented by an expression
+   reaches ([seal]). Where the walk follows an alias or an application out
+   of a module of such a structure, [Module Sub := Ou.Sub],
+   [Module Sub := Id Ou.Sub], the alias that [Include Ou] makes, or
+   [Module Sub := Hid] with a sibling [Hid], also where an application
+   reaches that module, as [IdS Na.Sub] does, it keeps that module on the
+   path as it keeps a sealed owner ([read_module], [applied]): [Sub] is
+   held only by [U], whatever the implementation gives for it.
    [depth] counts the applications it is read inside of. [inside] lists,
    for a structure read inside an application, the modules whose
    implementation its terms were typed inside, each with the modules below
@@ -569,7 +572,13 @@ let seals raw mb =
    an implementation, of each module on the path whose entry in a type's
    text the kernel links to another module, and the same of the path to
    the target of each alias or identity application there, each target
-   walked once. *)
+   walked once.
+   The decision does not take the view of the term: a sealed owner on the
+   path is a seal wherever the application was written, also inside the
+   owner's implementation, as [R := Sub.FF Z] in
+   [Na : U. Include Ou. ... End Na], which the kernel typed against the
+   alias of [Ou.Sub]. That fails closed: such an honest answer is refused,
+   a limit mod_impl.mli states. *)
 let copy_verdict w resolved fr impl_ctx impl =
   let name = ModPath.to_string in
   let read_in = function
@@ -1074,12 +1083,18 @@ and applied : type a. a reading -> walk -> ModPath.t -> context -> context ->
         | Some (copied, why) -> Some copied, why
         | None -> copy_verdict w resolved (Mod_subst.subst_mp ctx.sealed ctx.raw) ctx mb
       in
-      let read_body struc' =
+      let read_body ctx struc' =
         body reading ~app ~verdict (instantiate w app site ctx sign args) struc'
       in
       match mod_expr mb with
-      | Struct (_, struc) -> read_body struc
-      | FullStruct -> read_body (functor_result sign)
+      | Struct (_, struc) ->
+        (* A module ascribed a type that the application reaches with no
+           argument left, such as [Na] in [Id Na], is read as a sealed
+           owner's implementation ([owned]), as [read_module] reads it. *)
+        (match sign with
+         | NoFunctor _ -> read_body { ctx with owned = true } struc
+         | MoreFunctor _ -> read_body ctx struc)
+      | FullStruct -> read_body ctx (functor_result sign)
       | Abstract -> no_body ctx sign (functor_result sign :: outer)
       | Algebraic fe ->
         (* [bind_expression] gives [MENoFunctor me] back as [me], with
@@ -1128,9 +1143,12 @@ and applied : type a. a reading -> walk -> ModPath.t -> context -> context ->
       | Resolution _, NoFunctor _, [] -> Module f
       | Fields, NoFunctor _, [] ->
         (* A module that the application reaches with no argument left, such
-           as [Na] in [Id Na]: what its expression reaches is sealed where
-           [Na] seals ([sealed_by]). *)
-        sealed_by f ctx.raw mb (functor_at ctx mb)
+           as [Na] in [Id Na] or [Na.Sub] in [IdS Na.Sub]: what its
+           expression reaches is sealed where [Na] seals ([seals]) and where
+           a sealed owner's implementation declares it ([owned]), as
+           [read_module] seals it. *)
+        let fields = functor_at ctx mb in
+        if seals ctx.raw mb || ctx.owned then seal_fields f fields else fields
       | _, _, _ -> functor_at ctx mb
 
 (* A path's own root is the only module read from the environment. Under it,

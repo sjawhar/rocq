@@ -315,7 +315,9 @@ END STATEMENT REPORT
     the owner's implementation gives for it ([Include Ou],
     [Module Sub := Ou.Sub], [Module Sub := IdS Ou.Sub] or a hidden sibling,
     which the walk follows to read the body, keeping the owner on the
-    path), and a functor in it is a copy, whatever its own entry in that
+    path, also through an identity application of the owner or of its
+    [Sub]), wherever the application is written, and a functor in it is a
+    copy, whatever its own entry in that
     text holds but a link the text gives it that the walk follows, and
     whatever functor its hidden implementation names; so is a
     functor that a declared module, the result type of such a copy, or the
@@ -357,7 +359,14 @@ END STATEMENT REPORT
     as Print Assumptions names it. So an answer through such a route is
     refused though its proof rests on no axiom, where the owner is not
     sealed and where the functor is declared directly in a sealed module
-    whose implementation the environment holds. Where the reading that does
+    whose implementation the environment holds; so is an answer through an
+    application written inside a sealed owner's implementation of the
+    owner's own [Sub] (given by an [Include], an alias, an identity
+    application or a hidden sibling, or written as a structure), also in
+    the body of a functor declared there, or as the argument of a functor
+    applied there ([KK := K Sub]): it is a copy, and the field is
+    named, though the kernel typed the application against the
+    implementation's [Sub]. Where the reading that does
     not enter functor applications gives up through [Not_found] it keeps the
     public declaration and names the sealed parameter, which the
     union keeps (fail closed); where it gives up through [Earlier.Guarded] it

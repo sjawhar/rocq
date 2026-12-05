@@ -974,7 +974,9 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   whichever constructor the text used and whatever the owner's
   implementation gives for it (an ``Include``, an alias, an identity
   application or a hidden sibling, which the walk follows to read the body
-  and keeps the owner on the path), and a functor in it is a copy, unless
+  and keeps the owner on the path, also through an identity application of
+  the owner or of its ``Sub``), wherever the application is written, and a
+  functor in it is a copy, unless
   the text gives it as an alias with no type that the walk reads as its
   implementation (below): where ``U`` defines
   ``Sub.FF`` with a body that ``FF``'s own result type seals, the
@@ -1042,8 +1044,20 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   functor is declared directly in a sealed module whose implementation the
   environment holds; so is an answer that rests on a copy's field whose
   body a seal in the type's text hides, which ``Print Assumptions`` finds
-  closed through the owner's hidden body.
-  On a generated set of such routes, up to three steps deep, this rule
+  closed through the owner's hidden body; and so is an answer through an
+  application written inside a sealed owner's implementation of the
+  owner's own ``Sub``, whether that implementation gives ``Sub`` by an
+  ``Include``, an alias, an identity application or a hidden sibling, or
+  writes it as a structure (``R := Sub.FF Z`` written inside
+  ``Na : U. Include Ou. ... End Na``, also in the body of a functor
+  declared there and applied outside ``Na``, or as the argument of a
+  functor applied there, ``KK := K Sub``). The walk reads ``Sub`` in
+  the owner's type wherever the application is written, and names the
+  field the copy leaves without a body, though the kernel typed the
+  application against the implementation's ``Sub``; an axiom that the
+  implementation's ``FF`` rests on is named beside it.
+  Of the routes where the environment holds the functor only by a type,
+  on a generated set up to three steps deep, this rule
   refuses 37 answers: 17 whose owner is not sealed, and 20 whose functor
   is declared directly in a sealed module. Of the 17, 3 go through an
   ``Include`` of a bare functor, 7 through an ``Include`` after an
