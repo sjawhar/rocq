@@ -1374,8 +1374,9 @@ row("bad-applied-arg-include",
     r := A.v. thm is a correct proof whose term names Q.r. The closure
     binds A to Alias with Alias's resolver, so A.v becomes Alias.v with the
     canonical name Real.v: it walks Real, names Top.A.Real.ax, and thm
-    fails. A closure that bound A with no resolver would name nothing and
-    pass thm. *)""",
+    fails. A closure that bound A with no resolver, and did not follow the
+    canonical name Real.v that Alias's implementation resolver gives Alias.v,
+    would name nothing and pass thm. *)""",
     extra="""
 Module Type T.
   Definition v : nat := 0.
