@@ -259,10 +259,13 @@ val resolve :
     the walk asks of an expression on the path of each functor on the
     chain it follows to the body it reads ([Functor_body]'s [copy]): at
     each expression above that functor that it reads in the environment or
-    in an implementation, hidden ones included, and at each module of that
+    in an implementation, hidden ones included, at each module of that
     kind on the path to the target of an alias or identity application
-    there. Re-entry on a path whose answer is not yet cached cannot
-    happen: before the walk for [mp] enters [copy_verdict] for a functor,
+    there, and at each module on that path whose entry in a type's text
+    the kernel links to another module ([Sub] in
+    [U with Module Sub := Ou.Sub]). Re-entry on a path whose answer is not
+    yet cached cannot happen: before the walk for [mp] enters
+    [copy_verdict] for a functor,
     it has already read, to find that functor, the fields of every module
     along its path, of every hidden one in [w.read], and of every alias or
     identity target those expressions reached, so any chain leading back
