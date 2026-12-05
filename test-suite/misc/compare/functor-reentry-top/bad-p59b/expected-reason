@@ -1,0 +1,3 @@
+the axiom Top\.A\.ax is not permitted
+"name":"Top\.A\.thm59","verdict":"fail","reason":"([^"\\]|\\.)*","axioms":\["Top\.A\.ax"\]
+"name":"Top\.A\.thm59c","verdict":"pass","reason":"([^"\\]|\\.)*","axioms":\["Top\.A\.ax"\]

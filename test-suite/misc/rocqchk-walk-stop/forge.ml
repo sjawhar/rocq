@@ -9,60 +9,21 @@
      expression-arguments    Gexpr := (functor) (functor) F X
      path-chain              Chain.M := Chain, Chain.G := (functor) X.M.G X.M
      argument-chain          G := G A
+     argument-growth         Gexpr := (functor) Gexpr X.Sub
    The file is rewritten in place. The helpers, and the value layouts they
-   rely on, are those of misc/rocqchk_forge_lib.ml. This file adds
-   checker/values.ml's layouts of what an Algebraic implementation (tag 0)
-   holds, [expression]; of an expression MENoFunctor (tag 0) [algebraic
-   expression] | MEMoreFunctor (tag 1) [expression]; of an algebraic
-   expression MEident (tag 0) [module path] | MEapply (tag 1) [algebraic
-   expression; module path] | MEwith (tag 2) [algebraic expression;
-   with_declaration]; of a with_declaration WithMod (tag 0) [label list;
-   module path]; and of a module path MPfile (tag 0) [dirpath] | MPbound
-   (tag 1) [bound name] | MPdot (tag 2) [module path; label]. Each block is
-   checked to have the expected shape before it is used.
+   rely on, module expressions included, are those of
+   misc/rocqchk_forge_lib.ml. This file adds checker/values.ml's layout of
+   a with_declaration WithMod (tag 0) [label list; module path]. Each block
+   is checked to have the expected shape before it is used.
 
    Command:
      forge.ml SHAPE STOPS.vo *)
 
 #use "./misc/rocqchk_forge_lib.ml";;
 
-let dot mp label = block 2 [| mp; Obj.repr label |]
-
-(* The expression of the module_body [mb]: field 0 is the implementation
-   wrapper (tag 0) [implementation], here Algebraic [expression]. *)
-let expression what mb =
-  let wrapper = field mb 0 in
-  expect ~size:1 (what ^ "'s implementation wrapper") 0 wrapper;
-  let impl = field wrapper 0 in
-  expect ~size:1 (what ^ "'s implementation (Algebraic)") 0 impl;
-  field impl 0
-
-(* The algebraic expression under MENoFunctor. *)
-let no_functor what e =
-  expect ~size:1 (what ^ " (MENoFunctor)") 0 e;
-  field e 0
-
-(* The path of an MEident. *)
-let ident what a =
-  expect ~size:1 (what ^ " (MEident)") 0 a;
-  field a 0
-
-(* The head and the argument of an MEapply. *)
-let apply what a =
-  expect ~size:2 (what ^ " (MEapply)") 1 a;
-  field a 0, field a 1
-
-let me_no_functor a = block 0 [| a |]
 let me_more_functor e = block 1 [| e |]
-let me_ident mp = block 0 [| mp |]
-let me_apply head mp = block 1 [| head; mp |]
 let me_with head decl = block 2 [| head; decl |]
 let with_mod labels mp = block 0 [| labels; mp |]
-
-(* [struc] with the module [name]'s expression replaced by [e]: the fields 0
-   of SFBmodule, of module_body and of the wrapper. Only the blocks above
-   the new expression are copied. *)
-let set_expression struc name e = struc_update struc name (upd 0 (upd 0 (set 0 (block 0 [| e |]))))
 
 (* [struc] with the alias [name] made an alias of [target]. *)
 let alias struc name target =
@@ -115,6 +76,14 @@ let forge shape disk =
       let head, arg = apply "G's expression" (no_functor "G's expression" (expression "G" (module_of root "G"))) in
       ignore (ident "G's head" head);
       set_expression root "G" (me_no_functor (me_apply (me_ident (dot file "G")) arg))
+    | "argument-growth" ->
+      let e = expression "Gexpr" (module_of root "Gexpr") in
+      expect ~size:1 "Gexpr's expression (MEMoreFunctor)" 1 e;
+      let head, x = apply "Gexpr's body" (no_functor "Gexpr's body" (field e 0)) in
+      ignore (ident "Gexpr's head" head);
+      expect ~size:1 "Gexpr's argument X (MPbound)" 1 x;
+      set_expression root "Gexpr"
+        (me_more_functor (me_no_functor (me_apply (me_ident (dot file "Gexpr")) (dot x "Sub"))))
     | _ -> fail "unknown shape %s" shape
   in
   say "forge: %s" shape;

@@ -3,10 +3,12 @@
    misc/rocqchk_inline_hint.sh, misc/rocqchk_primitive_type.sh,
    misc/rocqchk_alias_rewrite_rule.sh, misc/rocqchk_register_type.sh,
    misc/rocqchk_functor_loop_summary.sh,
-   misc/rocqchk_walk_stop_summary.sh and
-   misc/rocqchk_repeated_label.sh share: reading and writing the
-   segments of a .vo file, copy-on-write edits of its values, the delta
-   resolver's maps, and the command client. Each of them starts with
+   misc/rocqchk_walk_stop_summary.sh,
+   misc/rocqchk_repeated_label.sh and
+   misc/statement_report_functor.sh share: reading and writing the
+   segments of a .vo file, copy-on-write edits of its values, module
+   expressions, the delta resolver's maps, and the command client. Each of
+   them starts with
 
      #use "./misc/rocqchk_forge_lib.ml";;
 
@@ -37,7 +39,8 @@
    - delta resolver: [root; module map; kernel-name map], the last an Int.Map
      from a name's stored hash to a KerName.Map of delta hints, Equiv being
      tag 1 [kn]; maps are the standard library's AVL nodes [l; key; data; r;
-     height]. *)
+     height];
+   - module expressions: the section of that name below. *)
 
 let fail fmt = Printf.ksprintf failwith fmt
 let say fmt = Printf.ksprintf (fun s -> print_string s; print_newline ()) fmt
@@ -401,6 +404,51 @@ let root_struc disk =
 let set_root_struc disk struc =
   let compiled = field disk 0 in
   Obj.set_field compiled 1 (upd 1 (set 0 struc) (field compiled 1))
+
+(* {1 Module expressions}
+
+   What an Algebraic implementation (tag 0) holds, [expression]; an
+   expression MENoFunctor (tag 0) [algebraic expression] | MEMoreFunctor
+   (tag 1) [expression]; an algebraic expression MEident (tag 0) [module
+   path] | MEapply (tag 1) [algebraic expression; module path] | MEwith
+   (tag 2) [algebraic expression; with_declaration]; and a module path
+   MPfile (tag 0) [dirpath] | MPbound (tag 1) [bound name] | MPdot (tag 2)
+   [module path; label]. *)
+
+let dot mp label = block 2 [| mp; Obj.repr label |]
+
+(* The expression of the module_body [mb]: field 0 is the implementation
+   wrapper (tag 0) [implementation], here Algebraic [expression]. *)
+let expression what mb =
+  let wrapper = field mb 0 in
+  expect ~size:1 (what ^ "'s implementation wrapper") 0 wrapper;
+  let impl = field wrapper 0 in
+  expect ~size:1 (what ^ "'s implementation (Algebraic)") 0 impl;
+  field impl 0
+
+(* The algebraic expression under MENoFunctor. *)
+let no_functor what e =
+  expect ~size:1 (what ^ " (MENoFunctor)") 0 e;
+  field e 0
+
+(* The path of an MEident. *)
+let ident what a =
+  expect ~size:1 (what ^ " (MEident)") 0 a;
+  field a 0
+
+(* The head and the argument of an MEapply. *)
+let apply what a =
+  expect ~size:2 (what ^ " (MEapply)") 1 a;
+  field a 0, field a 1
+
+let me_no_functor a = block 0 [| a |]
+let me_ident mp = block 0 [| mp |]
+let me_apply head mp = block 1 [| head; mp |]
+
+(* [struc] with the module [name]'s expression replaced by [e]: the fields 0
+   of SFBmodule, of module_body and of the wrapper. Only the blocks above
+   the new expression are copied. *)
+let set_expression struc name e = struc_update struc name (upd 0 (upd 0 (set 0 (block 0 [| e |]))))
 
 (* {1 Delta resolvers} *)
 

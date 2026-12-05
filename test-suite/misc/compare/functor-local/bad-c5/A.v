@@ -1,0 +1,165 @@
+(* C5: thm1 through M7.q, whose implementation reaches the fixpoint loop,
+   declared with its guard check bypassed. The config tolerates no such
+   flag. *)
+
+Module Type FT. Parameter p : nat. End FT.
+Module Type ST. Parameter q : nat. End ST.
+Module Z : FT. Definition p := 0. End Z.
+Module FTh (X : FT) : ST. Axiom a : nat. Definition q := a. End FTh.
+Module FThZ := FTh Z.
+Module FThN (X : FT) : ST. Definition q := 0. End FThN.
+Module FThNZ := FThN Z.
+Module FThG (X : FT) : ST.
+  #[bypass_check(guard)] Fixpoint loop (n : nat) : nat := loop n.
+  Definition q := 0 + (fun _ => 0) loop.
+End FThG.
+Module M7 := FThG Z.
+Module MS : ST. Axiom a : nat. Definition q := a. End MS.
+Module M21 := FTh Z.
+Module M22 := M21.
+Module Id (X : ST) := X.
+Module E := Id M21.
+Module S8 : ST. Definition q := M22.q. End S8.
+Module S8e : ST. Definition q := E.q. End S8e.
+Module IdFT (X : FT) := X.
+Module FU (X : FT).
+  Module Inner : ST. Axiom a : nat. Definition q := a + X.p. End Inner.
+  Module Al : FT := X.
+  Module AlI : FT := IdFT X.
+End FU.
+Module MU := FU Z.
+Module Zb : FT. Axiom b : nat. Definition p := b. End Zb.
+Module MUb := FU Zb.
+Module Type SM. Declare Module Inner : ST. End SM.
+Module FThM (X : FT) : SM. Module Inner. Axiom i : nat. Definition q := i. End Inner. End FThM.
+Module A1 := FThM Z.
+Module B := FTh Z.
+Module C : ST := B.
+Module CI : ST := Id B.
+Module Type SX. Parameter x : nat. End SX.
+Module Type TX. Declare Module Sub : SX. End TX.
+Module AX. Module Sub. Axiom ax : nat. Definition x := ax. End Sub. End AX.
+Module CX : TX := AX.
+Module F15 (X : FT) : TX. Module Sub. Axiom ax : nat. Definition x := ax. End Sub. End F15.
+Module R15 := F15 Z.
+Module C15 : TX := R15.
+Module CA : ST := A1.Inner.
+Module CU := A1.Inner.
+Module S17 : ST. Definition q := CU.q. End S17.
+Axiom ax18 : nat.
+Module Type S18. Definition x : nat := ax18. End S18.
+Module Type SG18. Declare Module A : S18. End SG18.
+Module Type S18p. Parameter x : nat. End S18p.
+Module Type SG18p. Declare Module A : S18p. End SG18p.
+Module G18 (Y : FT) : SG18. Module A. Definition x := ax18. End A. End G18.
+Module Type OS18. Declare Module RG : SG18p. End OS18.
+Module O18 : OS18. Module RG := G18 Z. End O18.
+Module C18 : S18p := O18.RG.A.
+Axiom ax19 : nat.
+Module Type S19. Definition x : nat := ax19. End S19.
+Module Type SG19. Declare Module A : S19. End SG19.
+Module Type S19p. Parameter x : nat. End S19p.
+Module Type SG19p. Declare Module A : S19p. End SG19p.
+Module G19 (Y : FT) : SG19. Module A. Definition x := ax19. End A. End G19.
+Module Type OS19. Declare Module RG : SG19p. Parameter y : nat. End OS19.
+Module O19 : OS19. Module RG := G19 Z. Module C : S19p := RG.A. Definition y := C.x. End O19.
+Module Type S20. Parameter x : nat. End S20.
+Module Type SG20. Declare Module A : S20. End SG20.
+Module G20 (Y : FT) : SG20. Module A. Axiom ax : nat. Definition x := ax. End A. End G20.
+Module Type OS20. Declare Module C : S20. End OS20.
+Module O20 : OS20. Module RG := G20 Z. Module C : S20 := RG.A. End O20.
+Module IdS (X : S20) := X.
+Module CI22 : S20 := IdS O20.C.
+Axiom ax0 : nat.
+Module Type SMa. Definition x : nat := (fun _ : nat => 0) ax0. End SMa.
+Module Type TL. Declare Module M : SMa. End TL.
+Module FU23 (X : FT). Module L : TL. Module M. Definition x := 0. End M. End L. End FU23.
+Module P23 := FU23 Z.
+Module C23 : S20 := P23.L.M.
+Module Type S25. Parameter x : nat. End S25.
+Module Type SY. Parameter y : nat. End SY.
+Module G25 (Y : FT) : SY. Axiom gax : nat. Definition y := gax. End G25.
+Module C25 : SY := G25 Z.
+Module B25 : S25. Definition x := C25.y. End B25.
+Module Id25 (Y : S25) := Y.
+Module Wrap25 (X : S25) := Id25 X.
+Module A25 := Wrap25 B25.
+Module R25 : S25 := Wrap25 A25.
+Module Type SMb. Definition x : nat := (fun _ : nat => 0) O20.C.x. End SMb.
+Module Type TLb. Declare Module M : SMb. End TLb.
+Module FU27 (X : FT). Module L : TLb. Module M. Definition x := 0. End M. End L. End FU27.
+Module P27 := FU27 Z.
+Module Type OS27. Parameter y : nat. End OS27.
+Module O27 : OS27. Definition y := P27.L.M.x. End O27.
+Module Cp28 : SY := G25 Z.
+Module Type SD28. Definition x : nat := 0. End SD28.
+Module Type SGD28. Declare Module A : SD28. End SGD28.
+Module G28 (Y : FT) : SGD28. Module A. Definition x := (fun _ : nat => 0) Cp28.y. End A. End G28.
+Module F28 (X : FT). Module RG := G28 X. Module C : S20 := RG.A. Definition y := C.x. End F28.
+Module R28 := F28 Z.
+
+Theorem thm1 : exists n : nat, n = n.
+Proof. exists M7.q. reflexivity. Qed.
+
+Theorem thm3 : exists n : nat, n = n.
+Proof. exists FThZ.q. reflexivity. Qed.
+
+Theorem thm7 : exists n : nat, n = n.
+Proof. exists (S8.q + S8e.q). reflexivity. Qed.
+
+Theorem thm10 : exists n : nat, n = n.
+Proof. exists A1.Inner.q. reflexivity. Qed.
+
+Theorem thm11 : exists n : nat, n = n.
+Proof. exists C.q. reflexivity. Qed.
+
+Theorem thm12 : exists n : nat, n = n.
+Proof. exists CI.q. reflexivity. Qed.
+
+Theorem thm14 : exists n : nat, n = n.
+Proof. exists CX.Sub.x. reflexivity. Qed.
+
+Theorem thm15 : exists n : nat, n = n.
+Proof. exists C15.Sub.x. reflexivity. Qed.
+
+Theorem thm16 : exists n : nat, n = n.
+Proof. exists CA.q. reflexivity. Qed.
+
+Theorem thm17 : exists n : nat, n = n.
+Proof. exists S17.q. reflexivity. Qed.
+
+Theorem thm18 : exists n : nat, n = n.
+Proof. exists C18.x. reflexivity. Qed.
+
+Theorem thm19 : exists n : nat, n = n.
+Proof. exists O19.y. reflexivity. Qed.
+
+Theorem thm20 : exists n : nat, n = n.
+Proof. exists O20.C.x. reflexivity. Qed.
+
+Theorem thm22 : exists n : nat, n = n.
+Proof. exists CI22.x. reflexivity. Qed.
+
+Theorem thm23 : exists n : nat, n = n.
+Proof. exists C23.x. reflexivity. Qed.
+
+Theorem thm25 : exists n : nat, n = n.
+Proof. exists R25.x. reflexivity. Qed.
+
+Theorem thm26 : exists n : nat, n = n.
+Proof. exists R25.x. reflexivity. Qed.
+
+Theorem thm27 : exists n : nat, n = n.
+Proof. exists O27.y. reflexivity. Qed.
+
+Theorem thm28 : exists n : nat, n = n.
+Proof. exists R28.y. reflexivity. Qed.
+
+Theorem thm30 : exists n : nat, n = n.
+Proof. exists R28.y. reflexivity. Qed.
+
+Theorem thm30b : exists n : nat, n = n.
+Proof. exists 0. reflexivity. Qed.
+
+Theorem thm47 : exists n : nat, n = n.
+Proof. exists 0. reflexivity. Qed.
