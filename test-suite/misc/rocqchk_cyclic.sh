@@ -1,0 +1,204 @@
+#!/usr/bin/env bash
+# rocqchk must refuse, where it interns a library and with a fatal diagnostic
+# naming the library and the segment, every .vo segment (summary, library,
+# opaques) whose marshalled value holds a cycle, an invalid reference, a
+# header that declares more or less than its items, or a Marshal item coqc
+# never writes, on every load route and -j mode, while every honest .vo
+# keeps its verdict (BET-2469; the plan's section "The case inventory").
+#
+# The inventory below is the list of the ids this test judges, each with its
+# decision paths (W1-W10, the plan's "R4 map"); the case table, the fixtures'
+# forgers and the judges are in misc/rocqchk_cyclic/ (run.py, forge.ml,
+# vobytes.py, diff.ml, the honest .v sources and the -compare config). The
+# test prints one line per id, in this order:
+#
+#   ok <id>
+#   FAIL <id> (path <W>): <reason>
+#
+# a reason being fixed for each kind of failure (no exit code, signal, time,
+# pid or path in it), and exits 1 when an id failed. An id the run could not
+# reach (a fixture or forge failed) is "FAIL <id> (path <W>): not run".
+# The ids H1-*, H2-*, STD-* and UT-scanner of the inventory are the R1
+# check's (the planner's kit), not this test's.
+#
+# A third column "tag-above-limit" holds an id only where the runtime's
+# Obj.last_non_constant_constructor_tag is below its tag: U1-tag-244 and
+# U1-tag-245 exist on OCaml 5 (limit 243), not on OCaml 4.14 (limit 245).
+#
+# ROCQCHK_CYCLIC_DETAILS=1 prints each failed id's runs on stderr after the
+# id lines; ROCQCHK_CYCLIC_KEEP=1 keeps the work directory (its path on
+# stderr). The misc rule of test-suite/Makefile runs this from test-suite/
+# with $BIN and $coqc exported.
+
+: "${BIN:=$(dirname "$(command -v rocq)")/}"
+: "${coqc:=${BIN}rocq c -q}"
+export BIN coqc
+
+inventory() {
+  cat <<'EOF'
+S1-sum-rec	W1
+S2-sum-depval	W1
+S3-sum-dep	W2
+S3b-sum-admit	W2
+S4-sum-chal	W2
+S5-lib-rec-c4	W1
+S5-lib-rec-c2	W1
+S6-lib-depval-c4	W1
+S6-lib-depval-c2	W1
+S7-lib-dep-c4	W2
+S7-lib-dep-c2	W2
+S7b-lib-admit-c4	W2
+S7b-lib-admit-c2	W2
+S8b-lib-chaldep-c4	W2
+S8-lib-chal-c4	W2
+S8-lib-chal-c2	W2
+S9-opaq-rec-j1-o	W1
+S9-opaq-rec-j1-sr	W1
+S9-opaq-rec-j1-cmp	W1
+S10-opaq-rec-j2	W3
+S11-opaq-depval-j1	W1
+S11-opaq-depval-j2	W3
+S12-opaq-dep-j1-sr	W2, W5
+S12-opaq-dep-j1-cmp	W2, W5
+S12-opaq-dep-j1-o	W2, W5
+S13-opaq-dep-j2-sr	W3, W5
+S13-opaq-dep-j2-cmp	W3, W5
+S13-opaq-dep-j2-o	W3, W5
+S14-opaq-chal-j1	W2
+S15-opaq-chal-j2	W3
+S15-opaq-chal-j4	W3
+S16-vm	W9
+B1-parsed	W7
+B2-hashed-rec	W3, W4
+B3-hashed-dep	W3, W4
+B4-chal-unused	W3
+M1-len-past-rec	W9, W3
+M1-len-zero-rec	W9, W3
+M1-len-neg-rec	W9, W3
+M1-len-past-dep	W9, W3
+M1-len-zero-dep	W9, W3
+M1-len-neg-dep	W9, W3
+M1b-digest-dep	W9
+M1b-nodigest-dep	W9
+M2-empty-rec	W7
+M2-empty-dep	W7
+M2-short1-dep	W7
+M2-short7-dep	W7
+M2-short19-dep	W7
+M2-short-rec	W7
+M2-magic-rec	W7
+M2-magic-dep	W7
+M2-datalen-dep	W6
+M2-past-dep	W6
+M2-nobj-rec	W6
+M2-nobj-dep	W6
+M2-nobj1-dep	W6
+M2-arity32-rec	W6
+M2-arity32-dep	W6
+M2-arity64-rec	W6
+M2-arity64-dep	W6
+M2-str-rec	W6
+M2-str-dep	W6
+M2-code-rec	W1
+M2-code-dep	W7
+M2-chal-frame-j2	W3
+M2-chal-schema-j2	W3
+M2b-whsize1-dep-j1	W6
+M2b-whsize1-dep-j2	W6
+M2b-whsize-huge-dep-j1	W6
+M2b-whsize-huge-dep-j2	W6
+M3-ref0-rec	W1, W2
+M3-ref0-dep	W1, W2
+M3-refbig-rec	W1, W2
+M3-refbig-dep	W1, W2
+M3-noobj-dep	W1, W2
+M4-schema-rec	W9
+M4-schema-dep	W9
+M5-deep-rec	W8
+M5-deep-dep	W8
+M6-self-rec	W1, W2
+M6-self-dep	W1, W2
+M7-two-rec	W1, W2
+M7-two-dep	W1, W2
+M8-schema-cycle-rec	W1
+U1-tag-246	W10, W3
+U1-tag-247	W10, W3
+U1-tag-248s1	W10, W3
+U1-tag-248s2	W10, W3
+U1-tag-249	W10, W3
+U1-tag-250s2	W10, W3
+U1-tag-251	W10, W3
+U1-tag-252	W10, W3
+U1-tag-253	W10, W3
+U1-tag-254	W10, W3
+U1-tag-255	W10, W3
+U1-fwd-int	W10, W3
+U1-fwd-block	W10, W3
+U1-fwd-double	W10, W3
+U1-fwd-fwd-double	W10, W3
+U1-tag-limit	W10
+U1-fwd0	W10
+U1-tag-244	W10, W3	tag-above-limit
+U1-tag-245	W10, W3	tag-above-limit
+U2-codeptr	W10, W3
+U2-infix	W10, W3
+U3-custom-_i	W10, W3
+U3-custom-_j	W10, W3
+U3-custom-_n	W10, W3
+U3-custom-_j-old	W10, W3
+U3-custom-_bigarr02	W10, W3
+U3-custom-_zz	W10, W3
+U4-wsize-below	W10, W3
+U4-wsize-major	W10, W3
+U4-wsize-max	W10, W3
+U4-nobj-below	W10, W3
+U4-wsize-zero	W10, W3
+U4-datalen-above	W10, W3
+U5-dblarr8-big	W10, W3
+U5-dblarr8-little	W10, W3
+U5-dblarr32-big	W10, W3
+U5-dblarr32-little	W10, W3
+U5-dblarr64-big	W10, W3
+U5-dblarr64-little	W10, W3
+T1a-swap	W4
+T1b-captured	W4
+T2a-worker	W5
+T2b-sr	W5
+T2b-cmp	W5
+C6-N	W8, W9
+C6-2N	W8, W9
+C6-4N	W8, W9
+C6-linear	W8
+DIFF-corpus	W2
+EOF
+}
+
+# Every id as not run, when the runner printed nothing: no python3, or a
+# runner that stopped before its judges.
+not_run() {
+  inventory | while IFS=$'\t' read -r id paths _; do
+    echo "FAIL $id (path $paths): not run"
+  done
+}
+
+W=$(mktemp -d) || { not_run; exit 1; }
+inventory > "$W/inventory.tsv"
+rc=1
+if command -v python3 > /dev/null; then
+  python3 misc/rocqchk_cyclic/run.py "$W" "$W/inventory.tsv" > "$W/lines"
+  rc=$?
+else
+  echo "rocqchk_cyclic: no python3" >&2
+fi
+if [ -s "$W/lines" ]; then
+  cat "$W/lines"
+else
+  not_run
+  rc=1
+fi
+if [ -n "${ROCQCHK_CYCLIC_KEEP:-}" ]; then
+  echo "rocqchk_cyclic: work directory $W" >&2
+else
+  rm -rf "$W"
+fi
+exit $rc
