@@ -180,15 +180,18 @@ let v_cons = v_tuple "constructor" [|v_ind;v_int|]
 (** kernel/univ *)
 let v_level_global = v_tuple "Level.Global.t" [|v_dp;v_string;v_int|]
 let v_raw_level = v_sum "raw_level" 1 (* Set *)
-  [|(*Level*)[|v_level_global|]; (*Var*)[|v_int|]|]
+  [|(*Level*)[|v_level_global|]; (*Var*)[|v_int|];
+    (* unification levels are forbidden in vo files *)
+    (*Unif*)[|v_fail "Unif level"; v_int|]|]
 let v_level = v_tuple "level" [|v_int;v_raw_level|]
 let v_expr = v_tuple "levelexpr" [|v_level;v_int|]
 let v_univ = v_list v_expr
 
 let v_qglobal = v_tuple "qglobal" [|v_dp; v_int|]
 
-(* perhaps the "Unif" constructor should be forbidden in vo files *)
-let v_qvar = v_sum "qvar" 0 [|[|v_int|];[|v_int|];[|v_string;v_int|]|]
+let v_qvar = v_sum "qvar" 0 [|(*Var*)[|v_int|];(*Secvar*)[|v_int|];
+  (* unification sort variables are forbidden in vo files *)
+  (*Unif*)[|v_fail "Unif qvar"; v_int|]|]
 
 let v_constant_quality = v_enum "constant_quality" 3
 
@@ -303,10 +306,10 @@ let v_modbody_inlining =
   v_fail "inline"
 
 let v_modtype_inlining =
-  v_sum "inlining" 0 [|[|v_int|]; [|v_fail "inline"|]|]
+  v_fail "inline in modtype"
 
 let v_modsubs_inlining =
-  v_sum "inlining" 0 [|[|v_fail "inline"|]; [|v_univ_abstracted v_constr|]|]
+  v_sum "inlining" 0 [|[|v_univ_abstracted v_constr|]|]
 
 let v_modbody_resolver =
   v_tuple "delta_resolver"
@@ -436,6 +439,7 @@ let v_vm_to_patch = v_tuple "vm_to_patch" [|v_vm_emitcodes; v_vm_fv; v_vm_positi
 let v_cb = v_tuple "constant_body"
   [|v_section_ctxt;
     v_instance;
+    v_opt v_kn;
     v_cst_def;
     v_constr;
     v_relevance;
@@ -486,7 +490,8 @@ let v_one_ind = v_tuple "one_inductive_body"
 let v_finite = v_enum "recursivity_kind" 3
 
 let v_ind_pack = v_tuple "mutual_inductive_body"
-  [|v_array v_one_ind;
+  [|v_opt v_kn;
+    v_array v_one_ind;
     v_finite;
     v_section_ctxt;
     v_instance;
@@ -568,7 +573,7 @@ let [_v_hpattern;v_elimination;_v_head_elim;_v_patarg] : _ Vector.t =
 let v_rewrule_test = v_tuple "rewrite_rule_test"
   [| v_nctxt; v_constr; v_constr |]
 let v_rewrule = v_tuple "rewrite_rule"
-  [| v_tuple "nvars" [| v_int; v_int; v_int |]; v_pair v_instance_mask (v_list v_elimination); v_constr; v_rewrule_test |]
+  [| v_tuple "nvars" [| v_int; v_int; v_int |]; v_abs_context; v_pair v_instance_mask (v_list v_elimination); v_constr; v_rewrule_test |]
 let v_rrb = v_tuple "rewrite_rules_body"
   [| v_list (v_pair v_cst v_rewrule) |]
 

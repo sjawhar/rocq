@@ -248,9 +248,9 @@ let pri_order_int (id1, {pri=pri1}) (id2, {pri=pri2}) =
     else d
 
 let get_default_pattern (h : hint hint_ast) = match h with
-| Give_exact h -> h.hint_type
+| Give_exact h -> Clenv.clenv_evd h.hint_clnv, h.hint_type
 | Res_pf h | ERes_pf h | Res_pf_THEN_trivial_fail h ->
-  Clenv.clenv_type h.hint_clnv
+  Clenv.clenv_evd h.hint_clnv, Clenv.clenv_type h.hint_clnv
 | Unfold_nth _ | Extern _ ->
   (* These hints cannot contain DefaultPattern *)
   assert false
@@ -279,7 +279,7 @@ sig
   val empty : TransparentState.t option -> t
   val build : TransparentState.t option -> UID.Set.t -> stored_data UID.Map.t -> t
   val add : t -> hint_pattern -> full_hint -> t
-  val lookup : Environ.env -> Evd.evar_map -> t -> EConstr.constr -> UID.t list
+  val lookup : approximate:Btermdn.cache option -> Environ.env -> Evd.evar_map -> t -> EConstr.constr -> UID.t list
 end =
 struct
   module Bnet = Btermdn.Make(UID)
@@ -287,48 +287,56 @@ struct
   type diff = hint_pattern * full_hint
 
   type data =
-  | Bnet of (TransparentState.t option * Bnet.t)
+  | Bnet of (TransparentState.t option * Btermdn.syntactic * Bnet.t)
   | Diff of diff * data ref
   | Build of TransparentState.t option * UID.Set.t * stored_data UID.Map.t
 
-  type t = data ref
+  type t = data ref * data ref
+  (* First component is without approximation, second is with approximation *)
 
-  let empty st = ref (Bnet (st, Bnet.empty))
+  let empty st =
+    let mk () = ref (Bnet (st, Btermdn.empty_syntactic, Bnet.empty)) in
+    (mk (), mk ())
 
-  let add net p v = ref (Diff ((p, v), net))
+  let add (plain, approx) p v = (ref (Diff ((p, v), plain)), ref (Diff ((p, v), approx)))
 
-  let build st uids data = ref (Build (st, uids, data))
+  let build st uids data = (ref (Build (st, uids, data)), ref (Build (st, uids, data)))
 
-  let add0 env sigma st p v dn =
+  let add0 ~approximate env st p v (syn, dn) =
     (* Feedback.msg_debug (let v1 = v in Pp.(str "add0: " ++ Pp.pr_opt Names.GlobRef.print (snd v1).name)); *)
-    let p = match p with
-    | ConstrPattern p -> Bnet.pattern env st p
-    | SyntacticPattern p -> Bnet.pattern_syntactic env p
+    let syn, p = match p with
+    | ConstrPattern p -> syn, Bnet.pattern env st p
+    | SyntacticPattern p -> Bnet.pattern_syntactic env syn p
     | DefaultPattern ->
-      let c = get_default_pattern v.code.obj in
-      Bnet.constr_pattern env sigma st c
+      let sigma, c = get_default_pattern v.code.obj in
+      syn, Bnet.constr_pattern ~approximate env sigma st c
     in
-    Bnet.add dn p v.code.uid
+    syn, Bnet.add dn p v.code.uid
 
-  let rec force env sigma net = match !net with
+  let rec force ~approximate env net = match !net with
   | Bnet dn -> dn
   | Diff ((p, v), rem) ->
-    let st, dn = force env sigma rem in
-    let dn = add0 env sigma st p v dn in
-    let () = net := (Bnet (st, dn)) in
-    st, dn
+    let st, syn, dn = force ~approximate env rem in
+    let syn, dn = add0 ~approximate env st p v (syn, dn) in
+    let () = net := (Bnet (st, syn, dn)) in
+    st, syn, dn
   | Build (st, uids, data) ->
-    let fold uid dn =
+    let fold uid acc =
       let _, v = UID.Map.get uid data in
-      add0 env sigma st (Option.get v.pat) v dn
+      add0 ~approximate env st (Option.get v.pat) v acc
     in
-    let ans = UID.Set.fold fold uids Bnet.empty in
-    let () = net := Bnet (st, ans) in
-    st, ans
+    let syn, ans = UID.Set.fold fold uids (Btermdn.empty_syntactic, Bnet.empty) in
+    let () = net := Bnet (st, syn, ans) in
+    st, syn, ans
 
-  let lookup env sigma net p =
-    let st, dn = force env sigma net in
-    Bnet.lookup env sigma st dn p
+  let lookup ~approximate env sigma (plain, approx) p =
+    let net = match approximate with None -> plain | Some _ -> approx in
+    let st, syn, dn = force ~approximate env net in
+    let approximate = match approximate with
+    | None -> None
+    | Some cache -> Some (cache, syn)
+    in
+    Bnet.lookup ~approximate env sigma st dn p
 end
 
 module StoredData :
@@ -399,8 +407,8 @@ let merge_set data s l =
   let elt = List.stable_sort pri_order_int elt in
   List.merge pri_order_int elt l
 
-let lookup_tacs env sigma concl data se =
-  let l' = Bounded_net.lookup env sigma se.sentry_bnet concl in
+let lookup_tacs ~approximate env sigma concl data se =
+  let l' = Bounded_net.lookup ~approximate env sigma se.sentry_bnet concl in
   let map uid = UID.Map.get uid data in
   let l' = List.map map l' in
   let sl' = List.stable_sort pri_order_int l' in
@@ -626,7 +634,7 @@ val map_none : secvars:Id.Pred.t -> t -> full_hint list
 val map_all : Environ.env -> secvars:Id.Pred.t -> GlobRef.t -> t -> full_hint list
 val map_eauto : Environ.env -> evar_map -> secvars:Id.Pred.t ->
                 (GlobRef.t * constr array) -> constr -> t -> full_hint list with_mode
-val map_eauto_modes : Environ.env -> evar_map -> secvars:Id.Pred.t ->
+val map_eauto_modes : ?approximate:bool -> Environ.env -> evar_map -> secvars:Id.Pred.t ->
                 (GlobRef.t * constr array) -> constr -> t ->
                 (mode_restriction NeList.t option * full_hint list) option
 val map_auto : Environ.env -> evar_map -> secvars:Id.Pred.t ->
@@ -662,6 +670,7 @@ struct
     hintdb_name : string option;
     hintdb_data : stored_data UID.Map.t; (* insertion index, hint with uid = key *)
     hintdb_names : UID.Set.t GlobRef.Map.t;
+    hintdb_cache : Btermdn.cache;
   }
 
   let next_hint_id db =
@@ -677,7 +686,8 @@ struct
                           hintdb_nopat = UID.Set.empty;
                           hintdb_name = name;
                           hintdb_data = UID.Map.empty;
-                          hintdb_names = GlobRef.Map.empty; }
+                          hintdb_names = GlobRef.Map.empty;
+                          hintdb_cache = Btermdn.empty_cache (); }
 
   let dn_ts db = if db.use_dn then (Some db.hintdb_state) else None
 
@@ -768,22 +778,23 @@ struct
   (* Precondition: concl has no existentials *)
   let map_auto env sigma ~secvars (k,args) concl db =
     let se = find env k db in
-    let pat = lookup_tacs env sigma concl db.hintdb_data se in
+    let pat = lookup_tacs ~approximate:None env sigma concl db.hintdb_data se in
     merge_entry secvars db [] pat
 
   (* [c] contains an existential *)
-  let map_eauto_modes env sigma ~secvars (k,args) concl db =
+  let map_eauto_modes ?(approximate = false) env sigma ~secvars (k,args) concl db =
     let se = find env k db in
+    let approximate = if approximate then Some db.hintdb_cache else None in
     match se.sentry_mode with
     | [] ->
-      let pat = lookup_tacs env sigma concl db.hintdb_data se in
+      let pat = lookup_tacs ~approximate env sigma concl db.hintdb_data se in
       let mode_matches = None in
       Some (mode_matches, merge_entry secvars db [] pat)
     | modes ->
       match matches_modes sigma args modes with
       | [] -> None
       | m :: ms ->
-        let pat = lookup_tacs env sigma concl db.hintdb_data se in
+        let pat = lookup_tacs ~approximate env sigma concl db.hintdb_data se in
         let mode_matches = Some (NeList.of_repr (m, ms)) in
         Some (mode_matches, merge_entry secvars db [] pat)
 
@@ -834,7 +845,8 @@ struct
   let rebuild_db st' db =
     let db' =
       let map se = rebuild_dn (Some st') db.hintdb_data se in
-      { db with hintdb_map = GlobRef.Map.map map db.hintdb_map; hintdb_state = st'; hintdb_nopat = UID.Set.empty }
+      { db with hintdb_map = GlobRef.Map.map map db.hintdb_map; hintdb_state = st'; hintdb_nopat = UID.Set.empty;
+        hintdb_cache = Btermdn.empty_cache () }
     in
     let fold id db =
       if not (UID.Set.mem id db.hintdb_nopat) then
@@ -920,7 +932,7 @@ struct
 
   let set_transparent_state db st =
     if db.use_dn then rebuild_db st db
-    else { db with hintdb_state = st }
+    else { db with hintdb_state = st; hintdb_cache = Btermdn.empty_cache () }
 
   let add_cut env path db =
     { db with hintdb_cut = normalize_path env (PathOr (db.hintdb_cut, path)) }
@@ -999,7 +1011,7 @@ let secvars_of_global env gr =
   secvars_of_idset env (vars_of_global env gr)
 
 let fresh_global_hint env sigma gr =
-  let (c, ctx) = UnivGen.fresh_global_instance env gr in
+  let _, (c, ctx) = Evd.with_supply sigma (fun s -> UnivGen.fresh_global_instance s env gr) in
   let _, u = Constr.destRef c in
   let u = EInstance.make u in
   let ctx = if Environ.is_polymorphic env gr then Some ctx else None in
@@ -2075,9 +2087,8 @@ let fresh_hint env sigma h =
   | None -> sigma, mkRef c
   | Some ctx ->
     (* Refresh the instance of the hint *)
-    let (subst, ctx) = UnivGen.fresh_sort_context_instance ctx in
+    let sigma, subst = Evd.fresh_sort_context_instance sigma ctx in
     let c = Vars.subst_univs_level_constr subst (mkRef c) in
-    let sigma = Evd.merge_sort_context_set Evd.univ_flexible ~src:UState.Internal sigma ctx in
     sigma, c
 
 let hint_res_pf ?with_evars ?with_classes ?flags h =

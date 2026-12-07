@@ -64,7 +64,24 @@ let float64_eqb () = UnivGen.constr_of_monomorphic_global (Global.env ()) (Rocql
 let sumbool () = UnivGen.constr_of_monomorphic_global (Global.env ()) (Rocqlib.lib_ref "core.sumbool.type")
 let andb = fun _ -> UnivGen.constr_of_monomorphic_global (Global.env ()) (Rocqlib.lib_ref "core.bool.andb")
 
-let induct_on  c = Induction.induction false None c None None
+let induct_on c =
+  let open Proofview.Notations in
+  Proofview.Goal.enter begin fun gl ->
+    let env = Proofview.Goal.env gl in
+    let sigma = Proofview.Goal.sigma gl in
+    let typ = Retyping.get_type_of env sigma c in
+    let (ind, u), _ = Tacred.reduce_to_atomic_ind env sigma typ in
+    let _, mip = Inductive.lookup_mind_specif env ind in
+    if Sorts.is_prop mip.mind_sort then
+      (* Hijack the induction scheme to force the dependent one *)
+      let sigma, elim = Indrec.build_induction_scheme env sigma (ind, u) true EConstr.ESorts.prop in
+      let id = Tactics.fresh_id_in_env Id.Set.empty (Id.of_string "elim") env in
+      Proofview.Unsafe.tclEVARS sigma <*>
+      Tactics.pose_tac (Name id) elim <*>
+      Induction.induction false None c None (Some (EConstr.mkVar id, Tactypes.NoBindings)) <*>
+      Tactics.clear [id]
+    else Induction.induction false None c None None
+  end
 let destruct_on c = Induction.destruct false None c None None
 
 let destruct_on_using c id =
@@ -675,9 +692,7 @@ let build_beq_scheme env handle kn =
 
   (* Setting universes *)
   let auctx = Declareops.universes_context mib.mind_universes in
-  let u, ctx = UnivGen.fresh_instance_from auctx None in
-  let uctx = UState.from_env env in
-  let uctx = UState.merge_sort_context_set ~sideff:false UState.univ_rigid ~src:UState.Internal uctx ctx in
+  let uctx, u = UState.fresh_instance UState.univ_rigid (UState.from_env env) auctx in
 
   (* number of inductives in the mutual *)
   let nb_ind = Array.length mib.mind_packets in
@@ -1238,8 +1253,7 @@ let make_bl_scheme env handle mind =
 
   (* Setting universes *)
   let auctx = Declareops.universes_context mib.mind_universes in
-  let u, uctx = UnivGen.fresh_instance_from auctx None in
-  let uctx = UState.merge_sort_context_set ~sideff:false UState.univ_rigid ~src:UState.Internal (UState.from_env env) uctx in
+  let uctx, u = UState.fresh_instance UState.univ_rigid (UState.from_env env) auctx in
 
   let ind = (mind,0) in
   let nparrec = mib.mind_nparams_rec in
@@ -1374,8 +1388,7 @@ let make_lb_scheme env handle mind =
 
   (* Setting universes *)
   let auctx = Declareops.universes_context mib.mind_universes in
-  let u, uctx = UnivGen.fresh_instance_from auctx None in
-  let uctx = UState.merge_sort_context_set ~sideff:false UState.univ_rigid ~src:UState.Internal (UState.from_env env) uctx in
+  let uctx, u = UState.fresh_instance UState.univ_rigid (UState.from_env env) auctx in
 
   let nparrec = mib.mind_nparams_rec in
   let lnonparrec,lnamesparrec =
@@ -1571,8 +1584,7 @@ let make_eq_decidability env handle mind =
 
   (* Setting universes *)
   let auctx = Declareops.universes_context mib.mind_universes in
-  let u, uctx = UnivGen.fresh_instance_from auctx None in
-  let uctx = UState.merge_sort_context_set ~sideff:false UState.univ_rigid ~src:UState.Internal (UState.from_env env) uctx in
+  let uctx, u = UState.fresh_instance UState.univ_rigid (UState.from_env env) auctx in
 
   let lnonparrec,lnamesparrec =
     Inductive.inductive_nonrec_rec_paramdecls (mib,u) in

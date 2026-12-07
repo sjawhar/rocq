@@ -138,11 +138,6 @@ val exists_objlabel  : Id.t -> bool
 val constant_of_kn : ?lax:bool -> KerName.t -> Constant.t
 val mind_of_kn : ?lax:bool -> KerName.t -> MutInd.t
 
-val constant_of_delta_kn : KerName.t -> Constant.t
-[@@deprecated "(9.4) Use [constant_of_kn]"]
-val mind_of_delta_kn : KerName.t -> MutInd.t
-[@@deprecated "(9.4) Use [mind_of_kn]"]
-
 (** An opaque proof as stored, before the section discharge, together with
     what the discharge does to it: [uncooked_bound] are the section variables
     it binds, [uncooked_context] the binders it adds above the body, and

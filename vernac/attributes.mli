@@ -61,6 +61,7 @@ val poly_def : PolyFlags.t attribute
 
 val program : bool attribute
 val template : bool option attribute
+val template_poly : (bool option * PolyFlags.t) attribute
 val unfold_fix : bool attribute
 val locality : bool option attribute
 val option_locality : Goptions.option_locality attribute
@@ -176,3 +177,4 @@ val vernac_monomorphic_flag : Loc.t option -> vernac_flag
 (** For internal use. *)
 val universe_polymorphism_option_name : string list
 val is_universe_polymorphism : unit -> bool
+val get_current_poly : unit -> PolyFlags.t

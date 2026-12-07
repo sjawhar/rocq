@@ -215,29 +215,18 @@ let add_conv_oriented_pb ?(tail=true) (pbty,env,t1,t2) evd =
 exception IllTypedInstance of env * evar_map * EConstr.types option * EConstr.types
 exception IllTypedInstanceFun of env * evar_map * EConstr.constr * EConstr.types
 
-let checked_appvect, checked_appvect_hook = Hook.make ()
+let type_of, type_of_hook = Hook.make ()
 
-let recheck_applications unify flags env sigma t =
-  let evdref = ref sigma in
-  let rec aux env t =
-    (* the order matters: if the sub-applications are incorrect, checked_appvect may fail badly *)
-    iter_with_full_binders env !evdref (fun d env -> push_rel d env) aux env t;
-    match EConstr.kind !evdref t with
-    | App (f, args) ->
-      let sigma, _ = Hook.get checked_appvect env !evdref f args in
-      evdref := sigma
-    | _ -> ()
-  in
-  try
-    let () = aux env t in
-    !evdref
-  with PretypeError (env, sigma, e) ->
+let recheck_type env sigma evi t =
+  let evenv = evar_env env evi in
+  try fst (Hook.get type_of evenv sigma t)
+  with PretypeError (env, sigma', e) ->
   match e with
   | CantApplyBadTypeExplained (((_,expected,argty),_,_),_) ->
-    raise (IllTypedInstance (env,sigma,Some argty, expected))
+    raise (IllTypedInstance (env,sigma',Some argty, expected))
   | TypingError (CantApplyNonFunctional (fj,_)) ->
-    raise (IllTypedInstanceFun (env,sigma,fj.uj_val,fj.uj_type))
-  | _ -> assert false
+    raise (IllTypedInstanceFun (env,sigma',fj.uj_val,fj.uj_type))
+  | _ -> raise (IllTypedInstance (evenv,sigma,None,Evd.evar_concl evi))
 
 
 (*------------------------------------*
@@ -917,6 +906,14 @@ let check_evar_instance unify flags env evd evk body =
   let evi = try Evd.find_undefined evd evk with Not_found -> assert false in
   check_evar_instance_evi unify flags env evd evi body
 
+let define_and_check_evar_instance define unify flags env evd evk body =
+  let evi = Evd.find_undefined evd evk in
+  let evd' = define evk body evd in
+  try check_evar_instance_evi unify flags env evd' evi body
+  with IllTypedInstance (evenv, _, ty, concl) as e ->
+    let _, info = Exninfo.capture e in
+    Exninfo.iraise (IllTypedInstance (evenv, evd, ty, concl), info)
+
 (***************)
 (* Unification *)
 
@@ -1446,9 +1443,7 @@ let solve_evar_evar_l2r force f unify flags env evd aliases pbty ev1 (evk2,_ as 
         update_evar_info evk2 (fst (destEvar evd body)) evd
       else evd
     in
-    let evi = Evd.find_undefined evd evk2 in
-    let evd' = Evd.define_with_evar evk2 body evd in
-    check_evar_instance_evi unify flags env evd' evi body
+    define_and_check_evar_instance Evd.define_with_evar unify flags env evd evk2 body
   with EvarSolvedOnTheFly (evd,c) ->
     f env evd pbty ev2 c
 
@@ -1685,7 +1680,7 @@ let project_variable unify flags define_fun ~progress ~choose env sigma aliases 
 
 let rec invert_definition unify flags choose imitate_defs
                           env evd pbty (evk,argsv as ev) rhs =
-  let EvarInfo evi = Evd.find evd evk in
+  let evi = Evd.find_undefined evd evk in
   let sign = evar_filtered_context evi in
   let rhs = whd_beta env evd rhs (* heuristic *) in
   let fast =
@@ -1770,9 +1765,7 @@ let rec invert_definition unify flags choose imitate_defs
         try
           let () = if not @@ is_evar_allowed flags sigma evk' then raise (CannotProject (sigma, ev'')) in
           let sigma, body = project_evar_on_evar false unify flags env' sigma aliases 0 None ev'' ev' in
-          let evi = Evd.find_undefined sigma evk' in
-          let sigma = Evd.define evk' body sigma in
-          check_evar_instance_evi unify flags env' sigma evi body
+          define_and_check_evar_instance Evd.define unify flags env' sigma evk' body
         with
         | EvarSolvedOnTheFly _ -> assert false (* ev has no candidates *)
         | CannotProject (sigma, ev'') ->
@@ -1828,7 +1821,7 @@ let rec invert_definition unify flags choose imitate_defs
 
   let (progress, sigma), t' = imitate (env, 0) (false, evd) rhs in
   if progress then
-    let sigma = recheck_applications unify flags (evar_env env evi) sigma t' in
+    let sigma = recheck_type env sigma evi t' in
     (sigma, t')
   else (sigma, t')
 

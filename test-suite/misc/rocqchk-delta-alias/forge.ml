@@ -8,7 +8,7 @@
    ocaml forge.ml FILE.vo DONOR.vo constant|inductive
      Replace a declaration in B by an incompatible declaration from another
      compiled copy of the same logical library, while retaining the target's
-     resolver that aliases B's declaration to A's.
+     resolver and canonical name, which make B's declaration an alias of A's.
    ocaml forge.ml parameter|nested|nested-inductive|nested-missing|label
                   LIB.vo OUT.vo
      Record in a delta resolver of LIB.vo an alias that coqc never writes;
@@ -63,22 +63,23 @@
      structure: a list of (label, field), a field being SFBconst (tag 0)
      [constant_body], SFBmind (tag 1) [mutual_inductive_body], SFBmodule
      (tag 3) [module_body] or SFBmodtype (tag 4) [module_type_body];
-   - constant_body: 2 body, Undef (tag 0) [inline] for a parameter, Def
-     (tag 1) [term] for a definition and Primitive (tag 3) [operator,
-     Int63head0 being 0], 3 type; term: Prod (tag 6) [binder; domain;
-     codomain], App (tag 9) [function; arguments], Const (tag 10)
-     [(name, instance)], Ind (tag 11) [((name, index), instance)] or Int
-     (tag 17) [63-bit integer, an int on a 64-bit platform and an Int64.t
-     on a 32-bit one], among others; name, of a constant or an inductive:
+   - constant_body: 2 aliasing (kernel name option), 3 body, Undef (tag 0)
+     [inline] for a parameter, Def (tag 1) [term] for a definition and
+     Primitive (tag 3) [operator, Int63head0 being 0], 4 type; term: Prod
+     (tag 6) [binder; domain; codomain], App (tag 9) [function; arguments],
+     Const (tag 10) [(name, instance)], Ind (tag 11) [((name, index),
+     instance)] or Int (tag 17) [63-bit integer, an int on a 64-bit platform
+     and an Int64.t on a 32-bit one], among others; name, of a constant or
+     an inductive:
      Same (tag 0) [kernel name] | Dual (tag 1) [user name; canonical name];
      kernel name: [module path; label; hash]; module path: MPfile (tag 0)
      [dirpath] or MPdot (tag 2) [module path; label], among others;
-   - mutual_inductive_body: 0 packets, an array of one_inductive_body,
-     whose field 5 is the array of the names of its constructors and
-     field 13 the automaton of the recursive arguments, [initial state;
-     states], a state being (label, transitions); the initial state of
-     the first packet has the label Mrec (tag 0) [RecArgInd (tag 0)
-     [(name, 0)]], with the name of the block;
+   - mutual_inductive_body: 0 aliasing (kernel name option), 1 packets, an
+     array of one_inductive_body, whose field 5 is the array of the names of
+     its constructors and field 13 the automaton of the recursive arguments,
+     [initial state; states], a state being (label, transitions); the
+     initial state of the first packet has the label Mrec (tag 0) [RecArgInd
+     (tag 0) [(name, 0)]], with the name of the block;
    - delta resolver: field 0, its root, a module path, and field 2, the
      canonical names, an Int.Map from a kernel name's hash to a map from
      kernel names to kernel names; both are the standard library's maps,
@@ -240,8 +241,17 @@ let on_struc f = upd 1 (upd 0 f)
 let body_struc mb = field (field (field mb 1) 2) 0
 let on_body_struc f = upd 1 (upd 2 (upd 0 f))
 
-let typ cb = field cb 3
-let definition cb = field (field cb 2) 0
+let const_aliasing = 2
+let const_body = 3
+let const_type = 4
+let mind_aliasing = 0
+let mind_packets = 1
+
+let typ cb = field cb const_type
+let definition cb = field (field cb const_body) 0
+
+(* [cb] with the canonical name [kn]. *)
+let set_const_aliasing kn = upd const_aliasing (fun _ -> Obj.repr (Some kn))
 
 (* [term] with [f] applied to the name of each constant or inductive that it
    names as its head, as an argument of an application or in a product.
@@ -272,7 +282,7 @@ let named label term =
 (* [cb] with the name whose user name is [kn], where its type names it,
    replaced by [name]. *)
 let rename kn name cb =
-  let cb' = upd 3 (map_names (fun n -> if compare (field n 0) kn = 0 then name else n)) cb in
+  let cb' = upd const_type (map_names (fun n -> if compare (field n 0) kn = 0 then name else n)) cb in
   if cb' == cb then failwith "nothing to rename";
   cb'
 
@@ -288,14 +298,15 @@ let add_alias user canonical reso =
   upd 2 (fun _ -> node (field user 2) (node user canonical)) reso
 
 (* In the type of M2 : TF, M2.c becomes an alias of M1.c, declared in the
-   type of M1 : TT: M2's resolver gets the alias, and TF's f : c = false
-   names M2.c with the canonical name M1.c. *)
+   type of M1 : TT: M2's resolver and M2.c's canonical name get the alias,
+   and TF's f : c = false names M2.c with the canonical name M1.c. *)
 let parameter root =
   let m2c = named "c" (typ (get "f" (struc (get "M2" root)))) in
   let m1c = named "c" (typ (get "e" (struc (get "M1" root)))) in
   on "M2"
     (fun mb ->
       mb
+      |> on_struc (on "c" (set_const_aliasing m1c))
       |> on_struc (on "f" (rename m2c (dual m2c m1c)))
       |> upd 3 (add_alias m2c m1c))
     root
@@ -310,14 +321,15 @@ let nested l root =
   root |> on "A" (upd 3 (add_alias x y)) |> on "T" e_y |> on "R" e_y
 
 (* In the body of F (P : S), F.k := P.X.d becomes an alias of P.X.d, from
-   label k to label d: F's resolver gets the alias, and lemma : k = false
-   names F.k with the canonical name P.X.d. *)
+   label k to label d: F's resolver and F.k's canonical name get the alias,
+   and lemma : k = false names F.k with the canonical name P.X.d. *)
 let label root =
   let body = body_struc (get "F" root) in
   let fk = named "k" (typ (get "lemma" body)) and pxd = named "d" (definition (get "k" body)) in
   on "F"
     (fun mb ->
       mb
+      |> on_body_struc (on "k" (set_const_aliasing pxd))
       |> on_body_struc (on "lemma" (rename fk (dual fk pxd)))
       |> upd 3 (add_alias fk pxd))
     root
@@ -329,9 +341,9 @@ let rec strings l = if Obj.is_int l then [] else string (field l 0) :: strings (
 let set_body label body root =
   on label
     (fun cb ->
-      let old = field cb 2 in
+      let old = field cb const_body in
       if Obj.is_int old || Obj.tag old <> 0 then failwith (label ^ " is not a parameter");
-      upd 2 (fun _ -> body) cb)
+      upd const_body (fun _ -> body) cb)
     root
 
 (* The definition Int 0, of the int63 literal 0. *)
@@ -363,7 +375,7 @@ let find_constant name root =
       if Obj.tag decl = 0 then begin
         let cb = field decl 0 in
         ignore (map_names note (typ cb));
-        let body = field cb 2 in
+        let body = field cb const_body in
         if Obj.is_block body && Obj.tag body = 1 then ignore (map_names note (field body 0))
       end;
       loop (field cell 1)
@@ -397,7 +409,7 @@ let repeat_parameter label root =
       if String.equal (string (field item 0)) label then begin
         let decl = field item 1 in
         if Obj.tag decl <> 0 then failwith (label ^ " is not a constant");
-        let parameter = upd 2 (fun _ -> block 0 [| Obj.repr 0 |]) (field decl 0) in
+        let parameter = upd const_body (fun _ -> block 0 [| Obj.repr 0 |]) (field decl 0) in
         block 0 [| block 0 [| field item 0; block 0 [| parameter |] |]; cell |]
       end
       else upd 1 insert cell
@@ -407,7 +419,7 @@ let repeat_parameter label root =
 (* The kernel name of the inductive block [mib], from the label of the
    initial state of the automaton of its first packet. *)
 let mind_name mib =
-  let automaton = field (field (field mib 0) 0) 13 in
+  let automaton = field (field (field mib mind_packets) 0) 13 in
   let label = field (field (field automaton 1) (Obj.obj (field automaton 0))) 0 in
   field (field (field (field label 0) 0) 0) 0
 
@@ -458,7 +470,7 @@ let rename_constructor ind from into root =
   let rename name = if String.equal (string name) from then Obj.repr into else name in
   on ind
     (fun mib ->
-      let mib' = upd 0 (map_array (upd 5 (map_array rename))) mib in
+      let mib' = upd mind_packets (map_array (upd 5 (map_array rename))) mib in
       if mib' == mib then failwith ("no constructor " ^ from ^ " in " ^ ind);
       mib')
     root
@@ -477,8 +489,8 @@ let set_digest dp digest deps =
 (* The structure [root] with the body of the constant [into] of its module
    [m] replaced by the body of the constant [from] of [m]. *)
 let copy_body m from into root =
-  let body = field (get from (struc (get m root))) 2 in
-  on m (on_struc (on into (upd 2 (fun _ -> body)))) root
+  let body = field (get from (struc (get m root))) const_body in
+  on m (on_struc (on into (upd const_body (fun _ -> body)))) root
 
 let marshalled f data = Marshal.to_string (f (Marshal.from_string data 0)) []
 
@@ -508,11 +520,21 @@ let () =
       [ "summary", marshalled (upd 1 (set_digest dp library.hash));
         "library", marshalled (upd 0 (upd 4 (set_digest dp library.hash))) ]
   | [ file; donor; ("constant" | "inductive" as mode) ] ->
-    let name = if String.equal mode "constant" then "x" else "inhabited" in
+    let name, aliasing =
+      if String.equal mode "constant" then "x", const_aliasing
+      else "inhabited", mind_aliasing
+    in
     let _, data = find_segment "library" (snd (read_vo donor)) in
     let donor_root = struc (field (field (Marshal.from_string data 0) 0) 1) in
     let decl = get name (struc (get "B" donor_root)) in
-    rewrite file file (forge (on "B" (on_struc (on name (fun _ -> decl)))))
+    if not (Obj.is_int (field decl aliasing)) then
+      failwith ("donor " ^ name ^ " already has a canonical name");
+    rewrite file file
+      (forge (on "B" (on_struc (on name (fun target ->
+        let keep = field target aliasing in
+        if not (Obj.is_block keep) then
+          failwith ("target " ^ name ^ " has no canonical name");
+        upd aliasing (fun _ -> keep) decl)))))
   | _ ->
     prerr_endline "usage: see the head of forge.ml";
     exit 2

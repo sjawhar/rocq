@@ -511,7 +511,7 @@ let traverse access grs =
   let () = cache_init () in
   let env = Global.env () in
   let ans = List.fold_left (fun accu gr ->
-    let t, _ = UnivGen.fresh_global_instance env gr in
+    let _, (t, _) = UnivGen.fresh_global_instance UnivGen.Supply.empty env gr in
     traverse access (fresh_gen ()) nothing_discharged gr Context.Rel.empty accu t
   ) (GlobRef.Set.empty, GlobRef.Map.empty, GlobRef.Map.empty) grs in
   let () = cache_clear () in

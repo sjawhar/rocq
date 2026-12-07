@@ -576,7 +576,7 @@ let pretype_ref ?loc sigma env ref us =
          Pretype_errors.error_var_not_found ?loc !!env sigma id)
   | ref ->
     let sigma, c = pretype_global ?loc univ_flexible env sigma ref us in
-    let sigma, ty = type_of !!env sigma c in
+    let ty = Retyping.get_type_of !!env sigma c in
     sigma, make_judge c ty
 
 let judge_of_sort ?loc evd s =
@@ -1457,7 +1457,7 @@ struct
       let indf_is r =
         match Rocqlib.lib_ref_opt ("core." ^ r ^ ".type") with
         | None -> false
-        | Some bool -> GlobRef.CanOrd.equal (IndRef ind) bool in
+        | Some bool -> QGlobRef.equal !!env (IndRef ind) bool in
       if not (indf_is "bool" || indf_is "sumbool" || indf_is "sumor") then
         let cloc = loc_of_glob_constr c in
         warn_nonbool_if ?loc (cloc, fst cstrs.(0).cs_cstr) in

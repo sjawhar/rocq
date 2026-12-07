@@ -47,7 +47,7 @@ check_variable () {
 : "${old_coq_opam_archive_git_branch:=master}"
 : "${num_of_iterations:=1}"
 : "${timeout:=3h}"
-: "${coq_opam_packages:=rocq-stdlib rocq-bignums coq-hott coq-performance-tests-lite coq-engine-bench-lite rocq-elpi rocq-mathcomp-boot rocq-mathcomp-order rocq-mathcomp-ssreflect rocq-mathcomp-finite-group rocq-mathcomp-algebra rocq-mathcomp-solvable rocq-mathcomp-field rocq-mathcomp-group-representation coq-mathcomp-odd-order rocq-mathcomp-analysis coq-math-classes coq-corn coq-compcert rocq-equations rocq-metarocq-utils rocq-metarocq-common rocq-metarocq-template rocq-metarocq-pcuic rocq-metarocq-safechecker rocq-metarocq-erasure rocq-metarocq-translations coq-color coq-coqprime coq-coqutil coq-bedrock2 coq-rewriter coq-fiat-core coq-fiat-parsers coq-fiat-crypto-with-bedrock coq-unimath coq-coquelicot coq-iris-examples coq-fourcolor coq-rewriter-perf-SuperFast coq-vst coq-category-theory coq-neural-net-interp-computed-lite}"
+: "${coq_opam_packages:=rocq-stdlib rocq-bignums coq-hott coq-performance-tests-lite coq-engine-bench-lite rocq-elpi rocq-mathcomp-boot rocq-mathcomp-order rocq-mathcomp-ssreflect rocq-mathcomp-finite-group rocq-mathcomp-algebra rocq-mathcomp-solvable rocq-mathcomp-field rocq-mathcomp-group-representation coq-mathcomp-odd-order rocq-mathcomp-bigenough rocq-mathcomp-finmap rocq-mathcomp-classical rocq-mathcomp-reals rocq-mathcomp-analysis coq-math-classes coq-corn coq-flocq coq-compcert rocq-equations coq-ext-lib rocq-metarocq-utils rocq-metarocq-common rocq-metarocq-template rocq-metarocq-pcuic rocq-metarocq-template-pcuic rocq-metarocq-safechecker rocq-metarocq-erasure rocq-metarocq-translations coq-color coq-coqprime coq-coqutil coq-bedrock2 coq-rewriter coq-fiat-core coq-fiat-parsers coq-fiat-crypto-with-bedrock coq-unimath coq-coquelicot rocq-stdpp rocq-iris rocq-iris-heap-lang rocq-iris-examples coq-fourcolor-reals coq-fourcolor coq-rewriter-perf-SuperFast coq-vst coq-category-theory coq-neural-net-interp-computed-lite}"
 : "${coq_native:=}"
 : "${auto_overlays:=1}"
 
@@ -99,7 +99,9 @@ auto_overlay_map[hott]="coq-hott"
 auto_overlay_map[elpi]="rocq-elpi"
 auto_overlay_map[hierarchy_builder]="rocq-hierarchy-builder"
 auto_overlay_map[mathcomp]="rocq-mathcomp-boot rocq-mathcomp-order rocq-mathcomp-ssreflect rocq-mathcomp-finite-group rocq-mathcomp-algebra rocq-mathcomp-solvable rocq-mathcomp-field rocq-mathcomp-group-representation"
+auto_overlay_map[analysis]="rocq-mathcomp-classical rocq-mathcomp-reals rocq-mathcomp-analysis"
 auto_overlay_map[equations]="rocq-equations"
+auto_overlay_map[rewriter]="coq-rewriter coq-rewriter-perf-SuperFast"
 auto_overlay_map[metarocq]="rocq-metarocq-utils rocq-metarocq-common rocq-metarocq-template rocq-metarocq-pcuic rocq-metarocq-safechecker rocq-metarocq-erasure rocq-metarocq-translations"
 
 if [ "$auto_overlays" ]; then
@@ -477,6 +479,12 @@ format_vosize() {
   echo "$1 $old $new $diff $diffpercent%"
 }
 
+prof_json_timings() {
+  find "$1" -name '*.vo.prof.json' | while read -r prof; do
+    jq -r --arg vo "${prof%.prof.json}" '[.traceEvents[] | select(.name == "process") | {(.ph): .ts}] | add | ((.E - .B) / 1e4 | round) as $cs | "\($vo) (real: \($cs / 100 | floor).\($cs % 100 | tostring | if length < 2 then "0" + . else . end))"' "$prof" || true
+  done
+}
+
 # --------------------------------------------------------------------------------
 # Measure the compilation times of the specified OPAM packages in both switches
 
@@ -599,6 +607,13 @@ $coq_opam_package (dependency install failed in $RUNNER)"
                 echo $_RES > $log_dir/$coq_opam_package.$RUNNER.opam_install.$iteration.exit_status
                 # "opam install" was successful.
 
+                prof_timings=$log_dir/$coq_opam_package.$RUNNER.opam_install.$iteration.prof_timings.log
+                if grep -q ' (real: ' $log_dir/$coq_opam_package.$RUNNER.opam_install.$iteration.stdout.log; then
+                    : > "$prof_timings"
+                else
+                    prof_json_timings "$(echo "$OPAMROOT/ocaml-$RUNNER/.opam-switch/build/${coq_opam_package%%.*}".*/)" > "$prof_timings"
+                fi
+
                 # Remove the benchmarked OPAM-package, unless this is the
                 # very last iteration (we want to keep this OPAM-package
                 # because other OPAM-packages we will benchmark later
@@ -678,8 +693,8 @@ $skipped_packages"
         # opam logs prefix the printing with "- " so remove that
         # remove the base path for nicer printing and so the script can identify common files
         "$program_path"/../../tools/make-both-time-files.py --real \
-            <(sed -e 's/^- //' -e "s:$new_base_path::" "$log_dir/$coq_opam_package.NEW.opam_install.$iteration.stdout.log") \
-            <(sed -e 's/^- //' -e "s:$old_base_path::" "$log_dir/$coq_opam_package.OLD.opam_install.$iteration.stdout.log") \
+            <(sed -e 's/^- //' -e "s:$new_base_path::" "$log_dir/$coq_opam_package.NEW.opam_install.$iteration.stdout.log" "$log_dir/$coq_opam_package.NEW.opam_install.$iteration.prof_timings.log") \
+            <(sed -e 's/^- //' -e "s:$old_base_path::" "$log_dir/$coq_opam_package.OLD.opam_install.$iteration.stdout.log" "$log_dir/$coq_opam_package.OLD.opam_install.$iteration.prof_timings.log") \
             > "$log_dir/$coq_opam_package.BOTH.perfile_timings.$iteration.log"
     done
 
@@ -750,8 +765,8 @@ new_base_path=$new_opam_root/ocaml-NEW/.opam-switch/build/
 old_base_path=$old_opam_root/ocaml-OLD/.opam-switch/build/
 for iteration in $(seq $num_of_iterations); do
     "$program_path"/../../tools/make-both-time-files.py --real \
-        <(sed -e 's/^- //' -e "s:$new_base_path::" "$log_dir/"*".NEW.opam_install.$iteration.stdout.log") \
-        <(sed -e 's/^- //' -e "s:$old_base_path::" "$log_dir/"*".OLD.opam_install.$iteration.stdout.log") \
+        <(sed -e 's/^- //' -e "s:$new_base_path::" "$log_dir/"*".NEW.opam_install.$iteration.stdout.log" "$log_dir/"*".NEW.opam_install.$iteration.prof_timings.log") \
+        <(sed -e 's/^- //' -e "s:$old_base_path::" "$log_dir/"*".OLD.opam_install.$iteration.stdout.log" "$log_dir/"*".OLD.opam_install.$iteration.prof_timings.log") \
         > "$log_dir/ALL.BOTH.perfile_timings.$iteration.log"
 done
 

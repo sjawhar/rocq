@@ -121,6 +121,7 @@ type typing_flags = {
 type ('opaque, 'bytecode) pconstant_body = {
     const_hyps : Constr.named_context; (** younger hyp at top *)
     const_univ_hyps : UVars.Instance.t;
+    const_aliasing : KerName.t option; (** Canonical name *)
     const_body : (Constr.t, 'opaque, bool) constant_def;
                     (** [bool] is for [unfold_fix] in symbols *)
     const_type : types;
@@ -281,6 +282,8 @@ type recursivity_kind =
 
 type mutual_inductive_body = {
 
+    mind_aliasing : KerName.t option; (** Canonical name *)
+
     mind_packets : one_inductive_body array;  (** The component of the mutual inductive block *)
 
     mind_finite : recursivity_kind;  (** Whether the type is inductive, coinductive or non-recursive *)
@@ -353,6 +356,7 @@ and pattern_argument =
 
 type machine_rewrite_rule = {
   nvars : int * int * int;
+  auctx : UVars.AbstractContext.t;
   lhs_pat : (int option, int option) instance_mask * pattern_elimination list;
   rhs : constr;
   test: named_context * constr * constr;

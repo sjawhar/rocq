@@ -25,6 +25,8 @@ This file recollects knowledge about critical bugs found in Coq since version 8.
       - [incorrect variance inference with letin in constructor type](#incorrect-variance-inference-with-letin-in-constructor-type)
       - [incorrect variance inference for a constructor applied in a letin of a constructor type](#incorrect-variance-inference-for-a-constructor-applied-in-a-letin-of-a-constructor-type)
       - [array literals longer than max_length not rejected by the typechecker](#array-literals-longer-than-max_length-not-rejected-by-the-typechecker)
+      - [wrong binder relevance on SProp inductive types during constructor typechecking](#wrong-binder-relevance-on-sprop-inductive-types-during-constructor-typechecking)
+      - [impredicative Set inductive with sort-polymorphic large argument not always squashed](#impredicative-set-inductive-with-sort-polymorphic-large-argument-not-always-squashed)
     - [Guard condition](#guard-condition)
       - [missing lift in checking guard](#missing-lift-in-checking-guard)
       - [de Bruijn indice bug in checking guard of nested cofixpoints](#de-bruijn-indice-bug-in-checking-guard-of-nested-cofixpoints)
@@ -67,6 +69,7 @@ This file recollects knowledge about critical bugs found in Coq since version 8.
     - [Incorrect subtyping of inductives with letins in constructor types](#incorrect-subtyping-of-inductives-with-letins-in-constructor-types)
     - [Including functor application generates garbage delta-resolvers](#including-functor-application-generates-garbage-delta-resolvers)
       - [Subtyping of inductive types ignores uniform parameters making it inconsistent with propext](#subtyping-of-inductive-types-ignores-uniform-parameters-making-it-inconsistent-with-propext)
+      - [Missing module substitution in primitive arrays](#missing-module-substitution-in-primitive-arrays)
     - [Universes](#universes)
       - [issue with two parameters in the same universe level](#issue-with-two-parameters-in-the-same-universe-level)
       - [universe polymorphism can capture global universes](#universe-polymorphism-can-capture-global-universes)
@@ -84,6 +87,7 @@ This file recollects knowledge about critical bugs found in Coq since version 8.
       - [Universe checking state gets confused when locally changed in module](#universe-checking-state-gets-confused-when-locally-changed-in-module)
     - [Primitive projections](#primitive-projections)
       - [incorrect checking of subtyping with algebraic universes](#incorrect-checking-of-subtyping-with-algebraic-universes)
+      - [kernel accepted indexed primitive records](#kernel-accepted-indexed-primitive-records)
     - [Conversion machines](#conversion-machines)
       - [the invariant justifying some optimization was wrong for some combination of sharing side effects](#the-invariant-justifying-some-optimization-was-wrong-for-some-combination-of-sharing-side-effects)
       - [collision between constructors when more than 256 constructors in a type](#collision-between-constructors-when-more-than-256-constructors-in-a-type)
@@ -110,6 +114,10 @@ This file recollects knowledge about critical bugs found in Coq since version 8.
       - [VM conversion entered a mutual fixpoint with the block's last component](#vm-conversion-entered-a-mutual-fixpoint-with-the-blocks-last-component)
       - [kernel reduction drops the lift on a primitive array](#kernel-reduction-drops-the-lift-on-a-primitive-array)
       - [VM conversion of stuck matches shifted the arguments of constructors with extended tags](#vm-conversion-of-stuck-matches-shifted-the-arguments-of-constructors-with-extended-tags)
+      - [VM PUSHACCMANY opcode corrupted stack on overlapping copies](#vm-pushaccmany-opcode-corrupted-stack-on-overlapping-copies)
+      - [native compilation mutated statically allocated array literals in place](#native-compilation-mutated-statically-allocated-array-literals-in-place)
+      - [native symbol deduplication used polymorphic equality on floats in structured values](#native-symbol-deduplication-used-polymorphic-equality-on-floats-in-structured-values)
+      - [rewrite rule matching forgets to lift pattern variables across shifts](#rewrite-rule-matching-forgets-to-lift-pattern-variables-across-shifts)
     - [Side-effects](#side-effects)
       - [polymorphic side-effects inside monomorphic definitions incorrectly handled as not inlined](#polymorphic-side-effects-inside-monomorphic-definitions-incorrectly-handled-as-not-inlined)
       - [Section variables used in side effects not checked by Proof using](#section-variables-used-in-side-effects-not-checked-by-proof-using)
@@ -324,6 +332,33 @@ and lack of checking of relevance marks on constants in coqchk
 - risk: requires constructing an array literal longer than
   `max_length` (4194304 elements) through the typechecker
   (as opposed to evaluating a primitive function like `make` applied to a large integer)
+
+#### wrong binder relevance on SProp inductive types during constructor typechecking
+
+- component: inductive declarations, SProp
+- introduced: V8.10 ([23f84f37c6](https://github.com/rocq-prover/rocq/commit/23f84f37c674a07e925925b7e0d50d7ee8414093), introduction of relevance marks for SProp)
+- impacted released versions: V8.10 to V9.3.0
+- impacted coqchk versions: same
+- fixed in: V9.2.1, V9.3.1, V9.4 ([#22925](https://github.com/rocq-prover/rocq/pull/22925))
+- found by: Gregory Nisbet (using Gemini)
+- exploit: test-suite/bugs/bug_22924.v
+- GH issue number: [#22924](https://github.com/rocq-prover/rocq/issues/22924)
+- risk: In an inductive declaration with sort SProp, needs a local definition in
+  constructor arguments, introducing a binder with type the inductive
+  being declared, and using the variable as another type
+  (another inductive in the current block, or with different indices).
+
+#### impredicative Set inductive with sort-polymorphic large argument not always squashed
+
+- component: inductive declarations, impredicative Set, sort polymorphism
+- introduced: V9.3.0 ([#21760](https://github.com/rocq-prover/rocq/pull/21760))
+- impacted released versions: V9.3.0
+- impacted coqchk versions: same
+- fixed in: V9.3.1, V9.4
+- found by: Gregory Nisbet (using Gemini)
+- exploit: test-suite/bugs/bug_22932.v
+- GH issue number: [#22932](https://github.com/rocq-prover/rocq/issues/22932)
+- risk: needs `-impredicative-set` and a sort-polymorphic inductive in `Set` with a large argument
 
 ### Guard condition
 
@@ -793,6 +828,18 @@ and lack of checking of relevance marks on constants in coqchk
 - issue: #22510
 - risk: not a full proof of False, but dangerous when using propext
 
+#### Missing module substitution in primitive arrays
+
+- component: modules, primitive arrays
+- introduced: V8.13 ([0ea2d0ff4e](https://github.com/rocq-prover/rocq/commit/0ea2d0ff4ed84e1cc544c958b8f6e98f6ba2e9b6), introduction of primitive arrays)
+- impacted released versions: V8.13 to V9.3.0
+- impacted coqchk versions: none (coqchk rejects the exploit when rechecking the instantiated module signature)
+- fixed in: V9.2.1, V9.3.1, V9.4 ([#22922](https://github.com/rocq-prover/rocq/pull/22922))
+- found by: Gregory Nisbet (using Gemini)
+- exploit: test-suite/primitive/arrays/mod_subst.v
+- GH issue number: rocq-prover/rocq#22921
+- risk: needs to use primitive arrays and functors
+
 ### Universes
 
 #### issue with two parameters in the same universe level
@@ -997,6 +1044,18 @@ fix.
 - exploit: see issue
 - risk: needs usage of explicit algebraic universe annotations, coqchk
         may catch through defunctorialization
+
+#### kernel accepted indexed primitive records
+
+- component: inductive declarations, primitive projections
+- introduced: V8.5 (introduction of primitive projections)
+- impacted released versions: V8.5 to V9.3.0
+- impacted coqchk versions: same
+- fixed in: V9.2.1, V9.3.1, V9.4
+- found by: Thomas Lamiaux; exploit by Gregory Nisbet (using Gemini)
+- exploit: test-suite/unit-tests/kernel/indexed_prim_record.ml
+- GH issue number: [#21494](https://github.com/rocq-prover/rocq/issues/21494)
+- risk: requires a plugin calling `Safe_typing.add_mind` directly or a crafted `.vo` file (not reachable from Gallina `Record` syntax)
 
 ### Conversion machines
 
@@ -1311,6 +1370,57 @@ For instance `α` and `__U03b1_` were the same in the native compiler.
 - exploit: see issue
 - risk: needs a VM conversion of matches stuck on a variable, over an inductive
   type with at least 246 non-constant constructors
+
+#### VM PUSHACCMANY opcode corrupted stack on overlapping copies
+
+- component: "virtual machine" (compilation to bytecode ran by a C-interpreter)
+- introduced: V8.20 ([#18967](https://github.com/rocq-prover/rocq/pull/18967))
+- impacted released versions: V8.20 to V9.3.0
+- impacted coqchk versions: same (only when using -bytecode-compiler yes)
+- fixed in: V9.2.1, V9.3.1, V9.4
+- found by: Gregory Nisbet (using Gemini)
+- exploit: test-suite/bugs/bug_22930.v
+- GH issue number: [#22930](https://github.com/rocq-prover/rocq/issues/22930)
+- risk: low for hand-written terms, at it requires a long sequence of trivial let bindings
+
+#### native compilation mutated statically allocated array literals in place
+
+- component: native, primitive arrays
+- introduced: V8.14.1 ([#15081](https://github.com/rocq-prover/rocq/pull/15081))
+- impacted released versions: V8.14.1 to V9.3.0
+- impacted coqchk versions: none (no native computation in coqchk)
+- fixed in: V9.2.1, V9.3.1, V9.4
+- found by: Gregory Nisbet (using Gemini)
+- exploit: test-suite/bugs/bug_22935.v
+- GH issue number: [#22935](https://github.com/rocq-prover/rocq/issues/22935)
+- risk: needs `native_compute` / `native_cast_no_check` updating a constant primitive array literal of length >= 2
+
+#### native symbol deduplication used polymorphic equality on floats in structured values
+
+- component: native, primitive floats
+- introduced: V8.11 ([#9867](https://github.com/rocq-prover/rocq/pull/9867))
+- impacted released versions: V8.11 to V9.3.0
+- impacted coqchk versions: none (no native computation in coqchk)
+- fixed in: V9.2.1, V9.3.1, V9.4
+- found by: Gregory Nisbet (using Gemini)
+- exploit: test-suite/bugs/bug_22938.v
+- GH issue number: [#22938](https://github.com/rocq-prover/rocq/issues/22938)
+- risk: needs `native_compute` / `native_cast_no_check` on constant inductive values wrapping `+0.0` and `-0.0` (polymorphic `(=)` also distinguishes `nan` values instead of deduplicating them)
+
+#### rewrite rule matching forgets to lift pattern variables across shifts
+
+- component: lazy reduction, rewrite rules
+- introduced: V8.20 ([#18038](https://github.com/rocq-prover/rocq/pull/18038))
+- impacted released versions: V8.20 to V9.3.0
+- impacted coqchk versions: same
+- fixed in: V9.4
+- found by: Pierre-Marie Pédrot
+- exploit: test-suite/bugs/bug_22827.v
+- GH issue number: rocq-prover/rocq#22827
+- risk: when a rewrite rule is matched against a lifted term whose head is
+  not a constructor, the pattern variables are not lifted, producing wrong
+  reducts and letting the kernel accept ill-typed terms; requires rewrite
+  rules to be allowed
 
 ### Side-effects
 

@@ -72,12 +72,11 @@ type module_typing_error =
   | NotAFunctor
   | IsAFunctor of ModPath.t
   | IncompatibleModuleTypes of module_type_body * module_type_body
-  | NotEqualModulePaths of ModPath.t * ModPath.t
   | NoSuchLabel of Id.t * ModPath.t
   | NotAModuleLabel of Id.t
   | NotAConstant of Id.t
   | IncorrectWithConstraint of Id.t * with_constraint_error
-  | GenerativeModuleExpected of Id.t
+  | AbstractModuleExpected of Id.t
   | LabelMissing of Id.t * string
   | IncludeRestrictedFunctor of ModPath.t
 
@@ -95,9 +94,6 @@ let error_is_a_functor mp =
 let error_incompatible_modtypes mexpr1 mexpr2 =
   raise (ModuleTypingError (IncompatibleModuleTypes (mexpr1,mexpr2)))
 
-let error_not_equal_modpaths mp1 mp2 =
-  raise (ModuleTypingError (NotEqualModulePaths (mp1,mp2)))
-
 let error_signature_mismatch trace l why =
   raise (ModuleTypingError (SignatureMismatch (trace,l,why)))
 
@@ -113,8 +109,8 @@ let error_not_a_constant l =
 let error_incorrect_with_constraint l err =
   raise (ModuleTypingError (IncorrectWithConstraint (l, err)))
 
-let error_generative_module_expected l =
-  raise (ModuleTypingError (GenerativeModuleExpected l))
+let error_abstract_module_expected l =
+  raise (ModuleTypingError (AbstractModuleExpected l))
 
 let error_no_such_label_sub l l1 =
   raise (ModuleTypingError (LabelMissing (l,l1)))
@@ -141,14 +137,6 @@ let get_global_delta mb = match mod_global_delta mb with
 | Some delta -> delta
 
 (** {6 Misc operations } *)
-
-let check_modpath_equiv env mp1 mp2 =
-  if ModPath.equal mp1 mp2 then ()
-  else
-    let mp1' = mp_of_delta (mod_delta @@ lookup_module mp1 env) mp1 in
-    let mp2' = mp_of_delta (mod_delta @@ lookup_module mp2 env) mp2 in
-    if ModPath.equal mp1' mp2' then ()
-    else error_not_equal_modpaths mp1 mp2
 
 let rec annotate_module_expression me mty = match me, mty with
 | MENoFunctor me, (NoFunctor _ | MoreFunctor _) -> NoFunctor me
@@ -281,15 +269,27 @@ and compile_module_bytecode : 'a. env -> Vmlibrary.t -> ModPath.t ->
 (** {6 Strengthening a signature for subtyping } *)
 
 let strengthen_const mp_from l cb resolver =
+  let kn = KerName.make mp_from l in
+  let con = constant_of_delta_kn resolver kn in
+  let cb = match cb.const_aliasing with
+    | Some _ -> cb
+    | None -> { cb with const_aliasing = Some (Constant.canonical con) }
+  in
   match cb.const_body with
   | Def _ -> cb
   | _ ->
-    let kn = KerName.make mp_from l in
-    let con = constant_of_delta_kn resolver kn in
     let u = UVars.make_abstract_instance (Declareops.constant_polymorphic_context cb) in
       { cb with
         const_body = Def (mkConstU (con,u));
         const_body_code = Vmbytegen.compile_alias con }
+
+let strengthen_mind mp_from l mib resolver =
+  match mib.mind_aliasing with
+  | Some _ -> mib
+  | None ->
+    let kn = KerName.make mp_from l in
+    let mind = mind_of_delta_kn resolver kn in
+    { mib with mind_aliasing = Some (MutInd.canonical mind) }
 
 let rec strengthen_module mp mb = match mod_type mb with
 | NoFunctor struc ->
@@ -408,6 +408,9 @@ and strengthen_and_subst_struct struc subst mp_from mp_to alias incl reso =
         include_field reso' l, item'
     | (l,SFBmind mib) ->
         let mib' = subst_mind_body subst mib in
+        let mib' = if alias then (* optimization *) mib'
+          else strengthen_mind mp_from l mib' reso
+        in
         let item' = if mib' == mib then item else (l, SFBmind mib') in
         (* Same as constant *)
         include_field reso' l, item'
@@ -520,14 +523,39 @@ let clean_bounded_mod_expr sign =
 
 (** {6 Building map of constants to inline } *)
 
+let inline_of_modtype inl mp mtb =
+  match inl with
+  | None -> []
+  | Some inl ->
+    let rec walk accu mp struc =
+      let fold accu (l, field) = match field with
+        | SFBconst cb ->
+          begin match cb.const_body with
+          | Undef (Some lev) when lev <= inl ->
+            let kn = KerName.make mp l in
+            kn :: accu
+          | _ -> accu
+          end
+        | SFBmodule mb ->
+          begin match mod_type mb with
+          | MoreFunctor _ -> accu
+          | NoFunctor struc -> walk accu (MPdot (mp, l)) struc
+          end
+        | SFBmind _ | SFBrules _ | SFBmodtype _ -> accu
+      in
+      List.fold_left fold accu struc
+    in
+    match mod_type mtb with
+    | MoreFunctor _ -> []
+    | NoFunctor struc -> walk [] mp struc
+
 (* The result carries inlined bodies, so it is a substitution resolver; the
    [delta] it starts from is the resolver of the module being passed. *)
-let inline_delta_resolver env inl mp mbid mtb delta =
-  let constants = inline_of_delta inl (mod_delta mtb) in
+let inline_delta_resolver env inl mp mtb delta =
+  let constants = inline_of_modtype inl mp mtb in
   let rec make_inline delta = function
     | [] -> delta
     | kn :: r ->
-      let kn = replace_mp_in_kn (MPbound mbid) mp kn in
       let con = constant_of_delta_kn delta kn in
       if not (Environ.mem_constant con env) then
         error_no_such_label_sub (Constant.label con)

@@ -356,15 +356,11 @@ type evar_flags =
     rewrite_rule_evars : Evar.Set.t;
   }
 
-type side_effect_role =
-| Schema of inductive * string
-
 type side_effects = {
   seff_safeenv : Safe_typing.safe_environment option;
   (* If seff_safeenv = Some senv, then senv = Global.safe_env + seff_private *)
   seff_labels : Id.Set.t;
   seff_private : Safe_typing.private_constants;
-  seff_roles : side_effect_role Cmap.t;
   seff_univs : UState.named_universes_entry Cmap.t;
 }
 
@@ -876,7 +872,6 @@ let empty_side_effects = {
   seff_safeenv = None;
   seff_labels = Id.Set.empty;
   seff_private = Safe_typing.empty_private_constants;
-  seff_roles = Cmap.empty;
   seff_univs = Cmap.empty;
 }
 
@@ -911,14 +906,21 @@ let has_given_up evd = not (Evar.Set.is_empty evd.given_up)
 let has_shelved evd = not (List.for_all List.is_empty evd.shelf)
 
 let merge_ustate evd uctx' =
-  { evd with universes = UState.union evd.universes uctx' }
+  { evd with universes = UState.merge ~into:evd.universes uctx' }
 
 let merge_universe_context = merge_ustate
 
-let set_ustate evd uctx' =
+let set_ustate ?(ignore_namespace = false) evd uctx' =
+  let uctx' =
+    if ignore_namespace then UState.set_supply_namespace (UState.supply_namespace evd.universes) uctx'
+    else uctx'
+  in
   { evd with universes = uctx' }
 
-let set_universe_context = set_ustate
+let set_supply_namespace evd ns =
+  { evd with universes = UState.set_supply_namespace ns evd.universes }
+
+let set_universe_context evd uctx = set_ustate evd uctx
 
 (* TODO: make unique *)
 let add_conv_pb ?(tail=false) pb d =
@@ -1089,6 +1091,10 @@ let new_sort_variable ?loc ?sort_rigid ?name rigid sigma =
 let add_forgotten_univ d u =
   { d with universes = UState.add_forgotten_univ d.universes u }
 
+let globalize_levels d ls =
+  let universes, subst = UState.globalize_levels ls d.universes in
+  { d with universes }, subst
+
 let make_nonalgebraic_variable evd u =
   { evd with universes = UState.make_nonalgebraic_variable evd.universes u }
 
@@ -1106,9 +1112,21 @@ let lookup_constant env sigma c = match Environ.lookup_constant_opt c env with
     let senv = get_senv_side_effects sigma.effects in
     Environ.lookup_constant c (Safe_typing.env_of_safe_env senv)
 
+let with_supply evd f =
+  let universes, x = UState.with_supply evd.universes f in
+  { evd with universes }, x
+
 let fresh_sort_in_quality ?loc ?(rigid=univ_flexible) evd s =
-  with_sort_context_set ?loc rigid ~src:UState.Internal evd
-    (UnivGen.fresh_sort_in_quality s)
+  let evd, s = with_supply evd (fun supply -> UnivGen.fresh_sort_in_quality supply s) in
+  with_sort_context_set ?loc rigid ~src:UState.Internal evd s
+
+let fresh_sort_context_instance ?loc ?(rigid=univ_flexible) evd ctx =
+  let evd, s = with_supply evd (fun supply -> UnivGen.fresh_sort_context_instance supply ctx) in
+  with_sort_context_set ?loc rigid ~src:UState.Internal evd s
+
+let fresh_abstract_instance ?loc ?(rigid=univ_flexible) evd auctx =
+  let evd, u = with_supply evd (fun supply -> UnivGen.fresh_instance supply auctx) in
+  with_sort_context_set ?loc rigid ~src:UState.Internal evd u
 
 let get_abstract env sigma gr = let open GlobRef in
   match gr with
@@ -1123,24 +1141,26 @@ let get_abstract env sigma gr = let open GlobRef in
 let fresh_instance ?loc ?names env sigma gr =
   let auctx = get_abstract env sigma gr in
   let names = Option.map (fun x -> gr, x) names in
-  let u, ctx = UnivGen.fresh_instance_from ?loc auctx names in
-  u, ctx
+  with_supply sigma (fun supply -> UnivGen.fresh_instance_from ?loc supply auctx names)
 
 let fresh_constant_instance ?loc ?(rigid=univ_flexible) env evd c =
-  let (u, ctx) = fresh_instance env evd (GlobRef.ConstRef c) in
+  let evd, (u, ctx) = fresh_instance env evd (GlobRef.ConstRef c) in
   with_sort_context_set ?loc rigid ~src:UState.Internal evd ((c, u), ctx)
 
 let fresh_inductive_instance ?loc ?sort_rigid ?(rigid=univ_flexible) env evd i =
-  with_sort_context_set ?loc ?sort_rigid rigid ~src:UState.Internal evd (UnivGen.fresh_inductive_instance env i)
+  let evd, i = with_supply evd (fun supply -> UnivGen.fresh_inductive_instance supply env i) in
+  with_sort_context_set ?loc ?sort_rigid rigid ~src:UState.Internal evd i
 
 let fresh_constructor_instance ?loc ?(rigid=univ_flexible) env evd c =
-  with_sort_context_set ?loc rigid ~src:UState.Internal evd (UnivGen.fresh_constructor_instance env c)
+  let evd, c = with_supply evd (fun supply -> UnivGen.fresh_constructor_instance supply env c) in
+  with_sort_context_set ?loc rigid ~src:UState.Internal evd c
 
 let fresh_array_instance ?loc ?(rigid=univ_flexible) env evd =
-  with_sort_context_set ?loc rigid ~src:UState.Internal evd (UnivGen.fresh_array_instance env)
+  let evd, u = with_supply evd (fun supply -> UnivGen.fresh_array_instance supply env) in
+  with_sort_context_set ?loc rigid ~src:UState.Internal evd u
 
 let fresh_global ?loc ?(rigid=univ_flexible) ?names env evd gr =
-  let (u, ctx) = fresh_instance ?loc ?names env evd gr in
+  let evd, (u, ctx) = fresh_instance ?loc ?names env evd gr in
   with_sort_context_set ?loc rigid ~src:UState.Internal evd (mkRef (gr, u), ctx)
 
 let is_flexible_level evd l =
@@ -1264,7 +1284,6 @@ let concat_side_effects eff1 eff2 = {
   seff_safeenv = None;
   seff_labels = Id.Set.fold Id.Set.add eff1.seff_labels eff2.seff_labels;
   seff_private = Safe_typing.concat_private eff1.seff_private eff2.seff_private;
-  seff_roles = Cmap.fold Cmap.add eff1.seff_roles eff2.seff_roles;
   seff_univs = Cmap.fold Cmap.add eff1.seff_univs eff2.seff_univs;
 }
 
@@ -1280,7 +1299,7 @@ let set_side_effects eff evd =
 
 let eval_side_effects evd = evd.effects
 
-let push_side_effects ?role ?ts name de ctx effs =
+let push_side_effects ?ts name de ctx effs =
   let senv = get_senv_side_effects effs in
   let senv = match ts with
   | None -> senv
@@ -1290,16 +1309,11 @@ let push_side_effects ?role ?ts name de ctx effs =
   let seff_univs =
     if Univ.Level.Set.is_empty (fst ctx) then effs.seff_univs
     else
-      Cmap.add kn (UState.Monomorphic_entry ctx, UnivNames.empty_binders) effs.seff_univs
-  in
-  let seff_roles = match role with
-  | None -> effs.seff_roles
-  | Some r -> Cmap.add kn r effs.seff_roles
+      Cmap.add kn (UState.Monomorphic_entry (ctx, Univ.Level.Map.empty), UnivNames.empty_binders) effs.seff_univs
   in
   let effs = {
     seff_private = Safe_typing.concat_private prv effs.seff_private;
     seff_labels = Id.Set.add (Constant.label kn) effs.seff_labels;
-    seff_roles = seff_roles;
     seff_univs = seff_univs;
     seff_safeenv = Some senv;
   } in
@@ -1314,7 +1328,6 @@ let seff_mem_label id effs =
   Id.Set.mem id effs.seff_labels
 
 let seff_private eff = eff.seff_private
-let seff_roles effs = effs.seff_roles
 let seff_univs effs = effs.seff_univs
 
 (* Future goals *)

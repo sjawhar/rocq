@@ -1237,8 +1237,7 @@ let preprocess_record ~atts udecl kind indl =
   let (((template, poly), primitive_proj), mode), schemes =
     Attributes.(
       parse Notations.(
-        template
-          ++ poly PolyFlags.Inductive
+        template_poly
           ++ primitive_proj
           ++ hint_mode_attr
           ++ DeclareInd.schemes_attr)
@@ -1305,8 +1304,7 @@ let preprocess_inductive ~atts udecl kind indl =
   let ((((template, poly), private_ind), typing_flags), mode), schemes =
     Attributes.(
       parse Notations.(
-          template
-          ++ poly PolyFlags.Inductive
+          template_poly
           ++ private_ind
           ++ typing_flags
           ++ hint_mode_attr
@@ -1594,6 +1592,7 @@ let vernac_declare_module export {loc;v=id} binders_ast mty_ast =
   if Lib.sections_are_opened () then
     user_err Pp.(str "Modules and Module Types are not allowed inside sections.");
   let mp = Declaremods.Interp.declare_module id binders_ast (Declaremods.Enforce mty_ast) [] in
+  if not (Lib.is_modtype_strict ()) then Feedback.feedback Feedback.AddedAxiom;
   Dumpglob.dump_moddef ?loc mp "mod";
   Flags.if_verbose Feedback.msg_info (str "Module " ++ Id.print id ++ str " is declared");
   Option.iter (fun export -> vernac_import export [CAst.make ?loc mp, ImportAll]) export
@@ -2894,8 +2893,7 @@ let translate_pure_vernac ?loc ~atts v = let open Vernactypes in match v with
         DeclareInd.do_scheme_all id strpos)
   | VernacSchemeEquality (sch,id) ->
     vtdefault(fun () ->
-        unsupported_attributes atts;
-        vernac_scheme_equality sch id ~locmap:(Ind_tables.Locmap.default loc))
+        vernac_scheme_equality sch id ~poly:(parse poly_def atts) ~locmap:(Ind_tables.Locmap.default loc))
   | VernacCombinedScheme (id, l) ->
     vtdefault(fun () ->
         unsupported_attributes atts;

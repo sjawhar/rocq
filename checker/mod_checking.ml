@@ -151,6 +151,7 @@ let check_constant_declaration env st kn cb =
       end
     | None -> ()
   in
+
   let retro, st = match Cmap.find_opt kn (snd st.st_retro) with
   | None -> None, st
   | Some (CPrimitives.PTE prm as retro) ->
@@ -167,6 +168,8 @@ let check_constant_declaration env st kn cb =
       (fun () -> check_constant_declaration env st kn cb)
       ()
   in
+  let () = Subtyping.check_constant_alias env kn cb in
+  (* add_constant checks const_aliasing matches kn *)
   let env = Environ.add_constant kn cb env in
   let env = match retro with
   | None -> env
@@ -427,14 +430,12 @@ and check_structure_field : type a. _ -> _ -> _ -> _ -> a Mod_subst.delta_resolv
       let kn = KerName.make mp lab in
       let kn = Mod_subst.constant_of_delta_kn res kn in
       let env', st = check_constant_declaration env st kn cb in
-      let () = Subtyping.check_constant_alias env kn cb in
       env', st
   | SFBmind mib ->
       let kn = KerName.make mp lab in
       let kn = Mod_subst.mind_of_delta_kn res kn in
       let retro = Mindmap.find_opt kn (fst st.st_retro) in
       let env' = CheckInductive.check_inductive env kn mib retro in
-      let () = Subtyping.check_inductive_alias env kn mib in
       (* Operator types may name the registration [check_inductive] checked. *)
       let env', st = match retro with
       | None -> env', st
