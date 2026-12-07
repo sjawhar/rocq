@@ -18,7 +18,8 @@
 #   W7: the kept stock texts and the debug lines.
 #   W8: the counters and stack safety.
 #   W9: honest verdicts.
-#   W10: the item rules (tags, pointers, custom blocks, float arrays).
+#   W10: the U items: the item rules (tags, pointers, custom blocks, float
+#        arrays) and the Marshal header counts of U4.
 #
 # The runner, the case table, the judges and the fixtures' forgers are in
 # misc/rocqchk_cyclic/ (run.py, cases.py, judges.py, forge.ml, vobytes.py,

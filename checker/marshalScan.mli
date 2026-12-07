@@ -132,7 +132,9 @@ type counts = {
       count and the word size that the runtime reads; [Analyze]: the
       object count) must not exceed the runtime's [max_int] (only a 32-bit
       runtime's [max_int] is below 2^32 - 1): [Load_refused]. A big
-      header's 8-byte fields are compared as [Int64]s by checks 4, 5 and 8.
+      header's 8-byte data length and object count are compared as
+      [Int64]s by checks 4 and 5; check 8 compares the word size
+      saturated at [max_int].
     + Declared data length ([Marshal] only): must not exceed the bytes left
       after the header (and on 32 bits, [hlen + data_len] must fit within
       [Sys.max_string_length]).
