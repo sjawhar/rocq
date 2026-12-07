@@ -84,11 +84,13 @@ module Scan = MarshalScan.Make(M)
    read). So nothing here is allocated from a count or a size before it
    has passed its bound. The scan's own refusals raise
    [MarshalScan.Load_refused]; a failure stock reports in its own words
-   raises [Failure], an input that ends inside the header among them, and
-   an input that ends after the header raises [End_of_file]. This builds
-   the indexed graph from the items the scan returns. The graph has the
-   header's object count of entries, which the value must allocate exactly
-   ([Scan.finish]). Returns the graph and the scan's counts. *)
+   raises [Failure], among them an input that ends inside the header and
+   an item that needs a byte past the [remaining] bytes. An input that
+   holds fewer bytes than [remaining] and ends after the header raises
+   [End_of_file]. This builds the indexed graph from the items the scan
+   returns. The graph has the header's object count of entries, which the
+   value must allocate exactly ([Scan.finish]). Returns the graph and the
+   scan's counts. *)
 let parse ctx ~remaining chan =
   let st = Scan.start ctx MarshalScan.Analyze ~keep:true chan ~remaining in
   let memory = LargeArray.make (Scan.objects st) (Struct ((-1), [||])) in
