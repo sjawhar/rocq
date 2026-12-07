@@ -408,8 +408,10 @@ def judge(e, data, rc, ctx):
     if "block" in e:
         if last is None:
             why.append("it prints no fatal line")
-        elif normalize("\n".join(last)) != normalize(x(e["block"])):
-            why.append("its last fatal message is not the expected text (it is %s)" % kind(last_line))
+        else:
+            wants = e["block"] if isinstance(e["block"], list) else [e["block"]]
+            if normalize("\n".join(last)) not in [normalize(x(w)) for w in wants]:
+                why.append("its last fatal message is not the expected text (it is %s)" % kind(last_line))
     if e.get("nofatal") and blocks:
         why.append("it prints a fatal line (%s)" % kind(blocks[-1][0]))
     if "notices" in e and notices(lines) != [x(n) for n in e["notices"]]:
