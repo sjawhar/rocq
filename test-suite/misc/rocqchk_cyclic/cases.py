@@ -208,27 +208,19 @@ def case_table(limit):
     Swap = ["-norec", "T.Swap"]
     UseSwap = ["-admit", "T.Swap", "-norec", "T.UseSwap"]
 
-    def add_t2b(id, window):
-        """A T2b row: T.UseSwap.use read by a statement report where the id ends in -sr, else by -compare."""
-        if id.endswith("-sr"):
-            add(id, "swap", UseSwap, WindowRefuse(report=True), j=2, hook="T.Swap", sr="T.UseSwap.use",
-                window=window)
-        else:
-            add(id, "swap", UseSwap, WindowRefuse(), j=2, hook="T.Swap", window=window,
-                cmp=cmp("swap", ["UseSwap.vo", "Swap.vo"], "T.UseSwap.use"))
-
     add("T1a-swap", "swap", Swap, WindowRefuse(), j=2, budget=True, hook="T.Swap", window="T1a")
     add("T1b-captured", "swap", Swap, WindowAccept(ref("swap", Swap, j=2, budget=True, hook="T.Swap")), j=2,
         budget=True, hook="T.Swap", window="T1b")
     add("T2a-worker", "swap", Swap, WindowRefuse(worker=True), j=2, hook="T.Swap", window="T2a")
-    for id in ("T2b-sr", "T2b-cmp"):
-        add_t2b(id, "T2b")
     # the snapshot capture's filesystem failures: Swap.vo made a directory (open succeeds, positioning or reading
     # fails), removed, or cut below the recorded range, at the worker's read or at the main process's late read
     add("T2a-io-dir", "swap", Swap, WindowRefuse(worker=True), j=2, hook="T.Swap", window="T2a_dir")
-    for id, window in (("T2b-io-dir-sr", "T2b_dir"), ("T2b-io-dir-cmp", "T2b_dir"), ("T2b-io-open-sr", "T2b_remove"),
-                       ("T2b-io-short-cmp", "T2b_truncate")):
-        add_t2b(id, window)
+    # the main process's late read of the table, by a statement report and by -compare
+    for id, window in (("T2b-sr", "T2b"), ("T2b-io-dir-sr", "T2b_dir"), ("T2b-io-open-sr", "T2b_remove")):
+        add(id, "swap", UseSwap, WindowRefuse(report=True), j=2, hook="T.Swap", sr="T.UseSwap.use", window=window)
+    for id, window in (("T2b-cmp", "T2b"), ("T2b-io-dir-cmp", "T2b_dir"), ("T2b-io-short-cmp", "T2b_truncate")):
+        add(id, "swap", UseSwap, WindowRefuse(), j=2, hook="T.Swap", window=window,
+            cmp=cmp("swap", ["UseSwap.vo", "Swap.vo"], "T.UseSwap.use"))
 
     # --- C6: wide sharing, and the counters' growth
     for label, n in C6_RUNS:
