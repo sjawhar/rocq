@@ -1,29 +1,35 @@
 - **Fixed:**
   ``rocqchk`` refuses a ``.vo`` file whose marshalled data holds a cycle, a
-  reference that names no object before it, a marshal header or an item
-  that declares more than the bytes after it can hold, a header whose
-  object count differs from the objects of its data, or an item that no
-  library holds: a block whose tag is above
+  reference that names no object before it, a marshal header that declares
+  more objects than the bytes after it can hold, an item that declares more
+  fields or bytes than the bytes after it can hold, a header whose object
+  count differs from the objects of its data, or an item that no library
+  holds: a block whose tag is above
   ``Obj.last_non_constant_constructor_tag`` (246 and above on OCaml 4.14),
   except a forward block of size 1 whose field is a float or another such
   forward block; a code or infix pointer; a custom block; a float array of
   length 0. On a library read without validation, the header's data length
-  and heap size must also equal what the data needs; on a validated
-  library, a marshal code that ``rocqchk``'s own reader does not decode is
-  refused. On a 32-bit OCaml runtime, ``rocqchk`` follows that runtime: it
-  accepts the custom block ``_j`` (``CODE_CUSTOM_FIXED``) that holds such a
-  build's primitive integers, compares the header's 32-bit heap size, and
-  refuses a big header, a code that only a 64-bit runtime reads, a field
-  above its ``max_int`` and a segment of more than 16,777,211 bytes.
-  ``rocqchk`` scans each segment it reads (summary, library,
-  opaque proofs) for these before it rebuilds the segment's value, for
-  every library and at every ``-j``, and the run then ends with exit code 1
-  on a line that starts with ``Fatal Error: User error: Corrupted file``
-  and names the file, the library, the segment and what is wrong (see
-  :ref:`rocqchk`). Such a file could make ``rocqchk`` loop until it was
-  killed, overflow its stack, run out of memory, fail with an anomaly or a
-  segmentation fault, or accept it. With ``-j``, the main process now scans
-  each table of opaque proofs when it reads the library, so these refusals
+  must also fit in the file and, with its heap size, equal what the data
+  needs; on a validated library, a marshal code that ``rocqchk``'s own
+  reader does not decode is refused. On a 32-bit OCaml runtime, ``rocqchk``
+  follows that runtime: it accepts the custom block ``_j``
+  (``CODE_CUSTOM_FIXED``) that holds such a build's primitive integers,
+  compares the header's 32-bit heap size on a library read without
+  validation, and refuses a big header, a code that only a 64-bit runtime
+  reads, a header field that it reads (on a validated library, only the
+  object count) or an item's length or offset above its ``max_int``, and a
+  segment of more than 16,777,211 bytes. ``rocqchk`` scans each segment it
+  reads (summary, library, opaque proofs) for these before it rebuilds the
+  segment's value, for every library and at every ``-j``, and the run then
+  ends with exit code 1 on a line that starts with
+  ``Fatal Error: User error: Corrupted file`` and names the file, the
+  library, the segment and what is wrong (see :ref:`rocqchk`), except a big
+  header and a code that only a 64-bit runtime reads on a 32-bit runtime,
+  which keep OCaml's own texts. Such a file could make ``rocqchk`` loop
+  until it was killed, overflow its stack, run out of memory, fail with an
+  anomaly or a segmentation fault, or accept it. With ``-j``, the main
+  process now scans each table of opaque proofs when it reads the library,
+  so these refusals
   also apply to a table that no process reads, such as that of a challenge
   library of ``-compare``; the process that reads the table later reads its
   bytes once, checks their digest against that of the scanned bytes, and
