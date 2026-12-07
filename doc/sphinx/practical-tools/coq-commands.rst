@@ -768,10 +768,11 @@ a dependency by the empty path, and an opaque proof whose index is outside its
 table or whose table no loaded library holds. It ends with exit code 1 and the
 error ``Corrupted file "<file>": library <library>, segment <segment>:
 <reason>. Try to rebuild it.``, at every ``-j``, also when the opaque proof is
-read by ``-statement-report``, ``-compare`` or ``-o``. A text that it prints
-from a ``.vo`` file in such an error is escaped and cut to its first 1024
-bytes (the OCaml version of the file to 64 bytes), followed by ``[... <length>
-bytes]``.
+read by ``-statement-report``, ``-compare`` or ``-o``. Each text that it
+prints from a ``.vo`` file in such an error is escaped, and a text longer
+than 1024 bytes is cut to its first 1024, followed by ``[... <length>
+bytes]``. The OCaml version that the error for an incompatible ``.vo`` file
+prints is escaped the same way, and cut to its first 64 bytes.
 
 This tool can be used for several purposes. One is to check that a
 compiled library provided by a third-party has not been forged and
