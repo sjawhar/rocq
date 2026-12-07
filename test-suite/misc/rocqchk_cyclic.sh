@@ -165,10 +165,15 @@ T1b-captured	W4
 T2a-worker	W5
 T2b-sr	W5
 T2b-cmp	W5
+T2a-io-dir	W4, W5
+T2b-io-dir-sr	W4, W5
+T2b-io-dir-cmp	W4, W5
+T2b-io-open-sr	W4, W5
+T2b-io-short-cmp	W4, W5
 C6-N	W8, W9
 C6-2N	W8, W9
 C6-4N	W8, W9
-C6-linear	W8
+C6-linear	W8, W9
 DIFF-corpus	W2
 EOF
 }

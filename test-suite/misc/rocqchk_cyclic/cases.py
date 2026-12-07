@@ -216,8 +216,23 @@ def case_table(limit):
         window="T2b")
     add("T2b-cmp", "swap", UseSwap, WindowRefuse(), j=2, hook="T.Swap", window="T2b",
         cmp=cmp("swap", ["UseSwap.vo", "Swap.vo"], "T.UseSwap.use"))
+    # the snapshot capture's filesystem failures: Swap.vo made a directory (open succeeds, positioning or reading
+    # fails), removed, or cut below the recorded range, at the worker's read or at the main process's late read
+    add("T2a-io-dir", "swap", Swap, WindowRefuse(worker=True, main_reread=True), j=2, hook="T.Swap",
+        window="T2a_dir")
+    add("T2b-io-dir-sr", "swap", UseSwap, WindowRefuse(report=True), j=2, hook="T.Swap", sr="T.UseSwap.use",
+        window="T2b_dir")
+    add("T2b-io-dir-cmp", "swap", UseSwap, WindowRefuse(), j=2, hook="T.Swap", window="T2b_dir",
+        cmp=cmp("swap", ["UseSwap.vo", "Swap.vo"], "T.UseSwap.use"))
+    add("T2b-io-open-sr", "swap", UseSwap, WindowRefuse(report=True), j=2, hook="T.Swap", sr="T.UseSwap.use",
+        window="T2b_remove")
+    add("T2b-io-short-cmp", "swap", UseSwap, WindowRefuse(), j=2, hook="T.Swap", window="T2b_truncate",
+        cmp=cmp("swap", ["UseSwap.vo", "Swap.vo"], "T.UseSwap.use"))
 
     # --- C6: wide sharing, and the counters' growth
     for label, n in C6_RUNS:
         add("C6-" + label, "c6", ["-norec", "T.C6_%d" % n], Accept(), j=1, hook="T.C6_%d" % n)
+
+    # --- DIFF-corpus: no rocqchk run; run.py runs the differential program when this entry is in the table
+    specs.append(Spec("DIFF-corpus", "DIFF-corpus", None, ()))
     return specs

@@ -294,27 +294,35 @@ class ValidationFailed:
 
 CHANGED = re.compile(r'^Fatal Error: User error: Corrupted file "[^"]*": library T\.Swap, segment opaques: its opaque '
                      r'proofs changed while it was being checked\. Try to rebuild it\.$')
+# Check_closure's warning for an opaque body it could not read, which it then reports as an axiom.
+UNREADABLE_WARNING = [("unreadable opaque warning", re.compile(r"Statement report: the opaque body of "))]
 
 
 class WindowRefuse:
-    """T1a, T2a, T2b-*: the window reached as the row says, then exit 1 with T3's changed-table text for T.Swap,
-    opaques, and no Anomaly or Stack overflow line. T2a (worker): also `Worker process PID exited with code 1`.
-    T2b-sr (report): no `Statement report stopped` and no `END STATEMENT REPORT` line. On -compare, no verdict
-    file."""
+    """T1a, T2a-*, T2b-*: the window reached as the row says, then exit 1 with T3's changed-table text for T.Swap,
+    opaques, and no Anomaly, Stack overflow or unreadable-opaque-body warning line. T2a-* (worker): also `Worker
+    process PID exited with code 1`. main_reread: also the main process's `read by pid <main> main, range <r>,
+    digest ok` line for T.Swap's table, so its own read of the restored file succeeded and the worker's refusal
+    ended the run. T2b-*-sr (report): no `Statement report stopped` and no `END STATEMENT REPORT` line. On
+    -compare, no verdict file."""
 
-    def __init__(self, worker=False, report=False):
-        self.worker, self.report = worker, report
+    def __init__(self, worker=False, report=False, main_reread=False):
+        self.worker, self.report, self.main_reread = worker, report, main_reread
 
     def __call__(self, res, refs):
         if res.window:
             return res.window
         if not any(CHANGED.match(l) for l in res.lines):
             return "not refused with the changed-table diagnostic for T.Swap, segment opaques"
-        r = first(status_reason(res, 1), forbidden_reason(res, CRASHES))
+        r = first(status_reason(res, 1), forbidden_reason(res, CRASHES + UNREADABLE_WARNING))
         if r:
             return r
         if self.worker and not any(re.search(r"Worker process \d+ exited with code 1(?!\d)", l) for l in res.lines):
             return "no 'Worker process PID exited with code 1' line"
+        if self.main_reread and (res.main_pid is None or not opaques_line(
+                res, "T.Swap", lib_file(res, "T.Swap", "answer"),
+                r"read by pid %d main, range \d+\+\d+, digest ok$" % res.main_pid)):
+            return "no 'read by pid <main> main' line for T.Swap's restored table"
         if self.report and (forbidden_reason(res, REPORT_STOPPED) or "END STATEMENT REPORT" in res.lines):
             return "the statement report was completed or stopped with a warning"
         if res.spec.cmp and res.verdict is not None:

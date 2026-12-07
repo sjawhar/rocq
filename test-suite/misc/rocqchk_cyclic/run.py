@@ -19,7 +19,7 @@ under `timeout --foreground 60`, `ulimit -s 8192` and an address-space limit of 
 a header that makes the base allocate tens of GiB fails there with Out of memory instead of taking the machine's
 memory), with stdin /dev/null, stdout and stderr together, and ROCQCHK_CHECK_AT=before:<the row's library>:<dir>
 whose `go` file is already there, so the hook only leaves a before-<pid> mark when the check of that library
-begins. The window rows (T1a, T1b, T2a, T2b-*) add ROCQCHK_OPAQUE_AT and drive its stop points. DIFF-corpus's
+begins. The window rows (T1a, T1b, T2a-*, T2b-*) add ROCQCHK_OPAQUE_AT and drive its stop points. DIFF-corpus's
 differential program, which decodes what the scanner admits, runs under the same stack and address-space limits.
 """
 import concurrent.futures
@@ -382,8 +382,8 @@ class Window:
         self.vo = os.path.join(res.tree, "Swap.vo")
         self.pos, self.len = vobytes.segment_range(self.vo, "opaques")
         with open(self.vo, "rb") as f:
-            f.seek(self.pos)
-            self.original = f.read(self.len)
+            self.full_vo = f.read()
+        self.original = self.full_vo[self.pos:self.pos + self.len]
         swapj = os.path.join(runner.T.dirs["swapj"], "Swap.vo")
         with open(swapj, "rb") as f:
             f.seek(vobytes.segment_range(swapj, "opaques")[0])
@@ -396,6 +396,38 @@ class Window:
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
+
+    # The fixture edits below change only self.vo, the run's own copy of Swap.vo; restore_file undoes each of them.
+    def restore_file(self):
+        if os.path.isdir(self.vo) and not os.path.islink(self.vo):
+            os.rmdir(self.vo)
+        with open(self.vo, "wb") as f:
+            f.write(self.full_vo)
+            f.flush()
+            os.fsync(f.fileno())
+
+    def replace_with_dir(self):
+        """Swap.vo made an empty directory, which opens read-only but cannot be read."""
+        os.unlink(self.vo)
+        os.mkdir(self.vo)
+        try:
+            os.close(os.open(self.vo, os.O_RDONLY))
+        except OSError:
+            return "the directory that replaced Swap.vo does not open read-only"
+        return None
+
+    def remove_file(self):
+        os.unlink(self.vo)
+
+    def truncate_short(self):
+        """Swap.vo cut to one byte of its table: the table's start is in the file, its end is not."""
+        if not (self.pos > 0 and self.len > 1):
+            return "T.Swap's table is too short to cut inside its range"
+        with open(self.vo, "r+b") as f:
+            f.truncate(self.pos + 1)
+            f.flush()
+            os.fsync(f.fileno())
+        return None
 
     def touch(self, name):
         open(os.path.join(self.dir, name), "w").close()
@@ -442,7 +474,7 @@ class Window:
             if self.p.poll() is None:
                 self.touch("go")
             self.R.finish(self.res, self.p, out)
-            self.overwrite(self.original)
+            self.restore_file()
         return self.res
 
     def hold(self, mk):
@@ -478,30 +510,57 @@ class Window:
             return "another process read T.Swap's table while its bytes were overwritten"
         return None
 
-    def T2a(self, main):
+    def worker_window(self, main, edit, restore):
+        """A worker's read of T.Swap's table stopped at `before`, edit(), the worker released; the main process's
+        read of the table again stopped at `before`, restore(), the main process released. edit returns a reason
+        it failed, or None."""
         w = self.wait(lambda m: m[0] == "before", self.hold)
         if not w:
             return "no worker stopped at 'before' to read T.Swap's table"
         if w[1] == main:
             return "the main process read T.Swap's table before any worker"
-        self.overwrite(self.swapped)
+        r = edit()
+        if r:
+            return r
         self.release(w)
         m = self.wait(lambda m: m == ("before", main), self.release)
-        self.overwrite(self.original)
+        restore()
         if not m:
             return "the main process did not stop at 'before' to read T.Swap's table again"
         self.release(m)
         self.touch("go")
         return None
 
-    def T2b(self, main):
+    def late_window(self, main, edit):
+        """Every worker released with Swap.vo untouched; the main process's late read of T.Swap's table stopped at
+        `before`, edit(), the main process released. edit returns a reason it failed, or None."""
         m = self.wait(lambda m: m == ("before", main), self.release)
         if not m:
             return "the main process did not stop at 'before' in its late read of T.Swap's table"
-        self.overwrite(self.swapped)
+        r = edit()
+        if r:
+            return r
         self.release(m)
         self.touch("go")
         return None
+
+    def T2a(self, main):
+        return self.worker_window(main, lambda: self.overwrite(self.swapped), lambda: self.overwrite(self.original))
+
+    def T2a_dir(self, main):
+        return self.worker_window(main, self.replace_with_dir, self.restore_file)
+
+    def T2b(self, main):
+        return self.late_window(main, lambda: self.overwrite(self.swapped))
+
+    def T2b_dir(self, main):
+        return self.late_window(main, self.replace_with_dir)
+
+    def T2b_remove(self, main):
+        return self.late_window(main, self.remove_file)
+
+    def T2b_truncate(self, main):
+        return self.late_window(main, self.truncate_short)
 
 
 # ------------------------------------------------------------------------------------------------ DIFF-corpus
@@ -654,6 +713,9 @@ def main(work, inventory_path):
     limit = tag_limit(E, T)
     build_trees(E, T, limit)
     specs = case_table(limit)
+    # DIFF-corpus's entry holds no rocqchk run: it says whether the differential program runs
+    run_diff = any(s.id == "DIFF-corpus" for s in specs)
+    specs = [s for s in specs if s.id != "DIFF-corpus"]
     R = Runner(E, T)
     refs_specs = {}
     for s in specs:
@@ -664,7 +726,7 @@ def main(work, inventory_path):
     todo = [s for s in specs if R.runnable(s)] + [r for r in refs_specs.values() if R.runnable(r)]
     results, refs = {}, {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
-        diff_fut = pool.submit(diff_corpus, E, T)
+        diff_fut = pool.submit(diff_corpus, E, T) if run_diff else None
         futs = {pool.submit(R.run, s): s for s in todo}
         for fut in concurrent.futures.as_completed(list(futs)):
             s = futs[fut]
@@ -677,11 +739,12 @@ def main(work, inventory_path):
                 refs[s.key()] = res
             else:
                 results[s.name] = res
-        try:
-            diff_reason = diff_fut.result()
-        except Exception:
-            traceback.print_exc(file=sys.stderr)
-            diff_reason = "not run"
+        diff_reason = "not run"
+        if diff_fut is not None:
+            try:
+                diff_reason = diff_fut.result()
+            except Exception:
+                traceback.print_exc(file=sys.stderr)
     reasons = judge_runs(specs, results, refs)
     verdicts = judge_all(specs, results, reasons, diff_reason)
     held = [e for e in inventory if in_this_run(e, limit)]
