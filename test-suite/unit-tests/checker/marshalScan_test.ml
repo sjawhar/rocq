@@ -5,10 +5,12 @@
    Every expectation comes from MarshalScan's documented contract or from
    OCaml itself (Marshal.to_string, Marshal.from_channel,
    Marshal.from_bytes, Obj.reachable_words), never from the scanner's
-   internals, but for UT7's checks of the texts of the scanner's own
-   Invalid_argument for a broken window ("MarshalScan: Input.refill" and
-   "MarshalScan: Input.window"). The streams are OCaml 4.14's 64-bit format
-   (runtime/caml/intext.h, runtime/intern.c): a small
+   internals, but for the exact texts of its refusal reasons (the t_*
+   helpers below), which the loader prints, and UT7's checks of the texts
+   of the scanner's own Invalid_argument for a broken window
+   ("MarshalScan: Input.refill" and "MarshalScan: Input.window"). The
+   streams are OCaml 4.14's 64-bit format (runtime/caml/intext.h,
+   runtime/intern.c): a small
    header of 20 bytes (magic 0x8495A6BE, data_len, num_objects, size_32,
    size_64) or a big one of 32 bytes (magic 0x8495A6BF, 0, data_len,
    num_objects, size_64), every field big-endian, then the items. In a
