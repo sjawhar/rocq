@@ -27,6 +27,7 @@ import os
 import re
 import shlex
 import shutil
+import struct
 import subprocess
 import sys
 import time
@@ -1021,20 +1022,42 @@ class WindowAccept:
         return res.window or accept_reason(res, self.ref, refs)
 
 
+def library_value_length(vo):
+    """The length of the marshalled value of vo's library segment: its marshal header (20 bytes small, 32 big)
+    plus the data length that header declares; None when the segment or its header cannot be read."""
+    try:
+        pos, _ = vobytes.segment_range(vo, "library")
+        with open(vo, "rb") as f:
+            f.seek(pos)
+            h = vobytes.header_fields(f.read(32))
+    except (OSError, vobytes.ForgeError, struct.error):
+        return None
+    return h["hlen"] + h["data_len"] if "hlen" in h else None
+
+
 def c6_linear(results):
-    """C6-linear: each of bytes, objects, edges, lookups of the `scan T.C6_<n> ... library` lines grows by at most
-    2.25 times from N to 2N and from 2N to 4N, and lookups <= edges."""
+    """C6-linear (the architect's rule, dispatch://BET-2469/comment/4116c4dc-ab3f-4767-b98e-001b7c8b820f): at each
+    of N, 2N and 4N the `bytes` of the `scan T.C6_<n> ... library` line equals the library value's own length,
+    read from that run's .vo (the segment grows faster than 2.25 times once shared offsets need CODE_SHARED32);
+    each of objects, edges and lookups grows by at most 2.25 times from N to 2N and from 2N to 4N; and
+    lookups <= edges."""
     counts = []
     for n, label in zip(C6_SIZES, ("N", "2N", "4N")):
         rs = results.get("C6-" + label)
         if not rs or rs[0] is None:
             return "not run"
-        lines = [m for m in map(SCAN.match, rs[0].lines)
-                 if m and m.group("lib") == "T.C6_%d" % n and m.group("seg") == "library"]
+        lib = "T.C6_%d" % n
+        lines = [m for m in map(SCAN.match, rs[0].lines) if m and m.group("lib") == lib and m.group("seg") == "library"]
         if len(lines) != 1:
-            return "not one scan line for T.C6_%d's library segment" % n
-        counts.append({k: int(lines[0].group(k)) for k in ("bytes", "objects", "edges", "lookups")})
-    for k in ("bytes", "objects", "edges", "lookups"):
+            return "not one scan line for %s's library segment" % lib
+        c = {k: int(lines[0].group(k)) for k in ("bytes", "objects", "edges", "lookups")}
+        length = library_value_length(lib_file(rs[0], lib, "answer"))
+        if length is None:
+            return "the library value's length of %s cannot be read" % lib
+        if c["bytes"] != length:
+            return "bytes is not the library value's length for %s" % lib
+        counts.append(c)
+    for k in ("objects", "edges", "lookups"):
         for (a, la), (b, lb) in (((counts[0], "N"), (counts[1], "2N")), ((counts[1], "2N"), (counts[2], "4N"))):
             if 4 * b[k] > 9 * a[k]:
                 return "%s grows by more than 2.25 times from %s to %s" % (k, la, lb)
