@@ -11,11 +11,12 @@
   <reason>. Try to rebuild it.``, at every ``-j``, also when
   ``-statement-report``, ``-compare`` or ``-o`` reads the opaque proof. A
   segment name longer than the rest of the file allocates nothing and is
-  still reported as ``premature end of file``. The texts that ``rocqchk``
-  prints from a ``.vo`` file in its errors are escaped and cut to 1024
-  bytes, the OCaml version to 64 bytes. ``rocq compile`` and ``rocq
+  still reported as ``premature end of file``. A text that ``rocqchk``
+  prints from a ``.vo`` file in its errors is cut to 1024 bytes (the OCaml
+  version to 64), and is escaped in these new errors, in a quoted name, in
+  the OCaml version and wherever it is cut. ``rocq compile`` and ``rocq
   native-precompile`` report a missing segment or a bad segment name
-  length as ``Corrupted file "<file>": segment <segment>: <reason>.``
-  instead of an anomaly
+  length as ``Corrupted file "<file>": segment <segment>: <reason>. Try to
+  rebuild it.`` instead of an anomaly
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).
