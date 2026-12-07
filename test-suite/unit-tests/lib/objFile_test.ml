@@ -40,16 +40,11 @@ let anomaly = try CErrors.anomaly (Pp.str "x") with e -> e
 
 (* Names. [dirpath "T.X"] is the library T.X; [kername "T.X.q"] the
    constant q of the library T.X. *)
-let dirpath s =
-  Names.DirPath.make (List.rev_map Names.Id.of_string (String.split_on_char '.' s))
+let dirpath = Libnames.dirpath_of_string
 
 let kername s =
-  match List.rev (String.split_on_char '.' s) with
-  | l :: dp ->
-    Names.KerName.make
-      (Names.ModPath.MPfile (Names.DirPath.make (List.map Names.Id.of_string dp)))
-      (Names.Id.of_string l)
-  | [] -> assert false
+  let dp, l = Libnames.split_dirpath (dirpath s) in
+  Names.KerName.make (Names.ModPath.MPfile dp) l
 
 (* A constant whose user name is its canonical name ([Same]). *)
 let same s = Names.Constant.make1 (kername s)
@@ -332,8 +327,7 @@ let ut_w2 = "UT-w2" >::: [
     "w2-reason-same" >:: (fun () ->
         assert_string
           "the opaque proof of T.X.q names index 0 of the table of library T.Nope, which no loaded library holds"
-          (CheckLibrary.missing_table_reason
-             ~constant:(Names.Constant.make2 (Names.ModPath.MPfile lib_x) (Names.Id.of_string "q"))
+          (CheckLibrary.missing_table_reason ~constant:(same "T.X.q")
              ~table:(dirpath "T.Nope") ~index:0));
     "w2-reason-dual" >:: (fun () ->
         assert_string

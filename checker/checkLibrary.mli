@@ -38,8 +38,10 @@ val indirect_accessor :
     library, from the table of opaque proofs that its handle [o] names. The
     table is read, and kept, the first time this process needs it, so this
     serves the main process as well as a worker.
-    @raise LoadRefusal.Load_refused when the handle's index is outside the
-    table, or when it names a library with no table. *)
+    @raise LoadRefusal.Load_refused when the handle names a library with no
+    table, when its index is outside the table, or when the table, read for
+    the first time, fails [Validate] (raised by [marshal_in_at] through
+    [read_opaque_table]). *)
 
 (** {6 The refusal of an opaque proof's handle} *)
 

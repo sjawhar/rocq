@@ -25,7 +25,7 @@ let is_load_refusal = function
   | Load_refused _ -> true
   | _ -> false
 
-let text s = System.bounded_text ~escape:true 1024 s
+let text s = System.bounded_text ~escape:true CheckNames.text_bound s
 
 let refuse ~file ~library ~segment reason =
   raise (Load_refused { r_file = file; r_library = text (Names.DirPath.to_string library);

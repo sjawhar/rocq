@@ -540,13 +540,16 @@ refused() {
   grep -qxF -- "$line" "$d/$3.out" \
     || { cat "$d/$3.out" >&2; fail "$1: no line '$line'"; }
 }
+# drop_fatal NAME EXT REGEX: the output of NAME without each line that
+# matches REGEX and the lines that continue it, in $d/NAME.EXT.
+drop_fatal() {
+  awk -v re="$3" '$0 ~ re { skip = 1; next }
+       skip && /^ / { next }
+       { skip = 0; print }' "$d/$1.out" > "$d/$1.$2"
+}
 # nofatal NAME: the output of NAME without its fatal errors, each "Fatal
 # Error:" line and the lines that continue it, in $d/NAME.nf.
-nofatal() {
-  awk '/^Fatal Error: / { skip = 1; next }
-       skip && /^ / { next }
-       { skip = 0; print }' "$d/$1.out" > "$d/$1.nf"
-}
+nofatal() { drop_fatal "$1" nf '^Fatal Error: '; }
 # same_but_fatal REF NAME WHAT: the outputs of REF and NAME are the same
 # but for their fatal errors.
 same_but_fatal() {
@@ -673,11 +676,7 @@ srun() {
 # process" error and the lines that continue it. It names the batch that
 # the failing worker held, which depends on the schedule, as it does in
 # stock.
-noworker() {
-  awk '/^Fatal Error: Worker process/ { skip = 1; next }
-       skip && /^ / { next }
-       { skip = 0; print }' "$d/$1.out" > "$d/$1.nw"
-}
+noworker() { drop_fatal "$1" nw '^Fatal Error: Worker process'; }
 
 # ocmp TAG ARGS...: this build against the reference, at every -j: the
 # exit code, and the output but for the batch line.

@@ -34,6 +34,12 @@ val valid_mbid : MBId.t -> bool
 val valid_kername : KerName.t -> bool
 (** Every component of the name that [KerName.to_string] prints. *)
 
+val text_bound : int
+(** 1,024: the number of bytes of a text read from a [.vo] file that an error
+    message prints, past which it is cut (spec R6's bound for a name, a chain
+    or a piece of a reason). *)
+
 val quote : string -> string
 (** A refused name in an error message: between double quotes, with
-    [String.escaped], and cut after 1,024 bytes ([System.bounded_quote]). *)
+    [String.escaped], and cut after [text_bound] bytes
+    ([System.bounded_quote]). *)

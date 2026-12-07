@@ -17,10 +17,9 @@ paths are the decision paths of the plan's inventory (W1-W13, H). The template i
                               challenge holds the listed files of tree <t>, the config names <theorem>, pins each
                               file's sha256, pre-checks Corelib.Init.Prelude at its sha256 and tolerates
                               indices-not-mattering on Corelib.Init.Logic.eq (as misc/compare.sh writes it)
-and leading tokens that set how it runs: @LIMIT:<s>@ (time limit, default 60 s), @AS:fit+1|<KiB>|none@ (the
-address-space limit; fit+1 is the smallest whole GiB in which the row's honest control, expect's `control`,
-checks, plus 1 GiB, searched as misc/rocqchk_lazyopaque.sh case (v) searches it), @CWD:<t>@ (run in tree <t>;
-default the case's own directory).
+and leading tokens that set how it runs: @AS:fit+1@ (an address-space limit: the smallest whole GiB in which the
+row's honest control, expect's `control`, checks, plus 1 GiB, searched as misc/rocqchk_lazyopaque.sh case (v)
+searches it), @CWD:<t>@ (run in tree <t>; default the case's own directory).
 
 expect is a JSON object; every key it holds is a check (texts may hold @TREE:<t>@, @CHAL@ (the case's challenge
 directory), @CASE@, @REPRO@ (where repro/make_inputs.py built the reproducer's inputs, whose source paths
@@ -51,7 +50,7 @@ Validate's dump prints) and @OCAMLV@ (the build's OCaml version)):
   control     the honest control of an @AS:fit+1@ row
 
 A FAIL reason names what differs in words: no exit code, signal, time, pid or address, so a run repeats it.
-Every run: timeout --foreground <limit>, stack 8 MiB, stdin /dev/null, stdout and stderr together into
+Every run: timeout --foreground 60 (seconds), stack 8 MiB, stdin /dev/null, stdout and stderr together into
 <out>/<id>.out, none of OCAMLRUNPARAM and the ROCQCHK_* debug variables (the graders' form). Beside the output,
 <out>/<id>.exit holds its exit status (the number, the signal's name or `timeout`) and <out>/<id>.verdict the
 -compare-out file when the run wrote one (the grading trace reads them). Nothing here kills,
@@ -71,6 +70,7 @@ import time
 
 GIB = 1048576  # KiB, the unit of ulimit -v
 STACK_KIB = 8192
+LIMIT = 60  # seconds, the time limit of every run
 UNSET = ("OCAMLRUNPARAM", "ROCQCHK_OPAQUE_AT", "ROCQCHK_INTERN_AT", "ROCQCHK_CHECK_AT",
          "ROCQCHK_COOK_CROSS_CHECK", "ROCQCHK_INDMERGE_CROSS_CHECK")
 FATAL = "Fatal Error:"
@@ -81,7 +81,7 @@ STRING = re.compile(r'"(?:[^"\\]|\\(?:[0-9]{3}|.))*"')
 TOKEN = re.compile(r"@(TREE:[A-Za-z0-9_.+-]+|CHAL|CASE|REPRO|OCAMLV)@")
 
 
-# --- text helpers (gen_repo_cases.py, which writes cases.tsv, uses the same ones)
+# --- text helpers (genrepocases.py of the BET-2483 kit, which writes cases.tsv, uses the same ones)
 
 def normalize(s):
     """s with every run of spaces and newlines one space, and none at either end."""
@@ -172,6 +172,7 @@ class Ctx:
         self.a = a
         self.cdir = os.path.join(a.work, cid)
         self.chal = os.path.join(self.cdir, "challenge")
+        self.verdict = os.path.join(self.cdir, "out.json")
 
     def tree(self, t):
         return os.path.join(self.a.trees, t)
@@ -205,26 +206,37 @@ def trees_of(template):
     return re.findall(r"@(?:TREE|TFILE|CMP):([A-Za-z0-9_.+-]+)[:@]", template)
 
 
+STATUS = {}
+
+
+def forge_status(a, t):
+    """The forge.status misc/rocqchk_crafted.sh wrote for tree t, read once; "" when there is none."""
+    if t not in STATUS:
+        try:
+            with open(os.path.join(a.trees, t, "forge.status")) as f:
+                STATUS[t] = f.read().strip()
+        except OSError:
+            STATUS[t] = ""
+    return STATUS[t]
+
+
 def tree_problem(a, template):
     """The first tree the template reads that was not made, or None."""
     for t in dict.fromkeys(trees_of(template)):
-        p = os.path.join(a.trees, t, "forge.status")
-        st = open(p).read().strip() if os.path.isfile(p) else ""
+        st = forge_status(a, t)
         if not (st == "honest" or st.startswith("ok:")):
             return t
     return None
 
 
 def expand_template(template, ctx):
-    """(argv, time limit, address-space spec, cwd); writes the request and challenge files in the case dir."""
+    """(argv, whether the row runs under @AS:fit+1@, cwd); writes the request and challenge files in the case dir."""
     a, toks = ctx.a, template.split()
-    limit, as_spec, cwd = 60, "none", ctx.cdir
-    while toks and re.match(r"^@(LIMIT|AS|CWD):[^@]*@$", toks[0]):
+    fit1, cwd = False, ctx.cdir
+    while toks and re.match(r"^@(AS:fit\+1|CWD:[^@]*)@$", toks[0]):
         k, v = toks.pop(0)[1:-1].split(":", 1)
-        if k == "LIMIT":
-            limit = int(v)
-        elif k == "AS":
-            as_spec = v
+        if k == "AS":
+            fit1 = True
         else:
             cwd = ctx.tree(v)
     argv = []
@@ -252,21 +264,20 @@ def expand_template(template, ctx):
                 if os.path.isfile(src):
                     shutil.copyfile(src, os.path.join(ctx.chal, fn))
                     entries.append({"path": fn, "sha256": sha256(os.path.join(ctx.chal, fn))})
-            pre = prelude(a.coqlib)
             cfg = {"theorems": [{"name": theorem}], "permitted_axioms": [],
                    "tolerated_flags": [{"kind": "indices-not-mattering", "object": "Corelib.Init.Logic.eq"}],
                    "rewrite_rules": False,
-                   "prechecked": [{"library": "Corelib.Init.Prelude", "sha256": sha256(pre) if pre else "0" * 64}],
+                   "prechecked": [{"library": "Corelib.Init.Prelude", "sha256": a.prelude_sha256}],
                    "challenge_files": entries}
             cp = os.path.join(ctx.cdir, "config.json")
             with open(cp, "w") as f:
                 json.dump(cfg, f)
-            argv += ["-compare", cp, "-challenge", ctx.chal, "-compare-out", os.path.join(ctx.cdir, "out.json")]
+            argv += ["-compare", cp, "-challenge", ctx.chal, "-compare-out", ctx.verdict]
         elif "@" in t:
             raise SystemExit("unknown token %s" % t)
         else:
             argv.append(t)
-    return argv, limit, as_spec, cwd
+    return argv, fit1, cwd
 
 
 def limits(as_kib):
@@ -288,11 +299,11 @@ def clean_env():
     return env
 
 
-def run(argv, limit, as_kib, cwd, out_path):
+def run(argv, as_kib, cwd, out_path):
     """Run argv under timeout --foreground; (return code, seconds). A negative code is the signal that ended it."""
     with open(out_path, "wb") as out:
         t0 = time.monotonic()
-        p = subprocess.Popen(["timeout", "--foreground", str(limit)] + argv, cwd=cwd, stdin=subprocess.DEVNULL,
+        p = subprocess.Popen(["timeout", "--foreground", str(LIMIT)] + argv, cwd=cwd, stdin=subprocess.DEVNULL,
                              stdout=out, stderr=subprocess.STDOUT, env=clean_env(), preexec_fn=limits(as_kib))
         rc = p.wait()
     return rc, time.monotonic() - t0
@@ -323,10 +334,10 @@ def fit(a, control, cid):
         return FITS[control]
     ctx = Ctx(a, "control-%d" % len(FITS))
     os.makedirs(ctx.cdir, exist_ok=True)
-    argv, limit, _, cwd = expand_template(control, ctx)
+    argv, _, cwd = expand_template(control, ctx)
     k, found = 1, None
     while k <= 64:
-        rc, _ = run(argv, limit, k * GIB, cwd, os.path.join(ctx.cdir, "output.txt"))
+        rc, _ = run(argv, k * GIB, cwd, os.path.join(ctx.cdir, "output.txt"))
         if rc == 0:
             found = k
             break
@@ -360,7 +371,7 @@ def kind(line):
     return "of other words"
 
 
-def judge(e, data, rc, ctx, verdict_path):
+def judge(e, data, rc, ctx):
     """The list of what differs from expect e (empty: ok)."""
     why = []
     text = data.decode("latin-1")
@@ -415,11 +426,11 @@ def judge(e, data, rc, ctx, verdict_path):
     if "output" in e and text != x(e["output"]):
         why.append("its output is not the base's")
     if "verdict" in e:
-        if not os.path.isfile(verdict_path):
+        if not os.path.isfile(ctx.verdict):
             why.append("it writes no verdict file")
-        elif open(verdict_path, "rb").read().decode("latin-1").rstrip("\n") != e["verdict"].rstrip("\n"):
+        elif open(ctx.verdict, "rb").read().decode("latin-1").rstrip("\n") != e["verdict"].rstrip("\n"):
             why.append("its verdict file is not the base's")
-    if e.get("noverdict") and os.path.exists(verdict_path):
+    if e.get("noverdict") and os.path.exists(ctx.verdict):
         why.append("it writes a verdict file")
     if e.get("noreport"):
         if any(ln.startswith("Warning: Statement report") for ln in lines):
@@ -469,6 +480,8 @@ def main():
         ap.add_argument("--" + k, required=True)
     a = ap.parse_args()
     a.trees, a.work, a.out, a.repro = (os.path.abspath(p) for p in (a.trees, a.work, a.out, a.repro))
+    pre = prelude(a.coqlib)
+    a.prelude_sha256 = sha256(pre) if pre else "0" * 64
     runs = open(os.path.join(a.out, "runs.tsv"), "w")
     ran = ok = 0
     for c in read_cases(a.cases):
@@ -487,21 +500,19 @@ def main():
             why.append("its tree %s was not made" % bad)
             open(out_path, "wb").close()
         else:
-            argv, limit, as_spec, cwd = expand_template(c["template"], ctx)
+            argv, fit1, cwd = expand_template(c["template"], ctx)
             as_kib = None
-            if as_spec == "fit+1":
+            if fit1:
                 k = fit(a, e["control"], cid)
                 if k is None:
                     why.append("its honest control does not check under 64 GiB of address space")
                 else:
                     as_kib = (k + 1) * GIB
-            elif as_spec != "none":
-                as_kib = int(as_spec)
             if not why:
-                rc, secs = run(argv, limit, as_kib, cwd, out_path)
+                rc, secs = run(argv, as_kib, cwd, out_path)
                 runs.write("%s\t%s\t%.3f\t%s\t%s\n" % (cid, rc, secs, as_kib or "-", " ".join(argv)))
-                keep_status(a.out, cid, rc, os.path.join(ctx.cdir, "out.json"))
-                why = judge(e, open(out_path, "rb").read(), rc, ctx, os.path.join(ctx.cdir, "out.json"))
+                keep_status(a.out, cid, rc, ctx.verdict)
+                why = judge(e, open(out_path, "rb").read(), rc, ctx)
         if why:
             print("FAIL %s (path %s): %s" % (cid, c["paths"], "; ".join(why)), flush=True)
         else:

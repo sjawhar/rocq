@@ -242,15 +242,18 @@ let get_output_path filename =
 let error_corrupted file s =
   CErrors.user_err (str file ++ str ": " ++ str s ++ str ". Try to rebuild it.")
 
+(* What a cut text ends with: [len] is the length of the whole text. *)
+let cut_marker len = Printf.sprintf " [... %d bytes]" len
+
 let bounded_text ~escape n s =
   let len = String.length s in
   if len <= n then (if escape then String.escaped s else s)
-  else String.escaped (String.sub s 0 n) ^ Printf.sprintf " [... %d bytes]" len
+  else String.escaped (String.sub s 0 n) ^ cut_marker len
 
 let bounded_quote n s =
   let len = String.length s in
   if len <= n then "\"" ^ String.escaped s ^ "\""
-  else "\"" ^ String.escaped (String.sub s 0 n) ^ "\"" ^ Printf.sprintf " [... %d bytes]" len
+  else "\"" ^ String.escaped (String.sub s 0 n) ^ "\"" ^ cut_marker len
 
 (* The version [s] is read from the file: escaped, and cut after 64 bytes,
    more than any OCaml version has. *)

@@ -52,6 +52,7 @@ RC=$BINDIR/rocqchk
 rm -rf "$O"
 mkdir -p "$O"
 W=$(mktemp -d) && W=$(cd "$W" && pwd -P) || { echo "misc/rocqchk_crafted.sh: mktemp -d failed"; exit 1; }
+trap 'rm -rf "$W"' EXIT
 TR=$W/trees
 mkdir -p "$TR"
 LOG=$O/trees.log
@@ -113,14 +114,15 @@ done
 # The reproducer's inputs, rebuilt at this commit by its own make_inputs.py (which compiles repro/src/ and runs
 # recdep.ml, both from test-suite/)
 REP=$W/repro/out
+reprows=(honest r1-emptytable r2-recdep r3-noopq r3-nosum r4-namelen-neg r5-sum-is-opq r5-sum-is-lib)
 if python3 "$H/repro/make_inputs.py" "$RQ" "$REP" >> "$LOG" 2>&1; then
-  for row in honest r1-emptytable r2-recdep r3-noopq r3-nosum r4-namelen-neg r5-sum-is-opq r5-sum-is-lib; do
+  for row in "${reprows[@]}"; do
     mkdir -p "$TR/rep-$row"
     cp "$REP/inputs/$row/"*.vo "$TR/rep-$row/"
     if [ "$row" = honest ]; then status rep-honest honest; else status "rep-$row" "ok: make_inputs.py row $row"; fi
   done
 else
-  for row in honest r1-emptytable r2-recdep r3-noopq r3-nosum r4-namelen-neg r5-sum-is-opq r5-sum-is-lib; do
+  for row in "${reprows[@]}"; do
     mkdir -p "$TR/rep-$row"
     status "rep-$row" "FAILED: make_inputs.py failed"
   done
@@ -150,6 +152,13 @@ forged() {
     status "$t" "FAILED: the forger failed"
   fi
 }
+# redigested <tree> <base tree> <edit>...: forged, the edit.ml command <edit> on X.vo, then Client.vo redigested
+# against the new X.vo (the sh -c string joins the edit's words with single spaces)
+redigested() {
+  local t=$1 b=$2
+  shift 2
+  forged "$t" "$b" sh -c "ocaml '$E' $* && ocaml '$E' redigest @D@/Client.vo @D@/X.vo T.X"
+}
 # W1: an opaque index outside its table (c3: three proofs, its table cut to 2, q2's index 2 = the length)
 forged o2 c3 ocaml "$E" table @D@/X.vo @D@/X.vo cut 2
 forged o3 c5 ocaml "$E" handle @D@/X.vo @D@/X.vo q index 1001
@@ -163,17 +172,17 @@ forged o10 c5 ocaml "$E" table @D@/X.vo @D@/X.vo none 0
 forged o7u c5u ocaml "$E" table @D@/X.vo @D@/X.vo cut 0
 for n in 1023 1024 1025; do forged "wk$n-cut" "wk$n" ocaml "$E" table @D@/X.vo @D@/X.vo cut 0; done
 # nonempty tables on the report, compare and -o routes (Client redigested: the admitted X's library changed)
-forged o3r c5 sh -c "ocaml '$E' handle @D@/X.vo @D@/X.vo q index 1001 && ocaml '$E' redigest @D@/Client.vo @D@/X.vo T.X"
-forged o4r c5 sh -c "ocaml '$E' handle @D@/X.vo @D@/X.vo q index -1 && ocaml '$E' redigest @D@/Client.vo @D@/X.vo T.X"
-forged o6neg c5s sh -c "ocaml '$E' mhandle @D@/X.vo @D@/X.vo M q index -1 && ocaml '$E' redigest @D@/Client.vo @D@/X.vo T.X"
-forged o6eq c5s sh -c "ocaml '$E' mhandle @D@/X.vo @D@/X.vo M q index 1 && ocaml '$E' redigest @D@/Client.vo @D@/X.vo T.X"
-forged o6far c5s sh -c "ocaml '$E' mhandle @D@/X.vo @D@/X.vo M q index 1001 && ocaml '$E' redigest @D@/Client.vo @D@/X.vo T.X"
+redigested o3r c5 handle @D@/X.vo @D@/X.vo q index 1001
+redigested o4r c5 handle @D@/X.vo @D@/X.vo q index -1
+redigested o6neg c5s mhandle @D@/X.vo @D@/X.vo M q index -1
+redigested o6eq c5s mhandle @D@/X.vo @D@/X.vo M q index 1
+redigested o6far c5s mhandle @D@/X.vo @D@/X.vo M q index 1001
 # W2: a handle that names a library no loaded library holds (Client redigested for the admitted report rows)
-forged o5 c5 sh -c "ocaml '$E' handle @D@/X.vo @D@/X.vo q dp T.Nope && ocaml '$E' redigest @D@/Client.vo @D@/X.vo T.X"
+redigested o5 c5 handle @D@/X.vo @D@/X.vo q dp T.Nope
 forged o5long c5 ocaml "$E" handle @D@/X.vo @D@/X.vo q dp "T.{ctl:1048576}"
-forged o5a c5a sh -c "ocaml '$E' handle @D@/X.vo @D@/X.vo q dp T.Nope && ocaml '$E' redigest @D@/Client.vo @D@/X.vo T.X"
-forged o5as c5as sh -c "ocaml '$E' mhandle @D@/X.vo @D@/X.vo M q dp T.Nope && ocaml '$E' redigest @D@/Client.vo @D@/X.vo T.X"
-forged o5s c5s sh -c "ocaml '$E' mhandle @D@/X.vo @D@/X.vo M q dp T.Nope && ocaml '$E' redigest @D@/Client.vo @D@/X.vo T.X"
+redigested o5a c5a handle @D@/X.vo @D@/X.vo q dp T.Nope
+redigested o5as c5as mhandle @D@/X.vo @D@/X.vo M q dp T.Nope
+redigested o5s c5s mhandle @D@/X.vo @D@/X.vo M q dp T.Nope
 # W2 through a forged delta-resolver equivalence (c5d): the admitted Holder's root resolver gives q the canonical
 # name T.Target.q and q's handle names T.Nope; Client is compiled again against that Holder.vo (a redigested client
 # would lose the pair), so that its `use` names the pair the compiler reads through the resolver (cterm prints it).
@@ -258,5 +267,4 @@ if "$RQ" -config 2> /dev/null | grep -qx 'HASNATDYNLINK=true'; then native=yes; 
 python3 "$H/runner.py" --cases "$H/cases.tsv" --trees "$TR" --work "$W/cases" --out "$O" --repro "$REP" \
   --rc "$RC" --rq "$RQ" --coqlib "$coqlib" --ocaml-version "$ocamlv" --native "$native" --start "$start"
 rc=$?
-rm -rf "$W"
 exit "$rc"

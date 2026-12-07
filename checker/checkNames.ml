@@ -27,4 +27,6 @@ let valid_kername kn =
   let mp, label = KerName.repr kn in
   valid_modpath mp && valid_id label
 
-let quote s = System.bounded_quote 1024 s
+let text_bound = 1024
+
+let quote s = System.bounded_quote text_bound s

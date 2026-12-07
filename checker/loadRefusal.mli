@@ -13,7 +13,9 @@
     segment. *)
 
 type refusal = {
-  r_file : string;  (** the file, as the checker was given it *)
+  r_file : string;
+  (** the path the checker opened, or [no file of library <l> is loaded] when
+      no loaded library has one *)
   r_library : string;  (** the library's name, through [text] *)
   r_segment : string;  (** the segment, or ["table of segments"] *)
   r_reason : string;  (** why, each piece read from the file through [text] *)
@@ -29,9 +31,9 @@ val refusal_text : refusal -> string
 val is_load_refusal : exn -> bool
 
 val text : string -> string
-(** [System.bounded_text ~escape:true 1024]: the form of a piece of a [.vo]
-    file in a refusal, so that the refusal holds only printable ASCII apart
-    from the file's path. *)
+(** [System.bounded_text ~escape:true CheckNames.text_bound]: the form of a
+    piece of a [.vo] file in a refusal, so that the refusal holds only
+    printable ASCII apart from the file's path. *)
 
 val refuse : file:string -> library:Names.DirPath.t -> segment:string -> string -> 'a
 (** [refuse ~file ~library ~segment reason] raises [Load_refused], the library

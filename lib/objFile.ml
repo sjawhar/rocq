@@ -28,6 +28,9 @@ let missing_segment ~file id =
   raise (Bad_vo { bad_file = file; bad_segment = id;
                   bad_reason = "the table of segments has no " ^ id ^ " entry" })
 
+let bad_table ~file reason =
+  raise (Bad_vo { bad_file = file; bad_segment = "table of segments"; bad_reason = reason })
+
 (* Every test is on the int32 itself, before [to_int] converts it: on a
    runtime whose int has 31 bits, [Int32.to_int] drops bit 31, so a negative
    length would read as a small positive one. *)
@@ -54,8 +57,7 @@ let with_table_reader ~file f =
   | Bad_magic_number _ | Bad_version_number _ | Bad_vo _ as e ->
     Exninfo.iraise (Exninfo.capture e)
   | e when CErrors.noncritical e ->
-    raise (Bad_vo { bad_file = file; bad_segment = "table of segments";
-                    bad_reason = "the table of segments does not read: " ^ Printexc.to_string e })
+    bad_table ~file ("the table of segments does not read: " ^ Printexc.to_string e)
 
 let open_trapping_failure name =
   try open_out_bin name
@@ -129,9 +131,7 @@ let input_segment_summary ~file ~size ~entry ch =
   let n = match check_name_length ~left ~max_len ~to_int:Int32.to_int nlen with
     | `Name n -> n
     | `Past_end -> raise End_of_file
-    | `Negative | `Too_long ->
-      raise (Bad_vo { bad_file = file; bad_segment = "table of segments";
-                      bad_reason = name_length_reason ~entry ~max_len nlen })
+    | `Negative | `Too_long -> bad_table ~file (name_length_reason ~entry ~max_len nlen)
   in
   let name = really_input_string ch n in
   let pos = input_int64 ch in
@@ -155,12 +155,14 @@ let rec input_segment_summaries ~file ~size ch entry n accu =
     let accu = CString.Map.add s.name s accu in
     input_segment_summaries ~file ~size ch (entry + 1) (Int32.pred n) accu
 
+let find_segment h id =
+  match CString.Map.find_opt id h.in_segments with
+  | Some s -> s
+  | None -> missing_segment ~file:h.in_filename id
+
 let marshal_in_segment (type a) h ~segment : a * Digest.t =
   let { in_channel = ch } = h in
-  let s = match CString.Map.find_opt segment.id h.in_segments with
-    | Some s -> s
-    | None -> missing_segment ~file:h.in_filename segment.id
-  in
+  let s = find_segment h segment.id in
   let () = LargeFile.seek_in ch s.pos in
   let (v : a) = marshal_in h.in_filename ch in
   let () = assert (Int64.equal (LargeFile.pos_in ch) (Int64.add s.pos s.len)) in
@@ -236,9 +238,7 @@ let close_in ch =
   close_in ch.in_channel
 
 let get_segment (type a) ch ~(segment : a id) : a segment =
-  match CString.Map.find_opt segment.id ch.in_segments with
-  | Some s -> (s :> a segment)
-  | None -> missing_segment ~file:ch.in_filename segment.id
+  (find_segment ch segment.id :> a segment)
 
 let segments ch = ch.in_segments
 
