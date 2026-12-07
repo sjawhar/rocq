@@ -39,8 +39,9 @@ val indirect_accessor :
     table is read, and kept, the first time this process needs it, so this
     serves the main process as well as a worker.
     @raise LoadRefusal.Load_refused when the handle names a library with no
-    table, when its index is outside the table, or when the table, read for
-    the first time, fails [Validate] (raised by [marshal_in_at] through
+    table, or a [DirPath.t] that is not a list of strings, when its index is
+    not an integer or is outside the table, or when the table, read for the
+    first time, fails [Validate] (raised by [marshal_in_at] through
     [read_opaque_table]). *)
 
 (** {6 The refusal of an opaque proof's handle} *)
@@ -56,22 +57,22 @@ val refusal_file_from :
     the one [locate] gives, else [no file of library <l> is loaded], the
     library's name through [LoadRefusal.text]. It raises nothing. *)
 
-val index_text : int -> string
-(** An opaque proof's index as a refusal prints it: the number, or
+val outside_table_reason : index:int -> length:int -> string
+(** The reason of the refusal of a handle whose [index] is outside its
+    table of [length] entries. The index prints as its number, or as
     [(not an integer)] when it is a block, which a crafted file read
     unvalidated can give a handle ([Opaqueproof.repr_handle] is the
     identity). *)
-
-val outside_table_reason : index:int -> length:int -> string
-(** The reason of the refusal of a handle whose [index] is outside its
-    table of [length] entries, the index through [index_text]. *)
 
 val missing_table_reason : constant:Constant.t -> table:DirPath.t -> index:int -> string
 (** The reason of the refusal of the constant's handle that names [index] of
     the table of the library [table], which no loaded library holds. It names
     the constant by its user name, then [(canonical <name>)] when its
     canonical name differs, each name and [table] through
-    [LoadRefusal.text], and [index] through [index_text]. *)
+    [LoadRefusal.text]. A crafted file read unvalidated can give a handle
+    any [table] and any [index]: a [table] that is not a list of strings
+    prints as [(not a library name)], and an [index] that is not an integer
+    as [(not an integer)]. *)
 
 (** {6 The challenge side of [rocqchk -compare]} *)
 

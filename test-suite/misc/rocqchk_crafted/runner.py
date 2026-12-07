@@ -206,24 +206,15 @@ def trees_of(template):
     return re.findall(r"@(?:TREE|TFILE|CMP):([A-Za-z0-9_.+-]+)[:@]", template)
 
 
-STATUS = {}
-
-
-def forge_status(a, t):
-    """The forge.status misc/rocqchk_crafted.sh wrote for tree t, read once; "" when there is none."""
-    if t not in STATUS:
+def tree_problem(a, template):
+    """The first tree the template reads that was not made, or None. A tree is made when the forge.status that
+    misc/rocqchk_crafted.sh wrote for it reads "honest" or "ok: ..."."""
+    for t in dict.fromkeys(trees_of(template)):
         try:
             with open(os.path.join(a.trees, t, "forge.status")) as f:
-                STATUS[t] = f.read().strip()
+                st = f.read().strip()
         except OSError:
-            STATUS[t] = ""
-    return STATUS[t]
-
-
-def tree_problem(a, template):
-    """The first tree the template reads that was not made, or None."""
-    for t in dict.fromkeys(trees_of(template)):
-        st = forge_status(a, t)
+            st = ""
         if not (st == "honest" or st.startswith("ok:")):
             return t
     return None

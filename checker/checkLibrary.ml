@@ -269,6 +269,39 @@ let refusal_library kn = ModPath.dp (Constant.modpath kn)
 let index_text i =
   if Obj.is_int (Obj.repr i) then string_of_int i else "(not an integer)"
 
+(* Whether [dp] is a list of strings, as a library name is. On an
+   unvalidated route the library a handle names is whatever the file holds,
+   and [Opaqueproof.repr] does not look at it: an element that is an integer
+   makes the string comparison of a lookup and the printing of the name read
+   past it (a segfault), and a block that is not a string has its words
+   copied into the refusal. The walk checks a cell before it reads the next
+   one, and [slow] moves one cell for each two of [fast], so a cyclic list
+   ends the walk where they meet, and no honest name is cut at a length. *)
+let is_dirpath dp =
+  let is_cell r =
+    Obj.is_block r && Obj.tag r = 0 && Obj.size r = 2
+    && Obj.is_block (Obj.field r 0) && Obj.tag (Obj.field r 0) = Obj.string_tag
+  in
+  let is_nil r = Obj.is_int r && Int.equal (Obj.obj r) 0 in
+  let rec walk slow fast =
+    if Obj.is_int fast then is_nil fast
+    else if not (is_cell fast) then false
+    else
+      let next = Obj.field fast 1 in
+      if Obj.is_int next then is_nil next
+      else if not (is_cell next) then false
+      else
+        let slow = Obj.field slow 1 and fast = Obj.field next 1 in
+        slow != fast && walk slow fast
+  in
+  let r = Obj.repr dp in
+  walk r r
+
+(* A library name as a reason prints it, [(not a library name)] when it is
+   not one ([is_dirpath]). *)
+let dirpath_text dp =
+  if is_dirpath dp then LoadRefusal.text (DirPath.to_string dp) else "(not a library name)"
+
 let missing_table_reason ~constant ~table ~index =
   let user = Constant.user constant and canonical = Constant.canonical constant in
   let suffix =
@@ -277,8 +310,7 @@ let missing_table_reason ~constant ~table ~index =
   in
   Printf.sprintf
     "the opaque proof of %s%s names index %s of the table of library %s, which no loaded library holds"
-    (LoadRefusal.text (Constant.to_string constant)) suffix (index_text index)
-    (LoadRefusal.text (DirPath.to_string table))
+    (LoadRefusal.text (Constant.to_string constant)) suffix (index_text index) (dirpath_text table)
 
 let outside_table_reason ~index ~length =
   "opaque proof index " ^ index_text index ^ " is outside the table of length " ^ string_of_int length
@@ -302,37 +334,44 @@ let refusal_file dp =
   refusal_file_from ~recorded:(fun dp -> LibraryMap.find_opt dp !library_files)
     ~locate:!locate_library_file dp
 
-(* The table of [dp], read on first use and kept for this process. *)
-let opaque_table dp =
-  match LibraryMap.find_opt dp !opaque_cache with
-  | Some t -> t
+(* The table of [dp], read on first use and kept for this process, or [None]
+   when no library this process interned is [dp]. A [dp] that is not a
+   library name ([is_dirpath]) is none, and is never compared. *)
+let find_opaque_table_opt dp =
+  if not (is_dirpath dp) then None
+  else match LibraryMap.find_opt dp !opaque_cache with
+  | Some _ as t -> t
   | None ->
-    let src = match LibraryMap.find_opt dp !opaque_sources with
-      | Some src -> src
-      | None -> assert false
-    in
-    let t = read_opaque_table dp src in
-    opaque_cache := LibraryMap.add dp t !opaque_cache;
-    t
+    match LibraryMap.find_opt dp !opaque_sources with
+    | None -> None
+    | Some src ->
+      let t = read_opaque_table dp src in
+      opaque_cache := LibraryMap.add dp t !opaque_cache;
+      Some t
+
+(* The table of [dp], a library this process interned. *)
+let opaque_table dp =
+  match find_opaque_table_opt dp with
+  | Some t -> t
+  | None -> assert false
 
 (* The entry of the handle [i] of the opaque constant [kn] in the table of
    [dp]. Every library this process interned has a table: a handle that
-   names any other library is refused (path W2), and so is an index outside
-   the table (path W1). *)
+   names any other library, or no library name at all, is refused (path
+   W2), and so is an index that is not an integer or is outside the table
+   (path W1). *)
 let access_opaque_table kn dp i =
   let i = Opaqueproof.repr_handle i in
-  let () =
-    if not (LibraryMap.mem dp !opaque_cache || LibraryMap.mem dp !opaque_sources) then
+  let t = match find_opaque_table_opt dp with
+    | Some t -> t
+    | None ->
       let library = refusal_library kn in
       LoadRefusal.refuse ~file:(refusal_file library) ~library ~segment:opaques_seg.ObjFile.id
         (missing_table_reason ~constant:kn ~table:dp ~index:i)
   in
-  let t = opaque_table dp in
   let n = Array.length t in
   let () =
-    (* A block compares as its word, never in [0, n): it is refused, and
-       never used as an index. *)
-    if i < 0 || i >= n then
+    if not (Obj.is_int (Obj.repr i)) || i < 0 || i >= n then
       LoadRefusal.refuse ~file:(refusal_file dp) ~library:dp ~segment:opaques_seg.ObjFile.id
         (outside_table_reason ~index:i ~length:n)
   in
@@ -910,14 +949,20 @@ let fold_deps_list ff modl acc =
 (* Whether every table of opaque proofs that the opaque bodies of [m]
    point into is known, so that whichever process checks them can read it.
    Each body names its table's library, which is normally [m] itself or one
-   of its dependencies, but nothing requires it. *)
+   of its dependencies, but nothing requires it. A body that names no
+   library name at all ([is_dirpath]) is not compared: like a name that no
+   library has, it makes [m] wait for the end of the intern, and the access
+   refuses it there (path W2). *)
 let opaque_sources_ready m =
   let open Declarations in
+  let exception Not_a_name in
   let rec in_struct acc s =
     List.fold_left (fun acc (_, field) -> match field with
         | SFBconst cb ->
           (match cb.const_body with
-           | OpaqueDef o -> let (_, _, dp, _) = Opaqueproof.repr o in LibrarySet.add dp acc
+           | OpaqueDef o ->
+             let (_, _, dp, _) = Opaqueproof.repr o in
+             if is_dirpath dp then LibrarySet.add dp acc else raise Not_a_name
            | _ -> acc)
         | SFBmind _ | SFBrules _ -> acc
         | SFBmodule mb -> in_module acc mb
@@ -933,9 +978,11 @@ let opaque_sources_ready m =
     | Mod_declarations.Struct (_, s) -> in_struct acc s
     | Mod_declarations.(Abstract | Algebraic _ | FullStruct) -> acc
   in
-  let libs = in_module LibrarySet.empty (Safe_typing.module_of_library m.library_compiled) in
-  LibrarySet.for_all (fun dp ->
-      LibraryMap.mem dp !opaque_sources || LibraryMap.mem dp !opaque_cache) libs
+  match in_module LibrarySet.empty (Safe_typing.module_of_library m.library_compiled) with
+  | libs ->
+    LibrarySet.for_all (fun dp ->
+        LibraryMap.mem dp !opaque_sources || LibraryMap.mem dp !opaque_cache) libs
+  | exception Not_a_name -> false
 
 let recheck_library_in_order ~output_context senv ~norec ~admit ~check =
   let ml = List.map try_locate_qualified_library check in

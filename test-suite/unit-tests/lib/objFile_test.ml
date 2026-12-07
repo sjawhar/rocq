@@ -323,6 +323,14 @@ let ut_refusal = "UT-refusal" >::: [
    handle: a reason names it [(not an integer)], never by its address. *)
 let block_index : int = Obj.magic (ref 7)
 
+(* Libraries that are not lists of strings, as a crafted file read
+   unvalidated can give a handle: an element that is an integer, which
+   [DirPath.to_string] would read as a string's header, and one that is a
+   block of tag 0, whose words it would copy. A reason names each
+   [(not a library name)]. *)
+let immediate_table : Names.DirPath.t = Obj.magic [Obj.magic 0]
+let block_table : Names.DirPath.t = Obj.magic [Obj.magic (ref 7)]
+
 let ut_w1 = "UT-w1" >::: [
     "w1-index-block" >:: (fun () ->
         assert_string "opaque proof index (not an integer) is outside the table of length 1"
@@ -367,6 +375,14 @@ let ut_w2 = "UT-w2" >::: [
           "the opaque proof of T.X.q names index (not an integer) of the table of library T.Nope, which no loaded library holds"
           (CheckLibrary.missing_table_reason ~constant:(same "T.X.q")
              ~table:(dirpath "T.Nope") ~index:block_index));
+    "w2-table-imm" >:: (fun () ->
+        assert_string
+          "the opaque proof of T.X.q names index 0 of the table of library (not a library name), which no loaded library holds"
+          (CheckLibrary.missing_table_reason ~constant:(same "T.X.q") ~table:immediate_table ~index:0));
+    "w2-table-block" >:: (fun () ->
+        assert_string
+          "the opaque proof of T.X.q names index 0 of the table of library (not a library name), which no loaded library holds"
+          (CheckLibrary.missing_table_reason ~constant:(same "T.X.q") ~table:block_table ~index:0));
   ]
 
 let () =

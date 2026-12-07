@@ -14,8 +14,8 @@
 
 type refusal = {
   r_file : string;
-  (** the path the checker opened, or [no file of library <l> is loaded] when
-      no loaded library has one *)
+  (** the file the checker read the library from, else the file the load
+      path gives it, else [no file of library <l> is loaded] *)
   r_library : string;  (** the library's name, through [text] *)
   r_segment : string;  (** the segment, or ["table of segments"] *)
   r_reason : string;  (** why, each piece read from the file through [text] *)

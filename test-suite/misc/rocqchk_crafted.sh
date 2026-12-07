@@ -5,7 +5,7 @@
 #
 # where stock ends in an anomaly (exit 129), a Failure, a signal, an out-of-memory or bytes copied raw from the
 # file, and an honest file must check as it does in stock. Each row of misc/rocqchk_crafted/cases.tsv is one id of
-# the plan's case inventory (dispatch://BET-2483/artifact/plan-md, section "The case inventory", 364 rows):
+# the plan's case inventory (dispatch://BET-2483/artifact/plan-md, section "The case inventory", 366 rows):
 #
 #   W1, W2    an opaque proof's index outside its table, a handle that names a table no library holds (O*, WK-*),
 #             at -j 1 and in a worker at -j 2, through -o, -statement-report (W3, W4) and -compare, and through a
