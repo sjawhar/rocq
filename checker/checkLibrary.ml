@@ -161,9 +161,16 @@ let bytes_from ch pos =
    validates, the [Analyze] parse of the value at [pos] and a comparison
    of the digest stored after it with [hash]; for one it interns as a
    dependency, the demarshalling of [System.marshal_in].
-   [marshal_in_segment] is this on a segment of the table of segments. *)
-let marshal_in_at (type a) ~validate ~value ~pos ~hash f ch : a =
+   [marshal_in_segment] is this on a segment of the table of segments.
+   [library] and [segment] name what is read in a refusal: a negative
+   position, which no seek can reach, and a value [Validate] rejects. *)
+let marshal_in_at (type a) ~library ~segment ~validate ~value ~pos ~hash f ch : a =
   NewProfile.profile "marshal_in_segment" (fun () ->
+  let () =
+    if Int64.compare pos 0L < 0 then
+      LoadRefusal.refuse ~file:f ~library ~segment
+        (Printf.sprintf "its position %Ld is before the start of the file" pos)
+  in
   let () = LargeFile.seek_in ch pos in
   if validate then
     let v =
@@ -175,7 +182,11 @@ let marshal_in_at (type a) ~validate ~value ~pos ~hash f ch : a =
       with exn when CErrors.noncritical exn ->
         CErrors.user_err (str "Corrupted file " ++ quote (str f))
     in
-    let () = Validate.validate value v in
+    (* [Validate] prints the context and the value first, then fails. *)
+    let () =
+      try Validate.validate value v
+      with Failure msg -> LoadRefusal.refuse ~file:f ~library ~segment (LoadRefusal.text msg)
+    in
     let v = Analyze.instantiate v in
     Obj.obj v
   else
@@ -214,7 +225,8 @@ let opaque_test_at point dp = test_at "ROCQCHK_OPAQUE_AT" point dp
    a file that changed between the two processes' reads is refused. The
    second is stock's own read of the table, [marshal_in_at] at the
    segment's position, so every verdict of the parse, its message and its
-   exit code are stock's, and no string of the table's size is ever held.
+   exit code are those of the read at -j 1: stock's, but for the refusals
+   of [marshal_in_at]. No string of the table's size is ever held.
    The comparison does not see a file that changes between the two passes
    of this process; nothing of stock's sees a change at all.
 
@@ -235,8 +247,8 @@ let read_opaque_table dp src =
       let md5 = try Digest.channel ch src.src_snap with End_of_file -> error_changed f in
       let () = if not (String.equal md5 src.src_md5) then error_changed f in
       let t : seg_proofs =
-        marshal_in_at ~validate:src.src_validate ~value:Values.v_opaquetable
-          ~pos:src.src_pos ~hash:src.src_hash f ch
+        marshal_in_at ~library:dp ~segment:"opaques" ~validate:src.src_validate
+          ~value:Values.v_opaquetable ~pos:src.src_pos ~hash:src.src_hash f ch
       in
       let () = CheckWorkers.note_table_read ~bytes:src.src_snap in
       t)
@@ -587,8 +599,8 @@ type intern_mode = Rec | Root | Dep (* Rec = standard, Root = -norec, Dep = depe
 (* Dependency graph *)
 let depgraph = ref LibraryMap.empty
 
-let marshal_in_segment (type a) ~validate ~value ~(segment : a ObjFile.segment) f ch : a =
-  marshal_in_at ~validate ~value
+let marshal_in_segment (type a) ~library ~validate ~value ~(segment : a ObjFile.segment) f ch : a =
+  marshal_in_at ~library ~segment:segment.ObjFile.name ~validate ~value
     ~pos:segment.ObjFile.pos ~hash:segment.ObjFile.hash f ch
 
 (* What the main process does with the table of opaque proofs of a
@@ -608,14 +620,15 @@ let marshal_in_segment (type a) ~validate ~value ~(segment : a ObjFile.segment) 
    stock's seek and parse do, on this channel, which is where stock's is.
    In both cases this process is the only reader, and it reads the table
    here, with stock's own [marshal_in_segment]: the run then rejects what
-   stock rejects, where stock rejects it, down to the message. *)
-let intern_opaques ~validate ~(segment : seg_proofs ObjFile.segment) f ch =
+   stock rejects, where stock rejects it, down to the message, but for the
+   refusals of [marshal_in_at] (a negative position, an invalid value). *)
+let intern_opaques ~library ~validate ~(segment : seg_proofs ObjFile.segment) f ch =
   NewProfile.profile "intern_opaques" (fun () ->
   let pos = segment.ObjFile.pos and len = segment.ObjFile.len in
   let size = LargeFile.in_channel_length ch in
   if not (CheckWorkers.parallel ())
      || Int64.compare pos 0L < 0 || Int64.compare pos size > 0 then begin
-    let t = marshal_in_segment ~validate ~value:Values.v_opaquetable ~segment f ch in
+    let t = marshal_in_segment ~library ~validate ~value:Values.v_opaquetable ~segment f ch in
     let () = CheckWorkers.note_table_read ~bytes:(bytes_from ch pos) in
     Parsed t
   end else begin
@@ -669,9 +682,19 @@ let check_names ~dir ~file sd md =
             CheckNames.quote (DirPath.to_string comp_name) ^ " and not library ") ++
        pr_dirpath dir ++ str ".");
   check_dirpath "library name" sd.md_name;
-  Array.iter (fun (dp, _) -> check_dirpath "dependency" dp) sd.md_deps;
-  Array.iter (fun (dp, _) -> check_dirpath "dependency" dp)
-    (Safe_typing.deps_of_library compiled);
+  (* The empty path names no library: it is refused before anything looks
+     it up, in the segment that holds it. *)
+  let check_deps segment deps =
+    Array.iter (fun (dp, _) ->
+        let () =
+          if DirPath.is_empty dp then
+            LoadRefusal.refuse ~file ~library:dir ~segment "a dependency is named by the empty path"
+        in
+        check_dirpath "dependency" dp)
+      deps
+  in
+  check_deps "summary" sd.md_deps;
+  check_deps "library" (Safe_typing.deps_of_library compiled);
   let open Declarations in
   let open Mod_declarations in
   let check_mind mib =
@@ -727,8 +750,8 @@ let intern_from_file ~intern_mode ~validated (dir, f) =
       (* Actually read the data *)
       let ch = open_in_bin f in
 
-      let sd = marshal_in_segment ~validate ~value:Values.v_libsum ~segment:seg_sd f ch in
-      let md = marshal_in_segment ~validate ~value:Values.v_lib ~segment:seg_md f ch in
+      let sd = marshal_in_segment ~library:dir ~validate ~value:Values.v_libsum ~segment:seg_sd f ch in
+      let md = marshal_in_segment ~library:dir ~validate ~value:Values.v_lib ~segment:seg_md f ch in
       (* The opaque proofs are not parsed here when another process will
          read them: their bytes are hashed, and the table is read, by
          whichever process first needs it, from that same range. Nothing
@@ -738,13 +761,24 @@ let intern_from_file ~intern_mode ~validated (dir, f) =
          nothing reads.
          Without workers there is nothing to gain by waiting, and [-j 1]
          is stock to the byte: see [intern_opaques]. *)
-      let src = intern_opaques ~validate ~segment:seg_opaque f ch in
+      let src = intern_opaques ~library:dir ~validate ~segment:seg_opaque f ch in
       let () = match src with
         | Hashed s -> hashed_tables := (dir, s) :: !hashed_tables
         | Parsed _ -> ()
       in
       (* Verification of the final checksum *)
       let () = close_in ch in
+      (* Unvalidated ([Dep] mode), the summary is whatever the file holds:
+         before its version is read as a string, it must be the record that
+         holds one. *)
+      let () =
+        let r = Obj.repr sd in
+        if not (Obj.is_block r && Obj.tag r = 0 && Obj.size r = 5
+                && Obj.is_block (Obj.field r 2) && Obj.tag (Obj.field r 2) = Obj.string_tag)
+        then
+          LoadRefusal.refuse ~file:f ~library:dir ~segment:"summary"
+            "the summary is not a record of 5 fields whose third is a string"
+      in
       let () = System.check_caml_version ~caml:sd.md_ocaml ~file:f in
       let () = check_names ~dir ~file:f sd md in
       if dir <> sd.md_name then
@@ -777,14 +811,36 @@ let intern_from_file ~intern_mode ~validated dirf : library_t =
     (fun () -> intern_from_file ~intern_mode ~validated dirf)
     ()
 
+let cycle_reason chain =
+  "its dependencies form a cycle: "
+  ^ LoadRefusal.text (String.concat " -> " (List.map DirPath.to_string chain))
+
+(* The cycle that a dependency on [dir] closes, [dir] being on [path], the
+   walk from the root, newest first: the names from [dir] to the newest,
+   then [dir] again. *)
+let cycle_from dir path =
+  let rec up chain = function
+    | (d, _) :: path when not (DirPath.equal d dir) -> up (d :: chain) path
+    | _ -> dir :: chain
+  in
+  up [dir] path
+
 (* Read a compiled library and all dependencies, in reverse order.
    Do not include files that are already in the context. [listed] holds the
    names in [needed], so that a library is looked up there in constant
    time. [on_done] is called on each library as soon as its dependencies
    are all read, which is the order of the final list reversed: the order
-   in which the libraries are checked. *)
-let rec intern_library ~intern_mode ~validated ~on_done seen (dir, f) ((_, listed) as acc) =
-  if LibrarySet.mem dir seen then failwith "Recursive dependencies!";
+   in which the libraries are checked. [path] is the walk from the root to
+   the library that depends on [dir], newest first, each library with its
+   file, and [on_path] the set of their names: when [dir] is one of them,
+   the newest one's summary declares a dependency that closes a cycle. *)
+let rec intern_library ~intern_mode ~validated ~on_done (path, on_path) (dir, f) ((_, listed) as acc) =
+  let () = match path with
+    | (parent, file) :: _ when LibrarySet.mem dir on_path ->
+      LoadRefusal.refuse ~file ~library:parent ~segment:"summary"
+        (cycle_reason (cycle_from dir path))
+    | _ -> ()
+  in
   (* Look if in the current logical environment *)
   try let _ = find_library dir in acc
   with Not_found ->
@@ -793,16 +849,20 @@ let rec intern_library ~intern_mode ~validated ~on_done seen (dir, f) ((_, liste
   else
     (* [dir] is an absolute name which matches [f] which must be in loadpath *)
     let m = intern_from_file ~intern_mode ~validated (dir,f) in
-    let seen' = LibrarySet.add dir seen in
+    let below = ((dir, f) :: path, LibrarySet.add dir on_path) in
     let deps =
       Array.map (fun (d,_) -> try_locate_absolute_library d) m.library_deps
     in
     let intern_mode = match intern_mode with Rec -> Rec | Root | Dep -> Dep in
     let needed, listed =
-      Array.fold_right (intern_library ~intern_mode ~validated ~on_done seen') deps acc
+      Array.fold_right (intern_library ~intern_mode ~validated ~on_done below) deps acc
     in
     on_done (dir, m);
     (dir, m) :: needed, LibrarySet.add dir listed
+
+(* From a root: no library is above it. *)
+let intern_library ~intern_mode ~validated ~on_done =
+  intern_library ~intern_mode ~validated ~on_done ([], LibrarySet.empty)
 
 (* Compute the reflexive transitive dependency closure *)
 let rec fold_deps seen ff (dir,f) (s,acc) =
@@ -942,11 +1002,11 @@ let recheck_library_in_order ~output_context senv ~norec ~admit ~check =
     Fun.protect ~finally:(fun () -> intern_context := None) @@ fun () ->
     try
       let acc =
-        List.fold_right (intern_library ~intern_mode:Rec ~validated ~on_done LibrarySet.empty)
+        List.fold_right (intern_library ~intern_mode:Rec ~validated ~on_done)
           ml ([], LibrarySet.empty)
       in
       let acc =
-        List.fold_right (intern_library ~intern_mode:Root ~validated ~on_done LibrarySet.empty)
+        List.fold_right (intern_library ~intern_mode:Root ~validated ~on_done)
           nrl acc
       in
       (* Intern the admit list too, in Dep mode so it is loaded but not validated
@@ -959,7 +1019,7 @@ let recheck_library_in_order ~output_context senv ~norec ~admit ~check =
          referenced by constant name, not Require'd by the checked statement library.
          A run with -admit never streams, so no library is checked early here. *)
       let needed, _ =
-        List.fold_right (intern_library ~intern_mode:Dep ~validated ~on_done LibrarySet.empty)
+        List.fold_right (intern_library ~intern_mode:Dep ~validated ~on_done)
           al acc
       in
       let needed = List.rev needed in
@@ -1106,7 +1166,7 @@ type challenge_library = library_t
    The two results are the files' closure, which is what the comparison
    walks, and every library to import, the files' closure first. *)
 let intern_challenge files shared =
-  let intern = intern_library ~intern_mode:Dep ~validated:LibrarySet.empty ~on_done:ignore LibrarySet.empty in
+  let intern = intern_library ~intern_mode:Dep ~validated:LibrarySet.empty ~on_done:ignore in
   let locs = List.map (fun f -> try_locate_qualified_library (PhysicalFile f)) files in
   let (needed, _) as acc = List.fold_right intern locs ([], LibrarySet.empty) in
   let all, _ = List.fold_right intern (List.map try_locate_absolute_library shared) acc in

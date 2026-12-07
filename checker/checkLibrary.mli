@@ -108,3 +108,10 @@ val interned_deps : unit -> (DirPath.t * (DirPath.t * vodigest) array) list
 val interned_files : unit -> (DirPath.t * physical_path) list
 (** The file each library loaded so far was read from, as the loader
     recorded it. *)
+
+val cycle_reason : DirPath.t list -> string
+(** [cycle_reason chain] is the reason of the refusal of a summary whose
+    dependencies close a cycle: [its dependencies form a cycle: ] then the
+    names of [chain] joined by [ -> ], as one text through [LoadRefusal.text].
+    [chain] is the whole cycle, its first library repeated at its end:
+    [[T.A; T.B; T.A]] gives [T.A -> T.B -> T.A]. *)
