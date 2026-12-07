@@ -759,6 +759,64 @@ instance when it holds a blank or a line break. Rocq's own commands never
 write such a name: only a plugin, or a modified ``.vo`` file, can. Printed,
 such a name could forge a line of the checker's output.
 
+Before it rebuilds the value stored in a segment of a ``.vo`` file
+(``summary``, ``library`` or ``opaques``), ``rocqchk`` scans the segment's
+marshalled data, and it refuses the file when that data holds:
+
++ a cycle: a reference from inside an object back to that object or to an
+  object that contains it;
++ a reference that names no object before it in the data;
++ a header or an item that declares more objects, fields or bytes than the
+  bytes after it can hold, or a header whose object count differs from the
+  number of objects in the data;
++ an item that no library holds: a block whose tag is above OCaml's
+  ``Obj.last_non_constant_constructor_tag`` (246 and above with OCaml 4.14),
+  except a forward block of size 1 whose field is a float or another such
+  forward block; a code pointer or an infix pointer; a custom block of any
+  kind; a float array of length 0.
+
+On a library that ``rocqchk`` reads without validation, which it decodes
+with OCaml's ``Marshal`` (for instance a dependency of ``A`` in
+``rocqchk -norec A``), the header's data length and heap size must also
+equal what the data needs. On a library that it validates, it also refuses
+every marshal code that its own decoder does not read, such as a float
+array. Each of these refusals ends the run with exit code 1 and the error
+
+.. code-block:: text
+
+   Fatal Error: User error: Corrupted file "<file>": library <library>, segment <segment>: <reason>. Try to rebuild it.
+
+where *file* is the path of the ``.vo`` file, *library* the name that
+``rocqchk`` looked it up by, *segment* the segment's name, and *reason*
+what is wrong; a reason about one item gives the item's offset from the
+start of the segment.
+
+When ``-j`` checks opaque proofs in worker processes, ``rocqchk`` does not
+rebuild a library's opaque proofs when it reads the library: it scans them
+as above, builds nothing from them, and records the range of bytes it read
+and a digest of those bytes. So the refusals above also apply to a table of
+opaque proofs that no process reads later, such as the table of a challenge
+library of ``-compare``. The process that reads the table later, a worker or
+the main process, reads that range from the file once, compares its length
+and its digest with the recorded ones, and rebuilds the proofs from those
+bytes only. When they differ, as when the file changed during the run, the
+file is refused with the reason
+``its opaque proofs changed while it was being checked``.
+
+A refusal of this form, which names a library and a segment, also ends the
+run with exit code 1 when it happens while ``-statement-report`` or
+``-compare`` reads an opaque proof. An opaque proof that the ``.vo`` file
+does not store is not such a refusal: it gives a warning, and the run goes
+on.
+
+With ``-d checker-scan``, ``rocqchk`` prints on standard error an
+``intern`` line when it starts to read a library, a ``scan`` line with the
+scan's counts (``bytes=``, ``objects=``, ``edges=``, ``lookups=``) each time
+a scan admits a segment, ``opaques`` lines that say which process parsed,
+scanned or read each table of opaque proofs, and the lines
+``challenge load begin`` and ``challenge load end`` around the reading of
+the challenge libraries of ``-compare``.
+
 This tool can be used for several purposes. One is to check that a
 compiled library provided by a third-party has not been forged and
 that loading it cannot introduce inconsistencies [#]_. Another point is
@@ -862,7 +920,9 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
 
   It does not change the exit status. If the report stops after its start
   line, it has no ``END STATEMENT REPORT`` line and the checker emits a
-  warning. A program that reads the report must treat such a stream as no
+  warning, except when it stops on a refusal of a ``.vo`` file of the form
+  described above, which ends the run with exit code 1. A program that
+  reads the report must treat such a stream as no
   report, not as partial evidence. The report stops this way at a name it
   would print that is not made of identifiers, for instance the name of a
   constant that a term of an admitted library names but no library declares.
