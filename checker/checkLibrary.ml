@@ -15,6 +15,11 @@ open Names
 let chk_pp = Feedback.msg_notice
 
 let pr_dirpath dp = str (DirPath.to_string dp)
+(* A name that a .vo file gives, in an error message: as it is up to 1,024
+   bytes, else escaped and cut ([System.bounded_text]). The progress notices
+   print each name whole, with [pr_dirpath]. *)
+let pr_vo_name s = str (System.bounded_text ~escape:false 1024 s)
+let pr_vo_dirpath dp = pr_vo_name (DirPath.to_string dp)
 let default_root_prefix = DirPath.empty
 let split_dirpath d =
   let l = DirPath.repr d in (DirPath.make (List.tl l), List.hd l)
@@ -35,12 +40,8 @@ let path_of_dirpath dir =
       [] -> failwith "path_of_dirpath"
     | l::dir ->
         {dirpath=List.map Id.to_string dir;basename=Id.to_string l}
-let pr_dirlist dp =
-  prlist_with_sep (fun _ -> str".") str (List.rev dp)
-let pr_path sp =
-  match sp.dirpath with
-      [] -> str sp.basename
-    | sl -> pr_dirlist sl ++ str"." ++ str sp.basename
+let string_of_dirlist dp = String.concat "." (List.rev dp)
+let string_of_path sp = string_of_dirlist (sp.basename :: sp.dirpath)
 
 (************************************************************************)
 
@@ -507,13 +508,13 @@ let locate_qualified_library qid =
 let error_unmapped_dir qid =
   let prefix = qid.dirpath in
   CErrors.user_err
-    (str "Cannot load " ++ pr_path qid ++ str ":" ++ spc () ++
-     str "no physical path bound to" ++ spc () ++ pr_dirlist prefix
+    (str "Cannot load " ++ pr_vo_name (string_of_path qid) ++ str ":" ++ spc () ++
+     str "no physical path bound to" ++ spc () ++ pr_vo_name (string_of_dirlist prefix)
      ++ str "." ++ fnl ())
 
 let error_lib_not_found qid =
   CErrors.user_err
-    (str "Cannot find library " ++ pr_path qid ++ str " in loadpath.")
+    (str "Cannot find library " ++ pr_vo_name (string_of_path qid) ++ str " in loadpath.")
 
 let try_locate_absolute_library dir =
   try
@@ -546,7 +547,7 @@ let try_locate_qualified_library lib = match lib with
 
 let lib_to_string = function
   | PhysicalFile f -> f
-  | LogicalFile qid -> String.concat "." (List.rev (qid.basename :: qid.dirpath))
+  | LogicalFile qid -> string_of_path qid
 
 let try_locate_qualified_library lib : _ * _ =
   NewProfile.profile "try_locate_qualified_library"
@@ -591,8 +592,8 @@ let mk_library sd md f digest = {
 
 let name_clash_message dir mdir f =
   str ("The file " ^ f ^ " contains library") ++ spc () ++
-  pr_dirpath mdir ++ spc () ++ str "and not library" ++ spc() ++
-  pr_dirpath dir
+  pr_vo_dirpath mdir ++ spc () ++ str "and not library" ++ spc() ++
+  pr_vo_dirpath dir
 
 type intern_mode = Rec | Root | Dep (* Rec = standard, Root = -norec, Dep = dependency of norec *)
 
@@ -663,7 +664,7 @@ let opaques_seg : seg_proofs ObjFile.id = ObjFile.make_id "opaques"
 let check_names ~dir ~file sd md =
   let refuse what name why =
     CErrors.user_err
-      (str "Library " ++ pr_dirpath dir ++
+      (str "Library " ++ pr_vo_dirpath dir ++
        str (" (file " ^ file ^ ") has the " ^ what ^ " " ^ CheckNames.quote name ^
             ", which is not " ^ why ^ "."))
   in
@@ -680,7 +681,7 @@ let check_names ~dir ~file sd md =
     CErrors.user_err
       (str ("The file " ^ file ^ " contains compiled library " ^
             CheckNames.quote (DirPath.to_string comp_name) ^ " and not library ") ++
-       pr_dirpath dir ++ str ".");
+       pr_vo_dirpath dir ++ str ".");
   check_dirpath "library name" sd.md_name;
   (* The empty path names no library: it is refused before anything looks
      it up, in the segment that holds it. *)
@@ -872,7 +873,7 @@ let rec fold_deps seen ff (dir,f) (s,acc) =
     let deps = match LibraryMap.find_opt dir !depgraph with
       | Some deps -> deps
       | None ->
-        CErrors.anomaly Pp.(str "missing dep when computing closure (" ++ DirPath.print dir ++ str ")")
+        CErrors.anomaly Pp.(str "missing dep when computing closure (" ++ pr_vo_dirpath dir ++ str ")")
     in
     let deps = Array.map (fun (d,_) -> try_locate_absolute_library d) deps in
     let seen' = LibrarySet.add dir seen in
@@ -1035,7 +1036,7 @@ let recheck_library_in_order ~output_context senv ~norec ~admit ~check =
         List.iter (fun (dir, _) ->
             if LibrarySet.mem dir nochk = LibrarySet.mem dir norec_set then
               CErrors.anomaly
-                (str "Library " ++ pr_dirpath dir ++
+                (str "Library " ++ pr_vo_dirpath dir ++
                  str " was admitted differently while the intern ran."))
           needed;
       needed, nochk

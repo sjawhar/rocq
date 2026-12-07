@@ -252,11 +252,14 @@ let bounded_quote n s =
   if len <= n then "\"" ^ String.escaped s ^ "\""
   else "\"" ^ String.escaped (String.sub s 0 n) ^ "\"" ^ Printf.sprintf " [... %d bytes]" len
 
+(* The version [s] is read from the file: escaped, and cut after 64 bytes,
+   more than any OCaml version has. *)
 let check_caml_version ~caml:s ~file:f =
   if not (String.equal Coq_config.caml_version s) then
     CErrors.user_err (str ("The file " ^ f ^ " was compiled with OCaml") ++
-    spc () ++ str s ++ spc () ++ str "while this instance of Rocq was compiled \
-    with OCaml" ++ spc() ++ str Coq_config.caml_version ++ str "." ++ spc () ++
+    spc () ++ str (bounded_text ~escape:true 64 s) ++ spc () ++
+    str "while this instance of Rocq was compiled with OCaml" ++
+    spc() ++ str Coq_config.caml_version ++ str "." ++ spc () ++
     str "Rocq object files need to be compiled with the same OCaml toolchain to \
     be compatible.")
   else ()

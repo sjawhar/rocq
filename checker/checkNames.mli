@@ -36,4 +36,4 @@ val valid_kername : KerName.t -> bool
 
 val quote : string -> string
 (** A refused name in an error message: between double quotes, with
-    [String.escaped]. *)
+    [String.escaped], and cut after 1,024 bytes ([System.bounded_quote]). *)
