@@ -127,6 +127,12 @@ type counts = {
     + Bad magic (neither small [0x8495A6BE] nor big [0x8495A6BF]), or big
       magic on a 32-bit runtime: stock ["input_value: bad object"] or
       ["input_value: object too large to be read back on a 32-bit platform"].
+      Then, on a small header and before check 4, each unsigned 4-byte
+      field the grammar reads ([Marshal]: the data length, the object
+      count and the word size that the runtime reads; [Analyze]: the
+      object count) must not exceed the runtime's [max_int] (only a 32-bit
+      runtime's [max_int] is below 2^32 - 1): [Load_refused]. A big
+      header's 8-byte fields are compared as [Int64]s by checks 4, 5 and 8.
     + Declared data length ([Marshal] only): must not exceed the bytes left
       after the header (and on 32 bits, [hlen + data_len] must fit within
       [Sys.max_string_length]).
@@ -269,7 +275,7 @@ type item =
 | String of int * string         (** a new string: its index, and its bytes when the scan keeps them, else [""] *)
 | Double of int * float          (** a new double: its index, and its value when the scan keeps it, else [0.] *)
 | Float_array of int * int       (** a new float array: its index and length; [Marshal] grammar only *)
-| Custom of int * string * int64 (** a [_j] custom block, its index and value: on a 32-bit runtime only, which stores a 63-bit primitive integer in one, decoded as an [Int64.t] *)
+| Custom of int * int64          (** a [_j] custom block, its index and value: on a 32-bit runtime only, which stores a 63-bit primitive integer in one, decoded as an [Int64.t] *)
 
 module Make (I : Input) :
 sig

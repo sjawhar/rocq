@@ -254,20 +254,24 @@ let corrupted ctx reason =
   sprintf "Corrupted file \"%s\": library %s, segment %s: %s. Try to rebuild it."
     ctx.S.file ctx.S.library ctx.S.segment reason
 
+(* [f ()] raises the loader refusal [reason] for [ctx]'s file, library and
+   segment; [what] names the reader in a failure's text. *)
+let expect_refused what ctx reason f =
+  match f () with
+  | _ -> failf "%s accepted it, expected the refusal %S" what reason
+  | exception (S.Load_refused r as e) ->
+    let field name = what ^ ", the refusal's " ^ name in
+    eq_str (field "reason") reason r.S.r_reason;
+    eq_str (field "file") ctx.S.file r.S.r_file;
+    eq_str (field "library") ctx.S.library r.S.r_library;
+    eq_str (field "segment") ctx.S.segment r.S.r_segment;
+    eq_str (field "text") (corrupted ctx reason) (S.refusal_text r);
+    if not (S.is_load_refusal e) then failf "%s: is_load_refusal says no" (field "exception")
+  | exception e -> failf "%s raised %s, expected the refusal %S" what (Printexc.to_string e) reason
+
 let expect_refusal ?runtime g s ~pos reason =
   let ctx = ctx g in
-  match S.scan_string ?runtime ctx g s ~pos with
-  | _ -> failf "%s grammar accepted it, expected the refusal %S" (gname g) reason
-  | exception (S.Load_refused r as e) ->
-    let what field = gname g ^ " grammar, the refusal's " ^ field in
-    eq_str (what "reason") reason r.S.r_reason;
-    eq_str (what "file") ctx.S.file r.S.r_file;
-    eq_str (what "library") ctx.S.library r.S.r_library;
-    eq_str (what "segment") ctx.S.segment r.S.r_segment;
-    eq_str (what "text") (corrupted ctx reason) (S.refusal_text r);
-    if not (S.is_load_refusal e) then failf "%s: is_load_refusal says no" (what "exception")
-  | exception e ->
-    failf "%s grammar raised %s, expected the refusal %S" (gname g) (Printexc.to_string e) reason
+  expect_refused (gname g ^ " grammar") ctx reason (fun () -> S.scan_string ?runtime ctx g s ~pos)
 
 (* Stock's texts (System.error_corrupted): a UserError "<file>: <text>. Try to rebuild it." *)
 let expect_stock ?runtime g s ~pos text =
@@ -619,33 +623,33 @@ let ut3_rows () =
   let eight = "\xF0" ^ String.make 7 '\x20' and seven = "\xF0" ^ String.make 6 '\x20' ^ "\x41" in
   let truncated = Stock "input_value: truncated object" and bad = Stock "input_value: bad object" in
   List.concat [
-    rows2 "row 1: no byte" "" (Stock "premature end of file") Noncritical;
-    rows2 ~pos:3 "row 1: no byte at pos" "abc" (Stock "premature end of file") Noncritical;
-    rows2 "row 2: 19 bytes" (String.sub (l ()) 0 19) truncated Noncritical;
-    rows2 "row 2: the magic number alone" small_magic truncated Noncritical;
-    rows2 "row 2: big magic number and 31 bytes" (String.sub (l ~big:true ()) 0 31) truncated Noncritical;
-    rows2 "row 2: big magic number and 20 bytes" (String.sub (l ~big:true ()) 0 20) truncated Noncritical;
-    rows2 "rows 2 and 3: a bad magic number in 10 bytes" ("BAD!" ^ String.make 6 '\x00') truncated Noncritical;
-    rows2 "row 3: bad magic number" ("BAD!" ^ String.sub (l ()) 4 23) bad Noncritical;
-    rows2 "row 3: OCaml 5.1's compressed magic number" ("\x84\x95\xA6\xBD" ^ String.sub (l ()) 4 23) bad Noncritical;
-    rows2 "rows 3 and 4: bad magic number, data_len past the file"
+    rows2 "check 1: no byte" "" (Stock "premature end of file") Noncritical;
+    rows2 ~pos:3 "check 1: no byte at pos" "abc" (Stock "premature end of file") Noncritical;
+    rows2 "check 2: 19 bytes" (String.sub (l ()) 0 19) truncated Noncritical;
+    rows2 "check 2: the magic number alone" small_magic truncated Noncritical;
+    rows2 "check 2: big magic number and 31 bytes" (String.sub (l ~big:true ()) 0 31) truncated Noncritical;
+    rows2 "check 2: big magic number and 20 bytes" (String.sub (l ~big:true ()) 0 20) truncated Noncritical;
+    rows2 "checks 2 and 3: a bad magic number in 10 bytes" ("BAD!" ^ String.make 6 '\x00') truncated Noncritical;
+    rows2 "check 3: bad magic number" ("BAD!" ^ String.sub (l ()) 4 23) bad Noncritical;
+    rows2 "check 3: OCaml 5.1's compressed magic number" ("\x84\x95\xA6\xBD" ^ String.sub (l ()) 4 23) bad Noncritical;
+    rows2 "checks 3 and 4: bad magic number, data_len past the file"
       ("BAD!" ^ be 4 0x7FFFFFFF ^ be 4 3 ^ be 4 9 ^ be 4 9 ^ list123) bad Noncritical;
     (* header check 4: data_len against the 7 or 8 bytes left in the file *)
-    rows "row 4: data_len one below the bytes left" (l () ^ "\x00") (acc ~len:27 3 9);
-    rows "row 4: data_len equal to the bytes left" (l ()) ok;
-    rows2 "row 4: data_len one above the bytes left" (l ~data_len:8 ()) (Refuse (t_datalen 8 7)) ok;
-    rows2 "row 4: data_len 2^31 - 1" (l ~data_len:0x7FFFFFFF ()) (Refuse (t_datalen 0x7FFFFFFF 7)) ok;
-    rows2 "row 4: big header, data_len 2^40" (l ~big:true ~data_len:(1 lsl 40) ()) (Refuse (t_datalen (1 lsl 40) 7)) ok;
-    rows2 "rows 4 and 5: data_len and num_objects too large" (l ~data_len:8 ~nobj:100 ())
+    rows "check 4: data_len one below the bytes left" (l () ^ "\x00") (acc ~len:27 3 9);
+    rows "check 4: data_len equal to the bytes left" (l ()) ok;
+    rows2 "check 4: data_len one above the bytes left" (l ~data_len:8 ()) (Refuse (t_datalen 8 7)) ok;
+    rows2 "check 4: data_len 2^31 - 1" (l ~data_len:0x7FFFFFFF ()) (Refuse (t_datalen 0x7FFFFFFF 7)) ok;
+    rows2 "check 4: big header, data_len 2^40" (l ~big:true ~data_len:(1 lsl 40) ()) (Refuse (t_datalen (1 lsl 40) 7)) ok;
+    rows2 "checks 4 and 5: data_len and num_objects too large" (l ~data_len:8 ~nobj:100 ())
       (Refuse (t_datalen 8 7)) (Refuse (t_nobj_after 100 7));
     (* header check 5: num_objects against data_len (Marshal) or the bytes after the header (Analyze) *)
-    rows "row 5: num_objects one below data_len" (mk ~nobj:7 ~words:20 seven) (acc 7 20);
-    rows "row 5: num_objects equal to data_len" (mk ~nobj:8 ~words:22 eight) (acc 8 22);
-    rows2 "row 5: num_objects one above data_len" (mk ~nobj:9 ~words:22 eight)
+    rows "check 5: num_objects one below data_len" (mk ~nobj:7 ~words:20 seven) (acc 7 20);
+    rows "check 5: num_objects equal to data_len" (mk ~nobj:8 ~words:22 eight) (acc 8 22);
+    rows2 "check 5: num_objects one above data_len" (mk ~nobj:9 ~words:22 eight)
       (Refuse (t_nobj_data 9 8)) (Refuse (t_nobj_after 9 8));
-    rows2 "rows 5 and 7: num_objects above data_len, fewer objects in the data" (mk ~nobj:9 ~words:20 seven)
+    rows2 "checks 5 and 7: num_objects above data_len, fewer objects in the data" (mk ~nobj:9 ~words:20 seven)
       (Refuse (t_nobj_data 9 8)) (Refuse (t_nobj_after 9 8));
-    rows2 "row 5: num_objects above data_len, not above the bytes after the header" (mk ~nobj:9 ~words:22 eight ^ "\x00")
+    rows2 "check 5: num_objects above data_len, not above the bytes after the header" (mk ~nobj:9 ~words:22 eight ^ "\x00")
       (Refuse (t_nobj_data 9 8)) (Refuse (t_objects 9 8));
     (* header check 6: (1, 100000), 7 bytes, whose CODE_INT32 at byte 22 needs
        bytes 23-26. With data_len 5 the pair's two fields still fit the
@@ -653,23 +657,23 @@ let ut3_rows () =
        its bytes are in the file) or past the stream (Analyze). *)
     (let pair = "\xA0\x41\x02\x00\x01\x86\xA0" in
      let cut = mk ~data_len:5 ~nobj:1 ~words:3 pair in
-     [ row "row 6: an item past data_len" S.Marshal cut (Refuse (t_past 5));
-       row "row 6: data_len is not read" S.Analyze cut (acc 1 3);
-       row "row 6: an item past the stream" S.Analyze (String.sub cut 0 25) Noncritical ]);
+     [ row "check 6: an item past data_len" S.Marshal cut (Refuse (t_past 5));
+       row "check 6: data_len is not read" S.Analyze cut (acc 1 3);
+       row "check 6: an item past the stream" S.Analyze (String.sub cut 0 25) Noncritical ]);
     (* header check 7 on both grammars *)
-    rows "row 7: num_objects one below the objects" (l ~nobj:2 ()) (Refuse (t_objects 2 3));
-    rows "row 7: num_objects equal to the objects" (l ()) ok;
-    rows "row 7: num_objects one above the objects" (l ~nobj:4 ()) (Refuse (t_objects 4 3));
-    rows "row 7: big header, num_objects one above the objects" (l ~big:true ~nobj:4 ()) (Refuse (t_objects 4 3));
+    rows "check 7: num_objects one below the objects" (l ~nobj:2 ()) (Refuse (t_objects 2 3));
+    rows "check 7: num_objects equal to the objects" (l ()) ok;
+    rows "check 7: num_objects one above the objects" (l ~nobj:4 ()) (Refuse (t_objects 4 3));
+    rows "check 7: big header, num_objects one above the objects" (l ~big:true ~nobj:4 ()) (Refuse (t_objects 4 3));
     (* header check 8: the Analyze grammar does not read the word size *)
-    rows2 "row 8: size_64 one below the words" (l ~words:8 ()) (Refuse (t_words 8 9)) ok;
-    rows "row 8: size_64 equal to the words" (l ()) ok;
-    rows2 "row 8: size_64 one above the words" (l ~words:10 ()) (Refuse (t_words 10 9)) ok;
-    rows2 "rows 7 and 8 passed at one item" (l ~nobj:2 ~words:8 ()) (Refuse (t_objects 2 3)) (Refuse (t_objects 2 3));
+    rows2 "check 8: size_64 one below the words" (l ~words:8 ()) (Refuse (t_words 8 9)) ok;
+    rows "check 8: size_64 equal to the words" (l ()) ok;
+    rows2 "check 8: size_64 one above the words" (l ~words:10 ()) (Refuse (t_words 10 9)) ok;
+    rows2 "checks 7 and 8 passed at one item" (l ~nobj:2 ~words:8 ()) (Refuse (t_objects 2 3)) (Refuse (t_objects 2 3));
     (* header check 9: the Analyze grammar compares a digest instead, after the scan *)
-    rows2 "row 9: the value ends before data_len" (l ~data_len:8 () ^ "\x00") (Refuse (t_ends 8 7)) (acc ~len:27 3 9);
-    rows "rows 7, 8 and 9 at the end of the value" (l ~data_len:8 ~nobj:4 ~words:10 () ^ "\x00") (Refuse (t_objects 4 3));
-    rows2 "rows 8 and 9 at the end of the value" (l ~data_len:8 ~words:10 () ^ "\x00")
+    rows2 "check 9: the value ends before data_len" (l ~data_len:8 () ^ "\x00") (Refuse (t_ends 8 7)) (acc ~len:27 3 9);
+    rows "checks 7, 8 and 9 at the end of the value" (l ~data_len:8 ~nobj:4 ~words:10 () ^ "\x00") (Refuse (t_objects 4 3));
+    rows2 "checks 8 and 9 at the end of the value" (l ~data_len:8 ~words:10 () ^ "\x00")
       (Refuse (t_words 10 9)) (acc ~len:27 3 9);
   ]
 
@@ -1263,15 +1267,7 @@ let ut10 ut =
   let refused what file parse =
     check ut (sprintf "UT10 %s on the cyclic list" what) (fun () ->
         let expected = { (ctx S.Analyze) with S.file; library = "<unknown>"; segment = "<unknown>" } in
-        match parse () with
-        | _ -> failf "%s accepted it, expected the refusal %S" what reason
-        | exception S.Load_refused r ->
-          eq_str "the refusal's reason" reason r.S.r_reason;
-          eq_str "the refusal's file" expected.S.file r.S.r_file;
-          eq_str "the refusal's library" expected.S.library r.S.r_library;
-          eq_str "the refusal's segment" expected.S.segment r.S.r_segment;
-          eq_str "the refusal's text" (corrupted expected reason) (S.refusal_text r)
-        | exception e -> failf "%s raised %s, expected the refusal %S" what (Printexc.to_string e) reason) in
+        expect_refused what expected reason parse) in
   refused "parse_channel" "<channel>" (fun () -> at_value cbytes Analyze.parse_channel);
   refused "parse_string" "<string>" (fun () -> Analyze.parse_string cbytes)
 

@@ -356,12 +356,14 @@ let decode_snapshot (type a) ~mode (ctx : MarshalScan.context) ~value ~hash snap
    every stream the scan admits, the two run the same allocation and the
    same decoder of the runtime over those bytes (OCaml 4.14,
    runtime/intern.c). They differ where that decoder reads past the data
-   length the header declares, where [Marshal.from_bytes] would read past
-   the segment while [Marshal.from_channel] refuses (lazyopaque (u)); the
-   scan refuses such a value before any decode. Reading the range once
-   into one snapshot rather than once to hash and once to parse leaves no
-   TOCTOU gap between checking the digest and decoding. The snapshot is
-   the scanned range, never the length the table of
+   length the header declares, as on the damaged table of lazyopaque (u):
+   [Marshal.from_channel] then reads past its own [data_len]-byte block,
+   which ends in a marshal error or a crash, varying from run to run, and
+   a reader that decoded the same bytes from a string accepted them every
+   time. The scan refuses such bytes before either decoder runs. Reading
+   the range once into one snapshot rather than once to hash and once to
+   parse leaves no TOCTOU gap between checking the digest and decoding.
+   The snapshot is the scanned range, never the length the table of
    segments declares, so a declared length over a 2 GiB tail costs nothing
    (lazyopaque (v)); it is the only copy of those bytes, in the process's
    snapshot buffer, which [MarshalScan.with_snapshot_buffer] lends this
@@ -371,10 +373,11 @@ let read_opaque_table dp src =
   let () = opaque_test_at "before" dp in
   MarshalScan.with_snapshot_buffer src.src_len (fun snapshot ->
       let () =
-        let ch = try open_in_bin ctx.MarshalScan.file with Sys_error _ -> error_changed ctx in
-        Fun.protect ~finally:(fun () -> close_in_noerr ch) (fun () ->
-            try LargeFile.seek_in ch src.src_pos; really_input ch snapshot 0 src.src_len
-            with End_of_file | Sys_error _ -> error_changed ctx)
+        try
+          let ch = open_in_bin ctx.MarshalScan.file in
+          Fun.protect ~finally:(fun () -> close_in_noerr ch) (fun () ->
+              LargeFile.seek_in ch src.src_pos; really_input ch snapshot 0 src.src_len)
+        with End_of_file | Sys_error _ -> error_changed ctx
       in
       let () =
         if not (String.equal (MarshalScan.binding_digest snapshot ~pos:0 ~len:src.src_len) src.src_digest)

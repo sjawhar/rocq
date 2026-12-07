@@ -7,10 +7,23 @@
 # keeps its verdict.
 #
 # The inventory below is the list of the ids this test judges, each with its
-# path tag (W1-W10); the runner, the case table,
-# the judges and the fixtures' forgers are in misc/rocqchk_cyclic/ (run.py,
-# cases.py, judges.py, forge.ml, vobytes.py, diff.ml, the honest .v sources
-# and the -compare config). The test prints one line per id, in this order:
+# path tags, the code paths the id reaches:
+#
+#   W1: the validated scan inside Analyze.parse.
+#   W2: the Dep scan and snapshot decode in marshal_in_at.
+#   W3: the scan of Hashed tables in intern_opaques, the challenge's included.
+#   W4: the snapshot, compare and decode of read_opaque_table.
+#   W5: fatal propagation of a refusal (worker exit, statement report, -compare).
+#   W6: the header and length rules.
+#   W7: the kept stock texts and the debug lines.
+#   W8: the counters and stack safety.
+#   W9: honest verdicts.
+#   W10: the item rules (tags, pointers, custom blocks, float arrays).
+#
+# The runner, the case table, the judges and the fixtures' forgers are in
+# misc/rocqchk_cyclic/ (run.py, cases.py, judges.py, forge.ml, vobytes.py,
+# diff.ml, the honest .v sources and the -compare config). The test prints
+# one line per id, in this order:
 #
 #   ok <id>
 #   FAIL <id> (path <W>): <reason>

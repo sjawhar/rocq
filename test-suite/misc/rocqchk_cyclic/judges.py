@@ -287,7 +287,7 @@ class ValidationFailed:
 
     def __call__(self, res, refs):
         if not any(l.startswith("Fatal Error: Failure: Validation failed: ") for l in res.lines):
-            return "not refused with the base's Validation failed text"
+            return "not refused with stock's Validation failed text"
         return status_reason(res, 129)
 
 
@@ -300,13 +300,13 @@ UNREADABLE_WARNING = [("unreadable opaque warning", re.compile(r"Statement repor
 class WindowRefuse:
     """T1a, T2a-*, T2b-*: the window reached as the row says, then exit 1 with the changed-table refusal text for
     T.Swap, opaques, and no Anomaly, Stack overflow or unreadable-opaque-body warning line. T2a-* (worker): also
-    `Worker process PID exited with code 1`. main_reread: also the main process's `read by pid <main> main, range
-    <r>, digest ok` line for T.Swap's table, so its own read of the restored file succeeded and the worker's
-    refusal ended the run. T2b-*-sr (report): no `Statement report stopped` and no `END STATEMENT REPORT` line. On
-    -compare, no verdict file."""
+    `Worker process PID exited with code 1`, and the main process's `read by pid <main> main, range <r>, digest ok`
+    line for T.Swap's table, so its own read of the restored file succeeded and the worker's refusal ended the run.
+    T2b-*-sr (report): no `Statement report stopped` and no `END STATEMENT REPORT` line. On -compare, no verdict
+    file."""
 
-    def __init__(self, worker=False, report=False, main_reread=False):
-        self.worker, self.report, self.main_reread = worker, report, main_reread
+    def __init__(self, worker=False, report=False):
+        self.worker, self.report = worker, report
 
     def __call__(self, res, refs):
         if res.window:
@@ -318,7 +318,7 @@ class WindowRefuse:
             return r
         if self.worker and not any(re.search(r"Worker process \d+ exited with code 1(?!\d)", l) for l in res.lines):
             return "no 'Worker process PID exited with code 1' line"
-        if self.main_reread and (res.main_pid is None or not opaques_line(
+        if self.worker and (res.main_pid is None or not opaques_line(
                 res, "T.Swap", lib_file(res, "T.Swap", "answer"),
                 r"read by pid %d main, range \d+\+\d+, digest ok$" % res.main_pid)):
             return "no 'read by pid <main> main' line for T.Swap's restored table"

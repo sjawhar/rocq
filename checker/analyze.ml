@@ -106,7 +106,7 @@ let parse ctx ~remaining chan =
   (* A 32-bit runtime stores a 63-bit primitive integer in a [_j] custom
      block, which the scanner returns on that runtime alone; it is decoded
      as an [Int64]. *)
-  | MarshalScan.Custom (i, _, v) ->
+  | MarshalScan.Custom (i, v) ->
     let () = LargeArray.set memory i (Int64 v) in
     Ptr i, None
   | MarshalScan.Float_array _ ->
@@ -179,10 +179,7 @@ let parse_bytes_with_counts ctx b ~len =
 let parse_string_with_counts ctx s =
   parse_bytes_with_counts ctx (Bytes.unsafe_of_string s) ~len:(String.length s)
 
-(* A caller of the stock entry points names neither the file, nor the
-   library, nor the segment it reads, so a refusal names placeholders. The
-   route is the one of a library checked from the command line, whose
-   grammar is [Analyze], and a cycle is refused, as the checker does. *)
+(* The stock entry points' context: placeholder names, and cycles refused. *)
 let default_context file = {
   MarshalScan.file; library = "<unknown>"; segment = "<unknown>"; route = MarshalScan.Rec;
   site = MarshalScan.Decode; cycles = true }

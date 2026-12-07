@@ -250,22 +250,7 @@ let binding_digest b ~pos ~len =
   done;
   chunks_digest acc
 
-(* The header and framing checks, applied in order:
-   1. Empty stream (0 bytes available): stock "premature end of file".
-   2. Truncated header (< 20 bytes, or big magic with < 12 more bytes):
-      stock "input_value: truncated object".
-   3. Bad magic (neither small nor big), or big magic on 32 bits: stock
-      "input_value: bad object" or 32-bit too-large error.
-   4. Declared data length (Marshal only): must not exceed the bytes left
-      after the header (and on 32 bits, hlen + data_len <= Sys.max_string_length).
-   5. Declared object count: must not exceed data_len (Marshal) or the
-      bytes left after the header (Analyze; on 32 bits, <= Sys.max_string_length).
-   6. Truncated item data (an item needs a byte past the limit):
-      Load_refused on Marshal, stock "input_value: truncated object" on Analyze.
-   7. Object count mismatch: allocated objects must match the header's count.
-   8. Heap word count mismatch (Marshal only): allocated heap words must
-      match the header's declared word size.
-   9. Trailing data bytes (Marshal only): value must end at hlen + data_len. *)
+(* The header and framing checks 1-9 that the comments below cite: see the .mli. *)
 
 let magic_small = 0x8495A6BEl
 let magic_big = 0x8495A6BFl
@@ -389,7 +374,7 @@ type item =
 | String of int * string
 | Double of int * float
 | Float_array of int * int
-| Custom of int * string * int64
+| Custom of int * int64
 
 (* The kind of the item [Make.step] read, whose numbers are in the scan's
    [it_*] fields: the scan alone ([Make.run]) builds no [item]; [Make.next]
@@ -477,13 +462,12 @@ struct
        target; [it_value] an int's value, an atom's or a block's tag, or a
        float array's length; [it_size] a block's size; with [keep],
        [it_string] a string's bytes and [it_double] a double's value;
-       [it_id] and [it_bits] a [_j] block's identifier and value. *)
+       [it_bits] a [_j] block's value. *)
     mutable it_index : int;
     mutable it_value : int;
     mutable it_size : int;
     mutable it_string : string;
     mutable it_double : float;
-    mutable it_id : string;
     mutable it_bits : int64;
   }
 
@@ -526,7 +510,7 @@ struct
       count = 0; words = 0; edges = 0; lookups = 0;
       s_index; s_left; sp = 1; pending = 1;
       forward = -1; forward_at = 0; new_forward = false;
-      it_index = 0; it_value = 0; it_size = 0; it_string = ""; it_double = 0.; it_id = ""; it_bits = 0L }
+      it_index = 0; it_value = 0; it_size = 0; it_string = ""; it_double = 0.; it_bits = 0L }
 
   let start ctx grammar ~keep src ~remaining = start_with running ctx grammar ~keep src ~remaining
 
@@ -798,17 +782,16 @@ struct
     go ()
 
   (* A [_j] block: a new object and its 8 bytes. *)
-  let custom_j st ~id =
+  let custom_j st =
     need st 8;
     let i = alloc st ~words:(custom_j_words st.rt) black in
     st.it_index <- i;
-    st.it_id <- id;
     st.it_bits <- int64_bits st ~little:false;
     K_custom
 
   let custom st ~at ~code =
     let id = identifier st in
-    if honest_custom st.rt ~code ~id then custom_j st ~id else rule_custom st ~at ~id
+    if honest_custom st.rt ~code ~id then custom_j st else rule_custom st ~at ~id
 
   let[@inline] int st v =
     st.it_value <- v;
@@ -924,7 +907,7 @@ struct
     | K_string -> String (st.it_index, st.it_string)
     | K_double -> Double (st.it_index, st.it_double)
     | K_float_array -> Float_array (st.it_index, st.it_value)
-    | K_custom -> Custom (st.it_index, st.it_id, st.it_bits)
+    | K_custom -> Custom (st.it_index, st.it_bits)
 
   (* The end of the value: header checks 7-9, then, on [Analyze], whose
      value the 16 bytes of its digest follow, the 32-bit value-size limit

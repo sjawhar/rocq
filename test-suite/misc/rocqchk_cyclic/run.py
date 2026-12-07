@@ -382,7 +382,6 @@ class Window:
         self.pos, self.len = vobytes.segment_range(self.vo, "opaques")
         with open(self.vo, "rb") as f:
             self.full_vo = f.read()
-        self.original = self.full_vo[self.pos:self.pos + self.len]
         swapj = os.path.join(runner.T.dirs["swapj"], "Swap.vo")
         with open(swapj, "rb") as f:
             f.seek(vobytes.segment_range(swapj, "opaques")[0])
@@ -410,10 +409,16 @@ class Window:
         os.unlink(self.vo)
         os.mkdir(self.vo)
         try:
-            os.close(os.open(self.vo, os.O_RDONLY))
+            fd = os.open(self.vo, os.O_RDONLY)
         except OSError:
             return "the directory that replaced Swap.vo does not open read-only"
-        return None
+        try:
+            os.read(fd, 1)
+        except OSError:
+            return None
+        finally:
+            os.close(fd)
+        return "reading the directory that replaced Swap.vo did not fail"
 
     def remove_file(self):
         os.unlink(self.vo)
@@ -501,7 +506,7 @@ class Window:
         self.release(("captured", b[1]))
         others = []
         d = self.wait(lambda m: m == ("decoded", b[1]), lambda m: others.append(m) if m[0] != "before" else None)
-        self.overwrite(self.original)
+        self.restore_file()
         self.touch("go")
         if not d:
             return "the released process did not stop at 'decoded'"
@@ -509,10 +514,10 @@ class Window:
             return "another process read T.Swap's table while its bytes were overwritten"
         return None
 
-    def worker_window(self, main, edit, restore):
+    def worker_window(self, main, edit):
         """A worker's read of T.Swap's table stopped at `before`, edit(), the worker released; the main process's
-        read of the table again stopped at `before`, restore(), the main process released. edit returns a reason
-        it failed, or None."""
+        read of the table again stopped at `before`, Swap.vo restored, the main process released. edit returns a
+        reason it failed, or None."""
         w = self.wait(lambda m: m[0] == "before", self.hold)
         if not w:
             return "no worker stopped at 'before' to read T.Swap's table"
@@ -523,7 +528,7 @@ class Window:
             return r
         self.release(w)
         m = self.wait(lambda m: m == ("before", main), self.release)
-        restore()
+        self.restore_file()
         if not m:
             return "the main process did not stop at 'before' to read T.Swap's table again"
         self.release(m)
@@ -544,10 +549,10 @@ class Window:
         return None
 
     def T2a(self, main):
-        return self.worker_window(main, lambda: self.overwrite(self.swapped), lambda: self.overwrite(self.original))
+        return self.worker_window(main, lambda: self.overwrite(self.swapped))
 
     def T2a_dir(self, main):
-        return self.worker_window(main, self.replace_with_dir, self.restore_file)
+        return self.worker_window(main, self.replace_with_dir)
 
     def T2b(self, main):
         return self.late_window(main, lambda: self.overwrite(self.swapped))
