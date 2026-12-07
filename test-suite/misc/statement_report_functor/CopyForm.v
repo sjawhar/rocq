@@ -31,18 +31,21 @@
    a sealed owner, which the walk keeps on the path instead (F316, F317),
    as it keeps a module that a sealed owner's implementation declares
    (F326).
-   Four steps of the decision have
+   Three steps of the decision have
    no row, as no compiled library reaches them: a functor that is not a
    submodule (the walk reads a functor parameter only bound to its
-   argument, and a library is no functor); a module on the functor's path
-   that the walk holds no entry for (the walk just read the functor's body,
-   through the implementations and types along that path); a link whose
+   argument, and a library is no functor); a link whose
    target closes a cycle of links or has no entry (an alias or identity
    application names a module declared before it); and a module below an
    application that is not ascribed, whose body the walk did not read (it
    read that body on its way to the functor, and the body declares every
    module the application's type does), which the walk would read in the
-   application's type. Each hidden body rests on its axiom a, except F278's,
+   application's type. A module on the functor's path that the walk holds
+   no entry for fails closed, as a copy whose text is the result type of
+   the functor's own entry; the walk keeps an entry for each
+   implementation it reads on its way to the functor, also where an
+   application reaches a module with no argument left (MkHid.v, row F559).
+   Each hidden body rests on its axiom a, except F278's,
    F280 to F284's, F288's, F314's, F339's, F340's, F355 to F357's, F363 to
    F368's, F371's and F373 to F375's; the functors of F320 and F325 have no
    hidden body.

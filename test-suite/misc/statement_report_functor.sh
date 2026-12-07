@@ -16,7 +16,7 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F548, U3 to U9, E1
+#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F595, U3 to U9, E1
 #       rocqchk -silent -statement-report on the statement alone, at -j 1
 #       and at -j 2, each run under timeout 60.
 #       A row passes when, at both widths, the run exits 0 and prints
@@ -621,6 +621,81 @@
 #       closed (pinned); F533 and F538, in a module that is not sealed, are
 #       not. F539 to F548 (OwnNestAx.v) are those shapes with the axiom a in
 #       FF's body.
+#       F549 to F554 and F574 to F576 (OwnDecl.v) read a functor through a module that a
+#       sealed owner's implementation declares, Declare Module D : DT,
+#       where DT gives Sub by an alias (F549) or an identity application
+#       (F550) of the unsealed Ou.Sub, and the owner's type holds D and its
+#       Sub only by types: each is a copy and names the field q, Print
+#       Assumptions closed (pinned); F551, the same in a module that is not
+#       sealed, is not. F552 to F554 are those shapes with the axiom a in
+#       FF's body: the copies name a and q, Print Assumptions a alone
+#       (pinned), and F554 names a. F574 to F576 are those shapes with an
+#       unsafe-fixpoint loop in FF's body: the copies name q and the flag
+#       on loop, Print Assumptions the flag alone (pinned), and F576 names
+#       the flag alone.
+#       F555 to F558 and F566 (NoApp.v) read no functor application. The
+#       ascribed aliases B : S := A and BI : SI := AI each give two
+#       declarations of the kernel. B2 := A, which the kernel links, gives
+#       one declaration, and both names stay because the reading that
+#       enters no functor application names both. Each row names the flag
+#       of each name, as Print Assumptions does. So does F566, Hid.loop and
+#       Sub.loop with Sub := Hid in the implementation of a sealed O whose
+#       type hides both, as the reading that enters no functor application
+#       names them.
+#       F559 to F562 (MkHid.v) read the functor Mk (X : FT) := Hid of a
+#       sealed owner, applied outside it, where Hid is an alias of a module
+#       that is not sealed (F559, F561) or a structure (F560, F562): none is
+#       a copy, and each names what FF's body reaches, as Print Assumptions
+#       does (the application lines of F559 and F560 pinned).
+#       F563 to F565 (TwoDecl.v) read two declarations of the kernel that
+#       an alias links in a closure that reads a functor application: the
+#       pair B : S := A beside the application RF := F Z (F563), an
+#       ascribed alias C : SL := RG of an application RG := G Z whose own
+#       type SL defines the field loop, as G's body does (F564), and the
+#       pair A.loop, B.loop reached only through the body of the sealed
+#       functor FAB applied as RAB (F565). Each names the flag of each
+#       declaration, as Print Assumptions does.
+#       F567 to F570 (TwoBody.v) read such pairs through an application of
+#       a sealed functor whose type hides the modules of its body:
+#       B : S := A (F567), B : S := A0 with A0 at top level (F568), and
+#       C : S := RG with RG := G X (F569), where S gives loop a definition
+#       of its own, each name the flag of each declaration. In F567, F569
+#       and F570, neither the environment nor the reading that enters no
+#       functor application holds either name. In F568 the environment
+#       holds A0.loop, and that reading names it, since h2 also names
+#       A0.loop outside the application. B := A, which the kernel links
+#       (F570), names the flag once, where Print Assumptions names both
+#       (pinned).
+#       F571 to F573 (Manifest.v) give the alias field a same-label Const
+#       body of its own, with a declaration-local guard-check flag: a
+#       user-written Definition loop := A.loop (F571, A0.loop for F572,
+#       RG.loop for F573) in the alias's signature is not a kernel
+#       strengthening alias, and each names both flags.
+#       F577 to F585 (NestedId.v) nest the flagged field in a submodule N
+#       inside a sealed functor body: B : S := A (F577), sealed structure
+#       B : S writing Module N := A.N (F578), C := B over B : S := A with
+#       all three or A and C referenced (F579, F580), nested manifest
+#       Definition loop := A.N.loop in SL.N (F581), and nested inductive I
+#       in SI.N (F582) each keep the two declarations apart; controls where
+#       SU leaves N.loop without a body (F583), B is unsealed (F584), or
+#       SN writes Module N := A.N (F585) merge to one flag (Print
+#       Assumptions pinned on F579 and F583 to F585). F594 nests
+#       B : TA := A, where TA writes Include A and A holds an axiom x
+#       declared with guard checking off, in an unsealed Module M: TA gives
+#       B.x the alias that strengthening makes of A.x, so one axiom and one
+#       flag, as F595 without M.
+#       F586 to F593 (SigAl.v) ascribe B a type that makes a field another
+#       module's than its implementation's, in a sealed functor body:
+#       B : T with Module N := Y := A (F586) and B : TY := A with TY writing
+#       Module N := Y (F589) keep R.B.N.loop, the kernel's R.Y.loop, apart
+#       from R.A.N.loop; F587 also names Y.loop, which R.B.N.loop merges
+#       with, as R1.Y.loop (Print Assumptions pinned); F588's TY writes
+#       Include Y, so R2.B.x is Y's alias, not R2.A.x, and all three flags
+#       stay (Print Assumptions pinned). F590 and F591 are F586 and F587
+#       with B the sealed structure B : T with Module N := Y whose body
+#       writes Module N := A.N, F592 and F593 with B := G X, where G's
+#       result type is T with Module N := Y and its body writes
+#       Module N := A.N.
 #       An F row and U4 to U9 also need, at each width, rocqchk -compare on
 #       a theorem thm_<id> : nat proved by the statement to record exactly
 #       the axioms and flags of the row's report block, with the verdict pass
@@ -646,6 +721,202 @@
 #       module of its argument, so that the reading of its application, in
 #       rocqchk -compare's earlier closure as in the walk, ends only at a
 #       bound on the reads that take arguments.
+#   L2  an honest chain of 3000 aliases Q1 := A ... Q3000 := Q2999 in 40
+#       nested modules of a sealed functor's body, read through R := F Z:
+#       the statement names A.loop and Q3000.loop, one declaration, so the
+#       report names one flag, on T.Hid.R.A.loop, at -j 1 and -j 2, and no
+#       reading refuses a path (no "same module" debug line) (hr_row).
+#   L3  rocqchk -compare on T.Ord, whose sealed O : SIG implements M by an
+#       alias at the end of two hidden chains (1000 links to Q1500.Sub,
+#       then 1500 from Q1500 to P0) in 40 nested modules, which reaches the
+#       axiom ax, and whose z reads the second chain alone; the config
+#       permits the parameter O.M.c and has the theorems thmA := O.M.c and
+#       thmB := O.z, in both orders, at -j 1: thmA fails naming the
+#       hidden ax as not permitted, in each order, and the report on both
+#       statements gives the same lines in both orders, with no refusal
+#       (ord_row).
+#   W1  ord_row on T.W1: L3's shape with one chain of 2500 aliases in 40
+#       nested modules, M := D1...D40.Q2500.Sub: thmA fails naming
+#       O.D1...D40.P0.Sub.ax as not permitted, in both orders.
+#   Q2  hr_row on T.Q2: a sealed O : SIG whose F (X : S0) : OUT, which SIG
+#       declares, holds A, whose loop bypasses the guard check, and the
+#       aliases Q1 := A ... Q4000 := Q3999, read through R := O.F Z in 40
+#       nested modules of E : OUT: h := E.y names one flag, on
+#       E.D1...D40.R.A.loop.
+#   Q3  hr_row on two libraries: T.Q3Z holds Q2's F, unsealed, and the
+#       functor aliases F1 := F ... F65 := F64; T.Q3A reads it through
+#       R := T.Q3Z.F65 T.Q3Z.Z in 40 nested modules of E : OUT: h := E.y
+#       names one flag, on E.D1...D40.R.A.loop.
+#   W5  hr_row on T.W5: the sealed aliases Q1 : ST := Q0 ... Q2000 : ST :=
+#       Q1999, read from the first to the last: s names Q0.ax, within 60 s
+#       at -j 1 and -j 2; the time of each run is printed.
+#   S43  a second copy of Stops.v forged as S3's (implementation-cycle),
+#       run as S1 to S14 are: the statement names Up.C.p and W.C.p, where
+#       W : HasC := Up, two names whose links both lead into the
+#       forged cycle. The report names both, since the resolution of a name
+#       that meets a link it already followed gives the name's own path
+#       (Module_reading.resolve_path), not the path reached in the cycle.
+#   S44 to S47, Q1  Growth.v, forged by this test's forge.ml (shape
+#       growth): B.K := B and B.A := B.K.K.A, so that each read of B.K...K
+#       strengthens B into a path two labels longer, admitted beside T.Ok.
+#       The request files [s_flag], [s_ax], [s_flag; s_ax], [s_ax; s_flag]
+#       and [s_ax; s_ax]. -o alone refuses at the alias cycle with exit 1,
+#       under refusal's limit of 120 s; every other run ends within 60 s:
+#       the four runs of S15 to S42 each give one block in which s_flag's
+#       lines are a checker's without this change, the flag on B.A.loop,
+#       and s_ax's name the sealed parameter B.A.ax; under
+#       -d statement-report-walk, s_flag's reading refuses B.K.K, whose
+#       prefix B.K holds the same module ("same module T.Growth.B.K.K:
+#       T.Growth.B.K"), and s_ax's also B.K, whose prefix B does; at Q1,
+#       each of the two requests prints its own refusals; -compare at -j 1
+#       and -j 2 with nothing permitted fails each statement with
+#       cmp_reason_of's reason (g_row).
+#   S48 to S51  Typed.v, forged by this test's forge.ml (shape typed):
+#       growth's links in the body of the sealed functor F, read in the
+#       application R := F Z, admitted beside T.Ok. The statements read R.y
+#       and R.y_ax, which F's type leaves without a body, so the report
+#       asks whether the term was typed inside the module of R.B.A.loop
+#       (Module_reading.typed_inside), which follows R.B.A's links. The
+#       request files and the runs are S44 to S47's (g_row), but -o alone
+#       prints its summary with exit 0, since the summary reads none of B's
+#       aliases; each statement gives the table's sets, and the runs under
+#       -d statement-report-walk print "same module T.Typed.R.B.K.K:
+#       T.Typed.R.B.K".
+#   S52 to S55  Resolve.v, forged by this test's forge.ml (shape resolve):
+#       S48 to S51's library and statements, with B.K no kernel alias of B.
+#       The report names what the statements reach once by the declaration
+#       each name stands for (Module_reading.resolve_path), which follows
+#       R.B.A's link to R.B.K.K.A and the strengthened aliases of R.B.K...K.
+#       The runs are S48 to S51's, with "same module T.Resolve.R.B.K.K:
+#       T.Resolve.R.B.K".
+#   S56  Outer.v, forged by this test's forge.ml (shape outer): in the body
+#       of the functor F, X := B and A := F.X.R.C, where B.R := F Z and
+#       C := Id A, so that in B.R the resolution of C is B.R.A, that of A
+#       is B.R.X.R.C, that of B.R.X.R.C is B.R.X.R.A, and so on. The
+#       statement s := Q.y, Q := G Z, reads P.d, P : PT := B.R.C, in its
+#       implementation: the report resolves P, whose reading refuses
+#       B.R.X.R, whose prefix B.R holds the same module, and under
+#       -d statement-report-walk it resolves each module its answers lead to
+#       (Module_reading.resolve_outermost). The runs are S52's; the
+#       statement is closed, and -compare fails it, with and without the
+#       flag, with the reason that names that refused path; -o alone
+#       refuses at the step bound.
+#   S57 to S61  Back.v, forged by this test's forge.ml (shape back, Outer's
+#       forge): the request files [s_ax], [s_y], [s_flag], [s_ax; s_y;
+#       s_flag] and [s_flag; s_y; s_ax], run as S56 is; s_ax names
+#       B.R.A.ax and Placeholder.ax, s_y Placeholder.ax and Y.ax, s_flag
+#       the flag on B.R.A.loop, and under -d statement-report-walk each
+#       reading refuses B.R.X.R, whose prefix B.R holds the same module;
+#       -o alone refuses at the step bound on B.R.X.R.C.
+#   W2, W2b  W2.v, forged by this test's forge.ml (shape w2, growth's
+#       forge), whose X : AT := B.A, G (Y : AT) := X and Z : AT :=
+#       G Placeholder read B.A through an alias and through a functor's
+#       expression: the request files [s_ax; s_x; s_z] and [s_z; s_x; s_ax],
+#       run as S44 is: s_ax names B.A.ax, s_x X.ax and s_z Z.ax, the sealed
+#       parameter each reading stops at, in both orders.
+#   V3  S14's forged library: the report under -d statement-report-walk at
+#       -j 1 on [s] and on [s; s2], s2 a second request for s: both give
+#       S14's lines, and the second run resolves R twice as often, so that
+#       no cache kept the node or the resolution that the stop of R's
+#       resolution decided (probe_runs).
+#   V7  C7.v, forged by this test's forge.ml (shape c7): K : BT := P made
+#       K := B, its type kept, and R := B.FF Z made R := B.K.K.FF Z, so that
+#       the walk asks the resolution of B.K.K, which holds K's module twice
+#       and is refused. [s; t] and [t; s] at -j 1 and -j 2 give the same
+#       lines, s naming R.q and t closed, and R's resolution, which that
+#       refusal decided, is not kept (probe_runs).
+#   K1, K2  rocqchk -compare on Growth's and Back's s_ok, s_ax, s_ax2 :=
+#       s_ax, s_y (Back) and s_flag, with the library's sealed parameters
+#       permitted and with nothing permitted, each alone, in table order
+#       twice, reversed, at -j 1 and -j 2, and in both orders under
+#       -d statement-report-walk: each statement has the same record in
+#       every run; s_ok passes, after the refused theorems too; s_flag
+#       fails on its flag, which no config can tolerate; with the
+#       parameters permitted, s_ax, s_ax2 and s_y fail with the reason that
+#       names the refused path (Growth's B.K, whose prefix B holds the same
+#       module; Back's B.R.X.R, whose prefix B.R does), and with nothing
+#       permitted on their first axiom (kp_row).
+#   K3  rocqchk -compare on Outer's s, nothing permitted, at -j 1 and -j 2,
+#       with and without -d statement-report-walk: the same fail in all
+#       four, with the reason that names B.R.X.R, so the refusals that the
+#       debug follow-ups meet change no verdict (kd_row).
+#   K4  rocqchk -compare on Follow's sc alone, a cold read, with
+#       T.Follow.Tm.Sub.c permitted, at -j 1 and -j 2, with and without
+#       -d statement-report-walk: a pass in all four, and each -d run prints
+#       "fields again T.Follow.P", so the refusal that a debug follow-up
+#       meets changes no verdict (kf_row).
+#   K5 to K7  rocqchk -compare on s2 of Decl6.v, compiled as T.Decl6 (K5),
+#       T.Decl6w (K6) and T.Decl6wk (K7), the latter two forged by this
+#       test's forge.ml (shapes decl6w and decl6wk: the alias X := W0 in
+#       the type of the declared module D made X := W or X := W.K, where
+#       W := D.X), with T.<library>.R2.K.c permitted, at -j 1 and -j 2
+#       (dk_row): K5 fails on T.Decl6.W0.K.c; K6 and K7 pass, naming the
+#       permitted R2.K.c. There the stop at R2.K.c takes the earlier
+#       reading, which gives up on the cycle of names at its second round
+#       ([Earlier.Guarded]), and the closure keeps R2.K.c's declaration:
+#       row C40's class, a bound in front of a permitted, task-declared
+#       parameter. The base gives no verdict there: rocqchk of 07e45e36
+#       ran past a 60 s timeout on T.Decl6w's s2 and ended with a stack
+#       overflow on T.Decl6wk's (Job bet1404-c16-decl6b-kr9sg).
+#   V1, H1 to H7  honest libraries that this test writes (the functions
+#       between "honest families" and "end of the honest families" say what
+#       each holds): V1, an honest input to the walk node's rule; H1, a
+#       stored functor-result copy whose alias reaches a module declared
+#       after the functor; H2, strengthening's synthesized alias; H3, a
+#       functor that an expression defines, read under a later argument,
+#       and Rep.v's Apply AF Z; H4, a nested with Module; each of H1 to H4
+#       at depths 1, 2, 8 and 40 and in the forms plain, sealed, hidden in a
+#       functor body, included and an alias of an alias; H5 and H6, a
+#       module that the type of a prefix the reading cannot read gives as
+#       a sealed alias or a declared module, through an application of a
+#       functor with a body, of one declared with no body, through a
+#       functor alias and through an alias of one, each in three variants;
+#       H7, a functor read inside its own application. At -j 1 and -j 2
+#       under -d statement-report-walk and at -j 1 without it, every run
+#       ends with exit 0 and the same block, no reading refuses a path, and
+#       each statement names the axiom that the tree this change starts
+#       from names (fb7120b0); Print Assumptions' names are printed beside
+#       them. Where 07e45e36 differs, it names the sealed parameter (H1 to
+#       H3 in the hidden and sealed forms, H6p and H6m, H7) or nothing
+#       (H5m). H5 and H6 also run rocqchk -compare on each statement with
+#       nothing permitted and with the constant its definition names
+#       permitted: a plain statement passes; one of H5m passes with that
+#       constant permitted; every other fails naming the axiom the report
+#       names as not permitted (h_row, h56_row). H5x's and H6x's report
+#       name A.ax, which Print Assumptions does not: the reading that does
+#       not enter functor applications reaches it through the type's
+#       K := A, and the union guard keeps it, so -compare fails closed.
+#   S15 to S42  Two.v, Three.v, Held.v or Follow.v, forged by this test's
+#       forge.ml (shapes two, three, held and follow) so their resolutions
+#       ask each other round a cycle, admitted beside the checked library T.Ok. Two.v
+#       (S15 to S19): the resolution of P asks that of Q and the resolution
+#       of Q asks that of P; the request files [sq], [sp; sq], [sq; sp],
+#       [sq; sq] (the second request named sq2) and [sp]. Three.v (S20 to
+#       S26): P asks Q, Q asks A and A asks P, and O, outside the cycle,
+#       asks Q; the request files [sq], [sp; sq], [sa], [sp; sa], [so],
+#       [sp; so] and [sq; so].
+#       Held.v (S27 to S34) makes P's verdict resolve U, then W through
+#       U.V. U first resolves Q under P's mark; W then reads that held Q
+#       answer. Its reader must inherit the stop too. The requests are
+#       [sw], [sp; sw], [sw; sp], [sw; sw], [sp; sw; sw], [sp; sq; sw],
+#       [sq; sw] and [sp], and each statement is closed.
+#       Follow.v (S35 to S42) maps M to X := Id3 P.Sub.Y, where Id3 is
+#       ascribed and P := M.Id2 Tm. The debug follow-up for X must wait
+#       until P's resolution returns: otherwise reading P.Sub.Y's entry
+#       caches fields of P.Sub under a re-entry answer. The requests are
+#       [sc], [sp; sc], [sc; sp], [sc; sc], [sp; sc; sc], [sx; sc], [sp]
+#       and [sx]. sc names Tm.Sub.c; sp := P.p and sx := X.d are closed.
+#       A semicolon separates expected axiom sets for individual requests;
+#       a single set applies to every request, as the flag set does.
+#       Each runs at -j 1 and at -j 2 under
+#       -d statement-report-walk, at -j 1 without it, and at -j 2 with -o:
+#       each run exits 0 and prints one report block, in which each
+#       statement gives the table's sets; the four blocks are the same,
+#       byte for byte, once the lines that begin "Debug: " are left out; and
+#       under -d statement-report-walk a walk line stops at a module that a
+#       resolution asks while its own walk runs, and no walk line stops
+#       elsewhere. So a statement's lines do not depend on the other
+#       statements of its request file or on their order.
 #   B1 to B6  the walk's bounds in libraries coqc writes: a chain of 62, 63
 #       and 64 nested applications, and one module path whose walk costs
 #       99999, 100000 and 100001 steps. B3 needs the depth stop on the walk
@@ -672,13 +943,22 @@
 #       reversed, each alone, with -o in the same run, and F1 alone with -o
 #       on T.Rep: each statement's lines are the same in every run, and each
 #       axiom F1 names is in that -o summary's Axioms section. Then for each
-#       B and S library, rocqchk -o, the same with -statement-report and with
-#       -compare (the library its own challenge and pre-checked, its
-#       statement the theorem, the parameter the walk stops at permitted, if
-#       it stops): the -o summary and the exit status are the same in the
-#       three runs. On each S library the -compare verdict is pass, and with
-#       no permitted axiom it is fail, naming that parameter as not
-#       permitted.
+#       B and S library and Growth, rocqchk -o, the same with
+#       -statement-report and with -compare (the library its own challenge
+#       and pre-checked, its statement the theorem, the parameter the walk
+#       stops at permitted, if it stops): the -o summary and the exit status
+#       are the same in the three runs. On S1 to S14 the permitted
+#       comparison passes, except on S7, whose closure meets a refusal of a
+#       path that holds one module twice, so it fails with the reason that
+#       names that path; with no permitted axiom each fails naming that
+#       parameter. For Two, Three,
+#       Held and Follow, every statement is requested in forward and reverse
+#       order, admitted beside checked T.Ok. Each -o/report and -o/compare
+#       run has the same whole summary and exit as -o alone; report and
+#       compare give the complete expected axiom and flag sets. Two, Three
+#       and Held stay closed with nothing permitted. Follow's sc names only
+#       Tm.Sub.c: an empty permitted list refuses it and permitting that
+#       axiom passes, with and without -d statement-report-walk.
 #   C1 to C30, C30b, C33, C34, C36, C40 to C96, C9b, C9c, P59, P59b
 #       misc/compare.sh functor-local, functor-prechecked, functor-bz (C47),
 #       functor-chain
@@ -782,7 +1062,9 @@
 # every id of the inventory passed. Each row also prints lines
 # "names <id> -j<n>: ..." with its outcome at that width and the names it
 # read. With DECISION_PATH_MAP=1 in the environment it prints only the map of
-# the decision paths to their ids, on one line, and exits 0.
+# the decision paths to their ids, on one line, and exits 0. With
+# STATEMENT_REPORT_KEEP_OUT=<dir>, the output of every run is copied to <dir>
+# before the script's scratch directory is removed.
 #
 # The misc rule of test-suite/Makefile runs this script from test-suite/,
 # with $BIN and $coqc exported; run on its own, it changes to test-suite/
@@ -822,8 +1104,12 @@ F423 F424 F425 F426 F427 F428 F429 F430 F431 F432 F433 F434 F435 F436 F437 F438 
 F441 F442 F443 F444 F445 F446 F447 F448 F449 F450 F451 F452 F453 F454 F455 F456 F457 F458 F459 F460 F461 F462 F463 F464 F465 F466 F467 F468 F469 F470 F471 F472 F473 F474 F475 F476 F477 F478 F479 F480 F481 F482 F483 F484
 F485 F486 F487 F488 F489 F490 F491 F492 F493 F494 F495 F496 F497 F498 F499 F500 F501 F502 F503 F504 F505 F506 F507 F508 F509 F510 F511 F512 F513 F514 F515 F516 F517 F518 F519 F520 F521 F522 F523 F524 F525 F526 F527 F528
 F529 F530 F531 F532 F533 F534 F535 F536 F537 F538 F539 F540 F541 F542 F543 F544 F545 F546 F547 F548
-U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 B1 B2 B3 B4 B5 B6
-E1 E2 E3 X1 D1
+F549 F550 F551 F552 F553 F554 F555 F556 F557 F558 F559 F560 F561 F562 F563 F564 F565 F566
+F567 F568 F569 F570 F571 F572 F573 F574 F575 F576 F577 F578 F579 F580 F581 F582 F583 F584 F585 F586 F587 F588 F589
+F590 F591 F592 F593 F594 F595
+U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19
+S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 B1 B2 B3 B4 B5 B6
+E1 E2 E3 X1 L2 L3 D1 Q1 Q2 Q3 W1 W2 W2b W5 V1 V3 V7 H1 H2 H3 H4 H5 H6 H7 K1 K2 K3 K4 K5 K6 K7
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
 C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42 C43 C44 C45 C46 C47
 C48 C49 C50 C51 C52 C53 C54 C55 C56 C57 C58 C59 C60 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96
@@ -832,17 +1118,18 @@ P59 P59b'
 # Each id's decision path. U1 and
 # U2 are statement_report_view.sh's rows of outcome-1 (alias_module and
 # fun_alias): the map names them, and this script does not run or count them.
-paths='not-algebraic: U3 F162 F190
-outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 F147 F148 F148b F150 F154 F155 F156 F157 F163 F164 F165 F166 F169 F175 F176 F191 F196 F197 F198 F201 F202 F203 F204 F205 F206 F207 F208 F209 F210 F211 F212 F213 F238 F239 F240 F241 F242 F243 F244 F245 F247 F248 F249 F250 F252 F254 F256 F258 F267 F268 F376 U4 U5 U6 U7 U8 U9
-outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 F101 F104 F111 F112 F115 F118 F122 F123 F130 F131 F132 F139 F149 F151 F152 F153 F158 F159 F160 F161 F167 F168 F170 F171 F172 F173 F174 F177 F178 F179 F180 F181 F182 F183 F184 F185 F186 F187 F188 F189 F192 F193 F194 F195 F199 F214 F215 F216 F217 F218 F219 F220 F221 F222 F223 F224 F225 F226 F227 F228 F229 F230 F231 F232 F233 F234 F235 F236 F237 F246 F251 F253 F255 F257 F259 F260 F261 F262 F263 F264 F265 F266 B1 B2 B4 B5 E1 E2 X1
+paths='not-algebraic: U3 F162 F190 F566
+outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 F147 F148 F148b F150 F154 F155 F156 F157 F163 F164 F165 F166 F169 F175 F176 F191 F196 F197 F198 F201 F202 F203 F204 F205 F206 F207 F208 F209 F210 F211 F212 F213 F238 F239 F240 F241 F242 F243 F244 F245 F247 F248 F249 F250 F252 F254 F256 F258 F267 F268 F376 F555 F556 F557 F558 F564 U4 U5 U6 U7 U8 U9
+outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 F101 F104 F111 F112 F115 F118 F122 F123 F130 F131 F132 F139 F149 F151 F152 F153 F158 F159 F160 F161 F167 F168 F170 F171 F172 F173 F174 F177 F178 F179 F180 F181 F182 F183 F184 F185 F186 F187 F188 F189 F192 F193 F194 F195 F199 F214 F215 F216 F217 F218 F219 F220 F221 F222 F223 F224 F225 F226 F227 F228 F229 F230 F231 F232 F233 F234 F235 F236 F237 F246 F251 F253 F255 F257 F259 F260 F261 F262 F263 F264 F265 F266 F563 F565 F567 F568 F569 F570 F571 F572 F573 F577 F578 F579 F580 F581 F582 F583 F584 F585 F586 F587 F588 F589 F590 F591 F592 F593 F594 F595 B1 B2 B4 B5 E1 E2 X1
 no-body: F17 F34 F35 F79 F80 F86 F87 F88 F89 F90 F91 F92 F93 F94 F95 F96 F97 F98 F99 F100 F102 F103 F105 F106 F113 F114 F119 F120 F124 F125 F133 F137 F138 F140 F142 F143 F144 F145 F146 F200
-stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 B3 B6
-compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45 C48 C49 C55 C56 C60 P59 P59b
-compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 E3
+stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 Q1 W2 W2b V3 V7 L2 L3 B3 B6
+no-refusal: V1 Q2 Q3 W1 W5 H1 H2 H3 H4 H5 H6 H7
+compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45 C48 C49 C55 C56 C60 P59 P59b K1 K2 K4 K5 K6 K7
+compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 E3 K3
 fresh-walk: D1
-copy: F269 F278 F285 F286 F290 F292 F296 F298 F299 F300 F301 F304 F305 F309 F310 F311 F315 F317 F318 F320 F321 F322 F323 F325 F326 F327 F328 F329 F330 F331 F332 F333 F334 F335 F336 F337 F338 F339 F340 F341 F342 F343 F344 F345 F346 F347 F349 F350 F351 F352 F353 F354 F358 F359 F360 F364 F365 F366 F367 F368 F371 F372 F377 F378 F379 F380 F381 F382 F384 F385 F386 F387 F388 F389 F390 F391 F394 F395 F396 F397 F399 F400 F401 F402 F404 F405 F406 F407 F409 F410 F411 F412 F414 F415 F416 F417 F419 F421 F422 F423 F424 F425 F426 F427 F428 F429 F430 F431 F432 F433 F434 F435 F436 F437 F438 F439 F440 F441 F442 F443 F444 F445 F446 F447 F448 F449 F450 F451 F452 F453 F454 F455 F456 F457 F458 F459 F460 F461 F462 F463 F464 F466 F467 F468 F469 F471 F472 F473 F474 F475 F476 F477 F478 F480 F481 F482 F483 F485 F486 F487 F488 F489 F490 F491 F492 F493 F494 F495 F496 F497 F498 F499 F500 F501 F502 F503 F504 F505 F506 F507 F508 F510 F511 F512 F513 F515 F516 F517 F518 F519 F520 F521 F522 F524 F525 F526 F527 F529 F530 F531 F532 F534 F535 F536 F537 F539 F540 F541 F542 F544 F545 F546 F547
+copy: F269 F278 F285 F286 F290 F292 F296 F298 F299 F300 F301 F304 F305 F309 F310 F311 F315 F317 F318 F320 F321 F322 F323 F325 F326 F327 F328 F329 F330 F331 F332 F333 F334 F335 F336 F337 F338 F339 F340 F341 F342 F343 F344 F345 F346 F347 F349 F350 F351 F352 F353 F354 F358 F359 F360 F364 F365 F366 F367 F368 F371 F372 F377 F378 F379 F380 F381 F382 F384 F385 F386 F387 F388 F389 F390 F391 F394 F395 F396 F397 F399 F400 F401 F402 F404 F405 F406 F407 F409 F410 F411 F412 F414 F415 F416 F417 F419 F421 F422 F423 F424 F425 F426 F427 F428 F429 F430 F431 F432 F433 F434 F435 F436 F437 F438 F439 F440 F441 F442 F443 F444 F445 F446 F447 F448 F449 F450 F451 F452 F453 F454 F455 F456 F457 F458 F459 F460 F461 F462 F463 F464 F466 F467 F468 F469 F471 F472 F473 F474 F475 F476 F477 F478 F480 F481 F482 F483 F485 F486 F487 F488 F489 F490 F491 F492 F493 F494 F495 F496 F497 F498 F499 F500 F501 F502 F503 F504 F505 F506 F507 F508 F510 F511 F512 F513 F515 F516 F517 F518 F519 F520 F521 F522 F524 F525 F526 F527 F529 F530 F531 F532 F534 F535 F536 F537 F539 F540 F541 F542 F544 F545 F546 F547 F549 F550 F552 F553 F574 F575
 copy-field: F270 F271 F279 F281 F282 F283 F284 F314 F357 F363
-not-copy-body: F272 F274 F348 F355 F361 F362 F369 F370 F373 F374 F375 F383 F392 F393 F398 F403 F408 F413 F418 F420 F465 F470 F479 F484 F509 F514 F523 F528 F533 F538 F543 F548
+not-copy-body: F272 F274 F348 F355 F361 F362 F369 F370 F373 F374 F375 F383 F392 F393 F398 F403 F408 F413 F418 F420 F465 F470 F479 F484 F509 F514 F523 F528 F533 F538 F543 F548 F551 F554 F559 F560 F561 F562 F576
 not-copy-sealed: F273 F288 F289 F293 F294 F297 F303 F306 F307 F308 F316 F324
 not-copy-application: F280 F287 F291 F295 F302 F312 F313 F319
 type-only: F275 F276 F277 F356'
@@ -1425,6 +1712,53 @@ row F545 OwnNestAx T.OwnNestAx.f545 copy T.OwnNestAx.R4a2.KK.C.a,T.OwnNestAx.R4a
 row F546 OwnNestAx T.OwnNestAx.f546 copy T.OwnNestAx.R4a3.KK.C.a,T.OwnNestAx.R4a3.KK.C.q -
 row F547 OwnNestAx T.OwnNestAx.f547 copy T.OwnNestAx.R4a4.KK.C.a,T.OwnNestAx.R4a4.KK.C.q -
 row F548 OwnNestAx T.OwnNestAx.f548 not-copy-body T.OwnNestAx.R4au.KK.C.a -
+row F549 OwnDecl T.OwnDecl.f549 copy T.OwnDecl.Rd.q -
+row F550 OwnDecl T.OwnDecl.f550 copy T.OwnDecl.Ri.q -
+row F551 OwnDecl T.OwnDecl.f551 not-copy-body - -
+row F552 OwnDecl T.OwnDecl.f552 copy T.OwnDecl.Rda.a,T.OwnDecl.Rda.q -
+row F553 OwnDecl T.OwnDecl.f553 copy T.OwnDecl.Ria.a,T.OwnDecl.Ria.q -
+row F554 OwnDecl T.OwnDecl.f554 not-copy-body T.OwnDecl.Rua.a -
+row F555 NoApp T.NoApp.s5 outcome-1 - unsafe-fixpoint:T.NoApp.A.loop,unsafe-fixpoint:T.NoApp.B.loop
+row F556 NoApp T.NoApp.s5b outcome-1 - unsafe-fixpoint:T.NoApp.B.loop
+row F557 NoApp T.NoApp.s5c outcome-1 - unsafe-fixpoint:T.NoApp.A.loop,unsafe-fixpoint:T.NoApp.B2.loop
+row F558 NoApp T.NoApp.s6 outcome-1 - assumed-positive:T.NoApp.AI.I,assumed-positive:T.NoApp.BI.I
+row F559 MkHid T.MkHid.f559 not-copy-body - -
+row F560 MkHid T.MkHid.f560 not-copy-body - -
+row F561 MkHid T.MkHid.f561 not-copy-body T.MkHid.RRa.a -
+row F562 MkHid T.MkHid.f562 not-copy-body T.MkHid.RRba.a -
+row F563 TwoDecl T.TwoDecl.s63 outcome-2 T.TwoDecl.RF.a unsafe-fixpoint:T.TwoDecl.A.loop,unsafe-fixpoint:T.TwoDecl.B.loop
+row F564 TwoDecl T.TwoDecl.s64 outcome-1 - unsafe-fixpoint:T.TwoDecl.C.loop,unsafe-fixpoint:T.TwoDecl.RG.loop
+row F565 TwoDecl T.TwoDecl.s65 outcome-2 - unsafe-fixpoint:T.TwoDecl.A.loop,unsafe-fixpoint:T.TwoDecl.B.loop
+row F566 NoApp T.NoApp.s7 not-algebraic - unsafe-fixpoint:T.NoApp.O.Hid.loop,unsafe-fixpoint:T.NoApp.O.Sub.loop
+row F567 TwoBody T.TwoBody.h1 outcome-2 - unsafe-fixpoint:T.TwoBody.R1.A.loop,unsafe-fixpoint:T.TwoBody.R1.B.loop
+row F568 TwoBody T.TwoBody.h2 outcome-2 - unsafe-fixpoint:T.TwoBody.A0.loop,unsafe-fixpoint:T.TwoBody.R2.B.loop
+row F569 TwoBody T.TwoBody.h3 outcome-2 - unsafe-fixpoint:T.TwoBody.R3.C.loop,unsafe-fixpoint:T.TwoBody.R3.RG.loop
+row F570 TwoBody T.TwoBody.h4 outcome-2 - unsafe-fixpoint:T.TwoBody.R4.A.loop
+row F571 Manifest T.Manifest.h1 outcome-2 - unsafe-fixpoint:T.Manifest.R1.A.loop,unsafe-fixpoint:T.Manifest.R1.B.loop
+row F572 Manifest T.Manifest.h2 outcome-2 - unsafe-fixpoint:T.Manifest.A0.loop,unsafe-fixpoint:T.Manifest.R2.B.loop
+row F573 Manifest T.Manifest.h3 outcome-2 - unsafe-fixpoint:T.Manifest.R3.C.loop,unsafe-fixpoint:T.Manifest.R3.RG.loop
+row F574 OwnDecl T.OwnDecl.f574 copy T.OwnDecl.Rdf.q unsafe-fixpoint:T.OwnDecl.Rdf.loop
+row F575 OwnDecl T.OwnDecl.f575 copy T.OwnDecl.Rif.q unsafe-fixpoint:T.OwnDecl.Rif.loop
+row F576 OwnDecl T.OwnDecl.f576 not-copy-body - unsafe-fixpoint:T.OwnDecl.Ruf.loop
+row F577 NestedId T.NestedId.h77 outcome-2 - unsafe-fixpoint:T.NestedId.R1.A.N.loop,unsafe-fixpoint:T.NestedId.R1.B.N.loop
+row F578 NestedId T.NestedId.h78 outcome-2 - unsafe-fixpoint:T.NestedId.R2.A.N.loop,unsafe-fixpoint:T.NestedId.R2.B.N.loop
+row F579 NestedId T.NestedId.h79 outcome-2 - unsafe-fixpoint:T.NestedId.R3.A.N.loop,unsafe-fixpoint:T.NestedId.R3.B.N.loop
+row F580 NestedId T.NestedId.h80 outcome-2 - unsafe-fixpoint:T.NestedId.R3.A.N.loop,unsafe-fixpoint:T.NestedId.R3.C.N.loop
+row F581 NestedId T.NestedId.h81 outcome-2 - unsafe-fixpoint:T.NestedId.R4.A.N.loop,unsafe-fixpoint:T.NestedId.R4.B.N.loop
+row F582 NestedId T.NestedId.h82 outcome-2 - assumed-positive:T.NestedId.R5.AI.N.I,assumed-positive:T.NestedId.R5.BI.N.I
+row F583 NestedId T.NestedId.h83 outcome-2 - unsafe-fixpoint:T.NestedId.R6.A.N.loop
+row F584 NestedId T.NestedId.h84 outcome-2 - unsafe-fixpoint:T.NestedId.R7.A.N.loop
+row F585 NestedId T.NestedId.h85 outcome-2 - unsafe-fixpoint:T.NestedId.R8.A.N.loop
+row F586 SigAl T.SigAl.h86 outcome-2 - unsafe-fixpoint:T.SigAl.R1.A.N.loop,unsafe-fixpoint:T.SigAl.R1.B.N.loop
+row F587 SigAl T.SigAl.h87 outcome-2 - unsafe-fixpoint:T.SigAl.R1.A.N.loop,unsafe-fixpoint:T.SigAl.R1.Y.loop
+row F588 SigAl T.SigAl.h88 outcome-2 T.SigAl.R2.Y.x unsafe-fixpoint:T.SigAl.R2.A.x,unsafe-fixpoint:T.SigAl.R2.B.x,unsafe-fixpoint:T.SigAl.R2.Y.x
+row F589 SigAl T.SigAl.h89 outcome-2 - unsafe-fixpoint:T.SigAl.R3.A.N.loop,unsafe-fixpoint:T.SigAl.R3.B.N.loop
+row F590 SigAl T.SigAl.h90 outcome-2 - unsafe-fixpoint:T.SigAl.R4.A.N.loop,unsafe-fixpoint:T.SigAl.R4.B.N.loop
+row F591 SigAl T.SigAl.h91 outcome-2 - unsafe-fixpoint:T.SigAl.R4.A.N.loop,unsafe-fixpoint:T.SigAl.R4.Y.loop
+row F592 SigAl T.SigAl.h92 outcome-2 - unsafe-fixpoint:T.SigAl.R5.A.N.loop,unsafe-fixpoint:T.SigAl.R5.B.N.loop
+row F593 SigAl T.SigAl.h93 outcome-2 - unsafe-fixpoint:T.SigAl.R5.A.N.loop,unsafe-fixpoint:T.SigAl.R5.Y.loop
+row F594 NestedId T.NestedId.h94 outcome-2 T.NestedId.R9.M.A.x unsafe-fixpoint:T.NestedId.R9.M.A.x
+row F595 NestedId T.NestedId.h95 outcome-2 T.NestedId.R10.A.x unsafe-fixpoint:T.NestedId.R10.A.x
 row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
 row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
 row U5 Al T.Al.u5 outcome-1 - -
@@ -1446,6 +1780,65 @@ row S11 S11 T.Cyc.s11 stop T.Cyc.Ping.p -
 row S12 S12 T.Stops.s6 stop T.Stops.RE.ax -
 row S13 S13 T.Cyc.s13 stop T.Cyc.Rd.p -
 row S14 S14 T.Forged.s stop T.Forged.R.q -
+row S15 Two sq stop - -
+row S16 Two sp,sq stop - -
+row S17 Two sq,sp stop - -
+row S18 Two sq,sq stop - -
+row S19 Two sp stop - -
+row S20 Three sq stop - -
+row S21 Three sp,sq stop - -
+row S22 Three sa stop - -
+row S23 Three sp,sa stop - -
+row S24 Three so stop - -
+row S25 Three sp,so stop - -
+row S26 Three sq,so stop - -
+row S27 Held sw stop - -
+row S28 Held sp,sw stop - -
+row S29 Held sw,sp stop - -
+row S30 Held sw,sw stop - -
+row S31 Held sp,sw,sw stop - -
+row S32 Held sp,sq,sw stop - -
+row S33 Held sq,sw stop - -
+row S34 Held sp stop - -
+row S35 Follow sc stop T.Follow.Tm.Sub.c -
+row S36 Follow sp,sc stop -;T.Follow.Tm.Sub.c -
+row S37 Follow sc,sp stop T.Follow.Tm.Sub.c;- -
+row S38 Follow sc,sc stop T.Follow.Tm.Sub.c -
+row S39 Follow sp,sc,sc stop -;T.Follow.Tm.Sub.c;T.Follow.Tm.Sub.c -
+row S40 Follow sx,sc stop -;T.Follow.Tm.Sub.c -
+row S41 Follow sp stop - -
+row S42 Follow sx stop - -
+row S43 S43 T.Stops.s43 stop T.Stops.Up.C.p,T.Stops.W.C.p -
+row S44 Growth s_flag stop - unsafe-fixpoint:T.Growth.B.A.loop
+row S45 Growth s_ax stop T.Growth.B.A.ax -
+row S46 Growth s_flag,s_ax stop -;T.Growth.B.A.ax unsafe-fixpoint:T.Growth.B.A.loop;-
+row S47 Growth s_ax,s_flag stop T.Growth.B.A.ax;- -;unsafe-fixpoint:T.Growth.B.A.loop
+row S48 Typed s_flag stop T.Typed.R.B.A.loop unsafe-fixpoint:T.Typed.R.B.A.loop
+row S49 Typed s_ax stop T.Typed.R.B.A.ax -
+row S50 Typed s_flag,s_ax stop T.Typed.R.B.A.loop;T.Typed.R.B.A.ax unsafe-fixpoint:T.Typed.R.B.A.loop;-
+row S51 Typed s_ax,s_flag stop T.Typed.R.B.A.ax;T.Typed.R.B.A.loop -;unsafe-fixpoint:T.Typed.R.B.A.loop
+row S52 Resolve s_flag stop T.Resolve.R.B.A.loop unsafe-fixpoint:T.Resolve.R.B.A.loop
+row S53 Resolve s_ax stop T.Resolve.R.B.A.ax -
+row S54 Resolve s_flag,s_ax stop T.Resolve.R.B.A.loop;T.Resolve.R.B.A.ax unsafe-fixpoint:T.Resolve.R.B.A.loop;-
+row S55 Resolve s_ax,s_flag stop T.Resolve.R.B.A.ax;T.Resolve.R.B.A.loop -;unsafe-fixpoint:T.Resolve.R.B.A.loop
+row S56 Outer s stop - -
+row S57 Back s_ax stop T.Back.B.R.A.ax,T.Back.Placeholder.ax -
+row S58 Back s_y stop T.Back.Placeholder.ax,T.Back.Y.ax -
+row S59 Back s_flag stop - unsafe-fixpoint:T.Back.B.R.A.loop
+row S60 Back s_ax,s_y,s_flag stop T.Back.B.R.A.ax,T.Back.Placeholder.ax;T.Back.Placeholder.ax,T.Back.Y.ax;- -;-;unsafe-fixpoint:T.Back.B.R.A.loop
+row S61 Back s_flag,s_y,s_ax stop -;T.Back.Placeholder.ax,T.Back.Y.ax;T.Back.B.R.A.ax,T.Back.Placeholder.ax unsafe-fixpoint:T.Back.B.R.A.loop;-;-
+row Q1 Growth s_ax,s_ax stop T.Growth.B.A.ax;T.Growth.B.A.ax -;-
+row W2 W2 s_ax,s_x,s_z stop T.W2.B.A.ax;T.W2.X.ax;T.W2.Z.ax -;-;-
+row W2b W2 s_z,s_x,s_ax stop T.W2.Z.ax;T.W2.X.ax;T.W2.B.A.ax -;-;-
+row V3 S14 T.Forged.s stop T.Forged.R.q -
+row V7 C7 s,t stop T.C7.R.q;- -;-
+row K1 Growth s_ok,s_ax,s_ax2,s_flag compare-stop - -
+row K2 Back s_ok,s_ax,s_ax2,s_y,s_flag compare-stop - -
+row K3 Outer s compare-walk - -
+row K4 Follow sc compare-stop - -
+row K5 Decl6 s2 compare-stop - -
+row K6 Decl6w s2 compare-stop - -
+row K7 Decl6wk s2 compare-stop - -
 row B1 B1 T.B1.b outcome-2 T.B1.R.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.hidden -
 row B2 B2 T.B2.b outcome-2 T.B2.R.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.hidden -
 row B3 B3 T.B3.b stop T.B3.R.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.q -
@@ -1456,6 +1849,20 @@ row E1 Rep T.Rep.f3 outcome-2 T.Rep.FThOZ.q -
 row E2 E2 T.Emp.e2 outcome-2 T.Emp.FThZ.q -
 row E3 E3 T.Thm.thm compare-walk T.Unr.secret -
 row X1 X1 T.X1.x outcome-2 - -
+row L2 L2 T.Hid.h stop - unsafe-fixpoint:T.Hid.R.A.loop
+row L3 L3 T.Ord.thmA stop - -
+row V1 V1 - no-refusal - -
+row Q2 Q2 T.Q2.h no-refusal - unsafe-fixpoint:T.Q2.E.D1.D2.D3.D4.D5.D6.D7.D8.D9.D10.D11.D12.D13.D14.D15.D16.D17.D18.D19.D20.D21.D22.D23.D24.D25.D26.D27.D28.D29.D30.D31.D32.D33.D34.D35.D36.D37.D38.D39.D40.R.A.loop
+row Q3 Q3 T.Q3A.h no-refusal - unsafe-fixpoint:T.Q3A.E.D1.D2.D3.D4.D5.D6.D7.D8.D9.D10.D11.D12.D13.D14.D15.D16.D17.D18.D19.D20.D21.D22.D23.D24.D25.D26.D27.D28.D29.D30.D31.D32.D33.D34.D35.D36.D37.D38.D39.D40.R.A.loop
+row W1 W1 T.W1.thmA no-refusal - -
+row W5 W5 T.W5.s no-refusal T.W5.Q0.ax -
+row H1 H1 - no-refusal - -
+row H2 H2 - no-refusal - -
+row H3 H3 - no-refusal - -
+row H4 H4 - no-refusal - -
+row H5 H5 - no-refusal - -
+row H6 H6 - no-refusal - -
+row H7 H7 - no-refusal - -
 row D1 D1 - fresh-walk - -
 row C1 functor-local thm1 compare-walk - -
 row C2 functor-prechecked bad-c2 compare-walk - -
@@ -1574,14 +1981,14 @@ done <<< "$table"
 # ------------------------------------------------------- helpers
 
 w=$(mktemp -d)
-trap 'rm -rf "$w"' EXIT
+trap 'if [ -n "${STATEMENT_REPORT_KEEP_OUT:-}" ]; then cp -r "$w/out" "$STATEMENT_REPORT_KEEP_OUT"; fi; rm -rf "$w"' EXIT
 mkdir "$w/lib" "$w/req" "$w/out" "$w/pa" "$w/cfg"
 lib=$w/lib
 F=misc/statement_report_functor
 
 # The libraries of the F rows and of U4 to U9, each compiled from $F/<name>.v,
 # in this order: T.Use requires T.Lib, and T.Hide requires T.Sib.
-flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide HidInd DeclFun Below DeclApp DeclMod X1_0000061 X1_0000121 X2_0000241 X2_0008993 PArgs PLocal PSelf PWrap PBody PMani S2_0017667 S4_23277468 AlSrc ArgInd HidDecl EnclFix S4_17535850 S4_29218047 M3_0027682 PAlFun EnclIn DeclLev PIn PAlOut POpq PInd PSelfD PAlU PHid2 Once DeclLevApp PFull EnclIn3 PFr PEnv PDL2 PDLm PTie4 PTie5 Fal FalArg FalInd AppIn AlArg SealIn Opq AlApp IdIn NestApp SubK TopZ OwnInd AlIn SealSub SealAl O2_0007299 O3_0649795 AppSeal AppBody SealBody AppSealW AlBody IdBody AppSealR SealFixBody SealW AlW AlSub IndK O3_0397546 Q2_0001199 Q2_0001200 IdSeal ScopeTwo GOut ImplSeal SubChain HidApp S3_0017700 M3_0019833 M2_0003761 M2_0003793 ArgSeal ArgAl ArgDecl ArgHid ArgSub M2_0000258 S4_2465020 S4_15741362 S4_15691184 ChnII PArgFix PArgAx POutFix POutAx PInWFix PInWAx PReadFix PReadAx PChainFix PChainAx PDeepFix PDeepAx PDeclFix PDeclAx PDeclSubFix PDeclSubAx RdAx RdFix RdAsm RdDecl RdOAx RdOFix RdOAsm RdODecl Z2 Z6 Z8 Z9 Z10 A2 A4 A6 X16 X17 X18 X19 X20 X32 A4Q Z2Q Z8Q Copy STsub P1 CopyForm OwnSub OwnView OwnViewAx OwnBind OwnBindAx OwnNest OwnNestAx'
+flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide HidInd DeclFun Below DeclApp DeclMod X1_0000061 X1_0000121 X2_0000241 X2_0008993 PArgs PLocal PSelf PWrap PBody PMani S2_0017667 S4_23277468 AlSrc ArgInd HidDecl EnclFix S4_17535850 S4_29218047 M3_0027682 PAlFun EnclIn DeclLev PIn PAlOut POpq PInd PSelfD PAlU PHid2 Once DeclLevApp PFull EnclIn3 PFr PEnv PDL2 PDLm PTie4 PTie5 Fal FalArg FalInd AppIn AlArg SealIn Opq AlApp IdIn NestApp SubK TopZ OwnInd AlIn SealSub SealAl O2_0007299 O3_0649795 AppSeal AppBody SealBody AppSealW AlBody IdBody AppSealR SealFixBody SealW AlW AlSub IndK O3_0397546 Q2_0001199 Q2_0001200 IdSeal ScopeTwo GOut ImplSeal SubChain HidApp S3_0017700 M3_0019833 M2_0003761 M2_0003793 ArgSeal ArgAl ArgDecl ArgHid ArgSub M2_0000258 S4_2465020 S4_15741362 S4_15691184 ChnII PArgFix PArgAx POutFix POutAx PInWFix PInWAx PReadFix PReadAx PChainFix PChainAx PDeepFix PDeepAx PDeclFix PDeclAx PDeclSubFix PDeclSubAx RdAx RdFix RdAsm RdDecl RdOAx RdOFix RdOAsm RdODecl Z2 Z6 Z8 Z9 Z10 A2 A4 A6 X16 X17 X18 X19 X20 X32 A4Q Z2Q Z8Q Copy STsub P1 CopyForm OwnSub OwnView OwnViewAx OwnBind OwnBindAx OwnNest OwnNestAx OwnDecl NoApp MkHid TwoDecl TwoBody Manifest NestedId SigAl'
 
 # shellcheck source=misc/rocqchk_summary_common.bash
 . misc/rocqchk_summary_common.bash
@@ -1667,6 +2074,20 @@ declare -A pa_pin=([F37]='T.Al.CB.a|-' [F38]='T.Al.EB.a|-'
   [F529]='-|-' [F530]='-|-' [F531]='-|-' [F532]='-|-' [F534]='-|-' [F535]='-|-'
   [F536]='-|-' [F537]='-|-' [F539]='T.OwnNestAx.RGba1.C.a|-' [F540]='T.OwnNestAx.RGba2.C.a|-' [F541]='T.OwnNestAx.RGba3.C.a|-' [F542]='T.OwnNestAx.RGba4.C.a|-'
   [F544]='T.OwnNestAx.R4a1.KK.C.a|-' [F545]='T.OwnNestAx.R4a2.KK.C.a|-' [F546]='T.OwnNestAx.R4a3.KK.C.a|-' [F547]='T.OwnNestAx.R4a4.KK.C.a|-'
+  [F549]='-|-' [F550]='-|-' [F552]='T.OwnDecl.Rda.a|-' [F553]='T.OwnDecl.Ria.a|-'
+  [F570]='-|unsafe-fixpoint:T.TwoBody.R4.A.loop,unsafe-fixpoint:T.TwoBody.R4.B.loop'
+  [F574]='-|unsafe-fixpoint:T.OwnDecl.Rdf.loop'
+  [F575]='-|unsafe-fixpoint:T.OwnDecl.Rif.loop'
+  [F579]='-|unsafe-fixpoint:T.NestedId.R3.A.N.loop,unsafe-fixpoint:T.NestedId.R3.B.N.loop,unsafe-fixpoint:T.NestedId.R3.C.N.loop'
+  [F583]='-|unsafe-fixpoint:T.NestedId.R6.A.N.loop,unsafe-fixpoint:T.NestedId.R6.B.N.loop'
+  [F584]='-|unsafe-fixpoint:T.NestedId.R7.A.N.loop,unsafe-fixpoint:T.NestedId.R7.B.N.loop'
+  [F585]='-|unsafe-fixpoint:T.NestedId.R8.A.N.loop,unsafe-fixpoint:T.NestedId.R8.B.N.loop'
+  [F587]='-|unsafe-fixpoint:T.SigAl.R1.A.N.loop,unsafe-fixpoint:T.SigAl.R1.B.N.loop,unsafe-fixpoint:T.SigAl.R1.Y.loop'
+  [F588]='T.SigAl.R2.B.x,T.SigAl.R2.Y.x|unsafe-fixpoint:T.SigAl.R2.A.x,unsafe-fixpoint:T.SigAl.R2.B.x,unsafe-fixpoint:T.SigAl.R2.Y.x'
+  [F591]='-|unsafe-fixpoint:T.SigAl.R4.A.N.loop,unsafe-fixpoint:T.SigAl.R4.B.N.loop,unsafe-fixpoint:T.SigAl.R4.Y.loop'
+  [F593]='-|unsafe-fixpoint:T.SigAl.R5.A.N.loop,unsafe-fixpoint:T.SigAl.R5.B.N.loop,unsafe-fixpoint:T.SigAl.R5.Y.loop'
+  [F594]='T.NestedId.R9.M.A.x,T.NestedId.R9.M.B.x|unsafe-fixpoint:T.NestedId.R9.M.A.x,unsafe-fixpoint:T.NestedId.R9.M.B.x'
+  [F595]='T.NestedId.R10.A.x,T.NestedId.R10.B.x|unsafe-fixpoint:T.NestedId.R10.A.x,unsafe-fixpoint:T.NestedId.R10.B.x'
   [F394]='-|-' [F395]='-|-' [F396]='-|-' [F397]='-|-' [F399]='-|-' [F400]='-|-'
   [F401]='-|-' [F402]='-|-' [F404]='-|-' [F405]='-|-' [F406]='-|-' [F407]='-|-'
   [F409]='-|-' [F410]='-|-' [F411]='-|-' [F412]='-|-' [F414]='-|-' [F415]='-|-'
@@ -1812,7 +2233,9 @@ declare -A app_pin=(
   [F374]='T.CopyForm.Rwmb: not a copy: the functor T.CopyForm.Owm.Sub.FF, below T.CopyForm.Owm.Sub, an alias or identity application of T.CopyForm.Ouw.Sub, a structure with no type of its own, is read in the environment'
   [F375]='T.CopyForm.Rwmi: not a copy: the functor T.CopyForm.Owm.Sub.FF, below T.CopyForm.Owm.Sub, an alias or identity application of T.CopyForm.Ouw.Sub, a structure with no type of its own, is read in the environment'
   [F422]='T.OwnView.KKo.R: a copy: the functor T.OwnView.Nh1.Sub.FF, below T.OwnView.Nh1.Sub, is read in the type of T.OwnView.Nh1, a sealed owner (a module ascribed a type)'
-  [F440]='T.OwnViewAx.Npp.R: a copy: the functor T.OwnViewAx.Npp.Sub.FF, below T.OwnViewAx.Npp.Sub, is read in the type of T.OwnViewAx.Npp, a sealed owner (a module ascribed a type)')
+  [F440]='T.OwnViewAx.Npp.R: a copy: the functor T.OwnViewAx.Npp.Sub.FF, below T.OwnViewAx.Npp.Sub, is read in the type of T.OwnViewAx.Npp, a sealed owner (a module ascribed a type)'
+  [F559]='T.MkHid.RR: not a copy: the functor T.MkHid.Na.Hid.FF, below T.MkHid.Na.Hid, an alias or identity application of T.MkHid.Ou.Sub, a structure with no type of its own, is read in the implementation of T.MkHid.Na.Hid that the walk read'
+  [F560]='T.MkHid.RRb: not a copy: the functor T.MkHid.Nb.Hid.FF, below T.MkHid.Nb.Hid, a structure with no type of its own, is read in the implementation of T.MkHid.Nb that the walk read')
 
 # A log, indented, so that none of its lines reads as one of this test's.
 show() { sed -n '1,60s/^/    | /p' "$1"; }
@@ -2103,7 +2526,7 @@ else
 fi
 
 # The forged libraries of the S rows: <copy> <library> <forge shape>
-# <statement> <the parameter the walk stops at>. S1 to S8 and S12 are copies
+# <statement> <the parameter the walk stops at>. S1 to S8, S12 and S43 are copies
 # of Stops.v, in which the empty functor G0 gets one sealed field with a body,
 # so that RG has a field to state, and the statements below; S9 is a copy of
 # Loop.v, in which the empty functor G gets the same; S10, S11 and S13 are
@@ -2128,13 +2551,15 @@ S10 Cyc self-identity T.Cyc.s10 T.Cyc.R.p
 S11 Cyc identity-cycle T.Cyc.s11 T.Cyc.Ping.p
 S12 Stops argument-growth T.Stops.s6 T.Stops.RE.ax
 S13 Cyc declared-alias-cycle T.Cyc.s13 T.Cyc.Rd.p
-S14 Forged module-alias-delta T.Forged.s T.Forged.R.q'
+S14 Forged module-alias-delta T.Forged.s T.Forged.R.q
+S43 Stops implementation-cycle T.Stops.s43 T.Stops.Up.C.p'
 
 declare -A flib fshape fstmt fparam stop_fixed stop_re o_stop_re o_accepts
 L=T.Stops
 stop_fixed[S1]="the alias $L.Self := $L.Self, whose target it is already reading: the aliases form a cycle"
 stop_fixed[S2]="the alias $L.Pong := $L.Ping, whose target it is already reading: the aliases form a cycle"
 stop_fixed[S3]="the module $L.Up, whose implementation it needs while it reads it: the implementations form a cycle"
+stop_fixed[S43]=${stop_fixed[S3]}
 stop_fixed[S4]="the module $L.NotF, which is not a functor but is implemented by a functor or by a 'with' constraint"
 stop_fixed[S5]="the application $L.RW, whose functor is a 'with' constraint"
 stop_fixed[S6]="the application $L.RE := $L.Gexpr $L.A, whose arguments do not fit the parameters that the expression defining its functor binds"
@@ -2173,8 +2598,9 @@ elif ! awk -v sq="$sealed_field" '
 else
   cat >> "$w/Stops/Stops.v" <<'EOF'
 
-(* The statements of rows S1 to S8 of misc/statement_report_functor.sh; S12
-   states s6 too. *)
+(* The statements of rows S1 to S8 and S43 of
+   misc/statement_report_functor.sh; S12 states s6 too. W is S43's second
+   name that leads into Up's cycle. *)
 Definition s1 := Self.p.
 Definition s2 := Ping.p.
 Definition s3 := Up.C.p.
@@ -2183,6 +2609,8 @@ Definition s5 := RW.ax.
 Definition s6 := RE.ax.
 Definition s7 := RC.ax.
 Definition s8 := RG.q.
+Module W : HasC := Up.
+Definition s43 : unit := (fun _ : unit => W.C.p) Up.C.p.
 EOF
   $coqc -noinit -Q "$w/Stops" T "$w/Stops/Stops.v" > "$w/Stops/coqc.out" 2>&1 \
     || { stops_why="coqc refused the copy of Stops.v"; show "$w/Stops/coqc.out"; }
@@ -2255,6 +2683,50 @@ while read -r c lb shape st param; do
   fi
   [ -n "${broken[Rep]:-}" ] || cp "$lib/Rep.vo" "$d/"
 done <<< "$forged"
+
+# The libraries of rows S15 to S42, S44 to S61, Q1, W2, W2b, V7 and K1 to
+# K3: Two.v, Three.v, Held.v, Follow.v, Growth.v, Typed.v, Resolve.v,
+# Outer.v, Back.v, W2.v and C7.v, each compiled with -noinit in a directory
+# of its own and forged by this test's forge.ml (shapes two, three, held,
+# follow, growth, typed, resolve, outer, back, w2 and c7), admitted beside
+# T.Ok, a library that defines one constant, checked with -norec. Growth is
+# also one of D1's libraries, its statement s_ax and its parameter B.A.ax,
+# as flib, fstmt and fparam give them for the S libraries.
+declare -A cycle_why
+for c in Two Three Held Follow Growth Typed Resolve Outer Back W2 C7; do
+  mkdir "$w/$c"
+  if ! [ -s "$F/$c.v" ]; then
+    cycle_why[$c]="the fixture $F/$c.v is missing or empty"
+    continue
+  fi
+  cp "$F/$c.v" "$w/$c/"
+  printf '%s\n' 'Inductive unit : Set := tt.' 'Definition ok := tt.' > "$w/$c/Ok.v"
+  if ! $coqc -noinit -Q "$w/$c" T "$w/$c/Ok.v" > "$w/$c/coqc.out" 2>&1 \
+      || ! $coqc -noinit -Q "$w/$c" T "$w/$c/$c.v" >> "$w/$c/coqc.out" 2>&1; then
+    cycle_why[$c]="coqc refused $F/$c.v or the generated Ok.v"; show "$w/$c/coqc.out"
+  elif ! ocaml "$F/forge.ml" "${c,,}" "$w/$c/$c.vo" > "$w/$c/forge.out" 2>&1; then
+    cycle_why[$c]="$F/forge.ml ${c,,} failed"; show "$w/$c/forge.out"
+  fi
+done
+flib[Growth]=Growth; fstmt[Growth]=T.Growth.s_ax; fparam[Growth]=T.Growth.B.A.ax
+[ -z "${cycle_why[Growth]:-}" ] || broken[Growth]=${cycle_why[Growth]}
+
+# The libraries of rows K5 to K7: Decl6.v compiled with -noinit as T.Decl6,
+# T.Decl6w and T.Decl6wk, each in a directory of its own; this test's
+# forge.ml rewrites the latter two (shapes decl6w and decl6wk).
+for c in Decl6 Decl6w Decl6wk; do
+  mkdir "$w/$c"
+  if ! [ -s "$F/Decl6.v" ]; then
+    cycle_why[$c]="the fixture $F/Decl6.v is missing or empty"
+    continue
+  fi
+  cp "$F/Decl6.v" "$w/$c/$c.v"
+  if ! $coqc -noinit -Q "$w/$c" T "$w/$c/$c.v" > "$w/$c/coqc.out" 2>&1; then
+    cycle_why[$c]="coqc refused $w/$c/$c.v"; show "$w/$c/coqc.out"
+  elif [ "$c" != Decl6 ] && ! ocaml "$F/forge.ml" "${c,,}" "$w/$c/$c.vo" > "$w/$c/forge.out" 2>&1; then
+    cycle_why[$c]="$F/forge.ml ${c,,} failed"; show "$w/$c/forge.out"
+  fi
+done
 
 # The B rows' libraries, which coqc writes with -noinit. B1 to B3: the
 # chain generator of rocqchk_application_bound_summary.sh, F0 to F<n> each
@@ -2644,6 +3116,282 @@ s_row() {
   end_row "$id" "$why"
 }
 
+# requests <id> <library>: the row's statements in one request file,
+# $w/req/<id>, in table order, a repeated statement's request named
+# <statement><k>. Sets req_names to the request names, req_stmts to the
+# statement of each, and req_first to the statements, each once.
+requests() {
+  local s n
+  local -A seen=()
+  req_names=(); req_stmts=(); req_first=()
+  : > "$w/req/$1"
+  for s in ${t_stmt[$1]//,/ }; do
+    seen[$s]=$(( ${seen[$s]:-0} + 1 ))
+    n=$s
+    if [ "${seen[$s]}" = 1 ]; then req_first+=("$s"); else n=$s${seen[$s]}; fi
+    printf '%s T.%s.%s -\n' "$n" "$2" "$s" >> "$w/req/$1"
+    req_names+=("$n"); req_stmts+=("$s")
+  done
+}
+
+# run_mode <out> <run> <rocqchk argument>...: one of the four runs of a
+# request file, j1 and j2 at -j 1 and -j 2 under -d statement-report-walk,
+# n1 at -j 1 without it, o at -j 2 with -o, each under timeout 60. Sets rc,
+# and label to the run's name.
+run_mode() {
+  local out=$1 run=$2
+  shift 2
+  case $run in
+    j1) label=-j1; chk "$out" 60 -j 1 -d statement-report-walk "$@" ;;
+    j2) label=-j2; chk "$out" 60 -j 2 -d statement-report-walk "$@" ;;
+    n1) label='-j1 without -d'; chk "$out" 60 -j 1 "$@" ;;
+    o) label='-j2 -o'; chk "$out" 60 -j 2 -o "$@" ;;
+  esac
+}
+
+# block_check <id> <run> <out> [<lines>]: the one report block of <out>,
+# each request's sets those expected_ax and expected_fl give (one set for
+# every request, or one for each), each request's lines those the function
+# <lines>, if named, gives for the request and its statement, and the block
+# the same as the -j1 run's. Sets got to the sets each request gets, and r,
+# unless it is set, to the first check that fails.
+block_check() {
+  local id=$1 run=$2 out=$3 lines=${4:-} i n eax efl want
+  got=
+  if ! block_of "$out"; then r=${r:-$blk_why}; return; fi
+  for i in "${!req_names[@]}"; do
+    n=${req_names[$i]}
+    eax=${expected_ax[0]}; [ "${#expected_ax[@]}" = 1 ] || eax=${expected_ax[$i]}
+    efl=${expected_fl[0]}; [ "${#expected_fl[@]}" = 1 ] || efl=${expected_fl[$i]}
+    check_stmt "$out.block" "$n" "$(norm "$eax")" "$(norm "$efl")"
+    r=${r:-$cs_why}
+    if [ -n "$lines" ]; then
+      want=$("$lines" "$n" "${req_stmts[$i]}")
+      [ "$(stmt_lines "$out.block" "$n")" = "$want" ] \
+        || r=${r:-"the lines of $n are not: $(printf '%s\n' "$want" | paste -sd ';' -)"}
+    fi
+    got="${got:+$got; }$n $got_ax | $got_fl"
+  done
+  [ "$run" = j1 ] || cmp -s "$w/out/$id.j1.block" "$out.block" \
+    || r=${r:-"the blocks at -j1 and $label differ"}
+}
+
+# t_row <id>: the row's statements in one request file (requests). Axiom
+# sets are either shared or separated by semicolons, one per request. The
+# four runs of run_mode.
+cycle_stop_re='the module T\.(Two|Three|Held|Follow)\.[A-Z], whose resolution it is already reading: the resolutions form a cycle'
+t_row() {
+  local id=$1 c=${t_lib[$1]} why= r run out stops got v label
+  local -a expected_ax expected_fl=("${t_fl[$1]}")
+  IFS=';' read -r -a expected_ax <<< "${t_ax[$id]}"
+  case $c in Two|Three|Held|Follow) ;; *) fail_row "$id" "no cycle library $c"; return ;; esac
+  if [ -n "${cycle_why[$c]:-}" ]; then fail_row "$id" "${cycle_why[$c]}"; return; fi
+  requests "$id" "$c"
+  if [ "${#expected_ax[@]}" != 1 ] && [ "${#expected_ax[@]}" != "${#req_names[@]}" ]; then
+    fail_row "$id" "expected one axiom set or one for each of the ${#req_names[@]} requests"; return
+  fi
+  local ta=(-statement-report "$w/req/$id" -Q "$w/$c" T -admit "T.$c" -norec T.Ok)
+  for run in j1 j2 n1 o; do
+    r=; stops=; out=$w/out/$id.$run
+    run_mode "$out" "$run" "${ta[@]}"
+    [ "$rc" = 0 ] || r="rocqchk exited with $rc"
+    block_check "$id" "$run" "$out"
+    case $run in
+      j1|j2)
+        stops=$(walk_stops "$out")
+        if [ -z "$stops" ]; then r=${r:-"no walk line stops"}
+        elif printf '%s\n' "$stops" | grep -qvxE -- "$cycle_stop_re"; then
+          r=${r:-"a walk line stops elsewhere than at a module that a resolution asks while its own walk runs"}
+        fi ;;
+    esac
+    if [ -z "$r" ]; then v=pass; else v=fail; fi
+    echo "names $id $label: $v; exit $rc; report $got; walk stops $(printf '%s\n' "$stops" | paste -sd ';' -)"
+    [ -z "$r" ] || { why="${why:+$why; }$label: $r"; show "$out"; }
+  done
+  if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
+}
+
+# g_row <id>: the statements of the row in one request file (requests), of
+# T.Growth (Growth.v, forged by this test's forge.ml, shape growth), of
+# T.Typed (Typed.v, shape typed), of T.Resolve (Resolve.v, shape resolve),
+# of T.Outer (Outer.v, shape outer), of T.Back (Back.v, shape back) or of
+# T.W2 (W2.v, shape w2), admitted beside checked T.Ok. The table gives one
+# axiom set and one flag set for each request, separated by semicolons.
+# The runs: -o alone, under refusal's limit of 120 s, which for Growth and
+# W2 refuses at the alias cycle of B.K.K.A and for Outer and Back at the
+# step bound, each with exit 1, and for Typed and Resolve gives what
+# o_alone_summary says; the four runs of run_mode, each under timeout 60
+# and with one whole report block, in which each statement's sets are the
+# table's and, for Growth and Back, its lines those growth_lines and
+# back_lines give, the same whichever other statement comes first; under
+# -d statement-report-walk, the "same module" lines that same_want gives
+# for the row's statements, each once (same_lines), and where the row
+# repeats one statement, that statement's count of them for each request;
+# with -o, the exit status and the summary of -o alone; and -compare at
+# -j 1 and -j 2 with nothing permitted, for each statement a fail with the
+# reason cmp_reason_of gives, or a pass where the table gives no axiom and
+# no flag, except Outer's closed s, whose closure meets a refusal of a path
+# that holds one module twice: it fails with the reason that names it.
+# cycle_stop <library>: the refusal of -o alone on T.Growth or T.W2.
+cycle_stop() {
+  echo "the walk of the module implementations stopped at the alias T.$1.B.K.K.A := T.$1.B.K.K.A, whose target it is already reading: the aliases form a cycle."
+}
+# The refusal of -o alone on T.Outer (Outer.v, shape outer) and on T.Back
+# (Back.v, shape back): the walk follows B.R.C's links, one path longer at
+# each, to the step bound; the path it stops at is about 1000 characters
+# long, so only its two ends are compared.
+outer_stop_head='the walk of the module implementations stopped at the application T.Outer.B.R.C := T.Outer.B.R.X.R.'
+back_stop_head='the walk of the module implementations stopped at the application T.Back.B.R.X.R.C := T.Back.B.R.X.R.X.R.'
+outer_stop_tail='.R.C, which would take it past 100000 steps, the most it takes for one summary.'
+# growth_lines <request> <statement>: its lines in the report. Those of
+# s_flag are the lines that a checker without this change gives, since
+# s_flag reads no functor application.
+growth_lines() {
+  case $2 in
+    s_flag) printf 'statement %s T.Growth.s_flag - not-requested 0 1\nflag %s unsafe-fixpoint T.Growth.B.A.loop\n' "$1" "$1" ;;
+    s_ax) printf 'statement %s T.Growth.s_ax - not-requested 1 0\naxiom %s T.Growth.B.A.ax\n' "$1" "$1" ;;
+  esac
+}
+# back_lines <request> <statement>: its lines in the report.
+back_lines() {
+  case $2 in
+    s_ax) printf 'statement %s T.Back.s_ax - not-requested 2 0\naxiom %s T.Back.B.R.A.ax\naxiom %s T.Back.Placeholder.ax\n' "$1" "$1" "$1" ;;
+    s_y) printf 'statement %s T.Back.s_y - not-requested 2 0\naxiom %s T.Back.Placeholder.ax\naxiom %s T.Back.Y.ax\n' "$1" "$1" "$1" ;;
+    s_flag) printf 'statement %s T.Back.s_flag - not-requested 0 1\nflag %s unsafe-fixpoint T.Back.B.R.A.loop\n' "$1" "$1" ;;
+  esac
+}
+# same_want <library> <statement>: the "same module" lines, without their
+# first two words, that -d statement-report-walk prints for the statement:
+# the refusals of a path that holds one module twice that its reading
+# meets, one per line.
+same_want() {
+  case $1.$2 in
+    Growth.s_flag) echo 'T.Growth.B.K.K: T.Growth.B.K' ;;
+    Growth.s_ax) printf '%s\n' 'T.Growth.B.K.K: T.Growth.B.K' 'T.Growth.B.K: T.Growth.B' ;;
+    W2.*) printf '%s\n' 'T.W2.B.K.K: T.W2.B.K' 'T.W2.B.K: T.W2.B' ;;
+    Typed.*) echo 'T.Typed.R.B.K.K: T.Typed.R.B.K' ;;
+    Resolve.*) echo 'T.Resolve.R.B.K.K: T.Resolve.R.B.K' ;;
+    Outer.*) echo 'T.Outer.B.R.X.R: T.Outer.B.R' ;;
+    Back.*) echo 'T.Back.B.R.X.R: T.Back.B.R' ;;
+  esac
+}
+# o_alone_summary <log> <rocqchk argument>...: rocqchk -o alone on T.Typed
+# or T.Resolve, under refusal's limit of 120 s. The summary lists an alias
+# where its target is declared and reads none of F.B's aliases, so it never
+# meets the forged links and prints its summary with exit 0. Sets rc, and
+# o_why where that fails.
+o_alone_summary() {
+  local log=$1
+  shift
+  o_why=
+  chk "$log" 120 -o "$@"
+  if [ "$rc" != 0 ] || ! grep -q 'CONTEXT SUMMARY' "$log"; then
+    o_why="rocqchk -o exited with $rc and printed no summary"
+    return 1
+  fi
+}
+g_row() {
+  local id=$1 c=${t_lib[$1]} s why= r run out got v label i sames want sha oksha theorems= line reason cax cfl eax efl j
+  local lines= n1 nk
+  local -a expected_ax expected_fl
+  IFS=';' read -r -a expected_ax <<< "${t_ax[$id]}"
+  IFS=';' read -r -a expected_fl <<< "${t_fl[$id]}"
+  case $c in
+    Growth) lines=growth_lines ;;
+    Back) lines=back_lines ;;
+    Typed|Resolve|Outer|W2) ;;
+    *) fail_row "$id" "no library $c"; return ;;
+  esac
+  if [ -n "${cycle_why[$c]:-}" ]; then fail_row "$id" "${cycle_why[$c]}"; return; fi
+  requests "$id" "$c"
+  if [ "${#expected_ax[@]}" != "${#req_names[@]}" ] || [ "${#expected_fl[@]}" != "${#req_names[@]}" ]; then
+    fail_row "$id" "expected one axiom set and one flag set for each of the ${#req_names[@]} requests"; return
+  fi
+  want=$(for s in "${req_first[@]}"; do same_want "$c" "$s"; done | LC_ALL=C sort -u | paste -sd ';' -)
+  local oa=(-Q "$w/$c" T -admit "T.$c" -norec T.Ok)
+  local o_rc=1
+  case $c in
+    Growth|W2)
+      got=$(refusal "$w/out/$id.o-alone" "${oa[@]}") || got=
+      [ "$got" = "$(cycle_stop "$c")" ] || why="-o alone: ${got:-no refusal}, not the refusal at the alias cycle" ;;
+    Outer)
+      got=$(refusal "$w/out/$id.o-alone" "${oa[@]}") || got=
+      [[ $got == "$outer_stop_head"*"$outer_stop_tail" ]] \
+        || why="-o alone: ${got:-no refusal}, not the refusal at the step bound on T.Outer.B.R.C" ;;
+    Back)
+      got=$(refusal "$w/out/$id.o-alone" "${oa[@]}") || got=
+      [[ $got == "$back_stop_head"*"$outer_stop_tail" ]] \
+        || why="-o alone: ${got:-no refusal}, not the refusal at the step bound on T.Back.B.R.X.R.C" ;;
+    Typed|Resolve) o_alone_summary "$w/out/$id.o-alone" "${oa[@]}" || why="-o alone: $o_why"; o_rc=$rc ;;
+  esac
+  summary_of "$w/out/$id.o-alone" > "$w/out/$id.o-alone.sum"
+  local ta=(-statement-report "$w/req/$id" "${oa[@]}")
+  for run in j1 j2 n1 o; do
+    r=; sames=; out=$w/out/$id.$run
+    run_mode "$out" "$run" "${ta[@]}"
+    if [ "$run" = o ]; then
+      [ "$rc" = "$o_rc" ] || r="rocqchk exited with $rc, not with $o_rc as -o alone does"
+      summary_of "$out" > "$out.sum"
+      cmp -s "$w/out/$id.o-alone.sum" "$out.sum" || r=${r:-"the -o summary differs with -statement-report"}
+    else
+      [ "$rc" = 0 ] || r="rocqchk exited with $rc"
+    fi
+    block_check "$id" "$run" "$out" $lines
+    case $run in
+      j1|j2)
+        sames=$(same_lines "$out")
+        [ "$sames" = "$want" ] || r=${r:-"the refusals are ${sames:-none}, not ${want:-none}"} ;;
+    esac
+    if [ -z "$r" ]; then v=pass; else v=fail; fi
+    echo "names $id $label: $v; exit $rc; report $got${sames:+; same module $sames}"
+    [ -z "$r" ] || { why="${why:+$why; }$label: $r"; show "$out"; }
+  done
+  # A repeated statement: each request meets its refusals again, since no
+  # cache keeps an answer that one decided.
+  if [ "${#req_first[@]}" = 1 ] && [ "${#req_names[@]}" -gt 1 ]; then
+    printf '%s T.%s.%s -\n' "${req_first[0]}" "$c" "${req_first[0]}" > "$w/req/$id.one"
+    chk "$w/out/$id.one" 60 -j 1 -d statement-report-walk -statement-report "$w/req/$id.one" "${oa[@]}"
+    n1=$(same_count "$w/out/$id.one"); nk=$(same_count "$w/out/$id.j1")
+    echo "names $id -j1: same module lines: $n1 for one request, $nk for ${#req_names[@]}"
+    [ "$n1" -gt 0 ] && [ "$nk" = $((n1 * ${#req_names[@]})) ] \
+      || why="${why:+$why; }${#req_names[@]} requests print $nk same module lines, one prints $n1"
+  fi
+  if ! sha=$(sha_of "$w/$c/$c.vo") || ! oksha=$(sha_of "$w/$c/Ok.vo"); then
+    fail_row "$id" "${why:+$why; }rocqchk -sha256 gave no digest"; return
+  fi
+  for s in "${req_first[@]}"; do theorems="${theorems:+$theorems,}{\"name\":\"T.$c.$s\"}"; done
+  config "$theorems" "" "{\"library\":\"T.$c\",\"sha256\":\"$sha\"}" \
+    "{\"path\":\"$c.vo\",\"sha256\":\"$sha\"},{\"path\":\"Ok.vo\",\"sha256\":\"$oksha\"}" > "$w/cfg/$id.json"
+  for j in 1 2; do
+    out=$w/out/$id.c$j
+    chk "$out" 60 -j "$j" -compare "$w/cfg/$id.json" -challenge "$w/$c" -compare-out "$out.json" "${oa[@]}"
+    r=
+    [ "$rc" = 0 ] || r="rocqchk -compare exited with $rc"
+    for i in "${!req_names[@]}"; do
+      s=${req_stmts[$i]}
+      eax=$(norm "${expected_ax[$i]}"); efl=$(norm "${expected_fl[$i]}")
+      line=$(verdict_line "$out.json" "T.$c.$s") || line=
+      IFS=$'\t' read -r v reason cax cfl <<< "$line"
+      # Outer's s is closed, but its closure meets a refusal of a path
+      # that holds one module twice, which fails it where nothing else does.
+      local want=fail ereason
+      ereason=$(cmp_reason_of "$eax" "$efl")
+      [ "$eax" != - ] || [ "$efl" != - ] || want=pass
+      if [ "$c.$want" = Outer.pass ]; then
+        want=fail; ereason='the closure refused the module T.Outer.B.R.X.R, whose prefix T.Outer.B.R holds the same module'
+      fi
+      if [ "${v:-}" != "$want" ] || [ "${cax:-}" != "$eax" ] || [ "${cfl:-}" != "$efl" ]; then
+        r=${r:-"$s: expected $want with $eax | $efl, got ${v:-missing} with ${cax:-missing} | ${cfl:-missing}"}
+      elif [ "${reason:-}" != "$ereason" ]; then
+        r=${r:-"$s: -compare gives the reason: ${reason:-missing}"}
+      fi
+      echo "names $id -j$j compare $s: ${v:-missing} ${cax:-missing} | ${cfl:-missing}; ${reason:-missing}"
+    done
+    [ -z "$r" ] || { why="${why:+$why; }-j $j compare: $r"; show "$out"; }
+  done
+  if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
+}
+
 # b_row <id>: a bound.
 b_row() {
   local id=$1 c=${t_lib[$1]} stmt=${t_stmt[$1]} eax efl j r why= out walk
@@ -2876,7 +3624,7 @@ d1_row() {
 
   # The -o summary of each B and S library, with and without the report and
   # the comparator.
-  for l in B1 B2 B3 B4 B5 B6 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14; do
+  for l in B1 B2 B3 B4 B5 B6 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 Growth; do
     if [ -n "${broken[$l]:-}" ]; then why="${why:+$why; }$l: ${broken[$l]}"; continue; fi
     lb=${flib[$l]}; stmt=${fstmt[$l]}; param=${fparam[$l]:-}
     if ! sha=$(sha_of "$w/$l/$lb.vo"); then why="${why:+$why; }$l: rocqchk -sha256 gave no digest"; continue; fi
@@ -2906,12 +3654,24 @@ d1_row() {
     elif [ "$rc_o" != "$rc_r" ] || [ "$rc_o" != "$rc_c" ]; then
       r="the exit status is $rc_o with -o alone, $rc_r with -statement-report, $rc_c with -compare"
     fi
+    # The verdicts with the parameter permitted and with none are read for
+    # the forged S libraries (lb, the library forged, is not l). B1 to B6
+    # and Growth are their own libraries: D1 checks only their summaries
+    # and exit statuses, and S44 to S47 check Growth's verdicts. S7's
+    # closure meets a refusal of a path that holds one module twice, so
+    # with its parameter permitted it fails, naming that path.
     v=
     if [ "$lb" != "$l" ]; then
-      local line=
+      local line= cr=
       line=$(verdict_line "$w/out/D1.$l.c.json" "$stmt") || line=
-      v=${line%%$'\t'*}
-      [ "$v" = pass ] || r=${r:-"the -compare verdict with $param permitted is ${v:-missing}, not pass"}
+      IFS=$'\t' read -r v cr _ _ <<< "$line"
+      if [ "$l" = S7 ]; then
+        [ "${v:-}" = fail ] && [[ ${cr:-} == "the closure refused the module T.Stops."*", whose prefix T.Stops."*" holds the same module" ]] \
+          || r=${r:-"the -compare verdict with $param permitted is ${v:-missing} (${cr:-missing}), not a fail with the refusal reason"}
+        v="$v ($cr)"
+      else
+        [ "$v" = pass ] || r=${r:-"the -compare verdict with $param permitted is ${v:-missing}, not pass"}
+      fi
       chk "$w/out/D1.$l.e" "$ct" -j 2 -o -compare "$w/cfg/$l.empty.json" -challenge "$w/$l" \
         -compare-out "$w/out/D1.$l.e.json" "${oa[@]}"
       line=$(verdict_line "$w/out/D1.$l.e.json" "$stmt") || line=
@@ -2928,7 +3688,988 @@ d1_row() {
       show "$w/out/D1.$l.o"
     fi
   done
+  # All statements of the cycle libraries, in both orders, beside
+  # checked T.Ok. Reuse their forged inputs and the config/summary readers
+  # above; no mode is accepted on its exit status alone.
+  local statements order theorems mode p oksha n line reason cax cfl eax ev out r
+  for l in Two Three Held Follow; do
+    if [ -n "${cycle_why[$l]:-}" ]; then why="${why:+$why; }$l: ${cycle_why[$l]}"; continue; fi
+    case $l in
+      Two) statements='sp sq' ;;
+      Three) statements='sp sq sa so' ;;
+      Held) statements='sp sq sw' ;;
+      Follow) statements='sp sc sx' ;;
+    esac
+    param=
+    [ "$l" != Follow ] || param=${t_ax[S35]}
+    if ! sha=$(sha_of "$w/$l/$l.vo") || ! oksha=$(sha_of "$w/$l/Ok.vo"); then
+      why="${why:+$why; }$l: rocqchk -sha256 gave no digest"; continue
+    fi
+    local oa=(-Q "$w/$l" T -admit "T.$l" -norec T.Ok)
+    chk "$w/out/D1.$l.o" 60 -j 2 -o "${oa[@]}"; rc_o=$rc
+    summary_of "$w/out/D1.$l.o" > "$w/out/D1.$l.o.sum"
+    if [ "$rc_o" != 0 ] || ! [ -s "$w/out/D1.$l.o.sum" ]; then
+      why="${why:+$why; }$l: -o alone exited $rc_o or printed no summary"
+      show "$w/out/D1.$l.o"; continue
+    fi
+    : > "$w/req/D1.$l.fwd"
+    for s in $statements; do printf '%s T.%s.%s -\n' "$s" "$l" "$s" >> "$w/req/D1.$l.fwd"; done
+    awk '{ a[NR] = $0 } END { for (i = NR; i > 0; i--) print a[i] }' \
+      "$w/req/D1.$l.fwd" > "$w/req/D1.$l.rev"
+    for order in fwd rev; do
+      chk "$w/out/D1.$l.$order.r" 60 -j 2 -o -statement-report "$w/req/D1.$l.$order" "${oa[@]}"
+      rc_r=$rc; r=
+      summary_of "$w/out/D1.$l.$order.r" > "$w/out/D1.$l.$order.r.sum"
+      cmp -s "$w/out/D1.$l.o.sum" "$w/out/D1.$l.$order.r.sum" \
+        || r="the -o summary differs with -statement-report"
+      [ "$rc_o" = "$rc_r" ] || r=${r:-"the report changes the -o exit from $rc_o to $rc_r"}
+      if block_of "$w/out/D1.$l.$order.r"; then
+        for s in $statements; do
+          eax=-
+          if [ "$l" = Follow ] && [ "$s" = sc ]; then eax=$param; fi
+          check_stmt "$w/out/D1.$l.$order.r.block" "$s" "$eax" -
+          r=${r:-$cs_why}
+        done
+      else r=${r:-$blk_why}; fi
+      echo "names D1 -j2: $l $order report: -o exit $rc_o, report $rc_r; ${r:-the same summary and expected sets}"
+      if [ -n "$r" ]; then
+        why="${why:+$why; }$l $order report: $r"; show "$w/out/D1.$l.$order.r"
+      fi
+      theorems=
+      while read -r n stmt _; do
+        theorems="${theorems:+$theorems,}{\"name\":\"$stmt\"}"
+      done < "$w/req/D1.$l.$order"
+      local modes=(empty)
+      [ "$l" != Follow ] || modes+=(perm perm-debug)
+      for mode in "${modes[@]}"; do
+        p=
+        local debug_args=()
+        case $mode in perm|perm-debug) p="\"$param\"" ;; esac
+        [ "$mode" != perm-debug ] || debug_args=(-d statement-report-walk)
+        cfg=$w/cfg/D1.$l.$order.$mode.json
+        config "$theorems" "$p" "{\"library\":\"T.$l\",\"sha256\":\"$sha\"}" \
+          "{\"path\":\"$l.vo\",\"sha256\":\"$sha\"},{\"path\":\"Ok.vo\",\"sha256\":\"$oksha\"}" > "$cfg"
+        out=$w/out/D1.$l.$order.$mode
+        chk "$out" 60 -j 2 -o "${debug_args[@]}" -compare "$cfg" -challenge "$w/$l" \
+          -compare-out "$out.json" "${oa[@]}"
+        rc_c=$rc; r=
+        summary_of "$out" > "$out.sum"
+        cmp -s "$w/out/D1.$l.o.sum" "$out.sum" || r="the -o summary differs with -compare"
+        [ "$rc_o" = "$rc_c" ] || r=${r:-"the comparator changes the -o exit from $rc_o to $rc_c"}
+        for s in $statements; do
+          eax=-; ev=pass
+          if [ "$l" = Follow ] && [ "$s" = sc ]; then
+            eax=$param
+            [ "$mode" != empty ] || ev=fail
+          fi
+          line=$(verdict_line "$out.json" "T.$l.$s") || line=
+          IFS=$'\t' read -r v reason cax cfl <<< "$line"
+          if [ "${v:-}" != "$ev" ] || [ "${cax:-}" != "$eax" ] || [ "${cfl:-}" != - ]; then
+            r=${r:-"$s: expected $ev with $eax | -, got ${v:-missing} with ${cax:-missing} | ${cfl:-missing}"}
+          elif [ "$ev" = pass ] && [ "${reason:-}" != - ]; then
+            r=${r:-"$s: a passing comparison has reason ${reason:-missing}"}
+          elif [ "$ev" = fail ] && [[ ${reason:-} != "the axiom $param is not permitted"* ]]; then
+            r=${r:-"$s: the refusal does not name $param as not permitted: ${reason:-missing}"}
+          fi
+          echo "names D1 -j2: $l $order $mode $s: ${v:-missing} ${cax:-missing} | ${cfl:-missing}; ${reason:-missing}"
+        done
+        echo "names D1 -j2: $l $order compare $mode: -o exit $rc_o, compare $rc_c; ${r:-the same summary and expected sets}"
+        if [ -n "$r" ]; then
+          why="${why:+$why; }$l $order compare $mode: $r"; show "$out"
+        fi
+      done
+    done
+  done
   if [ -z "$why" ]; then pass_row D1; else fail_row D1 "$why"; fi
+}
+
+# ------------------------------------------------------- honest families
+
+# The functions between this line and "end of the honest families" write
+# and read the libraries of rows H1 to H7, V1, Q2, Q3, W1 and W5, honest
+# libraries that coqc writes, in which no reading may refuse a module path
+# for holding one module twice.
+
+# same_lines <out>: each refusal that -d statement-report-walk printed,
+# "same module <path>: <prefix>" without its first two words, once, sorted
+# and joined by ";".
+same_lines() {
+  sed -n 's/^Debug: \[statement-report-walk\] same module \(.*\)$/\1/p' "$1" | LC_ALL=C sort -u | paste -sd ';' -
+}
+
+# same_count <out>: how many "same module" lines -d statement-report-walk
+# printed.
+same_count() { grep -c '^Debug: \[statement-report-walk\] same module ' "$1"; }
+
+# nest <prefix> <n>: n_open, n_close and n_path for the modules <prefix>1 to
+# <prefix><n>, each in the one before: " Module P1. Module P2.",
+# " End P2. End P1." and "P1.P2.".
+nest() {
+  local i
+  n_open=; n_close=; n_path=
+  for ((i = 1; i <= $2; i++)); do
+    n_open="$n_open Module $1$i."; n_close=" End $1$i.$n_close"; n_path="$n_path$1$i."
+  done
+}
+
+# The depths of the instances of H1 to H4 and H7, and the head of their
+# libraries: E and Z for the functors' parameters, OUT for a sealed functor
+# whose body hides an instance.
+fam_depths='1 2 8 40'
+fam_head='Set Printing Fully Qualified.
+Module Type E. End E.
+Module Z. End Z.
+Module Type OUT. Parameter y : Type. End OUT.'
+
+# fam_form <form> <depth> <expression> <path> <type> <typed forms> <axiom>:
+# one instance, the statement s<form><depth>, which reads <path>c below a
+# module that <expression> implements: p, the module R<form><depth> :=
+# <expression>; s, R<form><depth> : <type> := <expression>; h, a module
+# R := <expression> in the body of G<depth> (W : E) : OUT, whose y reads
+# R.<path>c, applied as R<form><depth> := G<depth> Z; i, a structure
+# R<form><depth> that includes <expression>; a, an alias of an alias of
+# <expression>. A form named in <typed forms> ascribes its module <type>
+# too. Appends the statement to fam_stmts and the axiom the report names
+# for it to fam_ax.
+fam_form() {
+  local f=$1 d=$2 e=$3 p=$4 t=$5 r=R$1$2 at=
+  case " $6 " in *" $f "*) at=" : $t" ;; esac
+  case $f in
+    p) echo "Module $r := $e." ;;
+    s) echo "Module $r : $t := $e." ;;
+    h) echo "Module G$d (W : E) : OUT. Module R$at := $e. Definition y : Type := R.${p}c. End G$d."
+       echo "Module $r := G$d Z." ;;
+    i) echo "Module $r. Include $e. End $r." ;;
+    a) echo "Module ${r}0$at := $e. Module ${r}1 := ${r}0. Module $r := ${r}1." ;;
+  esac
+  if [ "$f" = h ]; then echo "Definition s$f$d : Type := $r.y."
+  else echo "Definition s$f$d : Type := $r.${p}c."; fi
+  fam_stmts+=("s$f$d"); fam_ax+=("$7")
+}
+
+# H1: a stored functor-result copy whose alias reaches a module declared
+# after the functor: K := X in F<d>'s body, d modules down, read in
+# F<d> A with A declared after every F<d>.
+fam_H1() {
+  local d f
+  echo "$fam_head"
+  echo 'Module Type S. Parameter c : Type. End S.'
+  for d in $fam_depths; do
+    nest D "$d"
+    echo "Module F$d (X : S).$n_open Module K := X.$n_close End F$d."
+    echo "Module Type TF$d.$n_open Declare Module K : S.$n_close End TF$d."
+  done
+  echo 'Module A. Axiom ax : Type. Definition c : Type := ax. End A.'
+  for d in $fam_depths; do
+    nest D "$d"
+    for f in p s h i a; do fam_form "$f" "$d" "F$d A" "${n_path}K." "TF$d" s T.H1.A.ax; done
+  done
+}
+
+# H2: strengthening's synthesized alias: B := A<d>, whose type the reading
+# strengthens into B, reads A<d>'s submodule d modules down.
+fam_H2() {
+  local d f
+  echo "$fam_head"
+  for d in $fam_depths; do
+    nest D "$d"
+    echo "Module A$d.$n_open Axiom ax : Type. Definition c : Type := ax.$n_close End A$d."
+    echo "Module Type TA$d.$n_open Parameter c : Type.$n_close End TA$d."
+    for f in p s h i a; do fam_form "$f" "$d" "A$d" "$n_path" "TA$d" s "T.H2.A$d.${n_path}ax"; done
+  done
+}
+
+# H3: a functor that an expression defines, Id<d> (X : S<d>) := X, read
+# under an argument A<d> declared after it; and Rep.v's higher-order
+# shape, Apply<d> (FX : FS<d>) (Y : S<d>) := FX Y and AF<d> := Apply<d> Id<d>,
+# read as Apply<d> AF<d> A<d> (the statement sx<d>).
+fam_H3() {
+  local d f
+  echo "$fam_head"
+  for d in $fam_depths; do
+    nest D "$d"
+    echo "Module Type S$d.$n_open Parameter c : Type.$n_close End S$d."
+    echo "Module Id$d (X : S$d) := X."
+    echo "Module Type FS$d (X : S$d). Include S$d. End FS$d."
+    echo "Module Apply$d (FX : FS$d) (Y : S$d) := FX Y."
+    echo "Module AF$d := Apply$d Id$d."
+  done
+  for d in $fam_depths; do
+    nest D "$d"
+    echo "Module A$d.$n_open Axiom ax : Type. Definition c : Type := ax.$n_close End A$d."
+    for f in p s h i a; do fam_form "$f" "$d" "Id$d A$d" "$n_path" "S$d" s "T.H3.A$d.${n_path}ax"; done
+    echo "Module Rx$d := Apply$d AF$d A$d."
+    echo "Definition sx$d : Type := Rx$d.${n_path}c."
+    fam_stmts+=("sx$d"); fam_ax+=("T.H3.A$d.${n_path}ax")
+  done
+}
+
+# H4: a nested with Module: U<d> := T<d> with Module D1...M.N := A, where
+# M's type MS declares N and L := N, so that L reads the replacement A. The
+# modules D1 ... D<d-1> of T<d> are declared, each with a type X<d>_<k> of
+# its own, since with Module changes only a declared module's components.
+# The statements read L.c through a module declared of type U<d>, through
+# I<d>, which implements U<d>, in the forms s, h and a, and through a
+# module declared of a type that includes U<d>.
+fam_H4() {
+  local d f m k
+  echo "$fam_head"
+  echo 'Module Type S. Parameter c : Type. End S.'
+  echo 'Module Type MS. Declare Module N : S. Module L := N. End MS.'
+  for d in $fam_depths; do
+    echo "Module Type X${d}_$((d - 1)). Declare Module M : MS. End X${d}_$((d - 1))."
+    for ((k = d - 2; k >= 0; k--)); do
+      echo "Module Type X${d}_$k. Declare Module D$((k + 1)) : X${d}_$((k + 1)). End X${d}_$k."
+    done
+    echo "Module Type T$d := X${d}_0."
+  done
+  echo 'Module A. Axiom ax : Type. Definition c : Type := ax. End A.'
+  for d in $fam_depths; do
+    nest D $((d - 1))
+    m=${n_path}M
+    echo "Module Type U$d := T$d with Module $m.N := A."
+    echo "Module I$d.$n_open Module M. Module N := A. Module L := N. End M.$n_close End I$d."
+    echo "Declare Module Rp$d : U$d."
+    echo "Definition sp$d : Type := Rp$d.$m.L.c."
+    fam_stmts+=("sp$d"); fam_ax+=(T.H4.A.ax)
+    for f in s h a; do fam_form "$f" "$d" "I$d" "$m.L." "U$d" "s h a" T.H4.A.ax; done
+    echo "Module Type UI$d. Include U$d. End UI$d."
+    echo "Declare Module Ri$d : UI$d."
+    echo "Definition si$d : Type := Ri$d.$m.L.c."
+    fam_stmts+=("si$d"); fam_ax+=(T.H4.A.ax)
+  done
+}
+
+# H5, for the variant $fam_var: p, plain; x, A's c defined from an axiom of
+# A; m, the axiom in the functor's K instead. Each instance
+# <way><place><depth> reads, through C : T := A, a module K that the type of
+# the failed prefix N, chosen apart from A's implementation, gives as a
+# sealed alias of A, K : S := A, where the reading that does not enter
+# functor applications cannot read N: way b, an application of a functor
+# with a body, F Z; d, of a functor declared with no body, FD Z; a, the
+# functor alias way, an application through an alias of the functor,
+# G := F and G Z; g, through an alias of an alias, G2 := G. place D: K
+# directly in N's type NK; N: in a module M of NK; W: in NK1, where
+# NK := NK1 with Module W := Z. depth: N lies depth - 1 modules D1 ...
+# below C. The statement s<way><place><depth> reads C...K.c.
+fam_H5() {
+  local way place d k kc kimpl ksig ksub pre app c ax
+  echo 'Set Printing Fully Qualified.'
+  echo 'Module Type S. Parameter c : Type. End S.'
+  echo 'Module Type E. End E.'
+  echo 'Module Z. End Z.'
+  kc='Definition c : Type := Prop.'
+  [ "$fam_var" != m ] || kc='Axiom ax : Type. Definition c : Type := ax.'
+  c='Definition c : Type := Prop.'
+  [ "$fam_var" != x ] || c='Axiom ax : Type. Definition c : Type := ax.'
+  for way in b d a g; do for place in D N W; do for d in 1 2 8; do
+    k=$way$place$d
+    nest D $((d - 1))
+    case $place in
+      D) kimpl="Module K. $kc End K."
+         ksig="Module Type NK$k. Module K : S := A$k. End NK$k."; ksub=K ;;
+      N) kimpl="Module M. Module K. $kc End K. End M."
+         ksig="Module Type NK$k. Module M. Module K : S := A$k. End M. End NK$k."; ksub=M.K ;;
+      W) kimpl="Module W := Z. Module K. $kc End K."
+         ksig="Module Type NK1$k. Declare Module W : E. Module K : S := A$k. End NK1$k. Module Type NK$k := NK1$k with Module W := Z."
+         ksub=K ;;
+    esac
+    case $way in
+      b) pre="Module F$k (X : E). $kimpl End F$k."; app="F$k Z" ;;
+      d) pre="Module Type FT$k. $kimpl End FT$k. Declare Module F$k (X : E) : FT$k."; app="F$k Z" ;;
+      a) pre="Module F$k (X : E). $kimpl End F$k. Module G$k := F$k."; app="G$k Z" ;;
+      g) pre="Module F$k (X : E). $kimpl End F$k. Module G$k := F$k. Module G2$k := G$k."; app="G2$k Z" ;;
+    esac
+    echo "$pre"
+    echo "Module A$k. $c$n_open Module N := $app.$n_close End A$k."
+    echo "$ksig"
+    echo "Module Type T$k.$n_open Declare Module N : NK$k.$n_close End T$k."
+    echo "Module C$k : T$k := A$k."
+    echo "Definition s$k : Type := C$k.${n_path}N.$ksub.c."
+    case $fam_var in
+      p) ax=- ;;
+      x) ax=T.H5x.A$k.ax ;;
+      m) ax=T.H5m.C$k.${n_path}N.$ksub.ax ;;
+    esac
+    fam_stmts+=("s$k"); fam_ax+=("$ax")
+  done; done; done
+}
+
+# H6, for the variant $fam_var (p, x or m, as H5's): a sealed D<k> : DT<k>
+# whose implementation holds N := <way's application> and, depth modules
+# down, M1 ... Q := N.K, so that the reading of D<k>.M1...Q chases N.K,
+# whose prefix N it cannot read, into the copy of K that D<k>'s public type
+# holds: K : S declared in N's type NK<k> (p and m), or the sealed alias
+# K : S := A<k> of a module A<k> whose c rests on an axiom (x); m puts the
+# axiom in the functor's K. way: b, d, a or g, as H5's.
+fam_H6() {
+  local way d k kc pre app ksig ax
+  echo 'Set Printing Fully Qualified.'
+  echo 'Module Type S. Parameter c : Type. End S.'
+  echo 'Module Type E. End E.'
+  echo 'Module Z. End Z.'
+  kc='Definition c : Type := Prop.'
+  [ "$fam_var" != m ] || kc='Axiom ax : Type. Definition c : Type := ax.'
+  for way in b d a g; do for d in 1 2 8; do
+    k=$way$d
+    nest M "$d"
+    case $way in
+      b) pre="Module F$k (X : E). Module K. $kc End K. End F$k."; app="F$k Z" ;;
+      d) pre="Module Type FT$k. Module K. $kc End K. End FT$k. Declare Module F$k (X : E) : FT$k."; app="F$k Z" ;;
+      a) pre="Module F$k (X : E). Module K. $kc End K. End F$k. Module G$k := F$k."; app="G$k Z" ;;
+      g) pre="Module F$k (X : E). Module K. $kc End K. End F$k. Module G$k := F$k. Module G2$k := G$k."; app="G2$k Z" ;;
+    esac
+    echo "$pre"
+    ksig="Module Type NK$k. Declare Module K : S. End NK$k."
+    if [ "$fam_var" = x ]; then
+      echo "Module A$k. Axiom ax : Type. Definition c : Type := ax. End A$k."
+      ksig="Module Type NK$k. Module K : S := A$k. End NK$k."
+    fi
+    echo "$ksig"
+    echo "Module Type DT$k. Declare Module N : NK$k.$n_open Declare Module Q : S.$n_close End DT$k."
+    echo "Module D$k : DT$k. Module N := $app.$n_open Module Q := N.K.$n_close End D$k."
+    echo "Definition s$k : Type := D$k.${n_path}Q.c."
+    case $fam_var in
+      p) ax=- ;;
+      x) ax=T.H6x.A$k.ax ;;
+      m) ax=T.H6m.D$k.N.K.ax ;;
+    esac
+    fam_stmts+=("s$k"); fam_ax+=("$ax")
+  done; done
+}
+fam_H5p() { fam_var=p; fam_H5; }
+fam_H5x() { fam_var=x; fam_H5; }
+fam_H5m() { fam_var=m; fam_H5; }
+fam_H6p() { fam_var=p; fam_H6; }
+fam_H6x() { fam_var=x; fam_H6; }
+fam_H6m() { fam_var=m; fam_H6; }
+
+# H7: a functor read inside its own application: H (FX : FST) (Y : E) has
+# M := FX Y, HG1 := H G and HG<k+1> := H HG<k>, and R<d> := H HG<d> Z reads
+# H's body d + 1 times, R<d>.M ... M ending in G's, as Rep.v's comment on
+# HG := H G says. The walk reads the same stored module, H's M, at R<d>.M,
+# R<d>.M.M and so on, each inside one more application, so only the
+# applications it is read inside tell these readings apart.
+fam_H7() {
+  local d k ms
+  echo "$fam_head"
+  echo 'Module Type FST (X : E). Parameter q : Type. End FST.'
+  echo 'Module H (FX : FST) (Y : E). Module M := FX Y. Definition q : Type := M.q. End H.'
+  echo 'Module G (Y : E). Axiom ax : Type. Definition q : Type := ax. End G.'
+  echo 'Module HG1 := H G.'
+  for ((k = 2; k <= 40; k++)); do echo "Module HG$k := H HG$((k - 1))."; done
+  for d in $fam_depths; do
+    echo "Module R$d := H HG$d Z."
+    echo "Definition s$d : Type := R$d.q."
+    ms=; for ((k = 0; k <= d; k++)); do ms="${ms}M."; done
+    fam_stmts+=("s$d"); fam_ax+=("T.H7.R$d.${ms}ax")
+  done
+}
+
+# V1: an honest input to the walk node's rule: the reading reads O.D.E.N
+# through O's implementation, D's type and E's sealed structure, below a
+# declared module that O's type hides.
+fam_V1() {
+  echo 'Set Printing Fully Qualified.'
+  echo 'Module P. Axiom ax : Type. End P.'
+  echo 'Module Type NS. Parameter c : Type. End NS.'
+  echo 'Module Type ES. Declare Module N : NS. End ES.'
+  echo 'Module Type DS. Module E : ES. Module N. Definition c : Type := P.ax. End N. End E. End DS.'
+  echo 'Module Type OS. Parameter q : Type. End OS.'
+  echo 'Module O : OS. Declare Module D : DS. Definition q : Type := D.E.N.c. End O.'
+  echo 'Definition s : Type := O.q.'
+  fam_stmts=(s); fam_ax=(T.V1.P.ax)
+}
+
+# fam_lib <library>: the library fam_<library> writes, with a Print
+# Assumptions command for each of its statements, compiled with -noinit
+# into $w/<library>, its Print Assumptions blocks read, and the request
+# file $w/req/<library> of every statement. Fails, with fam_why, where coqc
+# refuses it.
+fam_lib() {
+  local L=$1 d=$w/$1 s
+  fam_why=
+  mkdir -p "$d"
+  fam_stmts=(); fam_ax=()
+  "fam_$L" > "$d/$L.v"
+  for s in "${fam_stmts[@]}"; do printf 'Print Assumptions %s.\n' "$s" >> "$d/$L.v"; done
+  if ! $coqc -noinit -Q "$d" T "$d/$L.v" > "$d/coqc.out" 2>&1; then
+    show "$d/coqc.out"; fam_why="coqc refused the generated $L.v"; return 1
+  fi
+  pa_parse "$d/$L.v" "$d/coqc.out" "$w/pa/$L"
+  : > "$w/req/$L"
+  for s in "${fam_stmts[@]}"; do printf '%s T.%s.%s -\n' "$s" "$L" "$s" >> "$w/req/$L"; done
+}
+
+# fam_runs <id> <library>: the request file of [fam_lib] at -j 1 and -j 2
+# under -d statement-report-walk and at -j 1 without it, each under timeout
+# 60: each run exits 0 with one report block, the blocks are the same, no
+# -d run prints a "same module" line, and each statement's lines in the
+# -j1 block name the axiom fam_ax gives it and no flag. Prints each
+# statement's names beside those of Print Assumptions. Sets fam_why to the
+# first check that fails, or to nothing.
+fam_runs() {
+  local id=$1 L=$2 run out r sames i s
+  fam_why=
+  for run in j1 j2 n1; do
+    out=$w/out/$L.$run; r=
+    run_mode "$out" "$run" -statement-report "$w/req/$L" -Q "$w/$L" T -norec "T.$L"
+    [ "$rc" = 0 ] || r="rocqchk exited with $rc"
+    if ! block_of "$out"; then r=${r:-$blk_why}
+    elif [ "$run" != j1 ] && ! cmp -s "$w/out/$L.j1.block" "$out.block"; then
+      r=${r:-"the blocks at -j1 and $label differ"}
+    fi
+    sames=
+    case $run in j1|j2) sames=$(same_lines "$out") ;; esac
+    [ -z "$sames" ] || r=${r:-"a reading refuses a path of this honest library: $sames"}
+    echo "names $id $L $label: ${r:+fail; }exit $rc; refusals $(same_count "$out")"
+    [ -z "$r" ] || { fam_why="${fam_why:+$fam_why; }$L $label: $r"; show "$out"; }
+  done
+  [ -f "$w/out/$L.j1.block" ] || return 0
+  for i in "${!fam_stmts[@]}"; do
+    s=${fam_stmts[$i]}
+    check_stmt "$w/out/$L.j1.block" "$s" "$(norm "${fam_ax[$i]}")" -
+    pa_lookup "T.$L.$s"
+    echo "names $id -j1: $L.$s: ${cs_why:+fail; }report $got_ax | $got_fl; Print Assumptions ${pa_ax:-?} | ${pa_fl:-?}"
+    [ -z "$cs_why" ] || fam_why="${fam_why:+$fam_why; }$L.$s: $cs_why"
+  done
+}
+
+# h_row <id>: an honest family, H1 to H4, H7 or V1: [fam_lib] and
+# [fam_runs].
+h_row() {
+  local id=$1
+  if ! fam_lib "$id"; then fail_row "$id" "$fam_why"; return; fi
+  fam_runs "$id" "$id"
+  if [ -z "$fam_why" ]; then pass_row "$id"; else fail_row "$id" "$fam_why"; fi
+}
+
+# fam_cmp <library> <permitted, JSON> <out>: rocqchk -compare at -j 1 on
+# every statement of the library, its own challenge and pre-checked, with
+# the permitted axioms given. Sets rc.
+fam_cmp() {
+  local L=$1 th= s sha
+  for s in "${fam_stmts[@]}"; do th="${th:+$th, }{\"name\": \"T.$L.$s\"}"; done
+  sha=$(sha_of "$w/$L/$L.vo") || { rc=sha; return; }
+  config "$th" "$2" "{\"library\": \"T.$L\", \"sha256\": \"$sha\"}" \
+    "{\"path\": \"$L.vo\", \"sha256\": \"$sha\"}" > "$w/cfg/$L.$(basename "$3").json"
+  chk "$3" 60 -j 1 -compare "$w/cfg/$L.$(basename "$3").json" -challenge "$w/$L" -compare-out "$3.json" \
+    -Q "$w/$L" T -admit "T.$L"
+}
+
+# h56_row <id>: H5 or H6, each of its variants p, x and m a library
+# (fam_H5p ... fam_H6m): [fam_runs], and rocqchk -compare with nothing
+# permitted and with each statement's target, the constant its definition
+# names, permitted. With nothing permitted, a statement of p passes and one
+# of x or m fails naming the axiom fam_ax gives it as not permitted. With
+# the targets permitted, a statement of p passes, one of H5m passes, and
+# one of the other variants fails naming that axiom as not permitted.
+h56_row() {
+  local id=$1 why= v L s i line verdict reason cax cfl perm run t want
+  for v in p x m; do
+    L=$id$v
+    if ! fam_lib "$L"; then why="${why:+$why; }$fam_why"; continue; fi
+    fam_runs "$id" "$L"; [ -z "$fam_why" ] || why="${why:+$why; }$fam_why"
+    perm=
+    for s in "${fam_stmts[@]}"; do
+      t=$(sed -n "s/^Definition $s : Type := \(.*\)\.$/\1/p" "$w/$L/$L.v")
+      perm="${perm:+$perm, }\"T.$L.$t\""
+    done
+    for run in nothing targets; do
+      if [ "$run" = nothing ]; then fam_cmp "$L" "" "$w/out/$L.cn"; else fam_cmp "$L" "$perm" "$w/out/$L.ct"; fi
+      [ "$rc" = 0 ] || why="${why:+$why; }$L $run: rocqchk -compare exited with $rc"
+      for i in "${!fam_stmts[@]}"; do
+        s=${fam_stmts[$i]}
+        if [ "$run" = nothing ]; then line=$(verdict_line "$w/out/$L.cn.json" "T.$L.$s") || line=
+        else line=$(verdict_line "$w/out/$L.ct.json" "T.$L.$s") || line=; fi
+        verdict=; reason=; cax=; cfl=
+        IFS=$'\t' read -r verdict reason cax cfl <<< "$line"
+        want="fail|the axiom ${fam_ax[$i]} is not permitted"
+        if [ "$v" = p ] || [ "$run$L" = targetsH5m ]; then want='pass|-'; fi
+        echo "names $id -j1 compare $run: $L.$s: ${verdict:-missing} (${reason:-missing}) ${cax:-missing} | ${cfl:-missing}"
+        [ "${verdict:-}|${reason:-}" = "$want" ] \
+          || why="${why:+$why; }$L.$s: -compare with $run permitted says ${verdict:-missing} (${reason:-missing}), not ${want/|/ (})"
+      done
+    done
+  done
+  if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
+}
+
+# The modules D1. ... D40. of L2's, L3's, W1's and Q2's chains, as a path
+# prefix.
+nest40=$(seq 1 40 | awk '{ printf "D%d.", $1 }')
+
+# T.Hid, row L2: in the body of F (X : S0) : OUT, which hides it, the
+# module A, whose loop bypasses the guard check, and in the nested modules
+# D1 to D40 the aliases Q1 := A ... Q3000 := Q2999; y names A.loop and
+# D1...D40.Q3000.loop, one declaration, and h := R.y with R := F Z.
+lib_Hid() {
+  printf 'Inductive nat : Set := O | S (n : nat).\nModule Type S0. End S0.\nModule Z. End Z.\n'
+  printf 'Module Type OUT. Parameter y : nat. End OUT.\nModule F (X : S0) : OUT.\n'
+  printf '  Module A. #[bypass_check(guard)] Fixpoint loop (n : nat) : nat := loop n. End A.\n'
+  seq 1 40 | awk '{ printf "  Module D%d.\n", $1 }'
+  printf '  Module Q1 := A.\n'
+  seq 2 3000 | awk '{ printf "  Module Q%d := Q%d.\n", $1, $1 - 1 }'
+  seq 40 -1 1 | awk '{ printf "  End D%d.\n", $1 }'
+  printf '  Definition y := A.loop (%sQ3000.loop O).\nEnd F.\nModule R := F Z.\nDefinition h : nat := R.y.\n' "$nest40"
+}
+
+# Q2: T.Q2, the sealed O : SIG, where SIG declares F (X : S0) : OUT, whose
+# body holds A, whose loop bypasses the guard check, the aliases
+# Q1 := A ... Q4000 := Q3999, and y := A.loop (Q4000.loop O); E : OUT holds
+# R := O.F Z in the nested modules D1 to D40 and y := D1...D40.R.y; h := E.y.
+lib_Q2() {
+  printf 'Inductive nat : Set := O | S (n : nat).\nModule Type S0. End S0.\nModule Z. End Z.\n'
+  printf 'Module Type OUT. Parameter y : nat. End OUT.\nModule Type SIG. Declare Module F (X : S0) : OUT. End SIG.\n'
+  printf 'Module O : SIG.\n  Module F (X : S0) : OUT.\n'
+  printf '    Module A. #[bypass_check(guard)] Fixpoint loop (n : nat) : nat := loop n. End A.\n    Module Q1 := A.\n'
+  seq 2 4000 | awk '{ printf "    Module Q%d := Q%d.\n", $1, $1 - 1 }'
+  printf '    Definition y := A.loop (Q4000.loop O).\n  End F.\nEnd O.\nModule E : OUT.\n'
+  seq 1 40 | awk '{ printf "  Module D%d.\n", $1 }'
+  printf '  Module R := O.F Z.\n'
+  seq 40 -1 1 | awk '{ printf "  End D%d.\n", $1 }'
+  printf '  Definition y := %sR.y.\nEnd E.\nDefinition h : nat := E.y.\n' "$nest40"
+}
+
+# Q3: two libraries. T.Q3Z holds F (X : S0) : OUT, whose body holds A, whose
+# loop bypasses the guard check, the aliases Q1 := A ... Q4000 := Q3999 and
+# y := A.loop (Q4000.loop O), then F1 := F ... F65 := F64. T.Q3A, which
+# requires T.Q3Z, holds E : OUT, with R := T.Q3Z.F65 T.Q3Z.Z in the nested
+# modules D1 to D40 and y := D1...D40.R.y, and h := E.y.
+lib_Q3Z() {
+  printf 'Inductive nat : Set := O | S (n : nat).\nModule Type S0. End S0.\nModule Z. End Z.\n'
+  printf 'Module Type OUT. Parameter y : nat. End OUT.\nModule F (X : S0) : OUT.\n'
+  printf '  Module A. #[bypass_check(guard)] Fixpoint loop (n : nat) : nat := loop n. End A.\n  Module Q1 := A.\n'
+  seq 2 4000 | awk '{ printf "  Module Q%d := Q%d.\n", $1, $1 - 1 }'
+  printf '  Definition y := A.loop (Q4000.loop O).\nEnd F.\nModule F1 := F.\n'
+  seq 2 65 | awk '{ printf "Module F%d := F%d.\n", $1, $1 - 1 }'
+}
+lib_Q3A() {
+  printf 'Require T.Q3Z.\nModule E : T.Q3Z.OUT.\n'
+  seq 1 40 | awk '{ printf "  Module D%d.\n", $1 }'
+  printf '  Module R := T.Q3Z.F65 T.Q3Z.Z.\n'
+  seq 40 -1 1 | awk '{ printf "  End D%d.\n", $1 }'
+  printf '  Definition y := %sR.y.\nEnd E.\nDefinition h : T.Q3Z.nat := E.y.\n' "$nest40"
+}
+
+# W5: T.W5, the sealed aliases Q1 : ST := Q0 ... Q2000 : ST := Q1999 of
+# Q0, whose c rests on the axiom ax, read from the first to the last: s<k>
+# names Q(100k - 99).c to Q(100k).c and s names s1 to s20, each through
+# add, which keeps its first argument. With 10000 aliases the report took
+# more than 60 s, before this change as after it, so the row reads 2000.
+lib_W5() {
+  printf 'Inductive nat : Set := zero | succ (n : nat).\nDefinition add (a b : nat) : nat := a.\n'
+  printf 'Module Type ST. Parameter c : nat. End ST.\n'
+  printf 'Module Q0. Axiom ax : nat. Definition c : nat := ax. End Q0.\n'
+  seq 1 2000 | awk '{ printf "Module Q%d : ST := Q%d.\n", $1, $1 - 1 }'
+  awk 'BEGIN { for (k = 1; k <= 20; k++) { s = "Q" (100 * k) ".c"
+      for (i = 100 * k - 1; i > 100 * (k - 1); i--) s = "add Q" i ".c (" s ")"
+      print "Definition s" k " : nat := " s "." } }'
+  awk 'BEGIN { s = "s20"; for (k = 19; k >= 1; k--) s = "add s" k " (" s ")"
+      print "Definition s : nat := " s "." }'
+}
+
+# hr_row <id> <dir> <statement> <libraries...>: the honest library or
+# libraries <dir>/<library>.v, which lib_<library> writes, compiled with
+# -noinit in that order; the report on the statement T.<last>.<statement>
+# at -j 1 and -j 2 under -d statement-report-walk, each under timeout 60,
+# the last library checked with -norec: each run exits 0, the statement's
+# sets are the table's, and no reading refuses a path ("same module"). The
+# time of each run is printed.
+hr_row() {
+  local id=$1 d=$2 s=$3 l last j r why= out eax efl t0 t1
+  shift 3
+  eax=$(norm "${t_ax[$id]}"); efl=$(norm "${t_fl[$id]}")
+  mkdir -p "$d"
+  for l in "$@"; do
+    "lib_$l" > "$d/$l.v"
+    if ! $coqc -noinit -Q "$d" T "$d/$l.v" > "$d/coqc.$l.out" 2>&1; then
+      show "$d/coqc.$l.out"; fail_row "$id" "coqc refused the generated $l.v"; return
+    fi
+    last=$l
+  done
+  printf '%s T.%s.%s -\n' "$s" "$last" "$s" > "$w/req/$id"
+  for j in 1 2; do
+    out=$w/out/$id.j$j; r=; got_ax=-; got_fl=-
+    t0=$(date +%s%N)
+    chk "$out" 60 -j "$j" -d statement-report-walk -statement-report "$w/req/$id" -Q "$d" T -norec "T.$last"
+    t1=$(date +%s%N)
+    [ "$rc" = 0 ] || r="rocqchk exited with $rc"
+    if block_of "$out"; then
+      check_stmt "$out.block" "$s" "$eax" "$efl"; r=${r:-$cs_why}
+      cp "$out.block" "$w/out/$id.j$j.block"
+    else
+      r=${r:-$blk_why}
+    fi
+    [ "$(same_count "$out")" = 0 ] || r=${r:-"a reading refuses a path of this honest library: $(same_lines "$out")"}
+    echo "names $id -j$j: ${r:+fail; }exit $rc; report $got_ax | $got_fl; $(( (t1 - t0) / 1000000 )) ms"
+    [ -z "$r" ] || { why="${why:+$why; }-j $j: $r"; show "$out"; }
+  done
+  end_row "$id" "$why"
+}
+
+# ord_lib_L3: T.Ord: O : SIG, where SIG declares M : SM, SM's c without a
+# body, and z. In O's implementation, in D1 to D40, P0.Sub defines c from
+# the axiom ax, Q1 := P0 ... Q1500 := Q1499 and W1 := Q1500.Sub ...
+# W1000 := W999; M := D1...D40.W1000 and z := D1...D40.Q1500.Sub.c.
+# thmA := O.M.c and thmB := O.z.
+ord_lib_L3() {
+  printf 'Inductive nat : Set := zero | succ (n : nat).\n'
+  printf 'Module Type SM. Parameter c : nat. End SM.\n'
+  printf 'Module Type SIG. Declare Module M : SM. Parameter z : nat. End SIG.\nModule O : SIG.\n'
+  seq 1 40 | awk '{ printf "  Module D%d.\n", $1 }'
+  printf '  Module P0. Module Sub. Axiom ax : nat. Definition c : nat := ax. End Sub. End P0.\n  Module Q1 := P0.\n'
+  seq 2 1500 | awk '{ printf "  Module Q%d := Q%d.\n", $1, $1 - 1 }'
+  printf '  Module W1 := Q1500.Sub.\n'
+  seq 2 1000 | awk '{ printf "  Module W%d := W%d.\n", $1, $1 - 1 }'
+  seq 40 -1 1 | awk '{ printf "  End D%d.\n", $1 }'
+  printf '  Module M := %sW1000.\n  Definition z : nat := %sQ1500.Sub.c.\nEnd O.\n' "$nest40" "$nest40"
+  printf 'Definition thmB : nat := O.z.\nDefinition thmA : nat := O.M.c.\n'
+}
+
+# ord_lib_W1: T.W1: L3's O : SIG, with P0.Sub and one chain Q1 := P0 ...
+# Q2500 := Q2499 in D1 to D40, M := D1...D40.Q2500.Sub and
+# z := D1...D40.Q1250.Sub.c. (With 64 nested modules or more, coqc takes
+# more than 60 s.)
+ord_lib_W1() {
+  printf 'Inductive nat : Set := zero | succ (n : nat).\n'
+  printf 'Module Type SM. Parameter c : nat. End SM.\n'
+  printf 'Module Type SIG. Declare Module M : SM. Parameter z : nat. End SIG.\nModule O : SIG.\n'
+  seq 1 40 | awk '{ printf "  Module D%d.\n", $1 }'
+  printf '  Module P0. Module Sub. Axiom ax : nat. Definition c : nat := ax. End Sub. End P0.\n  Module Q1 := P0.\n'
+  seq 2 2500 | awk '{ printf "  Module Q%d := Q%d.\n", $1, $1 - 1 }'
+  seq 40 -1 1 | awk '{ printf "  End D%d.\n", $1 }'
+  printf '  Module M := %sQ2500.Sub.\n  Definition z : nat := %sQ1250.Sub.c.\nEnd O.\n' "$nest40" "$nest40"
+  printf 'Definition thmB : nat := O.z.\nDefinition thmA : nat := O.M.c.\n'
+}
+
+# ord_row <id> <library> <axiom>: the library ord_lib_<id> writes, whose
+# thmA := O.M.c reaches <axiom> through O.M's hidden implementation.
+# rocqchk -compare at -j 1, the library its own challenge and pre-checked,
+# O.M.c permitted, the theorems in the orders thmA, thmB and thmB, thmA: in
+# each order thmA fails naming <axiom> as not permitted, as the earlier
+# reading of O.M's implementation reaches it, and each theorem has the same
+# record in both orders. And the report on [thmA; thmB] and [thmB; thmA]
+# under -d statement-report-walk: each statement's lines are the same in
+# both orders, thmA's name <axiom>, and no reading refuses a path.
+ord_row() {
+  local id=$1 L=$2 ax=$3 d=$w/$1 order s r why= out sha line v reason cax th req
+  local -A recs=() lines=()
+  mkdir -p "$d"
+  "ord_lib_$id" > "$d/$L.v"
+  if ! $coqc -noinit -Q "$d" T "$d/$L.v" > "$d/coqc.out" 2>&1; then
+    show "$d/coqc.out"; fail_row "$id" "coqc refused the generated $L.v"; return
+  fi
+  command -v python3 > /dev/null || { fail_row "$id" "no python3 to read the -compare verdict file"; return; }
+  sha=$(sha_of "$d/$L.vo") || { fail_row "$id" "rocqchk -sha256 gave no digest"; return; }
+  for order in AB BA; do
+    case $order in
+      AB) th="{\"name\": \"T.$L.thmA\"}, {\"name\": \"T.$L.thmB\"}"; req="thmA T.$L.thmA -"$'\n'"thmB T.$L.thmB -" ;;
+      BA) th="{\"name\": \"T.$L.thmB\"}, {\"name\": \"T.$L.thmA\"}"; req="thmB T.$L.thmB -"$'\n'"thmA T.$L.thmA -" ;;
+    esac
+    config "$th" "\"T.$L.O.M.c\"" "{\"library\": \"T.$L\", \"sha256\": \"$sha\"}" \
+      "{\"path\": \"$L.vo\", \"sha256\": \"$sha\"}" > "$w/cfg/$id.$order.json"
+    out=$w/out/$id.c$order; r=
+    chk "$out" 60 -j 1 -compare "$w/cfg/$id.$order.json" -challenge "$d" -compare-out "$out.json" \
+      -Q "$d" T -admit "T.$L"
+    [ "$rc" = 0 ] || r="rocqchk -compare exited with $rc"
+    for s in thmA thmB; do
+      v=; reason=; cax=
+      if line=$(verdict_line "$out.json" "T.$L.$s"); then
+        IFS=$'\t' read -r v reason cax _ <<< "$line"
+        recs[$order.$s]=$line
+      else
+        r=${r:-"the -compare verdict file has no single record of T.$L.$s"}
+      fi
+      echo "names $id -j1 compare $order $s: ${v:-missing} (${reason:-missing}) ${cax:-missing}"
+    done
+    IFS=$'\t' read -r v reason _ <<< "${recs[$order.thmA]:-}"
+    [ "${v:-}|${reason:-}" = "fail|the axiom $ax is not permitted" ] \
+      || r=${r:-"thmA: -compare says ${v:-missing} (${reason:-missing}), not a fail naming $ax"}
+    printf '%s\n' "$req" > "$d/req.$order"
+    out=$w/out/$id.r$order
+    chk "$out" 60 -j 1 -d statement-report-walk -statement-report "$d/req.$order" -Q "$d" T -admit "T.$L"
+    [ "$rc" = 0 ] || r=${r:-"rocqchk -statement-report exited with $rc"}
+    if block_of "$out"; then
+      for s in thmA thmB; do lines[$order.$s]=$(stmt_lines "$out.block" "$s"); done
+      printf '%s\n' "${lines[$order.thmA]}" | grep -qxF -- "axiom thmA $ax" \
+        || r=${r:-"the report does not name $ax on thmA"}
+    else
+      r=${r:-$blk_why}
+    fi
+    [ "$(same_count "$out")" = 0 ] || r=${r:-"a reading refuses a path of this honest library: $(same_lines "$out")"}
+    echo "names $id -j1 report $order: $(printf '%s\n' "${lines[$order.thmA]:-}" "${lines[$order.thmB]:-}" | paste -sd ';' -)"
+    [ -z "$r" ] || { why="${why:+$why; }$order: $r"; show "$w/out/$id.c$order"; show "$out"; }
+  done
+  for s in thmA thmB; do
+    [ "${recs[AB.$s]:-}" = "${recs[BA.$s]:-}" ] || why="${why:+$why; }$s has another -compare record in each order"
+    [ "${lines[AB.$s]:-}" = "${lines[BA.$s]:-}" ] || why="${why:+$why; }$s has other report lines in each order"
+  done
+  if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
+}
+
+# end of the honest families
+
+# walk_count <out> <path>: how many walk lines -d statement-report-walk
+# printed for the module path <path>, one for each resolution of it that
+# the run computed and did not take from a cache.
+walk_count() { grep -c -F -- "$walk_prefix$2: " "$1"; }
+
+# probe_runs <id> <dir> <library> <statement> <path>: the report under
+# -d statement-report-walk at -j 1 on [s] and on [s; s2], s2 a second
+# request for the same statement: both requests give the lines s gives
+# alone, and the second run resolves <path> twice as often as the first, so
+# that no cache kept the node of the statement's closure or the resolution
+# of <path> that a refusal decided. Sets probe_why to the first check that
+# fails, or to nothing.
+probe_runs() {
+  local id=$1 d=$2 L=$3 s=$4 p=$5 k out n1 n2 l1
+  probe_why=
+  printf 's T.%s.%s -\n' "$L" "$s" > "$w/req/$id.p1"
+  printf 's T.%s.%s -\ns2 T.%s.%s -\n' "$L" "$s" "$L" "$s" > "$w/req/$id.p2"
+  for k in 1 2; do
+    out=$w/out/$id.p$k
+    chk "$out" 60 -j 1 -d statement-report-walk -statement-report "$w/req/$id.p$k" -Q "$d" T -admit "T.$L"
+    [ "$rc" = 0 ] || probe_why=${probe_why:-"[$s x $k] exited with $rc"}
+    block_of "$out" || probe_why=${probe_why:-"[$s x $k]: $blk_why"}
+  done
+  [ -n "$probe_why" ] && return
+  l1=$(stmt_lines "$w/out/$id.p1.block" s)
+  [ "$(stmt_lines "$w/out/$id.p2.block" s)" = "$l1" ] \
+    && [ "$(stmt_lines "$w/out/$id.p2.block" s2 | sed 's/^\([a-z]*\) s2 /\1 s /')" = "$l1" ] \
+    || probe_why="a second request for $s gives other lines"
+  n1=$(walk_count "$w/out/$id.p1" "$p"); n2=$(walk_count "$w/out/$id.p2" "$p")
+  echo "names $id -j1: walk lines of $p: $n1 for [$s], $n2 for [$s; $s]"
+  [ "$n1" -gt 0 ] && [ "$n2" = $((2 * n1)) ] \
+    || probe_why=${probe_why:-"[$s; $s] resolves $p $n2 times and [$s] $n1 times, not half as often"}
+}
+
+# v3_row: S14's forged library (Forged.v, shape module-alias-delta), whose
+# resolution of R meets itself: the node of R.q, which that stop decided, is
+# not kept, nor is R's resolution (probe_runs).
+v3_row() {
+  local c=${t_lib[V3]} eax efl r=
+  eax=$(norm "${t_ax[V3]}"); efl=$(norm "${t_fl[V3]}")
+  if [ -n "${broken[$c]:-}" ]; then fail_row V3 "${broken[$c]}"; return; fi
+  probe_runs V3 "$w/$c" Forged s T.Forged.R
+  if [ -z "$probe_why" ]; then
+    check_stmt "$w/out/V3.p1.block" s "$eax" "$efl"
+    r=$cs_why
+    echo "names V3 -j1: report $got_ax | $got_fl"
+  fi
+  r=${probe_why:-$r}
+  if [ -z "$r" ]; then pass_row V3; else fail_row V3 "$r"; fi
+}
+
+# v7_row: T.C7 (C7.v, forged by this test's forge.ml, shape c7): the
+# requests [s; t] and [t; s] at -j 1 and -j 2 under
+# -d statement-report-walk each exit 0 with the table's sets, and each
+# statement's lines are the same in both orders; and the resolution of R,
+# which the refusal of B.K.K decided, is not kept (probe_runs).
+v7_row() {
+  local id=V7 c=C7 why= r order j out k s
+  local -A lines=()
+  if [ -n "${cycle_why[$c]:-}" ]; then fail_row V7 "${cycle_why[$c]}"; return; fi
+  local -a eax efl
+  IFS=';' read -r -a eax <<< "${t_ax[V7]}"
+  IFS=';' read -r -a efl <<< "${t_fl[V7]}"
+  for order in st ts; do
+    case $order in
+      st) printf 's T.C7.s -\nt T.C7.t -\n' > "$w/req/V7.$order" ;;
+      ts) printf 't T.C7.t -\ns T.C7.s -\n' > "$w/req/V7.$order" ;;
+    esac
+    for j in 1 2; do
+      out=$w/out/V7.$order.j$j; r=
+      chk "$out" 60 -j "$j" -d statement-report-walk -statement-report "$w/req/V7.$order" -Q "$w/$c" T -admit T.C7 -norec T.Ok
+      [ "$rc" = 0 ] || r="rocqchk exited with $rc"
+      if block_of "$out"; then
+        for k in 0 1; do
+          s=$([ "$k" = 0 ] && echo s || echo t)
+          check_stmt "$out.block" "$s" "$(norm "${eax[$k]}")" "$(norm "${efl[$k]}")"; r=${r:-$cs_why}
+          lines[$order.$j.$s]=$(stmt_lines "$out.block" "$s")
+        done
+      else
+        r=${r:-$blk_why}
+      fi
+      echo "names V7 $order -j$j: ${r:+fail; }exit $rc; same $(same_lines "$out")"
+      [ -z "$r" ] || { why="${why:+$why; }$order -j $j: $r"; show "$out"; }
+    done
+  done
+  for s in s t; do
+    for k in st.2 ts.1 ts.2; do
+      [ "${lines[st.1.$s]:-}" = "${lines[$k.$s]:-}" ] || { why="${why:+$why; }$s has other lines in $k"; break; }
+    done
+  done
+  probe_runs V7 "$w/$c" C7 s T.C7.R
+  [ -z "$probe_why" ] || why="${why:+$why; }$probe_why"
+  if [ -z "$why" ]; then pass_row V7; else fail_row V7 "$why"; fi
+}
+
+# kp_want <library> <mode> <statement>: "<verdict>|<reason>" that
+# rocqchk -compare gives the statement of T.Growth or T.Back, with the
+# library's sealed parameters permitted (mode permitted) or with nothing
+# permitted (mode none). A statement that rests on a flag fails on it, as
+# no config tolerates unsafe-fixpoint; one whose closure meets a refusal
+# of a path that holds one module twice fails naming that path, where
+# nothing else fails it.
+kp_want() {
+  case $1.$2.$3 in
+    *.s_ok) echo 'pass|-' ;;
+    Growth.*.s_flag) echo 'fail|the relaxed typing flag unsafe-fixpoint on T.Growth.B.A.loop is not tolerated' ;;
+    Back.*.s_flag) echo 'fail|the relaxed typing flag unsafe-fixpoint on T.Back.B.R.A.loop is not tolerated' ;;
+    Growth.permitted.*) echo 'fail|the closure refused the module T.Growth.B.K, whose prefix T.Growth.B holds the same module' ;;
+    Back.permitted.*) echo 'fail|the closure refused the module T.Back.B.R.X.R, whose prefix T.Back.B.R holds the same module' ;;
+    Growth.none.*) echo 'fail|the axiom T.Growth.B.A.ax is not permitted' ;;
+    Back.none.s_y) echo 'fail|the axiom T.Back.Placeholder.ax is not permitted' ;;
+    Back.none.*) echo 'fail|the axiom T.Back.B.R.A.ax is not permitted' ;;
+  esac
+}
+
+# kp_run <id> <library> <tag> <permitted, JSON> <rocqchk arguments...> --
+# <statements...>: one rocqchk -compare run on the statements, in that
+# order, the library its own challenge and pre-checked. Records each
+# statement's verdict line in kp_rec[<statement>.<tag>] and the run's
+# failure in kp_why.
+kp_run() {
+  local id=$1 c=$2 tag=$3 perm=$4 th= s sha out line
+  local -a args=()
+  shift 4
+  while [ "$1" != -- ]; do args+=("$1"); shift; done
+  shift
+  for s in "$@"; do th="${th:+$th, }{\"name\": \"T.$c.$s\"}"; done
+  sha=$(sha_of "$w/$c/$c.vo") || { kp_why=${kp_why:-"rocqchk -sha256 gave no digest"}; return; }
+  config "$th" "$perm" "{\"library\": \"T.$c\", \"sha256\": \"$sha\"}" \
+    "{\"path\": \"$c.vo\", \"sha256\": \"$sha\"}" > "$w/cfg/$id.$tag.json"
+  out=$w/out/$id.$tag
+  chk "$out" 60 "${args[@]}" -compare "$w/cfg/$id.$tag.json" -challenge "$w/$c" -compare-out "$out.json" \
+    -Q "$w/$c" T -admit "T.$c"
+  [ "$rc" = 0 ] || { kp_why=${kp_why:-"$tag: rocqchk -compare exited with $rc"}; show "$out"; }
+  for s in "$@"; do
+    line=$(verdict_line "$out.json" "T.$c.$s") || line=missing
+    kp_rec[$s.$tag]=$line
+  done
+}
+
+# kp_row <id>: rocqchk -compare on the row's statements of T.Growth (K1)
+# or T.Back (K2), each forged by this test's forge.ml, with the library's
+# sealed parameters permitted and with nothing permitted. In each mode: each
+# statement alone at -j 1; all of them in table order at -j 1 twice and at
+# -j 2; reversed at -j 1 and -j 2; and in table order and reversed at -j 1
+# under -d statement-report-walk. Each statement's record is the same in
+# every run of a mode, and its verdict and reason those kp_want gives.
+kp_row() {
+  local id=$1 c=${t_lib[$1]} mode perm s why= v reason k tag
+  local -a stmts rev=()
+  local -A kp_rec=()
+  if [ -n "${cycle_why[$c]:-}" ]; then fail_row "$id" "${cycle_why[$c]}"; return; fi
+  IFS=',' read -r -a stmts <<< "${t_stmt[$id]}"
+  for ((k = ${#stmts[@]} - 1; k >= 0; k--)); do rev+=("${stmts[$k]}"); done
+  for mode in permitted none; do
+    kp_why=; kp_rec=()
+    case $c.$mode in
+      Growth.permitted) perm='"T.Growth.B.A.ax"' ;;
+      Back.permitted) perm='"T.Back.B.R.A.ax", "T.Back.Placeholder.ax", "T.Back.Y.ax"' ;;
+      *) perm= ;;
+    esac
+    for s in "${stmts[@]}"; do kp_run "$id" "$c" "$mode.alone" "$perm" -j 1 -- "$s"; done
+    kp_run "$id" "$c" "$mode.fwd1" "$perm" -j 1 -- "${stmts[@]}"
+    kp_run "$id" "$c" "$mode.fwd1b" "$perm" -j 1 -- "${stmts[@]}"
+    kp_run "$id" "$c" "$mode.fwd2" "$perm" -j 2 -- "${stmts[@]}"
+    kp_run "$id" "$c" "$mode.rev1" "$perm" -j 1 -- "${rev[@]}"
+    kp_run "$id" "$c" "$mode.rev2" "$perm" -j 2 -- "${rev[@]}"
+    kp_run "$id" "$c" "$mode.fwdd" "$perm" -j 1 -d statement-report-walk -- "${stmts[@]}"
+    kp_run "$id" "$c" "$mode.revd" "$perm" -j 1 -d statement-report-walk -- "${rev[@]}"
+    for s in "${stmts[@]}"; do
+      IFS=$'\t' read -r v reason _ <<< "${kp_rec[$s.$mode.alone]}"
+      echo "names $id -j1 compare $mode: $s: ${v:-missing} (${reason:-missing})"
+      [ "${v:-}|${reason:-}" = "$(kp_want "$c" "$mode" "$s")" ] \
+        || kp_why=${kp_why:-"$s with $mode: ${v:-missing} (${reason:-missing}), not $(kp_want "$c" "$mode" "$s")"}
+      for tag in fwd1 fwd1b fwd2 rev1 rev2 fwdd revd; do
+        [ "${kp_rec[$s.$mode.$tag]}" = "${kp_rec[$s.$mode.alone]}" ] \
+          || kp_why=${kp_why:-"$s with $mode: the $tag run gives another record than $s alone"}
+      done
+    done
+    [ -z "$kp_why" ] || why="${why:+$why; }$kp_why"
+  done
+  if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
+}
+
+# kd_row: rocqchk -compare on T.Outer's s (Outer.v, forged by this test's
+# forge.ml, shape outer), nothing permitted, at -j 1 and -j 2, with and
+# without -d statement-report-walk: the same record in all four runs, a
+# fail with the reason that names the path its closure refuses, so the
+# refusals that the debug follow-ups meet change no verdict.
+kd_row() {
+  local c=Outer tag v reason why= want
+  local -A kp_rec=()
+  want='fail|the closure refused the module T.Outer.B.R.X.R, whose prefix T.Outer.B.R holds the same module'
+  if [ -n "${cycle_why[$c]:-}" ]; then fail_row K3 "${cycle_why[$c]}"; return; fi
+  kp_why=
+  kp_run K3 "$c" j1 "" -j 1 -- s
+  kp_run K3 "$c" j2 "" -j 2 -- s
+  kp_run K3 "$c" d1 "" -j 1 -d statement-report-walk -- s
+  kp_run K3 "$c" d2 "" -j 2 -d statement-report-walk -- s
+  for tag in j1 j2 d1 d2; do
+    IFS=$'\t' read -r v reason _ <<< "${kp_rec[s.$tag]}"
+    echo "names K3 compare $tag: s: ${v:-missing} (${reason:-missing}); same module $(same_count "$w/out/K3.$tag")"
+    [ "${v:-}|${reason:-}" = "$want" ] || why=${why:-"$tag: ${v:-missing} (${reason:-missing}), not ${want/|/ (})"}
+    [ "${kp_rec[s.$tag]}" = "${kp_rec[s.j1]}" ] || why=${why:-"$tag: another record than at -j 1 without -d"}
+  done
+  why=${kp_why:-$why}
+  if [ -z "$why" ]; then pass_row K3; else fail_row K3 "$why"; fi
+}
+
+# kf_row: rocqchk -compare on T.Follow's sc alone (Follow.v, forged by this
+# test's forge.ml, shape follow), with T.Follow.Tm.Sub.c permitted, at -j 1
+# and -j 2, with and without -d statement-report-walk: the same pass in all
+# four runs, and each -d run prints the line of the fields of T.Follow.P
+# asked for again while they are computed, a refusal that only the debug
+# follow-ups meet and that the verdict does not keep.
+kf_row() {
+  local c=Follow tag v reason why= n
+  local -A kp_rec=()
+  if [ -n "${cycle_why[$c]:-}" ]; then fail_row K4 "${cycle_why[$c]}"; return; fi
+  kp_why=
+  kp_run K4 "$c" j1 '"T.Follow.Tm.Sub.c"' -j 1 -- sc
+  kp_run K4 "$c" j2 '"T.Follow.Tm.Sub.c"' -j 2 -- sc
+  kp_run K4 "$c" d1 '"T.Follow.Tm.Sub.c"' -j 1 -d statement-report-walk -- sc
+  kp_run K4 "$c" d2 '"T.Follow.Tm.Sub.c"' -j 2 -d statement-report-walk -- sc
+  for tag in j1 j2 d1 d2; do
+    IFS=$'\t' read -r v reason _ <<< "${kp_rec[sc.$tag]}"
+    n=$(grep -c '^Debug: \[statement-report-walk\] fields again T\.Follow\.P: ' "$w/out/K4.$tag" 2> /dev/null)
+    echo "names K4 compare $tag: sc: ${v:-missing} (${reason:-missing}); fields again T.Follow.P ${n:-0}"
+    [ "${v:-}|${reason:-}" = 'pass|-' ] || why=${why:-"$tag: ${v:-missing} (${reason:-missing}), not a pass"}
+    [ "${kp_rec[sc.$tag]}" = "${kp_rec[sc.j1]}" ] || why=${why:-"$tag: another record than at -j 1 without -d"}
+    case $tag in
+      d*) [ "${n:-0}" -gt 0 ] || why=${why:-"$tag: no line of the fields of T.Follow.P asked for again"} ;;
+    esac
+  done
+  why=${kp_why:-$why}
+  if [ -z "$why" ]; then pass_row K4; else fail_row K4 "$why"; fi
+}
+
+# dk_row <id>: rocqchk -compare on s2 of the row's library (Decl6.v as
+# T.Decl6, or forged as T.Decl6w or T.Decl6wk), with T.<library>.R2.K.c
+# permitted, at -j 1 and -j 2: the same record in both runs, K5's a fail on
+# the axiom T.Decl6.W0.K.c, K6's and K7's a pass that names R2.K.c.
+dk_row() {
+  local id=$1 c=${t_lib[$1]} tag v reason ax fl why= want
+  local -A kp_rec=()
+  if [ -n "${cycle_why[$c]:-}" ]; then fail_row "$id" "${cycle_why[$c]}"; return; fi
+  case $c in
+    Decl6) want=$'fail\tthe axiom T.Decl6.W0.K.c is not permitted\tT.Decl6.W0.K.c\t-' ;;
+    *) want=$'pass\t-\tT.'"$c"$'.R2.K.c\t-' ;;
+  esac
+  kp_why=
+  kp_run "$id" "$c" j1 "\"T.$c.R2.K.c\"" -j 1 -- s2
+  kp_run "$id" "$c" j2 "\"T.$c.R2.K.c\"" -j 2 -- s2
+  for tag in j1 j2; do
+    IFS=$'\t' read -r v reason ax fl <<< "${kp_rec[s2.$tag]}"
+    echo "names $id compare $tag: $c.s2: ${v:-missing} (${reason:-missing}); axioms ${ax:-missing}"
+    [ "${kp_rec[s2.$tag]}" = "$want" ] || why=${why:-"$tag: ${v:-missing} (${reason:-missing}) naming ${ax:-missing}, not ${want//$'\t'/ | }"}
+  done
+  why=${kp_why:-$why}
+  if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
 }
 
 # The compare cases, each run once. compare.sh prints "ok <case>" when the
@@ -2979,11 +4720,27 @@ c_row() {
 for id in "${order[@]}"; do
   case $id in
     F*|U[3-9]|E1) report_row "$id" ;;
+    S1[5-9]|S2[0-9]|S3[0-9]|S4[0-2]) t_row "$id" ;;
+    S4[4-9]|S5[0-9]|S6[01]|Q1|W2|W2b) g_row "$id" ;;
     S*) s_row "$id" ;;
     B*) b_row "$id" ;;
     E2) e2_row ;;
     E3) e3_row ;;
     X1) x1_row ;;
+    L2) hr_row L2 "$w/L2" h Hid ;;
+    L3) ord_row L3 Ord "T.Ord.O.${nest40}P0.Sub.ax" ;;
+    Q2) hr_row Q2 "$w/Q2" h Q2 ;;
+    Q3) hr_row Q3 "$w/Q3" h Q3Z Q3A ;;
+    W1) ord_row W1 W1 "T.W1.O.${nest40}P0.Sub.ax" ;;
+    W5) hr_row W5 "$w/W5" s W5 ;;
+    V1|H[1-47]) h_row "$id" ;;
+    H5|H6) h56_row "$id" ;;
+    V3) v3_row ;;
+    V7) v7_row ;;
+    K1|K2) kp_row "$id" ;;
+    K3) kd_row ;;
+    K4) kf_row ;;
+    K5|K6|K7) dk_row "$id" ;;
     D1) d1_row ;;
     C31|C32|C35|C37|C38|C39) cb_row "$id" ;;
     C*|P*) c_row "$id" ;;

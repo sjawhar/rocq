@@ -65,7 +65,12 @@
    S2 := Sub that it writes itself, applied outside Fs<n>; RNbu.C.q and
    RN4u.KK.C.q reach the parameter of a functor of the unsealed Nbu or N4u,
    applied outside it to its Sub, through an alias in a submodule of the
-   body, Module S. Module Y := X. End S.; and Rtr.q
+   body, Module S. Module Y := X. End S.; Rud.q and Riud.q read a functor
+   through a module that Nud and Niud, which are not sealed, declare with a
+   type that gives Sub by an alias, DTu's Module Sub := Ou.Sub, or by an
+   identity application, DTiu's Module Sub := IdSc Ou.Sub (their sealed
+   forms are bad-owner-declared-alias and bad-owner-declared-identity);
+   and Rtr.q
    applies the one copy, a functor that the type UTTR of the sealed Otr
    defines with a body, q := 0, which stays visible through the functor's
    result type, so the copy names no field. Each application is read
@@ -420,6 +425,12 @@ Module N4u. Include Ou.
   Module G4 (X : USUB). Module S. Module Y := X. End S. Module KK := G2 S.Y. End G4.
 End N4u.
 Module RN4u := N4u.G4 N4u.Sub.
+Module Type DTu. Module Sub := Ou.Sub. End DTu.
+Module Type DTiu. Module Sub := IdSc Ou.Sub. End DTiu.
+Module Nud. Declare Module D : DTu. End Nud.
+Module Rud := Nud.D.Sub.FF Z.
+Module Niud. Declare Module D : DTiu. End Niud.
+Module Riud := Niud.D.Sub.FF Z.
 
 Theorem thmc : exists n : nat, n = n.
 Proof.
@@ -427,7 +438,7 @@ Proof.
           + Sgiu.q + Sgnu.q + Srs.q + Ohd.R.q + Rhd.q + Rgt.q + Rge2.q + Rtr.q + Sars.q + Rnau.q + Rgf.q
           + A3.q + Rui.q + Riui.q + Rsui.q + Ncui.c + Chu.R.q + Cgu.C.q + Bru.R.q + Cdu.R.q + Bpu.c
           + RGEu.C.q + XEu.R.q + RFsu.C.q + XIEu.R.q
-          + RNbu.C.q + RN4u.KK.C.q).
+          + RNbu.C.q + RN4u.KK.C.q + Rud.q + Riud.q).
   reflexivity.
 Qed.
 Theorem thma : exists n : nat, n = n.

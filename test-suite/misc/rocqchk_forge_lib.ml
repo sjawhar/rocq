@@ -236,6 +236,39 @@ let rec mp_to_string mp =
   | 2 -> mp_to_string (field mp 0) ^ "." ^ to_str (field mp 1)
   | t -> fail "module path with tag %d" t
 
+(* DirPath.compare: List.compare Id.compare, on the stored (reversed) list. *)
+let dp_compare a b =
+  List.compare String.compare (List.map to_str (list_of a)) (List.map to_str (list_of b))
+
+(* MBId.compare: the int, then the identifier, then the dirpath. *)
+let mbid_compare a b =
+  if a == b then 0
+  else
+    let c = compare (to_int (field a 0)) (to_int (field b 0)) in
+    if c <> 0 then c
+    else
+      let c = String.compare (to_str (field a 1)) (to_str (field b 1)) in
+      if c <> 0 then c else dp_compare (field a 2) (field b 2)
+
+(* ModPath.compare of kernel/names.ml: labels first when both are MPdot. *)
+let rec mp_compare a b =
+  if a == b then 0
+  else
+    match tag a, tag b with
+    | 0, 0 -> dp_compare (field a 0) (field b 0)
+    | 1, 1 -> mbid_compare (field a 0) (field b 0)
+    | 2, 2 ->
+      let c = String.compare (to_str (field a 1)) (to_str (field b 1)) in
+      if c <> 0 then c else mp_compare (field a 0) (field b 0)
+    | 0, _ -> -1
+    | 1, 0 -> 1
+    | 1, _ -> -1
+    | _, _ -> 1
+
+(* Whether [p] is [q] or a prefix of it (ModPath.subpath p q). *)
+let rec mp_subpath p q =
+  mp_compare p q = 0 || (tag q = 2 && mp_subpath p (field q 0))
+
 let kn_mp kn = field kn 0
 let kn_label kn = to_str (field kn 1)
 let kn_hash kn = to_int (field kn 2)
@@ -494,15 +527,12 @@ let rec map_find cmp k m =
 
 let int_compare a b = compare (to_int a) (to_int b)
 
-(* KerName.compare: the label, then the module path. Only the label part is
-   needed for the names the forgers add. *)
+(* KerName.compare: the label, then the module path ([mp_compare]). *)
 let kn_compare a b =
   if a == b then 0
   else
     let c = String.compare (kn_label a) (kn_label b) in
-    if c <> 0 then c
-    else if compare (kn_mp a) (kn_mp b) = 0 then 0
-    else fail "two names labelled %s share a hash bucket; ModPath.compare is not reimplemented here" (kn_label a)
+    if c <> 0 then c else mp_compare (kn_mp a) (kn_mp b)
 
 (* HMap.add: bucket by the name's stored hash, then a KerName.Map. *)
 let hmap_add kn hint hmap =
