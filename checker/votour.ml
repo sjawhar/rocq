@@ -152,7 +152,7 @@ struct
     cycles = false }
 
   let input ~file ~segment ch =
-    let (obj, mem), _ = parse_channel (context ~file ~segment) ch in
+    let (obj, mem), _ = parse_channel_with_counts (context ~file ~segment) ch in
     let () = memory := mem in
     let () = sizes := LargeArray.make (LargeArray.length mem) (-1) in
     let seen = LargeArray.make (LargeArray.length mem) false in

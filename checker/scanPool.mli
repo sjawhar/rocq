@@ -38,7 +38,7 @@ val state_pool : Bytes.t pool
 
 val chunk_pool : Bytes.t pool
 (** The chunk of the channel readers: [MarshalScan.scan_channel]'s, and the
-    read-ahead buffer of [Analyze.parse_channel]. *)
+    read-ahead buffer of [Analyze.parse_channel_with_counts]. *)
 
 val snapshot_pool : Bytes.t pool
 (** The snapshot of [MarshalScan.with_snapshot_buffer]. *)

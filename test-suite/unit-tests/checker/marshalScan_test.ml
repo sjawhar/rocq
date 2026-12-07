@@ -1,6 +1,7 @@
-(* Unit tests UT1-UT9 for MarshalScan, the checker's scan of the marshalled
-   value of a .vo segment before anything is built from it, and for the
-   forward blocks that Analyze.instantiate builds.
+(* Unit tests UT1-UT10 for MarshalScan, the checker's scan of the marshalled
+   value of a .vo segment before anything is built from it, for the
+   forward blocks that Analyze.instantiate builds, and for Analyze's entry
+   points with their stock signatures.
 
    Every expectation comes from MarshalScan's documented contract or from
    OCaml itself (Marshal.to_string, Marshal.from_channel,
@@ -936,9 +937,10 @@ let ut8_flag = "--marshalScan-ut8-child"
 
 (* The child: 100,000 items (a forward block holding a double, a string, a
    block, a chain of 2 or 3 forward blocks ending at a double) marshalled,
-   then Analyze.parse_string, Analyze.instantiate and Gc.full_major. Exit
-   0 only when every forward block has tag 250, size 1 and a double or a
-   forward block as its field, and the value is the one marshalled. *)
+   then Analyze.parse_string_with_counts, Analyze.instantiate and
+   Gc.full_major. Exit 0 only when every forward block has tag 250, size 1
+   and a double or a forward block as its field, and the value is the one
+   marshalled. *)
 let ut8_child () =
   let n = 100_000 in
   let value i = float_of_int i +. 0.5 in
@@ -953,7 +955,7 @@ let ut8_child () =
   let minor_heap = (Gc.get ()).Gc.minor_heap_size in
   if minor_heap <> 4096 then bad "a minor heap of %d words, not 4096: OCAMLRUNPARAM=s=4096 did not apply" minor_heap;
   let before = (Gc.quick_stat ()).Gc.minor_collections in
-  let res = Analyze.instantiate (fst (Analyze.parse_string (ctx S.Analyze) s)) in
+  let res = Analyze.instantiate (fst (Analyze.parse_string_with_counts (ctx S.Analyze) s)) in
   if (Gc.quick_stat ()).Gc.minor_collections = before then bad "no minor collection ran in Analyze.instantiate";
   Gc.full_major ();
   (* [depth] forward blocks from [x], the last one holding the double [d] *)
@@ -1217,6 +1219,62 @@ let ut9 ut =
         (if cs.analyze then both else [S.Marshal]))
     (ut1_cases ())
 
+(* UT10: Analyze.parse_channel and Analyze.parse_string, whose stock
+   signatures a reader of .vo files outside the checker is built against,
+   on a value with sharing, which they read back, and on a cyclic one,
+   which they refuse in a context of placeholders. *)
+
+let (_ : in_channel -> Analyze.data * Analyze.obj Analyze.LargeArray.t) = Analyze.parse_channel
+let (_ : string -> Analyze.data * Analyze.obj Analyze.LargeArray.t) = Analyze.parse_string
+
+let ut10 ut =
+  (* [at_value bytes f]: [f ic], [ic] at the value [bytes] of a file that
+     holds other bytes before and after it; [stop bytes]: that value's end
+     in the file *)
+  let junk = "junk" and trailing = "trailing" in
+  let at_value bytes f =
+    with_temp_file (junk ^ bytes ^ trailing) (fun path -> with_in path (fun ic ->
+        seek_in ic (String.length junk);
+        f ic)) in
+  let stop bytes = Int64.of_int (String.length junk + String.length bytes) in
+  let s = String.make (opaque 3) 's' in
+  let honest = (s, s, [1; 2; 3], opaque 1.5) in
+  let hbytes = Marshal.to_string honest [] in
+  let rebuilt what r =
+    let v : string * string * int list * float = Obj.obj (Analyze.instantiate r) in
+    if v <> honest then failf "%s: the value built is not the one marshalled" what in
+  check ut "UT10 parse_channel on a value with sharing" (fun () ->
+      at_value hbytes (fun ic ->
+          let r = Analyze.parse_channel ic in
+          if not (Int64.equal (stop hbytes) (LargeFile.pos_in ic)) then
+            failf "the channel is at byte %Ld, not at the value's end, byte %Ld"
+              (LargeFile.pos_in ic) (stop hbytes);
+          rebuilt "parse_channel" r));
+  check ut "UT10 parse_string on a value with sharing" (fun () ->
+      rebuilt "parse_string" (Analyze.parse_string hbytes));
+  let rec cyclic = 1 :: 2 :: cyclic in
+  let cbytes = Marshal.to_string cyclic [] in
+  (* the cell of 1, the cell of 2, then the shared item at byte 24, which
+     names the cell of 1 *)
+  let reason = t_cycle 24 0 in
+  check ut "UT10 the cyclic list, the stream" (fun () ->
+      let h = header cbytes in
+      same_bytes "data" "\xA0\x41\xA0\x42\x04\x02" (String.sub cbytes h.hlen h.data_len));
+  let refused what file parse =
+    check ut (sprintf "UT10 %s on the cyclic list" what) (fun () ->
+        let expected = { (ctx S.Analyze) with S.file; library = "<unknown>"; segment = "<unknown>" } in
+        match parse () with
+        | _ -> failf "%s accepted it, expected the refusal %S" what reason
+        | exception S.Load_refused r ->
+          eq_str "the refusal's reason" reason r.S.r_reason;
+          eq_str "the refusal's file" expected.S.file r.S.r_file;
+          eq_str "the refusal's library" expected.S.library r.S.r_library;
+          eq_str "the refusal's segment" expected.S.segment r.S.r_segment;
+          eq_str "the refusal's text" (corrupted expected reason) (S.refusal_text r)
+        | exception e -> failf "%s raised %s, expected the refusal %S" what (Printexc.to_string e) reason) in
+  refused "parse_channel" "<channel>" (fun () -> at_value cbytes Analyze.parse_channel);
+  refused "parse_string" "<string>" (fun () -> Analyze.parse_string cbytes)
+
 let () =
   if Array.length Sys.argv = 2 && String.equal Sys.argv.(1) ut8_flag then
     exit (match ut8_child () with
@@ -1233,4 +1291,5 @@ let () =
       ut_test "UT7 chunked binding digest and input window invariant" ut7;
       mk_test "UT8 forward blocks built by Analyze.instantiate" (TestCase ut8);
       ut_test "UT9 32-bit runtime rules" ut9;
+      ut_test "UT10 Analyze.parse_channel and parse_string with their stock signatures" ut10;
     ]

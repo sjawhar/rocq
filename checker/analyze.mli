@@ -23,25 +23,42 @@ end
 (** A data structure similar to arrays but allowing to overcome the 2^22 length
     limitation on 32-bit architecture. *)
 
-val parse_channel :
+val parse_channel : in_channel -> (data * obj LargeArray.t)
+(** [parse_channel ch] reads the marshalled value at the position of [ch]
+    and returns the entry point and the reification of the memory, leaving
+    [ch] at the byte after the value. It is [parse_channel_with_counts]
+    with the context of a library checked from the command line, whose file
+    is ["<channel>"] and whose library and segment are ["<unknown>"]. So it
+    refuses a value that holds a cycle, an item the [Analyze] grammar does
+    not read, and a header whose counts the bytes left in the file cannot
+    hold, each before anything is allocated from it, with
+    [MarshalScan.Load_refused] naming those placeholders; stock framing
+    failures raise [Failure] or [End_of_file]. *)
+
+val parse_string : string -> (data * obj LargeArray.t)
+(** [parse_channel] on the value at the start of a string, the string
+    bounding it: [parse_string_with_counts] with the context of
+    [parse_channel], whose file is ["<string>"]. *)
+
+val parse_channel_with_counts :
   MarshalScan.context -> in_channel -> (data * obj LargeArray.t) * MarshalScan.counts
-(** [parse_channel ctx ch] reads the marshalled value at the position of
-    [ch] with [MarshalScan]'s [Analyze] grammar and the context [ctx], the
-    bytes left in the file after that position bounding it, and returns the
-    entry point and the reification of the memory, and the scan's counts,
-    leaving [ch] at the byte after the value. A refused stream raises
-    [MarshalScan.Load_refused], or, for stock framing failures
-    ([MarshalScan.scan_string]), [Failure] or
-    [End_of_file], each before anything is allocated from the count or the
-    item it refuses. *)
+(** [parse_channel_with_counts ctx ch] reads the marshalled value at the
+    position of [ch] with [MarshalScan]'s [Analyze] grammar and the context
+    [ctx], the bytes left in the file after that position bounding it, and
+    returns the entry point and the reification of the memory, and the
+    scan's counts, leaving [ch] at the byte after the value. A refused
+    stream raises [MarshalScan.Load_refused], or, for stock framing failures
+    ([MarshalScan.scan_string]), [Failure] or [End_of_file], each before
+    anything is allocated from the count or the item it refuses. *)
 
-val parse_bytes :
+val parse_bytes_with_counts :
   MarshalScan.context -> Bytes.t -> len:int -> (data * obj LargeArray.t) * MarshalScan.counts
-(** [parse_channel] on the value at the start of the first [len] bytes of
-    a buffer, those bytes bounding it. *)
+(** [parse_channel_with_counts] on the value at the start of the first
+    [len] bytes of a buffer, those bytes bounding it. *)
 
-val parse_string : MarshalScan.context -> string -> (data * obj LargeArray.t) * MarshalScan.counts
-(** [parse_bytes] on a whole string. *)
+val parse_string_with_counts :
+  MarshalScan.context -> string -> (data * obj LargeArray.t) * MarshalScan.counts
+(** [parse_bytes_with_counts] on a whole string. *)
 
 (** {6 Functorized version} *)
 

@@ -255,7 +255,7 @@ let marshal_in_at (type a) ~ctx ~mode ~value ~(segment : a ObjFile.segment) ch :
   | MarshalScan.Analyze ->
     let () = LargeFile.seek_in ch pos in
     validated_decode ~file:ctx.MarshalScan.file ~value ~hash (fun () ->
-        let v, counts = Analyze.parse_channel ctx ch in
+        let v, counts = Analyze.parse_channel_with_counts ctx ch in
         let () = print_scan ~mode ~at:At_intern ctx counts in
         v, Digest.input ch)
   | MarshalScan.Marshal ->
@@ -323,7 +323,7 @@ let decode_snapshot (type a) ~mode (ctx : MarshalScan.context) ~value ~hash snap
   match MarshalScan.grammar_of_route ctx.MarshalScan.route with
   | MarshalScan.Analyze ->
     validated_decode ~file:ctx.MarshalScan.file ~value ~hash (fun () ->
-        let v, counts = Analyze.parse_bytes ctx snapshot ~len in
+        let v, counts = Analyze.parse_bytes_with_counts ctx snapshot ~len in
         let () = print_scan ~mode ~at:At_read ctx counts in
         v, Bytes.sub_string snapshot (len - 16) 16)
   | MarshalScan.Marshal ->

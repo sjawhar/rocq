@@ -140,8 +140,8 @@ end [@@inline]
 
 (* The channel's bytes from the value's first, read ahead into one buffer
    from [ScanPool.chunk_pool]: at each refill, what one [input] gives, at
-   most what the channel holds at that moment. [parse_channel] puts the
-   channel back at the byte after the value. *)
+   most what the channel holds at that moment. [parse_channel_with_counts]
+   puts the channel back at the byte after the value. *)
 module IChannel =
 struct
   type t = { ic : in_channel; win : MarshalScan.window }
@@ -163,7 +163,7 @@ module PBytes = Make(MarshalScan.Bytes_input)
    there may use: what bounds the header's object count and each item. The
    value read, the channel is at its last byte's successor, where a read of
    one byte at a time leaves it. *)
-let parse_channel ctx ch =
+let parse_channel_with_counts ctx ch =
   let start = LargeFile.pos_in ch in
   let remaining = MarshalScan.bytes_left ~pos:start ~size:(LargeFile.in_channel_length ch) in
   let buf = ScanPool.take ScanPool.chunk_pool 65536 in
@@ -173,10 +173,23 @@ let parse_channel ctx ch =
   LargeFile.seek_in ch (Int64.add start (Int64.of_int counts.MarshalScan.bytes));
   r
 
-let parse_bytes ctx b ~len =
+let parse_bytes_with_counts ctx b ~len =
   PBytes.parse ctx ~remaining:len (MarshalScan.Bytes_input.make b ~pos:0 ~len)
 
-let parse_string ctx s = parse_bytes ctx (Bytes.unsafe_of_string s) ~len:(String.length s)
+let parse_string_with_counts ctx s =
+  parse_bytes_with_counts ctx (Bytes.unsafe_of_string s) ~len:(String.length s)
+
+(* A caller of the stock entry points names neither the file, nor the
+   library, nor the segment it reads, so a refusal names placeholders. The
+   route is the one of a library checked from the command line, whose
+   grammar is [Analyze], and a cycle is refused, as the checker does. *)
+let default_context file = {
+  MarshalScan.file; library = "<unknown>"; segment = "<unknown>"; route = MarshalScan.Rec;
+  site = MarshalScan.Decode; cycles = true }
+
+let parse_channel ch = fst (parse_channel_with_counts (default_context "<channel>") ch)
+
+let parse_string s = fst (parse_string_with_counts (default_context "<string>") s)
 
 (* An accepted forward block ([Obj.forward_tag], size 1) is built only once
    its field exists. [Obj.new_block] fills a new block with [()], and a
