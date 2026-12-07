@@ -8,7 +8,7 @@
    The statements read R.y and R.y_ax, which OUT leaves without a body, so
    the report reads them in R's implementation, F's body, and asks whether
    the term y (and y_ax) was typed inside the module of B.A.loop (B.A.ax).
-   That question ([Module_reading.typed_inside]) follows R.B.A's links:
+   That question ([View_rule.typed_inside]) follows R.B.A's links:
    B.A to B.K.K.A, then, by the strengthened aliases, to paths that grow
    without end. The walk of -o reads none of B's aliases and prints its
    summary. *)

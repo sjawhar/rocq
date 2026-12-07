@@ -777,7 +777,7 @@
 #       application R := F Z, admitted beside T.Ok. The statements read R.y
 #       and R.y_ax, which F's type leaves without a body, so the report
 #       asks whether the term was typed inside the module of R.B.A.loop
-#       (Module_reading.typed_inside), which follows R.B.A's links. The
+#       (View_rule.typed_inside), which follows R.B.A's links. The
 #       request files and the runs are S44 to S47's (g_row), but -o alone
 #       prints its summary with exit 0, since the summary reads none of B's
 #       aliases; each statement gives the table's sets, and the runs under
@@ -851,24 +851,33 @@
 #   K3  rocqchk -compare on Outer's s, nothing permitted, at -j 1 and -j 2,
 #       with and without -d statement-report-walk: the same fail in all
 #       four, with the reason that names B.R.X.R, so the refusals that the
-#       debug follow-ups meet change no verdict (kc_run).
+#       debug follow-ups meet change no verdict (kc_row).
 #   K4  rocqchk -compare on Follow's sc alone, a cold read, with
 #       T.Follow.Tm.Sub.c permitted, at -j 1 and -j 2, with and without
 #       -d statement-report-walk: a pass in all four, and each -d run prints
 #       "fields again T.Follow.P", so the refusal that a debug follow-up
-#       meets changes no verdict (kc_run).
+#       meets changes no verdict (kc_row).
 #   K5 to K7  rocqchk -compare on s2 of Decl6.v, compiled as T.Decl6 (K5),
 #       T.Decl6w (K6) and T.Decl6wk (K7), the latter two forged by this
 #       test's forge.ml (shapes decl6w and decl6wk: the alias X := W0 in
 #       the type of the declared module D made X := W or X := W.K, where
 #       W := D.X), with T.<library>.R2.K.c permitted, at -j 1 and -j 2
-#       (kc_run): K5 fails on T.Decl6.W0.K.c; K6 and K7 pass, naming the
-#       permitted R2.K.c. There the stop at R2.K.c takes the earlier
-#       reading, which gives up on the cycle of names at its second round
-#       ([Earlier.Guarded]), and the closure keeps R2.K.c's declaration:
-#       row C40's class, a bound in front of a permitted, task-declared
-#       parameter. The base rocqchk gives no verdict here: it does not end
-#       on T.Decl6w's s2 and overflows its stack on T.Decl6wk's.
+#       (kc_row): K5 fails on T.Decl6.W0.K.c; K6 and K7 pass, naming the
+#       permitted R2.K.c, in every run. There the stop at R2.K.c takes the
+#       earlier reading, which gives up on the cycle of names at its second
+#       round ([Earlier.Guarded]), and the closure keeps R2.K.c's
+#       declaration: row C40's class, a bound in front of a permitted,
+#       task-declared parameter.
+#   K8  CacheSeen.v, forged by this test's forge.ml (shape cacheseen):
+#       B.K := B and Q := B.K.K.A, so that B.K.K.A and Q link to each other
+#       and the reading of B.K.K is refused. rocqchk -compare with nothing
+#       permitted on t alone, [s; t] and [t; s], at -j 1 and -j 2: s and t
+#       fail with the reason "the closure refused the module
+#       T.CacheSeen.B.K.K, whose prefix T.CacheSeen.B.K holds the same
+#       module", in every run; and the report on [t], [s; t] and [t; s]
+#       under -d statement-report-walk: each of [s; t] and [t; s] prints
+#       twice the refusal lines of [t], so t meets its refusal after s as
+#       alone, and no answer kept for s lets t skip it (cs_row).
 #   V1, H1 to H7  honest libraries that this test writes (the functions
 #       between "honest families" and "end of the honest families" say what
 #       each holds): V1, an honest input to the walk node's rule; H1, a
@@ -1118,7 +1127,7 @@ F567 F568 F569 F570 F571 F572 F573 F574 F575 F576 F577 F578 F579 F580 F581 F582 
 F590 F591 F592 F593 F594 F595
 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19
 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 B1 B2 B3 B4 B5 B6
-E1 E2 E3 X1 L2 L3 D1 Q1 Q2 Q3 W1 W2 W2b W5 V1 V3 V7 V8 H1 H2 H3 H4 H5 H6 H7 K1 K2 K3 K4 K5 K6 K7
+E1 E2 E3 X1 L2 L3 D1 Q1 Q2 Q3 W1 W2 W2b W5 V1 V3 V7 V8 H1 H2 H3 H4 H5 H6 H7 K1 K2 K3 K4 K5 K6 K7 K8
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
 C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42 C43 C44 C45 C46 C47
 C48 C49 C50 C51 C52 C53 C54 C55 C56 C57 C58 C59 C60 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96
@@ -1134,7 +1143,7 @@ no-body: F17 F34 F35 F79 F80 F86 F87 F88 F89 F90 F91 F92 F93 F94 F95 F96 F97 F98
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 Q1 W2 W2b V3 V7 V8 L2 L3 B3 B6
 no-refusal: V1 Q2 Q3 W1 W5 H1 H2 H3 H4 H5 H6 H7
 compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45 C48 C49 C55 C56 C60 P59 P59b K1 K2 K4 K5 K6 K7
-compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 E3 K3
+compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 E3 K3 K8
 fresh-walk: D1
 copy: F269 F278 F285 F286 F290 F292 F296 F298 F299 F300 F301 F304 F305 F309 F310 F311 F315 F317 F318 F320 F321 F322 F323 F325 F326 F327 F328 F329 F330 F331 F332 F333 F334 F335 F336 F337 F338 F339 F340 F341 F342 F343 F344 F345 F346 F347 F349 F350 F351 F352 F353 F354 F358 F359 F360 F364 F365 F366 F367 F368 F371 F372 F377 F378 F379 F380 F381 F382 F384 F385 F386 F387 F388 F389 F390 F391 F394 F395 F396 F397 F399 F400 F401 F402 F404 F405 F406 F407 F409 F410 F411 F412 F414 F415 F416 F417 F419 F421 F422 F423 F424 F425 F426 F427 F428 F429 F430 F431 F432 F433 F434 F435 F436 F437 F438 F439 F440 F441 F442 F443 F444 F445 F446 F447 F448 F449 F450 F451 F452 F453 F454 F455 F456 F457 F458 F459 F460 F461 F462 F463 F464 F466 F467 F468 F469 F471 F472 F473 F474 F475 F476 F477 F478 F480 F481 F482 F483 F485 F486 F487 F488 F489 F490 F491 F492 F493 F494 F495 F496 F497 F498 F499 F500 F501 F502 F503 F504 F505 F506 F507 F508 F510 F511 F512 F513 F515 F516 F517 F518 F519 F520 F521 F522 F524 F525 F526 F527 F529 F530 F531 F532 F534 F535 F536 F537 F539 F540 F541 F542 F544 F545 F546 F547 F549 F550 F552 F553 F574 F575
 copy-field: F270 F271 F279 F281 F282 F283 F284 F314 F357 F363
@@ -1849,6 +1858,7 @@ row K4 Follow sc compare-stop - -
 row K5 Decl6 s2 compare-stop - -
 row K6 Decl6w s2 compare-stop - -
 row K7 Decl6wk s2 compare-stop - -
+row K8 CacheSeen s,t compare-walk - -
 row B1 B1 T.B1.b outcome-2 T.B1.R.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.hidden -
 row B2 B2 T.B2.b outcome-2 T.B2.R.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.hidden -
 row B3 B3 T.B3.b stop T.B3.R.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.q -
@@ -2139,10 +2149,14 @@ declare -A walk_pin=([F140]='T.PAlFun.Ra functor body|5'
   [F277]='T.CopyForm.Rpc no body|3' [F270]='T.CopyForm.Rn.Inner -'
   [F356]='T.CopyForm.A0 no body|3')
 
+# The lines of -d statement-report-walk each begin with dbg_prefix, each
+# matched there and nowhere else in the line.
+dbg_prefix='Debug: [statement-report-walk] '
+
 # The application line a row also needs, with -d statement-report-walk,
 # whole: the copy decision of the first copy on the chain the walk follows,
 # or of the functor whose body it reads where none is, and its reason.
-app_prefix='Debug: [statement-report-walk] application '
+app_prefix="${dbg_prefix}application "
 declare -A app_pin=(
   [F269]='T.CopyForm.Rs: a copy: the functor T.CopyForm.Os.Sub.FF, below T.CopyForm.Os.Sub, is read in the type of T.CopyForm.Os, a sealed owner (a module ascribed a type)'
   [F270]='T.CopyForm.Rn: a copy: the functor T.CopyForm.On.Sub.FF, below T.CopyForm.On.Sub, is read in the type of T.CopyForm.On, a sealed owner (a module ascribed a type)'
@@ -2324,7 +2338,7 @@ check_stmt() {
 
 # The walk lines of -d statement-report-walk, as the walk prints them:
 #   Debug: [statement-report-walk] walk <path>: <answer>, <n> steps
-walk_prefix='Debug: [statement-report-walk] walk '
+walk_prefix="${dbg_prefix}walk "
 
 # walk_answers <out> <module path>: "<answer>|<n>" for each walk line of
 # that path.
@@ -2694,64 +2708,56 @@ while read -r c lb shape st param; do
   [ -n "${broken[Rep]:-}" ] || cp "$lib/Rep.vo" "$d/"
 done <<< "$forged"
 
+# forged_lib <c> <fixture> <forge> <shape> [ok]: the library of rows that a
+# forge rewrites: <fixture> copied as $w/<c>/<c>.v, compiled with -noinit
+# as T.<c> (after a generated T.Ok, a library that defines one constant,
+# with ok), then rewritten by the forge script <forge> with <shape>, or
+# left as coqc wrote it where <shape> is -. A failure is kept as
+# cycle_why[<c>], which each of the library's rows fails with.
+forged_lib() {
+  local c=$1 fixture=$2 forge=$3 shape=$4 ok=${5:-} v
+  mkdir "$w/$c"
+  if ! [ -s "$fixture" ]; then
+    cycle_why[$c]="the fixture $fixture is missing or empty"
+    return
+  fi
+  cp "$fixture" "$w/$c/$c.v"
+  [ -z "$ok" ] || printf '%s\n' 'Inductive unit : Set := tt.' 'Definition ok := tt.' > "$w/$c/Ok.v"
+  : > "$w/$c/coqc.out"
+  for v in ${ok:+"$w/$c/Ok.v"} "$w/$c/$c.v"; do
+    if ! $coqc -noinit -Q "$w/$c" T "$v" >> "$w/$c/coqc.out" 2>&1; then
+      cycle_why[$c]="coqc refused $v"; show "$w/$c/coqc.out"
+      return
+    fi
+  done
+  if [ "$shape" != - ] && ! ocaml "$forge" "$shape" "$w/$c/$c.vo" > "$w/$c/forge.out" 2>&1; then
+    cycle_why[$c]="$forge $shape failed"; show "$w/$c/forge.out"
+  fi
+}
+
 # The libraries of rows S15 to S42, S44 to S61, Q1, W2, W2b, V7 and K1 to
 # K3: Two.v, Three.v, Held.v, Follow.v, Growth.v, Typed.v, Resolve.v,
-# Outer.v, Back.v, W2.v and C7.v, each compiled with -noinit in a directory
-# of its own and forged by this test's forge.ml (shapes two, three, held,
-# follow, growth, typed, resolve, outer, back, w2 and c7), admitted beside
-# T.Ok, a library that defines one constant, checked with -norec. Growth is
-# also one of D1's libraries, its statement s_ax and its parameter B.A.ax,
-# as flib, fstmt and fparam give them for the S libraries.
+# Outer.v, Back.v, W2.v and C7.v, each forged by this test's forge.ml
+# (shapes two, three, held, follow, growth, typed, resolve, outer, back, w2
+# and c7), admitted beside T.Ok, checked with -norec. Growth is also one of
+# D1's libraries, its statement s_ax and its parameter B.A.ax, as flib,
+# fstmt and fparam give them for the S libraries. The libraries of rows K5
+# to K7: Decl6.v as T.Decl6, T.Decl6w and T.Decl6wk, the latter two forged
+# by this test's forge.ml (shapes decl6w and decl6wk). The library of row
+# K8: CacheSeen.v, forged by this test's forge.ml (shape cacheseen). The
+# library of row V8: ChainStop.v, forged by misc/rocqchk-walk-stop/forge.ml
+# (shape alias-two-cycle).
 declare -A cycle_why
 for c in Two Three Held Follow Growth Typed Resolve Outer Back W2 C7; do
-  mkdir "$w/$c"
-  if ! [ -s "$F/$c.v" ]; then
-    cycle_why[$c]="the fixture $F/$c.v is missing or empty"
-    continue
-  fi
-  cp "$F/$c.v" "$w/$c/"
-  printf '%s\n' 'Inductive unit : Set := tt.' 'Definition ok := tt.' > "$w/$c/Ok.v"
-  if ! $coqc -noinit -Q "$w/$c" T "$w/$c/Ok.v" > "$w/$c/coqc.out" 2>&1 \
-      || ! $coqc -noinit -Q "$w/$c" T "$w/$c/$c.v" >> "$w/$c/coqc.out" 2>&1; then
-    cycle_why[$c]="coqc refused $F/$c.v or the generated Ok.v"; show "$w/$c/coqc.out"
-  elif ! ocaml "$F/forge.ml" "${c,,}" "$w/$c/$c.vo" > "$w/$c/forge.out" 2>&1; then
-    cycle_why[$c]="$F/forge.ml ${c,,} failed"; show "$w/$c/forge.out"
-  fi
+  forged_lib "$c" "$F/$c.v" "$F/forge.ml" "${c,,}" ok
 done
 flib[Growth]=Growth; fstmt[Growth]=T.Growth.s_ax; fparam[Growth]=T.Growth.B.A.ax
 [ -z "${cycle_why[Growth]:-}" ] || broken[Growth]=${cycle_why[Growth]}
-
-# The libraries of rows K5 to K7: Decl6.v compiled with -noinit as T.Decl6,
-# T.Decl6w and T.Decl6wk, each in a directory of its own; this test's
-# forge.ml rewrites the latter two (shapes decl6w and decl6wk).
-for c in Decl6 Decl6w Decl6wk; do
-  mkdir "$w/$c"
-  if ! [ -s "$F/Decl6.v" ]; then
-    cycle_why[$c]="the fixture $F/Decl6.v is missing or empty"
-    continue
-  fi
-  cp "$F/Decl6.v" "$w/$c/$c.v"
-  if ! $coqc -noinit -Q "$w/$c" T "$w/$c/$c.v" > "$w/$c/coqc.out" 2>&1; then
-    cycle_why[$c]="coqc refused $w/$c/$c.v"; show "$w/$c/coqc.out"
-  elif [ "$c" != Decl6 ] && ! ocaml "$F/forge.ml" "${c,,}" "$w/$c/$c.vo" > "$w/$c/forge.out" 2>&1; then
-    cycle_why[$c]="$F/forge.ml ${c,,} failed"; show "$w/$c/forge.out"
-  fi
-done
-
-# The library of row V8: ChainStop.v compiled with -noinit as T.ChainStop,
-# then forged by misc/rocqchk-walk-stop/forge.ml (shape alias-two-cycle).
-c=ChainStop
-mkdir "$w/$c"
-if ! [ -s "$F/$c.v" ]; then
-  cycle_why[$c]="the fixture $F/$c.v is missing or empty"
-else
-  cp "$F/$c.v" "$w/$c/"
-  if ! $coqc -noinit -Q "$w/$c" T "$w/$c/$c.v" > "$w/$c/coqc.out" 2>&1; then
-    cycle_why[$c]="coqc refused $F/$c.v"; show "$w/$c/coqc.out"
-  elif ! ocaml misc/rocqchk-walk-stop/forge.ml alias-two-cycle "$w/$c/$c.vo" > "$w/$c/forge.out" 2>&1; then
-    cycle_why[$c]="misc/rocqchk-walk-stop/forge.ml alias-two-cycle failed"; show "$w/$c/forge.out"
-  fi
-fi
+forged_lib Decl6 "$F/Decl6.v" "$F/forge.ml" -
+forged_lib Decl6w "$F/Decl6.v" "$F/forge.ml" decl6w
+forged_lib Decl6wk "$F/Decl6.v" "$F/forge.ml" decl6wk
+forged_lib CacheSeen "$F/CacheSeen.v" "$F/forge.ml" cacheseen
+forged_lib ChainStop "$F/ChainStop.v" misc/rocqchk-walk-stop/forge.ml alias-two-cycle
 
 # The B rows' libraries, which coqc writes with -noinit. B1 to B3: the
 # chain generator of rocqchk_application_bound_summary.sh, F0 to F<n> each
@@ -3820,12 +3826,13 @@ d1_row() {
 # "same module <path>: <prefix>" without its first two words, once, sorted
 # and joined by ";".
 same_lines() {
-  sed -n 's/^Debug: \[statement-report-walk\] same module \(.*\)$/\1/p' "$1" | LC_ALL=C sort -u | paste -sd ';' -
+  awk -v p="${dbg_prefix}same module " 'index($0, p) == 1 { print substr($0, length(p) + 1) }' "$1" \
+    | LC_ALL=C sort -u | paste -sd ';' -
 }
 
 # same_count <out>: how many "same module" lines -d statement-report-walk
 # printed.
-same_count() { grep -c '^Debug: \[statement-report-walk\] same module ' "$1"; }
+same_count() { awk -v p="${dbg_prefix}same module " 'index($0, p) == 1 { n++ } END { print n + 0 }' "$1"; }
 
 # stop_counts <out>: the stops that -d statement-report-walk printed, by
 # kind, "same <n> fields <n> cycle <n> held <n>": same, the refusals of a
@@ -3837,12 +3844,11 @@ same_count() { grep -c '^Debug: \[statement-report-walk\] same module ' "$1"; }
 # rest on such a stop ("held <path>: ..."). No reading of an honest library
 # prints any of them (no_stops).
 stop_counts() {
-  awk '
-    { p = index($0, "[statement-report-walk] ") }
-    p && substr($0, p + 24, 12) == "same module " { c["same"]++; next }
-    p && substr($0, p + 24, 13) == "fields again " { c["fields"]++; next }
-    p && substr($0, p + 24, 5) == "held " { c["held"]++; next }
-    p && substr($0, p + 24, 5) == "walk " \
+  awk -v dbg="$dbg_prefix" '
+    index($0, dbg "same module ") == 1 { c["same"]++; next }
+    index($0, dbg "fields again ") == 1 { c["fields"]++; next }
+    index($0, dbg "held ") == 1 { c["held"]++; next }
+    index($0, dbg "walk ") == 1 \
       && index($0, ", whose resolution it is already reading: the resolutions form a cycle, 0 steps") {
       c["cycle"]++; next
     }
@@ -4296,8 +4302,7 @@ lib_Q3A() {
 # W5: T.W5, the sealed aliases Q1 : ST := Q0 ... Q2000 : ST := Q1999 of
 # Q0, whose c rests on the axiom ax, read from the first to the last: s<k>
 # names Q(100k - 99).c to Q(100k).c and s names s1 to s20, each through
-# add, which keeps its first argument. With 10000 aliases the report takes
-# more than 60 s, so the row reads 2000.
+# add, which keeps its first argument.
 lib_W5() {
   printf 'Inductive nat : Set := zero | succ (n : nat).\nDefinition add (a b : nat) : nat := a.\n'
   printf 'Module Type ST. Parameter c : nat. End ST.\n'
@@ -4455,7 +4460,7 @@ ord_row() {
 # walk_count <out> <path>: how many walk lines -d statement-report-walk
 # printed for the module path <path>, one for each resolution of it that
 # the run computed and did not take from a cache.
-walk_count() { grep -c -F -- "$walk_prefix$2: " "$1"; }
+walk_count() { awk -v p="$walk_prefix$2: " 'index($0, p) == 1 { n++ } END { print n + 0 }' "$1"; }
 
 # probe_runs <id> <dir> <library> <statement> <path>: the report under
 # -d statement-report-walk at -j 1 on [s] and on [s; s2], s2 a second
@@ -4503,46 +4508,68 @@ v3_row() {
   if [ -z "$r" ]; then pass_row V3; else fail_row V3 "$r"; fi
 }
 
-# v7_row: T.C7 (C7.v, forged by this test's forge.ml, shape c7): the
-# requests [s; t] and [t; s] at -j 1 and -j 2 under
-# -d statement-report-walk each exit 0 with the table's sets, and each
-# statement's lines are the same in both orders; and the resolution of R,
-# which the refusal of B.K.K decided, is not kept (probe_runs).
-v7_row() {
-  local id=V7 c=C7 why= r order j out k s
-  local -A lines=()
-  if [ -n "${cycle_why[$c]:-}" ]; then fail_row V7 "${cycle_why[$c]}"; return; fi
-  local -a eax efl
-  IFS=';' read -r -a eax <<< "${t_ax[V7]}"
-  IFS=';' read -r -a efl <<< "${t_fl[V7]}"
-  for order in st ts; do
-    case $order in
-      st) printf 's T.C7.s -\nt T.C7.t -\n' > "$w/req/V7.$order" ;;
-      ts) printf 't T.C7.t -\ns T.C7.s -\n' > "$w/req/V7.$order" ;;
-    esac
+# order_rows <id> <order>=<statement>,... ... [-- <rocqchk arguments>...]:
+# the row's library (t_lib), compiled in $w/<library> above, with each
+# order's statements requested in that order, at -j 1 and -j 2 under
+# -d statement-report-walk, the output of order <o> at -j <j> kept as
+# $w/out/<id>.<o>.j<j>: each run exits 0 with the table's sets for each
+# statement (t_stmt, t_ax and t_fl, in the table's order), and each
+# statement's lines are the same in every run. Sets order_why to every
+# check that fails, or to nothing.
+order_rows() {
+  local id=$1 c=${t_lib[$1]} r spec order j out k s first=
+  local -a orders=() extra=() stmts eax efl list
+  local -A lines=() ax=() fl=()
+  shift
+  while [ $# -gt 0 ] && [ "$1" != -- ]; do orders+=("$1"); shift; done
+  if [ $# -gt 0 ]; then shift; fi
+  extra=("$@")
+  order_why=
+  IFS=',' read -r -a stmts <<< "${t_stmt[$id]}"
+  IFS=';' read -r -a eax <<< "${t_ax[$id]}"
+  IFS=';' read -r -a efl <<< "${t_fl[$id]}"
+  for k in "${!stmts[@]}"; do ax[${stmts[$k]}]=${eax[$k]:-}; fl[${stmts[$k]}]=${efl[$k]:-}; done
+  for spec in "${orders[@]}"; do
+    order=${spec%%=*}
+    IFS=',' read -r -a list <<< "${spec#*=}"
+    for s in "${list[@]}"; do printf '%s T.%s.%s -\n' "$s" "$c" "$s"; done > "$w/req/$id.$order"
     for j in 1 2; do
-      out=$w/out/V7.$order.j$j; r=
-      chk "$out" 60 -j "$j" -d statement-report-walk -statement-report "$w/req/V7.$order" -Q "$w/$c" T -admit T.C7 -norec T.Ok
+      out=$w/out/$id.$order.j$j; r=
+      chk "$out" 60 -j "$j" -d statement-report-walk -statement-report "$w/req/$id.$order" -Q "$w/$c" T -admit "T.$c" ${extra[@]+"${extra[@]}"}
       [ "$rc" = 0 ] || r="rocqchk exited with $rc"
       if block_of "$out"; then
-        for k in 0 1; do
-          s=$([ "$k" = 0 ] && echo s || echo t)
-          check_stmt "$out.block" "$s" "$(norm "${eax[$k]}")" "$(norm "${efl[$k]}")"; r=${r:-$cs_why}
+        for s in "${list[@]}"; do
+          check_stmt "$out.block" "$s" "$(norm "${ax[$s]}")" "$(norm "${fl[$s]}")"; r=${r:-$cs_why}
           lines[$order.$j.$s]=$(stmt_lines "$out.block" "$s")
         done
       else
         r=${r:-$blk_why}
       fi
-      echo "names V7 $order -j$j: ${r:+fail; }exit $rc; same $(same_lines "$out")"
-      [ -z "$r" ] || { why="${why:+$why; }$order -j $j: $r"; show "$out"; }
+      echo "names $id $order -j$j: ${r:+fail; }exit $rc; same $(same_lines "$out")"
+      [ -z "$r" ] || { order_why="${order_why:+$order_why; }$order -j $j: $r"; show "$out"; }
+      first=${first:-$order.$j}
     done
   done
-  for s in s t; do
-    for k in st.2 ts.1 ts.2; do
-      [ "${lines[st.1.$s]:-}" = "${lines[$k.$s]:-}" ] || { why="${why:+$why; }$s has other lines in $k"; break; }
+  for s in "${stmts[@]}"; do
+    for spec in "${orders[@]}"; do
+      for j in 1 2; do
+        k=${spec%%=*}.$j
+        [ "${lines[$first.$s]:-}" = "${lines[$k.$s]:-}" ] \
+          || { order_why="${order_why:+$order_why; }$s has other lines in $k"; break 2; }
+      done
     done
   done
-  probe_runs V7 "$w/$c" C7 s T.C7.R
+}
+
+# v7_row: T.C7 (C7.v, forged by this test's forge.ml, shape c7): the
+# requests [s; t] and [t; s] (order_rows), and the resolution of R, which
+# the refusal of B.K.K decided, is not kept (probe_runs).
+v7_row() {
+  local why
+  if [ -n "${cycle_why[C7]:-}" ]; then fail_row V7 "${cycle_why[C7]}"; return; fi
+  order_rows V7 st=s,t ts=t,s -- -norec T.Ok
+  why=$order_why
+  probe_runs V7 "$w/C7" C7 s T.C7.R
   [ -z "$probe_why" ] || why="${why:+$why; }$probe_why"
   if [ -z "$why" ]; then pass_row V7; else fail_row V7 "$why"; fi
 }
@@ -4550,59 +4577,88 @@ v7_row() {
 # v8_row: T.ChainStop (ChainStop.v, forged by misc/rocqchk-walk-stop/forge.ml,
 # shape alias-two-cycle), whose W2 := W1 := Ping leads into the forged cycle
 # Ping := Pong, Pong := Ping, and whose H2 := H1 := Defines is honest. The
-# requests [s_ping; s_chain; s_honest] and [s_chain; s_ping; s_honest] at
-# -j 1 and -j 2 under -d statement-report-walk each exit 0 with the table's
-# sets, each statement's lines are the same in every run, every walk line of
-# Ping, W1 and W2 is the stop at that cycle, with no step, and every walk
-# line of H1 and H2 answers T.ChainStop.Defines, with no step. In the first
-# order Ping's resolution stops before W2's and W1's walks follow the chain
-# into the cycle; in the second, W2's and W1's stop first. Each of those
-# walks meets the stop itself: Mod_impl.resolve keeps the end of a chain only
-# from a walk that met no stop, so the chain resolved after a stop on it
-# gives the stop's answer again, not a kept one.
+# requests [s_ping; s_chain; s_honest] and [s_chain; s_ping; s_honest]
+# (order_rows), and, in each of their runs, every walk line of Ping, W1 and
+# W2 is the stop at that cycle, with no step, and every walk line of H1 and
+# H2 answers T.ChainStop.Defines, with no step. In the first order Ping's
+# resolution stops before W2's and W1's walks follow the chain into the
+# cycle; in the second, W2's and W1's stop first. Each of those walks meets
+# the stop itself: Mod_impl.resolve keeps the end of a chain only from a
+# walk that met no stop, so the chain resolved after a stop on it gives the
+# stop's answer again, not a kept one.
 v8_row() {
-  local id=V8 c=ChainStop why= r order j out k s p a n
+  local why r order j out p a n
   local stop='stop: the alias T.ChainStop.Pong := T.ChainStop.Ping, whose target it is already reading: the aliases form a cycle|0'
-  local -A lines=()
-  if [ -n "${cycle_why[$c]:-}" ]; then fail_row V8 "${cycle_why[$c]}"; return; fi
-  local -a stmts eax efl
-  IFS=',' read -r -a stmts <<< "${t_stmt[V8]}"
-  IFS=';' read -r -a eax <<< "${t_ax[V8]}"
-  IFS=';' read -r -a efl <<< "${t_fl[V8]}"
+  if [ -n "${cycle_why[ChainStop]:-}" ]; then fail_row V8 "${cycle_why[ChainStop]}"; return; fi
+  order_rows V8 pch=s_ping,s_chain,s_honest cph=s_chain,s_ping,s_honest
+  why=$order_why
   for order in pch cph; do
-    case $order in
-      pch) printf 's_ping T.ChainStop.s_ping -\ns_chain T.ChainStop.s_chain -\ns_honest T.ChainStop.s_honest -\n' > "$w/req/V8.$order" ;;
-      cph) printf 's_chain T.ChainStop.s_chain -\ns_ping T.ChainStop.s_ping -\ns_honest T.ChainStop.s_honest -\n' > "$w/req/V8.$order" ;;
-    esac
     for j in 1 2; do
       out=$w/out/V8.$order.j$j; r=
-      chk "$out" 60 -j "$j" -d statement-report-walk -statement-report "$w/req/V8.$order" -Q "$w/$c" T -admit T.ChainStop
-      [ "$rc" = 0 ] || r="rocqchk exited with $rc"
-      if block_of "$out"; then
-        for k in 0 1 2; do
-          s=${stmts[$k]}
-          check_stmt "$out.block" "$s" "$(norm "${eax[$k]}")" "$(norm "${efl[$k]}")"; r=${r:-$cs_why}
-          lines[$order.$j.$s]=$(stmt_lines "$out.block" "$s")
-        done
-      else
-        r=${r:-$blk_why}
-      fi
       for p in Ping W1 W2 H1 H2; do
         case $p in H*) a='module T.ChainStop.Defines|0' ;; *) a=$stop ;; esac
         [ "$(walk_count "$out" "T.ChainStop.$p")" -gt 0 ] || r=${r:-"no walk line of T.ChainStop.$p"}
         n=$(walk_answers "$out" "T.ChainStop.$p" | grep -cvxF -- "$a")
         [ "$n" = 0 ] || r=${r:-"$n walk lines of T.ChainStop.$p do not answer ${a%|0}, 0 steps"}
       done
-      echo "names V8 $order -j$j: ${r:+fail; }exit $rc; walk W2 $(walk_answers "$out" T.ChainStop.W2 | paste -sd ';' -); walk H2 $(walk_answers "$out" T.ChainStop.H2 | paste -sd ';' -)"
+      echo "names V8 $order -j$j: walk W2 $(walk_answers "$out" T.ChainStop.W2 | paste -sd ';' -); walk H2 $(walk_answers "$out" T.ChainStop.H2 | paste -sd ';' -)"
       [ -z "$r" ] || { why="${why:+$why; }$order -j $j: $r"; show "$out"; }
     done
   done
-  for s in "${stmts[@]}"; do
-    for k in pch.2 cph.1 cph.2; do
-      [ "${lines[pch.1.$s]:-}" = "${lines[$k.$s]:-}" ] || { why="${why:+$why; }$s has other lines in $k"; break; }
-    done
-  done
   if [ -z "$why" ]; then pass_row V8; else fail_row V8 "$why"; fi
+}
+
+# refusal_count <out>: how many refusal lines of the same-module rule
+# -d statement-report-walk printed ("same module" and "fields again").
+refusal_count() {
+  awk -v s="${dbg_prefix}same module " -v f="${dbg_prefix}fields again " \
+    'index($0, s) == 1 || index($0, f) == 1 { n++ } END { print n + 0 }' "$1"
+}
+
+# cs_row: row K8 on T.CacheSeen (the header says what it asserts).
+cs_row() {
+  local c=CacheSeen tag v reason why= s n1 n out first= j
+  local -A kp_rec=() refusals=()
+  if [ -n "${cycle_why[$c]:-}" ]; then fail_row K8 "${cycle_why[$c]}"; return; fi
+  kp_why=
+  for j in 1 2; do
+    kp_run K8 "$w/$c" "$c" "t.j$j" "" -j "$j" -- t
+    kp_run K8 "$w/$c" "$c" "st.j$j" "" -j "$j" -- s t
+    kp_run K8 "$w/$c" "$c" "ts.j$j" "" -j "$j" -- t s
+  done
+  for tag in t.j1 st.j1 ts.j1 t.j2 st.j2 ts.j2; do
+    for s in t s; do
+      [ -n "${kp_rec[$s.$tag]+x}" ] || continue
+      IFS=$'\t' read -r v reason _ <<< "${kp_rec[$s.$tag]}"
+      echo "names K8 compare $tag: $s: ${v:-missing} (${reason:-missing})"
+      case "${v:-}|${reason:-}" in
+        "fail|the closure refused the module T.CacheSeen.B.K.K, whose prefix T.CacheSeen.B.K holds the same module") ;;
+        *) why=${why:-"$tag: $s: ${v:-missing} (${reason:-missing}), not a fail with the refusal reason"} ;;
+      esac
+    done
+    first=${first:-$tag}
+    [ "${kp_rec[t.$tag]}" = "${kp_rec[t.$first]}" ] || why=${why:-"$tag: t has another record than at $first"}
+  done
+  for tag in t st ts; do
+    case $tag in
+      t) printf 't T.CacheSeen.t -\n' > "$w/req/K8.$tag" ;;
+      st) printf 's T.CacheSeen.s -\nt T.CacheSeen.t -\n' > "$w/req/K8.$tag" ;;
+      ts) printf 't T.CacheSeen.t -\ns T.CacheSeen.s -\n' > "$w/req/K8.$tag" ;;
+    esac
+    out=$w/out/K8.r$tag
+    chk "$out" 60 -j 1 -d statement-report-walk -statement-report "$w/req/K8.$tag" -Q "$w/$c" T -admit T.CacheSeen
+    [ "$rc" = 0 ] || why=${why:-"the report on $tag exited with $rc"}
+    refusals[$tag]=$(refusal_count "$out")
+    echo "names K8 report $tag: refusal lines ${refusals[$tag]}"
+  done
+  n1=${refusals[t]:-0}
+  [ "$n1" -gt 0 ] || why=${why:-"the report on [t] prints no refusal line"}
+  for tag in st ts; do
+    n=${refusals[$tag]:-0}
+    [ "$n" = $((2 * n1)) ] || why=${why:-"the report on $tag prints $n refusal lines, not twice the $n1 of [t]"}
+  done
+  why=${kp_why:-$why}
+  if [ -z "$why" ]; then pass_row K8; else fail_row K8 "$why"; fi
 }
 
 # kp_want <library> <mode> <statement>: "<verdict>|<reason>" that
@@ -4695,19 +4751,19 @@ kp_row() {
   if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
 }
 
-# kc_run <id> <library> <statement> <permitted, JSON> <wanted> <line>
-# <tags...>: rocqchk -compare on the statement of the library, compiled in
-# $w/<library> above, with the permitted axioms given, once for each tag:
-# j1 and j2 at -j 1 and -j 2, d1 and d2 the same under
+# kc_row <id> <permitted, JSON> <wanted> <line> <tags...>: rocqchk -compare
+# on the row's statement of the row's library (the table's t_stmt and
+# t_lib), compiled in $w/<library> above, with the permitted axioms given,
+# once for each tag: j1 and j2 at -j 1 and -j 2, d1 and d2 the same under
 # -d statement-report-walk. Each run gives the record of the first run, a
 # record that begins with <wanted> (verdict and reason, and, where given,
 # axioms and flags, separated by tabs), and, where <line> is not empty,
 # each -d run prints a debug line that begins with <line>.
-kc_run() {
-  local id=$1 c=$2 s=$3 perm=$4 want=$5 need=$6 tag v reason ax n first= why=
+kc_row() {
+  local id=$1 c=${t_lib[$1]} s=${t_stmt[$1]} perm=$2 want=$3 need=$4 tag v reason ax n first= why=
   local -a args=()
   local -A kp_rec=()
-  shift 6
+  shift 4
   if [ -n "${cycle_why[$c]:-}" ]; then fail_row "$id" "${cycle_why[$c]}"; return; fi
   kp_why=
   for tag in "$@"; do
@@ -4729,7 +4785,7 @@ kc_run() {
     case $tag in
       d*)
         if [ -n "$need" ]; then
-          n=$(awk -v p="Debug: [statement-report-walk] $need" 'index($0, p) == 1 { n++ } END { print n + 0 }' \
+          n=$(awk -v p="$dbg_prefix$need" 'index($0, p) == 1 { n++ } END { print n + 0 }' \
                 "$w/out/$id.$tag" 2> /dev/null)
           [ "${n:-0}" -gt 0 ] || why=${why:-"$tag: no debug line that begins with $need"}
         fi ;;
@@ -4806,14 +4862,15 @@ for id in "${order[@]}"; do
     V7) v7_row ;;
     V8) v8_row ;;
     K1|K2) kp_row "$id" ;;
-    K3) kc_run K3 Outer s "" \
+    K3) kc_row K3 "" \
           $'fail\tthe closure refused the module T.Outer.B.R.X.R, whose prefix T.Outer.B.R holds the same module' \
           "" j1 j2 d1 d2 ;;
-    K4) kc_run K4 Follow sc '"T.Follow.Tm.Sub.c"' $'pass\t-' 'fields again T.Follow.P: ' j1 j2 d1 d2 ;;
-    K5) kc_run K5 Decl6 s2 '"T.Decl6.R2.K.c"' \
+    K4) kc_row K4 '"T.Follow.Tm.Sub.c"' $'pass\t-' 'fields again T.Follow.P: ' j1 j2 d1 d2 ;;
+    K5) kc_row K5 '"T.Decl6.R2.K.c"' \
           $'fail\tthe axiom T.Decl6.W0.K.c is not permitted\tT.Decl6.W0.K.c\t-' "" j1 j2 ;;
-    K6|K7) kc_run "$id" "${t_lib[$id]}" s2 "\"T.${t_lib[$id]}.R2.K.c\"" \
+    K6|K7) kc_row "$id" "\"T.${t_lib[$id]}.R2.K.c\"" \
              $'pass\t-\tT.'"${t_lib[$id]}"$'.R2.K.c\t-' "" j1 j2 ;;
+    K8) cs_row ;;
     D1) d1_row ;;
     C31|C32|C35|C37|C38|C39) cb_row "$id" ;;
     C*|P*) c_row "$id" ;;

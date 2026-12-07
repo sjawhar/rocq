@@ -62,6 +62,10 @@
                      alias X := W0 in the type of the declared module D
                      becomes X := W, where W := D.X.
      decl6wk         Decl6wk.vo, row K7: decl6w's forge with X := W.K.
+     cacheseen       CacheSeen.vo, row K8: in the structure B, the sealed
+                     alias K : KT := Placeholder becomes K := B, and the
+                     sealed alias Q : AT := Z becomes Q := B.K.K.A, each
+                     keeping its type and resolver.
 
    The helpers, and the value layouts they rely on, module expressions
    included, are those of misc/rocqchk_forge_lib.ml; FTh's implementation
@@ -327,6 +331,23 @@ let c7 disk root =
   let root = struc_update root "B" (upd 0 (upd 1 (set 0 b_struc))) in
   set_expression root "R" (me_no_functor (me_apply (me_ident kkff) z))
 
+(* The structure B of [root], whose module K, of type KT, is the alias of
+   Placeholder, made K := B, and the module Q, of type AT, the alias of Z,
+   made Q := B.K.K.A; their types and resolvers are kept. *)
+let cacheseen disk root =
+  let lib_mp = lib_path disk in
+  let b_mp = dot lib_mp "B" in
+  let bkka = dot (dot (dot b_mp "K") "K") "A" in
+  let b = module_of root "B" in
+  expect_fullstruct "B" b;
+  let b_struc = nofunctor "module B" (field b 1) in
+  expect_alias_of ~prefix:"B." b_struc [ "K" ] (dot lib_mp "Placeholder");
+  expect_alias_of ~prefix:"" root [ "Q" ] (dot lib_mp "Z");
+  say "forge: B.K := %s and Q := %s" (mp_to_string b_mp) (mp_to_string bkka);
+  let b_struc = set_expression b_struc "K" (me_no_functor (me_ident b_mp)) in
+  let root = struc_update root "B" (upd 0 (upd 1 (set 0 b_struc))) in
+  set_expression root "Q" (me_no_functor (me_ident bkka))
+
 let forge shape disk =
   let root = root_struc disk in
   let root =
@@ -351,6 +372,7 @@ let forge shape disk =
     | "c7" -> c7 disk root
     | "decl6w" -> say "forge: D.X := W"; declared_alias root ~name:"X" ~was:"W0" ~target:[ "W" ]
     | "decl6wk" -> say "forge: D.X := W.K"; declared_alias root ~name:"X" ~was:"W0" ~target:[ "W"; "K" ]
+    | "cacheseen" -> cacheseen disk root
     | _ -> fail "unknown shape %s" shape
   in
   set_root_struc disk root;
