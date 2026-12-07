@@ -629,9 +629,10 @@ noworker() {
 # the value refuses it first, this build's line goes on with the library,
 # the segment and the reason: 'Corrupted file "<f>": library <l>, segment
 # <s>: <reason>. Try to rebuild it.'
-# loader_refused FILE LIB WHAT: FILE holds that line for LIB's opaques.
+# loader_refused FILE LIB WHAT [REASON]: FILE holds that line for LIB's
+# opaques, with REASON (a regular expression) when given.
 loader_refused() {
-  grep -q "^Fatal Error: User error: Corrupted file \"[^\"]*/$2\\.vo\": library $2, segment opaques: .*\\. Try to rebuild it\\.\$" "$d/$1" \
+  grep -q "^Fatal Error: User error: Corrupted file \"[^\"]*/$2\\.vo\": library $2, segment opaques: ${4:-.*}\\. Try to rebuild it\\.\$" "$d/$1" \
     || { cat "$d/$1" >&2; fail "$3: not the loader's refusal of $2's opaques"; }
 }
 # stock_cut IN OUT: IN with every such line cut back to stock's.
@@ -844,9 +845,7 @@ for sel in checked dep; do
   for j in 1 2 16; do
     srun "t-$sel-j$j" coqchk -j "$j" -R "$t" "" "${targs[@]}"
     expect "(t) $sel -j $j: exit code" "$R" -eq 1
-    grep -q "^Fatal Error: User error: Corrupted file \"[^\"]*/$tlib\\.vo\": library $tlib, segment opaques: $treason\\. Try to rebuild it\\.\$" \
-      "$d/t-$sel-j$j.out" \
-      || { cat "$d/t-$sel-j$j.out" >&2; fail "(t) $sel -j $j: not the loader's refusal of $tlib's opaques"; }
+    loader_refused "t-$sel-j$j.out" "$tlib" "(t) $sel -j $j" "$treason"
     if [ -n "$STOCK" ]; then
       srun "t-$sel-j$j-stock" "$STOCK" -j "$j" -R "$t" "" "${targs[@]}"
       case $sel in

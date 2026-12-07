@@ -251,13 +251,12 @@ let place where ~src ~dst =
              t) ]
    | w -> fail "place: sum, lib, opq or opqx, not %s" w);
   let ph_block b = is_block b && size b = 1 && is_ph (field b 0) in
-  let term_of e = field (field (field e 0) 0) 0 in
   let ok =
     match where with
     | "sum" -> ph_block (field (segment_value dst "summary") 3)
-    | "lib" -> ph_block (field (segment_value dst "library") 1)
-    | "opq" -> let t = segment_value dst "opaques" in is_ph (term_of (field t (first_entry t)))
-    | _ -> let t = segment_value dst "opaques" in is_ph (term_of (field t (size t - 1)))
+    | "lib" -> ph_block (field (library_value dst) 1)
+    | "opq" -> let t = segment_value dst "opaques" in is_ph (proof_of t (first_entry t))
+    | _ -> let t = segment_value dst "opaques" in is_ph (proof_of t (size t - 1))
   in
   if not ok then fail "read back: the placeholder is not where it should be";
   say "verified place %s: %s holds the placeholder" where dst

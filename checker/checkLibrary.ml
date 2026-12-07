@@ -251,17 +251,15 @@ let unvalidated_decode (type a) ~mode ~at ctx snapshot ~len : a =
    a segment of the table of segments. *)
 let marshal_in_at (type a) ~(ctx : MarshalScan.context) ~mode ~value ~pos ~hash ch : a =
   NewProfile.profile "marshal_in_segment" (fun () ->
-  let () = LargeFile.seek_in ch pos in
   match MarshalScan.grammar_of_route ctx.MarshalScan.route with
   | MarshalScan.Analyze ->
+    let () = LargeFile.seek_in ch pos in
     validated_decode ~file:ctx.MarshalScan.file ~value ~hash (fun () ->
         let v, counts = Analyze.parse_channel ctx ch in
         let () = print_scan ~mode ~at:At_intern ctx counts in
         v, Digest.input ch)
   | MarshalScan.Marshal ->
-    let snapshot, len =
-      MarshalScan.read_snapshot ctx ch ~pos ~size:(LargeFile.in_channel_length ch) in
-    Fun.protect ~finally:(fun () -> MarshalScan.release_snapshot snapshot) (fun () ->
+    MarshalScan.read_snapshot ctx ch ~pos ~size:(LargeFile.in_channel_length ch) (fun snapshot ~len ->
         unvalidated_decode ~mode ~at:At_intern ctx snapshot ~len))
     ()
 
@@ -358,13 +356,12 @@ let decode_snapshot (type a) ~mode (ctx : MarshalScan.context) ~value ~hash snap
    gap. The snapshot is the scanned range, never the length the table of
    segments declares, so a declared length over a 2 GiB tail costs nothing
    (lazyopaque (v)); it is the only copy of those bytes, in the process's
-   snapshot buffer ([MarshalScan.snapshot_buffer]), which is this reader's
-   until the table is decoded. *)
+   snapshot buffer, which [MarshalScan.with_snapshot_buffer] lends this
+   reader until the table is decoded. *)
 let read_opaque_table dp src =
   let ctx = src.src_ctx in
   let () = opaque_test_at "before" dp in
-  let snapshot = MarshalScan.snapshot_buffer src.src_len in
-  Fun.protect ~finally:(fun () -> MarshalScan.release_snapshot snapshot) (fun () ->
+  MarshalScan.with_snapshot_buffer src.src_len (fun snapshot ->
       let () =
         let ch = try open_in_bin ctx.MarshalScan.file with Sys_error _ -> error_changed ctx in
         Fun.protect ~finally:(fun () -> close_in_noerr ch) (fun () ->
@@ -716,9 +713,9 @@ let marshal_in_segment (type a) ~ctx ~mode ~value ~(segment : a ObjFile.segment)
    segment does not start in the file, where a read of it must do what
    stock's seek and parse do, on this channel, which is where stock's is.
    In both cases this process is the only reader, and it reads the table
-   here, with [marshal_in_at], where stock reads it: the run then rejects
-   what stock rejects, where stock rejects it, in stock's words, but for
-   what the scan of [marshal_in_at] refuses first, in its own. *)
+   here, with [marshal_in_segment], where stock reads it: the run then
+   rejects what stock rejects, where stock rejects it, in stock's words,
+   but for what the scan of [marshal_in_at] refuses first, in its own. *)
 let intern_opaques ~ctx ~mode ~(segment : seg_proofs ObjFile.segment) ch =
   NewProfile.profile "intern_opaques" (fun () ->
   let pos = segment.ObjFile.pos in
@@ -726,8 +723,7 @@ let intern_opaques ~ctx ~mode ~(segment : seg_proofs ObjFile.segment) ch =
   let seg_ctx = ctx segment.ObjFile.name in
   if not (CheckWorkers.parallel ())
      || Int64.compare pos 0L < 0 || Int64.compare pos size > 0 then begin
-    let t = marshal_in_at ~ctx:seg_ctx ~mode ~value:Values.v_opaquetable ~pos
-        ~hash:segment.ObjFile.hash ch in
+    let t = marshal_in_segment ~ctx ~mode ~value:Values.v_opaquetable ~segment ch in
     let () = CheckWorkers.note_table_read ~bytes:(bytes_from ch pos) in
     let () = trace_opaques seg_ctx "parsed at intern" in
     Parsed t

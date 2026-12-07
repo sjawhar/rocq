@@ -9,7 +9,7 @@ the digest), the data's MD5. misc/vo_segments.py reads and writes a whole file (
 in the table and after each segment's data), so the only thing wrong with a file this module rewrites is what the
 edit changes; the edits that change one field in place (length, position, digest) say so.
 
-The OCaml 4.14 marshal format (runtime/caml/intext.h; checker/analyze.ml reads the same): a small header, 20
+The OCaml 4.14 marshal format (runtime/caml/intext.h; checker/marshalScan.ml reads the same): a small header, 20
 bytes (magic 0x8495A6BE, data_len, num_objects, size_32, size_64, each u32), or a big one, 32 bytes (magic
 0x8495A6BF, a reserved u32, then data_len, num_objects, size_64, each u64); then the items. On 64 bits the
 reader's heap size is size_64.
@@ -24,6 +24,7 @@ import vo_segments  # noqa: E402  (misc/vo_segments.py: parse and write a whole 
 
 SMALL = 0x8495A6BE
 BIG = 0x8495A6BF
+SHARED_WIDTH = {0x04: 1, 0x05: 2, 0x06: 4, 0x14: 8}  # CODE_SHARED8/16/32/64: the bytes of the offset
 
 
 class ForgeError(Exception):
@@ -210,8 +211,8 @@ def walk(seg, trace=None):
         elif code <= 0x03:
             take((1, 2, 4, 8)[code])
             continue
-        elif code in (0x04, 0x05, 0x06, 0x14):
-            o = take({0x04: 1, 0x05: 2, 0x06: 4, 0x14: 8}[code])
+        elif code in SHARED_WIDTH:
+            o = take(SHARED_WIDTH[code])
             if not 0 < o <= count:
                 raise ForgeError("an invalid shared reference at offset %d" % (p - 20))
             continue
@@ -257,17 +258,24 @@ def honest_header(p, seg, name):
 
 # --- Edits.
 
+def write_segment(p, ver, segs, name, new, what):
+    """Segment `name` of p becomes new, every table MD5 and trailing digest rewritten, then read back; its
+    length."""
+    segs[name] = new
+    vo_segments.write(p, ver, segs)
+    b = check_file(p)
+    _, pos, ln, _, _ = entry(b, name)
+    if b[pos:pos + ln] != new:
+        raise ForgeError("%s: %s: the data is not the %s" % (p, name, what))
+    return ln
+
+
 def replace(p, name, newdata, what):
     """Segment `name` of p becomes newdata; every table MD5 and trailing digest rewritten."""
     ver, segs = segments(p)
     if name not in segs:
         raise ForgeError("%s: no segment %s" % (p, name))
-    segs[name] = newdata
-    vo_segments.write(p, ver, segs)
-    b = check_file(p)
-    _, pos, ln, _, _ = entry(b, name)
-    if b[pos:pos + ln] != newdata:
-        raise ForgeError("%s: %s: the data is not the %s" % (p, name, what))
+    ln = write_segment(p, ver, segs, name, newdata, what)
     return "verified %s: %s: %s is %d bytes, marshal %s" % (what, p, name, ln, describe(newdata))
 
 
@@ -488,20 +496,15 @@ def place(p, name, label, item):
             last = pos + 9
             continue
         code = seg[pos]
-        if code in (0x04, 0x05, 0x06, 0x14):
-            k = {0x04: 1, 0x05: 2, 0x06: 4, 0x14: 8}[code]
+        if code in SHARED_WIDTH:
+            k = SHARED_WIDTH[code]
             o = int.from_bytes(seg[pos + 1:pos + 1 + k], "big")
             if cnt - o < ph_cnt:
                 out += seg[last:pos] + enc_shared(o + iobj)
                 last = pos + 1 + k
     body = bytes(out) + bytes(seg[last:20 + h["data_len"]])
     new = small_header(len(body), h["num_objects"] + iobj, h["size_32"], h["size_64"] + iwords) + body
-    segs[name] = new
-    vo_segments.write(p, ver, segs)
-    b = check_file(p)
-    _, pos, ln, _, _ = entry(b, name)
-    if b[pos:pos + ln] != new:
-        raise ForgeError("%s: %s: the data is not the placed stream" % (p, name))
+    write_segment(p, ver, segs, name, new, "placed stream")
     return "verified place: %s: %s: item %s (%s) in place of the placeholder; header %s" % (
         p, name, label, ibytes.hex(), describe(new))
 
@@ -526,10 +529,5 @@ def uheader(p, name, kind):
         new = small_header(dl + 1, no, s32, s64) + body + b"\x00"
     else:
         raise ForgeError("no U4 kind " + kind)
-    segs[name] = new
-    vo_segments.write(p, ver, segs)
-    b = check_file(p)
-    _, pos, ln, _, _ = entry(b, name)
-    if b[pos:pos + ln] != new:
-        raise ForgeError("%s: %s: the data is not the new stream" % (p, name))
+    write_segment(p, ver, segs, name, new, "new stream")
     return "verified uheader: %s: %s: %s: header %s, was %s" % (p, name, kind, describe(new), describe(seg))

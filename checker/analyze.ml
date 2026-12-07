@@ -145,6 +145,7 @@ module IChannel =
 struct
   type t = in_channel
   let input_byte = input_byte
+  let skip ic n = for _ = 1 to n do ignore (input_byte ic) done
 end
 
 module PChannel = Make(IChannel)
@@ -182,12 +183,14 @@ let instantiate (p, mem) =
   | Struct (tag, [| field |]) when Int.equal tag Obj.forward_tag -> Some field
   | Struct _ | Int64 _ | Float64 _ | String _ -> None
   in
+  let is_forward tag blk = Int.equal tag Obj.forward_tag && Int.equal (Array.length blk) 1 in
   (* First pass: initialize the subobjects, but the forward blocks *)
+  let has_forward = ref false in
   for i = 0 to len - 1 do
     match LargeArray.get mem i with
     | Struct (tag, blk) ->
-      if Option.is_empty (forward_field i) then
-        LargeArray.set ans i (Obj.new_block tag (Array.length blk))
+      if is_forward tag blk then has_forward := true
+      else LargeArray.set ans i (Obj.new_block tag (Array.length blk))
     | Int64 i64 -> LargeArray.set ans i (Obj.repr i64)
     | Float64 f -> LargeArray.set ans i (Obj.repr f)
     | String str -> LargeArray.set ans i (Obj.repr str)
@@ -201,35 +204,37 @@ let instantiate (p, mem) =
   (* The forward blocks: from each one not built yet, follow the chain of
      forward blocks not built yet that its field starts, then build them
      from the last. [state]: '\001' once on the stack, '\002' once built. *)
-  let state = Bytes.make len '\000' in
-  for i = 0 to len - 1 do
-    if Option.has_some (forward_field i) && Char.equal (Bytes.get state i) '\000' then begin
-      let stack = ref [] in
-      let next = ref (Some i) in
-      while Option.has_some !next do
-        let j = Option.get !next in
-        Bytes.set state j '\001';
-        stack := j :: !stack;
-        next := match forward_field j with
-          | Some (Ptr k) when Option.has_some (forward_field k) ->
-            (match Bytes.get state k with
-             | '\000' -> Some k
-             | '\001' -> invalid_arg "Analyze.instantiate: a cycle of forward blocks"
-             | _ -> None)
-          | Some _ | None -> None
-      done;
-      List.iter (fun j ->
-          let field = get_data (Option.get (forward_field j)) in
-          LargeArray.set ans j (Obj.with_tag Obj.forward_tag (Obj.repr (Some field)));
-          Bytes.set state j '\002')
-        !stack
-    end
-  done;
+  if !has_forward then begin
+    let state = Bytes.make len '\000' in
+    for i = 0 to len - 1 do
+      if Option.has_some (forward_field i) && Char.equal (Bytes.get state i) '\000' then begin
+        let stack = ref [] in
+        let next = ref (Some i) in
+        while Option.has_some !next do
+          let j = Option.get !next in
+          Bytes.set state j '\001';
+          stack := j :: !stack;
+          next := match forward_field j with
+            | Some (Ptr k) when Option.has_some (forward_field k) ->
+              (match Bytes.get state k with
+               | '\000' -> Some k
+               | '\001' -> invalid_arg "Analyze.instantiate: a cycle of forward blocks"
+               | _ -> None)
+            | Some _ | None -> None
+        done;
+        List.iter (fun j ->
+            let field = get_data (Option.get (forward_field j)) in
+            LargeArray.set ans j (Obj.with_tag Obj.forward_tag (Obj.repr (Some field)));
+            Bytes.set state j '\002')
+          !stack
+      end
+    done
+  end;
   (* Second pass: set the pointers, but of the forward blocks *)
   for i = 0 to len - 1 do
     match LargeArray.get mem i with
-    | Struct (_, blk) ->
-      if Option.is_empty (forward_field i) then
+    | Struct (tag, blk) ->
+      if not (is_forward tag blk) then
         let obj = LargeArray.get ans i in
         for k = 0 to Array.length blk - 1 do
           Obj.set_field obj k (get_data blk.(k))

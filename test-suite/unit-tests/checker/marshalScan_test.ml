@@ -1,10 +1,10 @@
-(* BET-2469: the unit tests UT1-UT8 of the plan (its section "Unit tests")
+(* BET-2469: the unit tests UT1-UT9 of the plan (its section "Unit tests")
    for MarshalScan, the checker's scan of the marshalled value of a .vo
    segment before anything is built from it, and for the forward blocks
    that Analyze.instantiate builds (decision D18).
 
    Every expectation comes from the plan's tables and decisions (T1 items,
-   T2 headers, D2, D4, D6, D7, D18) or from OCaml itself
+   T1-32, T2 headers, D2, D4, D6, D7, D18) or from OCaml itself
    (Marshal.to_string, Marshal.from_channel, Marshal.from_bytes,
    Obj.reachable_words), never from the scanner. The streams are OCaml
    4.14's 64-bit format (runtime/caml/intext.h, runtime/intern.c): a small
@@ -79,10 +79,9 @@ let byte n = String.make 1 (Char.chr n)
 let be k n = String.init k (fun i -> Char.chr ((n lsr (8 * (k - 1 - i))) land 0xFF))
 
 let double ~big f =
-  let x = Int64.bits_of_float f in
-  String.init 8 (fun i ->
-      let shift = 8 * (if big then 7 - i else i) in
-      Char.chr (Int64.to_int (Int64.logand (Int64.shift_right_logical x shift) 0xFFL)))
+  let b = Bytes.create 8 in
+  (if big then Bytes.set_int64_be else Bytes.set_int64_le) b 0 (Int64.bits_of_float f);
+  Bytes.to_string b
 
 (* Extern writes doubles and float arrays in the machine's own byte order
    only (runtime/extern.c, CODE_DOUBLE_NATIVE ...). *)
@@ -109,11 +108,9 @@ let runtime_float code ~big f =
   let kept = code = code_floats8_native || code = code_floats32_native in
   if kept = (big = Sys.big_endian) then f
   else begin
-    let x = Int64.bits_of_float f and r = ref 0L in
-    for i = 0 to 7 do
-      r := Int64.logor (Int64.shift_left !r 8) (Int64.logand (Int64.shift_right_logical x (8 * i)) 0xFFL)
-    done;
-    Int64.float_of_bits !r
+    let b = Bytes.create 8 in
+    Bytes.set_int64_le b 0 (Int64.bits_of_float f);
+    Int64.float_of_bits (Bytes.get_int64_be b 0)
   end
 
 (* [runtime_float] of each double of [floats]. *)
@@ -123,11 +120,12 @@ let small_magic = "\x84\x95\xA6\xBE"
 let big_magic = "\x84\x95\xA6\xBF"
 
 (* A header and [data]: data_len is the length of [data] unless given.
-   size_32, which a 64-bit reader does not read, repeats size_64. *)
-let mk ?(big = false) ?data_len ~nobj ~words data =
+   size_32 (bytes 12-15 of the small header), which a 64-bit reader does
+   not read, is [words] unless given. *)
+let mk ?(big = false) ?data_len ~nobj ~words ?(size32 = words) data =
   let data_len = match data_len with Some d -> d | None -> String.length data in
   (if big then big_magic ^ be 4 0 ^ be 8 data_len ^ be 8 nobj ^ be 8 words
-   else small_magic ^ be 4 data_len ^ be 4 nobj ^ be 4 words ^ be 4 words)
+   else small_magic ^ be 4 data_len ^ be 4 nobj ^ be 4 size32 ^ be 4 words)
   ^ data
 
 type header = { hlen : int; data_len : int; nobj : int; whsize : int }
@@ -329,7 +327,9 @@ let run_rows ut ut_id l =
 let t_fields b n r = sprintf "an item at byte %d declares %d fields, more than the %d bytes left can hold" b n r
 let t_bytes b n r = sprintf "an item at byte %d declares %d bytes, more than the %d bytes left" b n r
 let t_past d = sprintf "its marshal data runs past the %d bytes its header declares" d
-let t_ref t b count = sprintf "object %d named at byte %d is not one of the %d objects before it" t b count
+(* [t]: the index named, in decimal *)
+let t_ref_s t b count = sprintf "object %s named at byte %d is not one of the %d objects before it" t b count
+let t_ref t b count = t_ref_s (string_of_int t) b count
 let t_cycle b t = sprintf "its value holds a cycle: the item at byte %d refers back to object %d, which contains it" b t
 let t_tag b t n = sprintf "an item at byte %d is a block with tag %d and size %d, which no library holds" b t n
 let t_forward b =
@@ -545,7 +545,18 @@ let ut2_rows () =
     rows2 "CODE_SHARED64 of an offset above the count" (s ~nobj:1 ~words:2 ("\x90\x14" ^ be 8 3))
       (Refuse (t_ref (-2) 21 1)) (Refuse (t_code 21 0x14));
     rows "shared item with no object before it, num_objects 0" (s ~nobj:0 ~words:0 "\x04\x01") (Refuse (t_ref (-1) 20 0));
+    (* the largest CODE_SHARED32 offset, and CODE_SHARED64 offsets above
+       max_int (2^62 - 1 on 64 bits): the index named is the count less the
+       offset as read, unsigned *)
+    rows "CODE_SHARED32 of offset 0xFFFFFFFF" (s ~nobj:1 ~words:2 ("\x90\x06" ^ be 4 0xFFFFFFFF))
+      (Refuse (t_ref_s "-4294967294" 21 1));
   ]
+  @ List.concat_map (fun (name, offset, named) ->
+      rows2 ("CODE_SHARED64 of offset " ^ name) (s ~nobj:1 ~words:2 ("\x90\x14" ^ offset))
+        (Refuse (t_ref_s named 21 1)) (Refuse (t_code 21 0x14)))
+    [ "2^62", "\x40" ^ String.make 7 '\x00', "-4611686018427387903";
+      "2^63", "\x80" ^ String.make 7 '\x00', "-9223372036854775807";
+      "2^64 - 1", String.make 8 '\xFF', "-18446744073709551614" ]
   (* block tags above the limit; 250 of size 1 is a forward block whose field is an int *)
   @ List.concat_map (fun tag ->
       rows (sprintf "block of tag %d" tag) (s ~nobj:1 ~words:2 (blk32 tag 1 ^ "\x41"))
@@ -598,8 +609,11 @@ let ut2 ut =
 
 let list123 = "\xA0\x41\xA0\x42\xA0\x43\x40"
 
+(* LIST123 behind a header whose fields are its own unless given. *)
+let l123 ?big ?data_len ?(nobj = 3) ?(words = 9) ?size32 () = mk ?big ?data_len ~nobj ~words ?size32 list123
+
 let ut3_rows () =
-  let l ?big ?data_len ?(nobj = 3) ?(words = 9) () = mk ?big ?data_len ~nobj ~words list123 in
+  let l = l123 in
   let ok = acc 3 9 in
   (* 8 data bytes holding 8 objects (a block of 7 empty strings), and 7 objects *)
   let eight = "\xF0" ^ String.make 7 '\x20' and seven = "\xF0" ^ String.make 6 '\x20' ^ "\x41" in
@@ -743,23 +757,26 @@ let ut6 ut =
       let h = header bytes in
       let file = prefix ^ bytes ^ trailer and pos = String.length prefix in
       with_temp_file file (fun path ->
-          let snap, len = with_in path (fun ic ->
-              S.read_snapshot ctx ic ~pos:(Int64.of_int pos) ~size:(Int64.of_int (String.length file))) in
-          same_bytes "the snapshot" bytes (Bytes.sub_string snap 0 len);
-          let c = S.scan_snapshot ctx snap ~len in
-          eq_int "bytes" (String.length bytes) c.S.bytes;
-          eq_int "objects" h.nobj c.S.objects;
-          eq_int "words" h.whsize c.S.words;
-          eq_int "lookups" lookups c.S.lookups;
-          eq_int "edges" (max (h.nobj - 1) 0 + lookups) c.S.edges;
-          let from_bytes : Obj.t = Marshal.from_bytes snap 0 in
-          let from_channel, _ = from_channel_at path pos in
-          let again = Marshal.to_string from_bytes [] in
-          same_bytes "Marshal.from_bytes against Marshal.from_channel" (Marshal.to_string from_channel []) again;
-          let rh = header again in
-          eq_int "objects in the header of the value marshalled again" c.S.objects rh.nobj;
-          eq_int "words in the header of the value marshalled again" c.S.words rh.whsize;
-          eq_int "Obj.reachable_words" (c.S.words + atom_words * atoms) (Obj.reachable_words from_bytes))))
+          with_in path (fun ic ->
+              S.read_snapshot ctx ic ~pos:(Int64.of_int pos) ~size:(Int64.of_int (String.length file))
+                (fun snap ~len ->
+                   same_bytes "the snapshot" bytes (Bytes.sub_string snap 0 len);
+                   let c = S.scan_snapshot ctx snap ~len in
+                   eq_int "bytes" (String.length bytes) c.S.bytes;
+                   eq_int "objects" h.nobj c.S.objects;
+                   eq_int "words" h.whsize c.S.words;
+                   eq_int "lookups" lookups c.S.lookups;
+                   eq_int "edges" (max (h.nobj - 1) 0 + lookups) c.S.edges;
+                   let from_bytes : Obj.t = Marshal.from_bytes snap 0 in
+                   let from_channel, _ = from_channel_at path pos in
+                   let again = Marshal.to_string from_bytes [] in
+                   same_bytes "Marshal.from_bytes against Marshal.from_channel"
+                     (Marshal.to_string from_channel []) again;
+                   let rh = header again in
+                   eq_int "objects in the header of the value marshalled again" c.S.objects rh.nobj;
+                   eq_int "words in the header of the value marshalled again" c.S.words rh.whsize;
+                   eq_int "Obj.reachable_words" (c.S.words + atom_words * atoms)
+                     (Obj.reachable_words from_bytes))))))
     inputs
 
 (* UT7: the binding digest of decision D7. *)
@@ -918,11 +935,6 @@ let ut8 () =
 let r32 = { S.word_size = 32; max_int = 1 lsl 30 - 1 }
 let r64 = { S.word_size = 64; max_int }
 
-(* A small header whose two word sizes are given apart: size_32 (bytes
-   12-15) and size_64 (bytes 16-19). *)
-let mk_sizes ~nobj ~size32 ~size64 data =
-  small_magic ^ be 4 (String.length data) ^ be 4 nobj ^ be 4 size32 ^ be 4 size64 ^ data
-
 (* The codes only a 64-bit runtime reads, and their text on a 32-bit one. *)
 let codes_64 = [0x03; 0x13; 0x14; 0x15; 0x16; 0x17]
 let t_ill = "input_value: ill-formed message"
@@ -941,39 +953,36 @@ let t_int_header n what = sprintf "its marshal header declares %d %s, more than 
 let t_size n = sprintf "its marshal value is %d bytes, more than a 32-bit rocqchk can hold (16,777,211)" n
 let t_objects_32 n = sprintf "its marshal header declares %d objects, more than a 32-bit rocqchk can hold (16,777,211)" n
 
-(* A CODE_STRING32 value of [total] bytes, header included, with its two
-   word sizes. *)
+(* A CODE_STRING32 value of [total] bytes, header included, and its words
+   on 32 and on 64 bits. *)
 let string_value total =
   let len = total - 25 in
-  mk_sizes ~nobj:1 ~size32:(1 + (len + 4) / 4) ~size64:(1 + (len + 8) / 8)
-    ("\x0A" ^ be 4 len ^ String.make len 's')
+  let words32 = 1 + (len + 4) / 4 and words64 = 1 + (len + 8) / 8 in
+  mk ~nobj:1 ~words:words64 ~size32:words32 ("\x0A" ^ be 4 len ^ String.make len 's'), words32, words64
 
 let ut9_rows () =
   let j = "\x19_j\x00" ^ be 8 5 in
-  (* list123's header with the given data_len, num_objects and size_32 *)
-  let header_field ~data_len ~nobj ~size32 =
-    small_magic ^ be 4 data_len ^ be 4 nobj ^ be 4 size32 ^ be 4 9 ^ list123 in
   let max32 = 1 lsl 30 - 1 in
   let above = [1 lsl 30; 0x7FFFFFF0; 0xFFFFFFFC] in
   let d = double ~big:true 1.5 ^ double ~big:true (-2.25) in
   let dl = double ~big:false 1.5 ^ double ~big:false (-2.25) in
   let limit = 16_777_211 in
-  let fits = string_value limit and over = string_value (limit + 1) in
+  let fits, fits32, _ = string_value limit and over, _, over64 = string_value (limit + 1) in
   (* on Analyze, the value and the 16 bytes of its digest *)
-  let fits_a = string_value (limit - 16) ^ trailer and over_a = string_value (limit - 15) ^ trailer in
-  let words32 total = 1 + (total - 25 + 4) / 4 and words64 total = 1 + (total - 25 + 8) / 8 in
+  let fits_a, fits_a32, _ = string_value (limit - 16) and over_a, _, over_a64 = string_value (limit - 15) in
+  let fits_a = fits_a ^ trailer and over_a = over_a ^ trailer in
   List.concat [
     (* _j as CODE_CUSTOM_FIXED: on 32 bits a new object of 4 words *)
-    rows ~runtime:r32 "CODE_CUSTOM_FIXED _j, 32 bits" (mk_sizes ~nobj:1 ~size32:4 ~size64:3 j) (acc 1 4);
+    rows ~runtime:r32 "CODE_CUSTOM_FIXED _j, 32 bits" (mk ~nobj:1 ~words:3 ~size32:4 j) (acc 1 4);
     rows ~runtime:r32 "a block holding CODE_CUSTOM_FIXED _j, 32 bits"
-      (mk_sizes ~nobj:2 ~size32:6 ~size64:5 ("\x90" ^ j)) (acc 2 6);
-    rows ~runtime:r64 "CODE_CUSTOM_FIXED _j, 64 bits" (mk_sizes ~nobj:1 ~size32:4 ~size64:3 j)
+      (mk ~nobj:2 ~words:5 ~size32:6 ("\x90" ^ j)) (acc 2 6);
+    rows ~runtime:r64 "CODE_CUSTOM_FIXED _j, 64 bits" (mk ~nobj:1 ~words:3 ~size32:4 j)
       (Refuse (t_custom 20 "_j"));
-    rows ~runtime:r32 "CODE_CUSTOM _j, 32 bits" (mk_sizes ~nobj:1 ~size32:4 ~size64:3 ("\x12_j\x00" ^ be 8 5))
+    rows ~runtime:r32 "CODE_CUSTOM _j, 32 bits" (mk ~nobj:1 ~words:3 ~size32:4 ("\x12_j\x00" ^ be 8 5))
       (Refuse (t_custom 20 "_j"));
     rows ~runtime:r32 "CODE_CUSTOM_LEN _j, 32 bits"
-      (mk_sizes ~nobj:1 ~size32:4 ~size64:3 ("\x18_j\x00" ^ be 4 8 ^ be 8 8 ^ be 8 5)) (Refuse (t_custom 20 "_j"));
-    rows ~runtime:r32 "CODE_CUSTOM_FIXED _i, 32 bits" (mk_sizes ~nobj:1 ~size32:3 ~size64:3 ("\x19_i\x00" ^ be 4 5))
+      (mk ~nobj:1 ~words:3 ~size32:4 ("\x18_j\x00" ^ be 4 8 ^ be 8 8 ^ be 8 5)) (Refuse (t_custom 20 "_j"));
+    rows ~runtime:r32 "CODE_CUSTOM_FIXED _i, 32 bits" (mk ~nobj:1 ~words:3 ("\x19_i\x00" ^ be 4 5))
       (Refuse (t_custom 20 "_i"));
     (* the big magic *)
     rows2 ~runtime:r32 "big header, 32 bits" (mk ~big:true ~nobj:3 ~words:9 list123)
@@ -981,7 +990,7 @@ let ut9_rows () =
     rows ~runtime:r64 "big header, 64 bits" (mk ~big:true ~nobj:3 ~words:9 list123) (acc 3 9);
     (* the word size field the runtime reads: (1, 1.5), 2 objects, 5 words
        on 64 bits and 6 on 32; the other field holds 0 *)
-    (let pair size32 size64 = mk_sizes ~nobj:2 ~size32 ~size64 ("\xA0\x41\x0C" ^ double ~big:false 1.5) in
+    (let pair size32 size64 = mk ~nobj:2 ~words:size64 ~size32 ("\xA0\x41\x0C" ^ double ~big:false 1.5) in
      List.concat [
        rows2 ~runtime:r32 "word size at bytes 12-15 one below, 32 bits" (pair 5 0) (Refuse (t_words 5 6)) (acc 2 6);
        rows ~runtime:r32 "word size at bytes 12-15 equal, 32 bits" (pair 6 0) (acc 2 6);
@@ -991,44 +1000,44 @@ let ut9_rows () =
        rows2 ~runtime:r64 "word size at bytes 16-19 one above, 64 bits" (pair 0 6) (Refuse (t_words 6 5)) (acc 2 5) ]);
     (* each unsigned field with max_int 2^30 - 1: 2^30 - 1 passes on to the
        next rule, every value above is refused before any comparison *)
-    rows2 ~runtime:r32 "data_len 2^30 - 1, 32 bits" (header_field ~data_len:max32 ~nobj:3 ~size32:9)
+    rows2 ~runtime:r32 "data_len 2^30 - 1, 32 bits" (l123 ~data_len:max32 ())
       (Refuse (t_datalen max32 7)) (acc 3 9);
     (* on Analyze the next rule is the object count a 32-bit rocqchk can hold *)
-    rows2 ~runtime:r32 "num_objects 2^30 - 1, 32 bits" (header_field ~data_len:7 ~nobj:max32 ~size32:9)
+    rows2 ~runtime:r32 "num_objects 2^30 - 1, 32 bits" (l123 ~nobj:max32 ())
       (Refuse (t_nobj_data max32 7)) (Refuse (t_objects_32 max32));
-    rows2 ~runtime:r32 "word size 2^30 - 1, 32 bits" (header_field ~data_len:7 ~nobj:3 ~size32:max32)
+    rows2 ~runtime:r32 "word size 2^30 - 1, 32 bits" (l123 ~size32:max32 ())
       (Refuse (t_words max32 9)) (acc 3 9);
     rows ~runtime:r32 "CODE_STRING32 of length 2^30 - 1, 32 bits"
-      (mk_sizes ~nobj:1 ~size32:2 ~size64:2 ("\x0A" ^ be 4 max32 ^ "abcd")) (Refuse (t_bytes 20 max32 4));
+      (mk ~nobj:1 ~words:2 ("\x0A" ^ be 4 max32 ^ "abcd")) (Refuse (t_bytes 20 max32 4));
     rows2 ~runtime:r32 "CODE_DOUBLE_ARRAY32 of length 2^30 - 1, 32 bits"
-      (mk_sizes ~nobj:1 ~size32:3 ~size64:2 (byte code_floats32_native ^ be 4 max32 ^ double ~big:false 1.5))
+      (mk ~nobj:1 ~words:2 ~size32:3 (byte code_floats32_native ^ be 4 max32 ^ double ~big:false 1.5))
       (Refuse (t_bytes 20 (8 * max32) 8)) (Refuse (t_code 20 code_floats32_native));
     rows ~runtime:r32 "CODE_SHARED32 of offset 2^30 - 1, 32 bits"
-      (mk_sizes ~nobj:1 ~size32:2 ~size64:2 ("\x90\x06" ^ be 4 max32)) (Refuse (t_ref (1 - max32) 21 1));
+      (mk ~nobj:1 ~words:2 ("\x90\x06" ^ be 4 max32)) (Refuse (t_ref (1 - max32) 21 1));
   ]
   @ List.concat_map (fun v -> List.concat [
-      rows2 ~runtime:r32 (sprintf "data_len %d, 32 bits" v) (header_field ~data_len:v ~nobj:3 ~size32:9)
+      rows2 ~runtime:r32 (sprintf "data_len %d, 32 bits" v) (l123 ~data_len:v ())
         (Refuse (t_int_header v "data bytes")) (acc 3 9);
-      rows ~runtime:r32 (sprintf "num_objects %d, 32 bits" v) (header_field ~data_len:7 ~nobj:v ~size32:9)
+      rows ~runtime:r32 (sprintf "num_objects %d, 32 bits" v) (l123 ~nobj:v ())
         (Refuse (t_int_header v "objects"));
-      rows2 ~runtime:r32 (sprintf "word size %d, 32 bits" v) (header_field ~data_len:7 ~nobj:3 ~size32:v)
+      rows2 ~runtime:r32 (sprintf "word size %d, 32 bits" v) (l123 ~size32:v ())
         (Refuse (t_int_header v "heap words")) (acc 3 9);
       rows ~runtime:r32 (sprintf "CODE_STRING32 of length %d, 32 bits" v)
-        (mk_sizes ~nobj:1 ~size32:2 ~size64:2 ("\x0A" ^ be 4 v ^ "abcd")) (Refuse (t_int 20 v));
+        (mk ~nobj:1 ~words:2 ("\x0A" ^ be 4 v ^ "abcd")) (Refuse (t_int 20 v));
       rows2 ~runtime:r32 (sprintf "CODE_DOUBLE_ARRAY32 of length %d, 32 bits" v)
-        (mk_sizes ~nobj:1 ~size32:3 ~size64:2 (byte code_floats32_native ^ be 4 v ^ double ~big:false 1.5))
+        (mk ~nobj:1 ~words:2 ~size32:3 (byte code_floats32_native ^ be 4 v ^ double ~big:false 1.5))
         (Refuse (t_int 20 v)) (Refuse (t_code 20 code_floats32_native));
       rows ~runtime:r32 (sprintf "CODE_SHARED32 of offset %d, 32 bits" v)
-        (mk_sizes ~nobj:1 ~size32:2 ~size64:2 ("\x90\x06" ^ be 4 v)) (Refuse (t_int 21 v)) ])
+        (mk ~nobj:1 ~words:2 ("\x90\x06" ^ be 4 v)) (Refuse (t_int 21 v)) ])
     above
   (* on Analyze, a header object count above the value limit of a 32-bit
      runtime: at the limit the next rule (row 5) decides *)
   @ [ row ~runtime:r32 "num_objects 16,777,211 on Analyze, 32 bits" S.Analyze
-        (header_field ~data_len:7 ~nobj:limit ~size32:9) (Refuse (t_nobj_after limit 7));
+        (l123 ~nobj:limit ()) (Refuse (t_nobj_after limit 7));
       row ~runtime:r32 "num_objects 16,777,212 on Analyze, 32 bits" S.Analyze
-        (header_field ~data_len:7 ~nobj:(limit + 1) ~size32:9) (Refuse (t_objects_32 (limit + 1)));
+        (l123 ~nobj:(limit + 1) ()) (Refuse (t_objects_32 (limit + 1)));
       row ~runtime:r64 "num_objects 16,777,212 on Analyze, 64 bits" S.Analyze
-        (header_field ~data_len:7 ~nobj:(limit + 1) ~size32:9) (Refuse (t_nobj_after (limit + 1) 7)) ]
+        (l123 ~nobj:(limit + 1) ()) (Refuse (t_nobj_after (limit + 1) 7)) ]
   (* blocks whose header word is above 2^30 - 1, their size not *)
   @ List.concat_map (fun n ->
       rows ~runtime:r32 (sprintf "CODE_BLOCK32 of %d fields, 32 bits" n)
@@ -1036,19 +1045,43 @@ let ut9_rows () =
     [1 lsl 20; 1 lsl 22 - 1]
   (* the size of the value: Sys.max_string_length on 32 bits, no limit on 64 *)
   @ List.concat [
-    [ row ~runtime:r32 "value of 16,777,211 bytes, 32 bits" S.Marshal fits (acc 1 (words32 limit));
+    [ row ~runtime:r32 "value of 16,777,211 bytes, 32 bits" S.Marshal fits (acc 1 fits32);
       row ~runtime:r32 "value of 16,777,212 bytes, 32 bits" S.Marshal over (Refuse (t_size (limit + 1)));
-      row ~runtime:r64 "value of 16,777,212 bytes, 64 bits" S.Marshal over (acc 1 (words64 (limit + 1)));
+      row ~runtime:r64 "value of 16,777,212 bytes, 64 bits" S.Marshal over (acc 1 over64);
       row ~runtime:r32 "value of 16,777,195 bytes and its digest, 32 bits" S.Analyze fits_a
-        (acc ~len:(limit - 16) 1 (words32 (limit - 16)));
+        (acc ~len:(limit - 16) 1 fits_a32);
       row ~runtime:r32 "value of 16,777,196 bytes and its digest, 32 bits" S.Analyze over_a
         (Refuse (t_size (limit + 1)));
       row ~runtime:r64 "value of 16,777,196 bytes and its digest, 64 bits" S.Analyze over_a
-        (acc ~len:(limit - 15) 1 (words64 (limit - 15))) ] ]
+        (acc ~len:(limit - 15) 1 over_a64) ] ]
+  (* on Analyze, the size checked at a string, before its bytes: a block of
+     a CODE_STRING32 string of [len] bytes and an int, then the 16 bytes of
+     the digest. The string's bytes end at byte 26 + len, the value at
+     27 + len. With 26 + len + 16 = 16,777,211 the string passes and the
+     value's end is refused; with one byte more the string is refused, with
+     the size at its own end (the value's end would give 16,777,213). *)
+  @ (let block len =
+       mk ~nobj:2 ~words:(4 + (len + 8) / 8) ~size32:(4 + (len + 4) / 4)
+         ("\xA0\x0A" ^ be 4 len ^ String.make len 's' ^ "\x40") ^ trailer in
+     let len = limit - 42 in
+     let past = block (len + 1) in
+     [ row ~runtime:r32 "a string ending 16 bytes before 16,777,211, then an int, 32 bits" S.Analyze
+         (block len) (Refuse (t_size (limit + 1)));
+       row ~runtime:r32 "a string ending 15 bytes before 16,777,211, then an int, 32 bits" S.Analyze
+         past (Refuse (t_size (limit + 1)));
+       row ~runtime:r64 "a string ending 15 bytes before 16,777,211, then an int, 64 bits" S.Analyze
+         past (acc ~len:(28 + len) 2 (4 + (len + 9) / 8)) ])
+  (* the stack: a chain of 2^22 + 1 blocks of one field, whose frames (the
+     root's, and one for each block) pass 2^22 entries, more than
+     Sys.max_array_length on 32 bits (2^22 - 1); 4 MiB, under the 32-bit
+     size of a value *)
+  @ (let n = 1 lsl 22 + 1 in
+     rows ~runtime:r32 "a chain of 2^22 + 1 blocks of one field, 32 bits"
+       (mk ~nobj:n ~words:(2 * n) (String.make n '\x90' ^ "\x40")) (acc n (2 * n)))
   (* the codes only a 64-bit runtime reads: on 32 bits refused at their
      code byte; on 64 bits as T1 says *)
   @ List.concat_map (fun (name, nobj, size32, size64, lookups, data, analyze64) ->
-      let s = mk_sizes ~nobj ~size32 ~size64 data in
+      let s = mk ~nobj ~words:size64 ~size32 data in
       let text = if Char.equal data.[0] '\x03' then t_too_large else t_ill in
       rows2 ~runtime:r32 (name ^ ", 32 bits") s (Stock text) Noncritical
       @ rows2 ~runtime:r64 (name ^ ", 64 bits") s (acc ~lookups nobj size64) analyze64)

@@ -103,11 +103,7 @@ type runtime = {
     22-bit size of a [CODE_BLOCK32] always fits), and a value of more than
     16,777,211 bytes ([Sys.max_string_length] on 32 bits) refused, on the
     [Analyze] grammar already at a header that declares more objects than
-    that. *)
-
-val running : runtime
-(** The running runtime's. Every scan but [scan_string] and [Make.start]
-    given another, which the unit tests do, applies its rules. *)
+    that, or at a string that ends past it. *)
 
 (** {6 Counts} *)
 
@@ -135,8 +131,9 @@ val scan_string : ?runtime:runtime -> context -> grammar -> string -> pos:int ->
     non-critical exception that [CheckLibrary.marshal_in_at] maps to
     [Corrupted file "<f>"] as stock does; row 5 and row 7 (objects counted
     against the header's [objects]), T1's [Analyze] column and D6 raise
-    [Load_refused]. [runtime] (default [running]): the rules of table
-    T1-32 that apply. *)
+    [Load_refused]. [runtime] (default: the running runtime's, which every
+    other scan applies): the rules of table T1-32 that apply; the unit
+    tests give another. *)
 
 val scan_channel :
   context -> grammar -> in_channel -> pos:int64 -> size:int64 -> counts * int * Digest.t
@@ -156,32 +153,29 @@ val binding_digest : Bytes.t -> pos:int -> len:int -> Digest.t
 (** {6 Snapshots}
 
     A snapshot is the one copy of the bytes of one value that is scanned
-    and then decoded (decisions D4 and D7). Its buffer is the process's
-    snapshot buffer, which [snapshot_buffer] hands to one caller at a time:
-    until that caller gives it back with [release_snapshot], no other gets
-    it (another gets a new one), so nothing else writes the snapshot
-    between its check and its decode. The buffer may be longer than the
-    snapshot: a snapshot is its first [len] bytes. *)
+    and then decoded (decisions D4 and D7), in the first [len] bytes of the
+    process's snapshot buffer. *)
 
-val snapshot_buffer : int -> Bytes.t
-(** A buffer of at least that many bytes, the caller's until it releases
-    it. *)
+val with_snapshot_buffer : int -> (Bytes.t -> 'a) -> 'a
+(** [with_snapshot_buffer n f] calls [f] on a buffer of at least [n]
+    bytes that nothing else writes while [f] runs (a nested call gets
+    another buffer), and reuses it once [f] returns: [f]'s result holds no
+    part of it. *)
 
-val release_snapshot : Bytes.t -> unit
-(** Gives a buffer of [snapshot_buffer] or [read_snapshot] back, to be
-    reused; the caller no longer reads or writes it. *)
-
-val read_snapshot : context -> in_channel -> pos:int64 -> size:int64 -> Bytes.t * int
-(** The [Dep] path (decision D4): reads the marshal header at [pos] of a
-    file of [size] bytes, applies T2 rows 1-5 to it, then reads the header
-    and its data length's bytes once into the first [len] bytes of a buffer
-    of [snapshot_buffer], and returns the buffer and [len]. *)
+val read_snapshot :
+  context -> in_channel -> pos:int64 -> size:int64 -> (Bytes.t -> len:int -> 'a) -> 'a
+(** The [Dep] path (decision D4): [read_snapshot ctx ic ~pos ~size f]
+    reads the marshal header at [pos] of a file of [size] bytes, applies T2
+    rows 1-5 to it, then reads the header and its data length's bytes once
+    into the first [len] bytes of a buffer of [with_snapshot_buffer], and
+    calls [f] on the buffer and [len]. *)
 
 val scan_snapshot : context -> Bytes.t -> len:int -> counts
 (** [scan_string] with [Marshal] on the first [len] bytes of a buffer, a
     snapshot that [read_snapshot] made (or a range [read_opaque_table]
-    read): refuses unless the value takes exactly those [len] bytes. After
-    it returns, [Marshal.from_bytes snapshot 0] reads exactly the bytes the
+    read, which the scan at intern admitted). [len] is the length of the
+    value: [Invalid_argument] when the value takes fewer bytes. After it
+    returns, [Marshal.from_bytes snapshot 0] reads exactly the bytes the
     scan admitted. *)
 
 (** {6 The item-level interface}
@@ -204,6 +198,9 @@ sig
   type t
   val input_byte : t -> int
   (** The next byte, [0 .. 255]; [End_of_file] at the end of the input. *)
+  val skip : t -> int -> unit
+  (** [skip i n] consumes the next [n] bytes as [n] calls of [input_byte]
+      would, without returning them; [End_of_file] when fewer are left. *)
 end
 
 module Bytes_input :
@@ -231,15 +228,15 @@ module Make (I : Input) :
 sig
   type t
 
-  val start : ?runtime:runtime -> context -> grammar -> keep:bool -> I.t -> remaining:int -> t
+  val start : context -> grammar -> keep:bool -> I.t -> remaining:int -> t
   (** [start ctx g ~keep i ~remaining] reads the header from [i], whose
       stream holds [remaining] bytes from the header's first byte (the bytes
       left in the file), applies table T2 rows 1-5 to it as [scan_string]
       does, and takes the colour state, one byte per declared object.
       [keep]: [String] and [Double] items carry their bytes and value. On the
       [Analyze] grammar, the stock framing failures (rows 1-3 and 6) are
-      [Failure]s, and an [End_of_file] of [i] itself passes through.
-      [runtime] as in [scan_string]. *)
+      [Failure]s, and an [End_of_file] of [i] itself passes through. The
+      rules of table T1-32 are the running runtime's. *)
 
   val objects : t -> int
   (** The header's object count, bounded by row 5: what the caller's graph
@@ -247,14 +244,15 @@ sig
 
   val next : t -> item
   (** The next item, after the checks of table T1, decision D6 and the
-      colour rule of decision D2, with table T2 row 6 at each read and rows 7
-      and 8 at each allocation. A [Block]'s size and a [String]'s length are
-      at most the bytes left before the limit (the end of the data on
-      [Marshal], of the stream on [Analyze]), less one for each field still
-      owed. [Invalid_argument] once the value has ended. *)
+      colour rule of decision D2, with table T2 row 6 at each read, rows 7
+      and 8 at each allocation, and on [Analyze] the size of table T1-32 at
+      each string. A [Block]'s size and a [String]'s length are at most the
+      bytes left before the limit (the end of the data on [Marshal], of the
+      stream on [Analyze]), less one for each field still owed.
+      [Invalid_argument] once the value has ended. *)
 
   val finish : t -> counts
   (** T2 rows 7-9 at the end of the value ([Analyze]: row 7, then the size
-      of table T1-32), and the counts; the colour state goes back to be
-      reused. [Invalid_argument] before the value has ended. *)
+      of table T1-32), and the counts; the colour state and the stack go
+      back to be reused. [Invalid_argument] before the value has ended. *)
 end

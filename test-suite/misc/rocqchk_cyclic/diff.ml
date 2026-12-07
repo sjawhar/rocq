@@ -98,25 +98,32 @@ let text_of = function
 
 let atom_words = Obj.reachable_words (Obj.repr [||])
 
+(* Marshal.from_bytes and the atom tags are read from the snapshot while
+   MarshalScan lends it; an exception of either, past the scan, is a
+   mismatch, not a refusal. *)
 let check label file (segment, pos) =
   let ctx = { S.file; library = label; segment; route = S.Dep; site = S.Decode; cycles = true } in
   let ch = open_in_bin file in
   let size = LargeFile.in_channel_length ch in
   match
-    let snap, len = S.read_snapshot ctx ch ~pos ~size in
-    snap, S.scan_snapshot ctx snap ~len
+    S.read_snapshot ctx ch ~pos ~size (fun snap ~len ->
+        let counts = S.scan_snapshot ctx snap ~len in
+        match (Marshal.from_bytes snap 0 : Obj.t), atom_tags snap with
+        | v1, atoms -> Ok (v1, counts, atoms)
+        | exception e -> Error ("the admitted snapshot's decode raised " ^ Printexc.to_string e))
   with
   | exception e ->
     close_in_noerr ch;
     Printf.printf "refused\t%s\t%s\t%s\n%!" label segment (one_line (text_of e))
-  | snap, counts ->
-    let v1 : Obj.t = Marshal.from_bytes snap 0 in
+  | Error what ->
+    close_in_noerr ch;
+    Printf.printf "mismatch\t%s\t%s\t%s\n%!" label segment (one_line what)
+  | Ok (v1, counts, atoms) ->
     LargeFile.seek_in ch pos;
     let v2 : Obj.t = Marshal.from_channel ch in
     close_in_noerr ch;
     let s1 = Marshal.to_string v1 [] and s2 = Marshal.to_string v2 [] in
     let objects, words = header_counts s1 in
-    let atoms = atom_tags snap in
     let reachable = Obj.reachable_words v1 in
     let problems =
       List.filter_map (fun (bad, what) -> if bad then Some what else None)

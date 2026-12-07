@@ -22,6 +22,7 @@ whose `go` file is already there, so the hook only leaves a before-<pid> mark wh
 begins. The window rows (T1a, T1b, T2a, T2b-*) add ROCQCHK_OPAQUE_AT and drive its stop points.
 """
 import concurrent.futures
+import copy
 import hashlib
 import json
 import os
@@ -37,7 +38,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True  # no __pycache__ in the source tree
 import vobytes  # noqa: E402
-from cases import C6_SIZES, CONTROLS, PLACE_SEG, SEGMENT, case_table, u_items  # noqa: E402
+from cases import C6_RUNS, CONTROLS, PLACE_SEG, SEGMENT, case_table, u_items  # noqa: E402
 from judges import Accept, c6_linear  # noqa: E402
 
 LIMIT = 60
@@ -148,7 +149,7 @@ def build_fixtures(E, T):
     d = os.path.join(E.work, "fx", "c6")
     os.makedirs(d)
     ok = True
-    for n in C6_SIZES:
+    for _, n in C6_RUNS:
         with open(os.path.join(d, "C6_%d.v" % n), "w") as f:
             f.write("Module M. Definition a := Prop. End M.\n")
             f.write("".join("Module A%d := M.\n" % i for i in range(1, n + 1)))
@@ -203,7 +204,7 @@ def build_trees(E, T, limit):
     T.make("c5sf", ["ClC5s.vo"], ocaml_x("c5", lib="C5s"))
     for m in ("m5", "m6", "m7", "m8"):
         T.make(m, ["ClX.vo"], ocaml_x("summary", m))
-    T.make("vm", XC, lambda d: vobytes.corrupt(os.path.join(d, "X.vo"), "vmlibrary"))
+    T.make("vm", XC, byte(vobytes.corrupt, "vmlibrary"))
     T.make("m1-past", XC, lambda d: vobytes.set_length(os.path.join(d, "X.vo"), "opaques", x_size(d) + 128))
     T.make("m1-zero", XC, byte(vobytes.set_length, "opaques", 0))
     T.make("m1-neg", XC, byte(vobytes.set_length, "opaques", -17))
@@ -310,7 +311,7 @@ class Runner:
             os.makedirs(chal)
             for f in files + extra:
                 shutil.copyfile(os.path.join(self.T.dirs[ctree], f), os.path.join(chal, f))
-            cfg = json.loads(json.dumps(self.config))
+            cfg = copy.deepcopy(self.config)
             cfg["theorems"][0]["name"] = theorem
             cfg["prechecked"][0]["sha256"] = self.prelude
             cfg["challenge_files"] = [{"path": f, "sha256": sha256(os.path.join(chal, f))} for f in files]
@@ -381,9 +382,9 @@ class Window:
         with open(self.vo, "rb") as f:
             f.seek(self.pos)
             self.original = f.read(self.len)
-        with open(os.path.join(runner.T.dirs["swapj"], "Swap.vo"), "rb") as f:
-            spos, _ = vobytes.segment_range(os.path.join(runner.T.dirs["swapj"], "Swap.vo"), "opaques")
-            f.seek(spos)
+        swapj = os.path.join(runner.T.dirs["swapj"], "Swap.vo")
+        with open(swapj, "rb") as f:
+            f.seek(vobytes.segment_range(swapj, "opaques")[0])
             self.swapped = f.read(self.len)
         self.seen, self.queue = set(), []
 
@@ -575,8 +576,24 @@ def in_this_run(entry, limit):
     return limit is None or int(iid.rsplit("-", 1)[1]) > limit
 
 
-def judge_all(specs, results, refs, diff_reason):
-    """{id: reason or None}; an id with a missing run is "not run"."""
+def judge_runs(specs, results, refs):
+    """{run name: its judge's reason or None} of every run of `specs` that ran, each judge called once; a judge that
+    raises gives "the judge could not read the run"."""
+    out = {}
+    for s in specs:
+        res = results.get(s.name)
+        if res is None:
+            continue
+        try:
+            out[s.name] = s.judge(res, refs)
+        except Exception:
+            traceback.print_exc(file=sys.stderr)
+            out[s.name] = "the judge could not read the run"
+    return out
+
+
+def judge_all(specs, results, reasons, diff_reason):
+    """{id: reason or None} from the runs' `reasons` (judge_runs); an id with a missing run is "not run"."""
     by_id = {}
     for s in specs:
         by_id.setdefault(s.id, []).append(s)
@@ -585,14 +602,7 @@ def judge_all(specs, results, refs, diff_reason):
         if any(results.get(s.name) is None for s in ss):
             out[iid] = "not run"
             continue
-        reasons = []
-        for s in ss:
-            try:
-                reasons.append(s.judge(results[s.name], refs))
-            except Exception:
-                traceback.print_exc(file=sys.stderr)
-                reasons.append("the judge could not read the run")
-        bad = [r for r in reasons if r]
+        bad = [reasons[s.name] for s in ss if reasons[s.name]]
         if not bad:
             out[iid] = None
         elif iid.startswith("U"):
@@ -602,14 +612,14 @@ def judge_all(specs, results, refs, diff_reason):
         else:
             out[iid] = bad[0]
     c6 = {k: [results.get(s.name) for s in v] for k, v in by_id.items() if k.startswith("C6-")}
-    out["C6-linear"] = c6_linear(c6, C6_SIZES)
+    out["C6-linear"] = c6_linear(c6, C6_RUNS)
     out["DIFF-corpus"] = diff_reason
     return out
 
 
-def details(specs, results, refs, verdicts):
-    """On stderr, for each failed id: one line per run (its outcome and its judge's reason), then the command and
-    the last lines of output of its first failed run."""
+def details(specs, results, reasons, verdicts):
+    """On stderr, for each failed id: one line per run (its outcome and its judge's reason from `reasons`), then the
+    command and the last lines of output of its first failed run."""
     shown = set()
     for s in specs:
         if verdicts.get(s.id) is None:
@@ -618,7 +628,7 @@ def details(specs, results, refs, verdicts):
         if res is None:
             sys.stderr.write("--- %s: not run (trees %s)\n" % (s.name, ", ".join(s.trees())))
             continue
-        reason = s.judge(res, refs)
+        reason = reasons[s.name]
         sys.stderr.write("--- %s: status %s, window %s, marks %d, verdict file %s: %s\n"
                          % (s.name, res.status, res.window, len(res.marks),
                             "yes" if res.verdict is not None else "no", reason or "ok"))
@@ -650,8 +660,8 @@ def main(work, inventory_path):
     todo = [s for s in specs if R.runnable(s)] + [r for r in refs_specs.values() if R.runnable(r)]
     results, refs = {}, {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
-        futs = {pool.submit(R.run, s): s for s in todo}
         diff_fut = pool.submit(diff_corpus, E, T)
+        futs = {pool.submit(R.run, s): s for s in todo}
         for fut in concurrent.futures.as_completed(list(futs)):
             s = futs[fut]
             try:
@@ -668,7 +678,8 @@ def main(work, inventory_path):
         except Exception:
             traceback.print_exc(file=sys.stderr)
             diff_reason = "not run"
-    verdicts = judge_all(specs, results, refs, diff_reason)
+    reasons = judge_runs(specs, results, refs)
+    verdicts = judge_all(specs, results, reasons, diff_reason)
     held = [e for e in inventory if in_this_run(e, limit)]
     known = {e[0] for e in held}
     for iid in sorted(set(verdicts) - known):
@@ -683,7 +694,7 @@ def main(work, inventory_path):
             print("FAIL %s (path %s): %s" % (iid, paths, reason))
     sys.stdout.flush()
     if os.environ.get("ROCQCHK_CYCLIC_DETAILS"):
-        details(specs, results, refs, verdicts)
+        details(specs, results, reasons, verdicts)
         for name, why in sorted(T.failed.items()):
             sys.stderr.write("--- tree %s missing: %s\n" % (name, why))
     return 1 if failed else 0

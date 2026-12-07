@@ -7,9 +7,10 @@ import struct
 
 import vobytes
 
-FORBIDDEN = [("Anomaly", re.compile(r"Anomaly")), ("Stack overflow", re.compile(r"Stack overflow")),
-             ("Statement report stopped", re.compile(r"Statement report stopped")),
-             ("Worker process", re.compile(r"Worker process")), ("Out of memory", re.compile(r"Out of memory"))]
+CRASHES = [("Anomaly", re.compile(r"Anomaly")), ("Stack overflow", re.compile(r"Stack overflow"))]
+REPORT_STOPPED = [("Statement report stopped", re.compile(r"Statement report stopped"))]
+FORBIDDEN = CRASHES + REPORT_STOPPED + [("Worker process", re.compile(r"Worker process")),
+                                       ("Out of memory", re.compile(r"Out of memory"))]
 DEBUG = re.compile(r"^((intern|scan|opaques) \S+ |challenge load (begin|end)$)")
 INTERN = re.compile(r"^intern (\S+) (.+) mode=(\w+) validated=(\w+)$")
 
@@ -37,6 +38,11 @@ def forbidden_reason(res, which):
         if any(pat.search(l) for l in res.lines):
             return "the output holds a '%s' line" % name
     return None
+
+
+def matches(res, pat):
+    """[(index, match)] of the lines of res that pat matches, in order."""
+    return [(i, m) for i, m in ((i, pat.match(l)) for i, l in enumerate(res.lines)) if m]
 
 
 def t3(lib, seg):
@@ -86,7 +92,7 @@ class Refuse:
     def __call__(self, res, refs):
         f = lib_file(res, self.lib, self.side)
         pat = t3(self.lib, self.seg)
-        hits = [(i, m) for i, m in ((i, pat.match(l)) for i, l in enumerate(res.lines)) if m]
+        hits = matches(res, pat)
         if not hits:
             return "not refused with the loader's diagnostic for %s, segment %s" % (self.lib, self.seg)
         at = hits[0][0]
@@ -109,8 +115,7 @@ def bracket_reason(res, at):
 def opaques_line(res, lib, f, rest):
     """Indices of the lines `opaques <lib> <file>: <rest>` whose file is f."""
     pat = re.compile(r"^opaques %s (.+): %s" % (re.escape(lib), rest))
-    return [(i, m) for i, m in ((i, pat.match(l)) for i, l in enumerate(res.lines))
-            if m and same_file(m.group(1), f, res.rdir)]
+    return [(i, m) for i, m in matches(res, pat) if same_file(m.group(1), f, res.rdir)]
 
 
 def scanning_reason(res, lib, f, at):
@@ -136,8 +141,7 @@ class Stock:
         else:
             pat = re.compile(r"^Fatal Error: User error: (.*): %s\. Try to rebuild it\.$" % re.escape(self.text))
             what = self.text
-        hits = [i for i, m in ((i, pat.match(l)) for i, l in enumerate(res.lines))
-                if m and same_file(m.group(1), f, res.rdir)]
+        hits = [i for i, m in matches(res, pat) if same_file(m.group(1), f, res.rdir)]
         if not hits:
             return "not refused with stock's text '%s' for %s" % (what, self.lib)
         return refused_reason(res, self.lib, f, self.side, hits[0])
@@ -296,12 +300,12 @@ class WindowRefuse:
             return res.window
         if not any(CHANGED.match(l) for l in res.lines):
             return "not refused with the changed-table diagnostic for T.Swap, segment opaques"
-        r = first(status_reason(res, 1), forbidden_reason(res, FORBIDDEN[:2]))
+        r = first(status_reason(res, 1), forbidden_reason(res, CRASHES))
         if r:
             return r
         if self.worker and not any(re.search(r"Worker process \d+ exited with code 1(?!\d)", l) for l in res.lines):
             return "no 'Worker process PID exited with code 1' line"
-        if self.report and (forbidden_reason(res, FORBIDDEN[2:3]) or "END STATEMENT REPORT" in res.lines):
+        if self.report and (forbidden_reason(res, REPORT_STOPPED) or "END STATEMENT REPORT" in res.lines):
             return "the statement report was completed or stopped with a warning"
         if res.spec.cmp and res.verdict is not None:
             return "a -compare verdict file was written"
@@ -331,14 +335,14 @@ def library_value_length(vo):
     return h["hlen"] + h["data_len"] if "hlen" in h else None
 
 
-def c6_linear(results, sizes):
+def c6_linear(results, runs):
     """C6-linear (the architect's rule, dispatch://BET-2469/comment/4116c4dc-ab3f-4767-b98e-001b7c8b820f): at each
-    of N, 2N and 4N (`sizes`) the `bytes` of the `scan T.C6_<n> ... library` line equals the library value's own
-    length, read from that run's .vo (the segment grows faster than 2.25 times once shared offsets need
-    CODE_SHARED32); each of objects, edges and lookups grows by at most 2.25 times from N to 2N and from 2N to 4N;
-    and lookups <= edges."""
+    of N, 2N and 4N (`runs`, cases.C6_RUNS: (label, n) of each, in that order) the `bytes` of the
+    `scan T.C6_<n> ... library` line equals the library value's own length, read from that run's .vo (the segment
+    grows faster than 2.25 times once shared offsets need CODE_SHARED32); each of objects, edges and lookups grows
+    by at most 2.25 times from each run to the next; and lookups <= edges."""
     counts = []
-    for n, label in zip(sizes, ("N", "2N", "4N")):
+    for label, n in runs:
         rs = results.get("C6-" + label)
         if not rs or rs[0] is None:
             return "not run"
@@ -352,12 +356,12 @@ def c6_linear(results, sizes):
             return "the library value's length of %s cannot be read" % lib
         if c["bytes"] != length:
             return "bytes is not the library value's length for %s" % lib
-        counts.append(c)
+        counts.append((label, c))
     for k in ("objects", "edges", "lookups"):
-        for (a, la), (b, lb) in (((counts[0], "N"), (counts[1], "2N")), ((counts[1], "2N"), (counts[2], "4N"))):
+        for (la, a), (lb, b) in zip(counts, counts[1:]):
             if 4 * b[k] > 9 * a[k]:
                 return "%s grows by more than 2.25 times from %s to %s" % (k, la, lb)
-    for c, label in zip(counts, ("N", "2N", "4N")):
+    for label, c in counts:
         if c["lookups"] > c["edges"]:
             return "lookups exceed edges at %s" % label
     return None

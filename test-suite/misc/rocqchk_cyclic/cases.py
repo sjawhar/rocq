@@ -7,7 +7,8 @@ import vobytes
 from judges import (Accept, ChalUnused, Deep, Hashed, Parsed, Refuse, Stock, ValidationFailed, WindowAccept,
                     WindowRefuse)
 
-C6_SIZES = (2000, 4000, 8000)
+# C6's runs: (label, n), the label naming the run "C6-<label>" and n the size of its library T.C6_<n>.
+C6_RUNS = (("N", 2000), ("2N", 4000), ("4N", 8000))
 
 # The sixteen placements of the R4 items: (suffix, segment, form, -j). sum-* and lib-* at -j 1.
 PLACES = [("sum-rec", "sum", "rec", 1), ("sum-depval", "sum", "depval", 1), ("sum-dep", "sum", "dep", 1),
@@ -209,6 +210,6 @@ def case_table(limit):
         cmp=cmp("swap", ["UseSwap.vo", "Swap.vo"], "T.UseSwap.use"))
 
     # --- C6: wide sharing, and the counters' growth
-    for n, label in zip(C6_SIZES, ("N", "2N", "4N")):
+    for label, n in C6_RUNS:
         add("C6-" + label, "c6", ["-norec", "T.C6_%d" % n], Accept(), j=1, hook="T.C6_%d" % n)
     return specs

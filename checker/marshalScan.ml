@@ -98,8 +98,13 @@ type runtime = {
 
 let running = { word_size = Sys.word_size; max_int }
 
-(* Each rule of table T1-32 is one of these functions of the runtime;
-   every other rule of T1 and T2 holds on both. *)
+(* Each rule of table T1-32 is one of these functions of the runtime,
+   called where the scan checks the row of T1 or T2 that it changes (the
+   size of a value: at the header on [Marshal]; at each string and at the
+   end of the value on [Analyze]), but one: the size of a CODE_BLOCK32
+   item, read byte by byte where [Make.item] reads that code, so that its
+   header word is never formed as one [int]. Every other rule of T1 and T2
+   holds on both runtimes. *)
 
 let wide rt = Int.equal rt.word_size 64
 
@@ -131,9 +136,41 @@ let unread_code rt code =
   | 0x13 | 0x14 | 0x15 | 0x16 | 0x17 -> Some "input_value: ill-formed message"
   | _ -> None
 
+(* T2 row 3: the big magic, which a 32-bit runtime refuses in its own
+   words. *)
+let rule_big_header ctx g rt =
+  if not (wide rt) then
+    stock ctx g "input_value: object too large to be read back on a 32-bit platform"
+
 (* The offset of the small header's word size field that the runtime
    reads (T2 row 8). *)
 let small_words_offset rt = if wide rt then 16 else 12
+
+let int_holds rt v = Int64.compare v (Int64.of_int rt.max_int) <= 0
+
+(* Each field of the small header that the grammar reads ([Marshal]: the
+   data length, the object count and the word size; [Analyze]: the object
+   count), unsigned on 4 bytes, is an int of the runtime: above its
+   [max_int] it is refused before any row compares it. The big header,
+   read on 64 bits only, has 8-byte fields that rows 4, 5 and 8 compare as
+   [Int64]s. *)
+let rule_header_ints ctx g rt ~data_len ~objects ~words =
+  let fits what v =
+    if not (int_holds rt v) then
+      refuse ctx (Printf.sprintf "its marshal header declares %Lu %s, more than this runtime's int holds"
+                    v what)
+  in
+  match g with
+  | Marshal -> fits "data bytes" data_len; fits "objects" objects; fits "heap words" words
+  | Analyze -> fits "objects" objects
+
+(* An unsigned 4-byte field of the item at [at] (the offset of
+   CODE_SHARED32, the length of CODE_STRING32 and CODE_DOUBLE_ARRAY32),
+   refused above the runtime's [max_int] before any rule compares it. *)
+let rule_item_int ctx rt ~at v =
+  if not (int_holds rt v) then
+    refuse ctx (Printf.sprintf "an item at byte %d declares %Lu, more than this runtime's int holds"
+                  at v)
 
 (* The most bytes a value may take, its 16-byte digest included on the
    [Analyze] grammar: on 32 bits, Sys.max_string_length (Max_wosize,
@@ -141,16 +178,12 @@ let small_words_offset rt = if wide rt then 16 else 12
    must fit; no limit on 64 bits. *)
 let value_limit rt = if wide rt then None else Some 16_777_211
 
-let with_commas n =
-  let s = string_of_int n in
-  let k = String.length s in
-  String.concat "" (List.init k (fun i ->
-      (if i > 0 && Int.equal ((k - i) mod 3) 0 then "," else "") ^ String.make 1 s.[i]))
+let value_limit_text = "16,777,211"
 
 let rule_value_size ctx rt n = match value_limit rt with
 | Some m when n > m ->
   refuse ctx (Printf.sprintf "its marshal value is %d bytes, more than a 32-bit rocqchk can hold (%s)"
-                n (with_commas m))
+                n value_limit_text)
 | Some _ | None -> ()
 
 (* On the [Analyze] grammar, whose value's size is known only at its end:
@@ -160,8 +193,18 @@ let rule_value_size ctx rt n = match value_limit rt with
 let rule_object_limit ctx rt objects = match value_limit rt with
 | Some m when Int64.compare objects (Int64.of_int m) > 0 ->
   refuse ctx (Printf.sprintf "its marshal header declares %Lu objects, more than a 32-bit rocqchk can hold (%s)"
-                objects (with_commas m))
+                objects value_limit_text)
 | Some _ | None -> ()
+
+(* The size on the [Analyze] grammar: the bytes of the value up to [upto]
+   and the 16 of the digest after it, checked at the end of the value and,
+   before its bytes are read, at the end of each string, whose bytes the
+   validated decode keeps with one [String.init] that cannot hold more (the
+   value then takes at least that many bytes). [Marshal] checked the
+   value's size at its header. *)
+let rule_analyze_size ctx g rt ~upto = match g with
+| Analyze -> rule_value_size ctx rt (if upto > max_int - 16 then max_int else upto + 16)
+| Marshal -> ()
 
 (* Counts *)
 
@@ -202,29 +245,56 @@ let binding_digest b ~pos ~len =
    every table of the run. [take pool n] hands out the pool's buffer, or a
    new one when it is shorter than [n], and leaves the pool empty, so that
    no two users ever hold the same buffer; [give pool b] puts [b] back when
-   it is the longer. A use that ends with an exception gives nothing back,
-   and the next takes a new buffer. *)
+   it is the longer.
+
+   One rule for every pool (the colour state, the stack, the channel's
+   chunk, the snapshot): a buffer goes back when its use returns, and a use
+   that ends with an exception gives nothing back; the next use takes a new
+   buffer, and the old one is garbage. Not back on an exception too,
+   because that needs a handler around each use, and a user of [Make]
+   ([Analyze.parse]) holds the state and the stack across its calls of
+   [Make.next]: a refusal there would have to give them back from that
+   user. *)
+type 'a pool = {
+  mutable kept : 'a;     (* the longest buffer given back, or [empty] *)
+  empty : 'a;
+  length : 'a -> int;
+  create : int -> 'a;
+}
+
 let take pool n =
-  let b = !pool in
-  pool := Bytes.empty;
-  if Bytes.length b >= n then b else Bytes.create n
+  let b = pool.kept in
+  pool.kept <- pool.empty;
+  if pool.length b >= n then b else pool.create n
 
-let give pool b = if Bytes.length b > Bytes.length !pool then pool := b
+let give pool b = if pool.length b > pool.length pool.kept then pool.kept <- b
 
-let state_pool = ref Bytes.empty
-let chunk_pool = ref Bytes.empty
-let snapshot_pool = ref Bytes.empty
+let bytes_pool () =
+  { kept = Bytes.empty; empty = Bytes.empty; length = Bytes.length; create = Bytes.create }
 
-(* The scan's stack, two arrays of the same length. *)
-let stack_pool = ref ([||], [||])
+let state_pool = bytes_pool ()
+let chunk_pool = bytes_pool ()
+let snapshot_pool = bytes_pool ()
 
-let take_stack () =
-  let (index, _) as s = !stack_pool in
-  stack_pool := ([||], [||]);
-  if Array.length index > 0 then s else (Array.make 64 0, Array.make 64 0)
+(* The scan's stack: the object index and the fields left of each frame,
+   in two [Bigarray]s of the same length. Not in [array]s: the stack of a
+   value nested 2^21 deep, 2 MiB of blocks of one field, doubles past
+   [Sys.max_array_length] (2^22 - 1 on 32 bits), the most an [array] can
+   hold; a [Bigarray]'s length has no such limit. *)
+type frames = (int, Bigarray.int_elt, Bigarray.c_layout) Bigarray.Array1.t
 
-let give_stack ((index, _) as s) =
-  if Array.length index > Array.length (fst !stack_pool) then stack_pool := s
+let make_frames n : frames = Bigarray.Array1.create Bigarray.int Bigarray.c_layout n
+
+let stack_pool =
+  let empty = (make_frames 0, make_frames 0) in
+  { kept = empty; empty; length = (fun (index, _) -> Bigarray.Array1.dim index);
+    create = (fun n -> (make_frames n, make_frames n)) }
+
+(* [frames] of twice [n] entries whose first [n] are those of [a]. *)
+let grow_frames (a : frames) n =
+  let b = make_frames (2 * n) in
+  Bigarray.Array1.blit (Bigarray.Array1.sub a 0 n) (Bigarray.Array1.sub b 0 n);
+  b
 
 (* The header (table T2, rows 1-5) *)
 
@@ -236,8 +306,7 @@ type header = {
   h_data_len : int;     (* [Marshal]: as declared (row 4 bounds it); [Analyze]: not read *)
   h_objects : int;      (* bounded by row 5 *)
   h_words : int;        (* [Marshal]: as declared, [max_int] when it does not fit; [Analyze]: not read *)
-  h_data_len_txt : string;  (* the declared values, unsigned, for the texts *)
-  h_words_txt : string;
+  h_words_declared : int64;  (* the declared word size, unsigned, for the text of row 8 *)
 }
 
 let unsigned32 b off = Int64.logand (Int64.of_int32 (Bytes.get_int32_be b off)) 0xFFFFFFFFL
@@ -269,26 +338,12 @@ let read_header ctx g rt ~remaining ~fill b =
   (* row 3: the magic of OCaml 5.1's compressed values, 0x8495A6BD, is one
      of these *)
   if not big && not (Int32.equal magic magic_small) then stock ctx g "input_value: bad object";
-  (* row 3 on a 32-bit runtime (T1-32) *)
-  if big && not (wide rt) then
-    stock ctx g "input_value: object too large to be read back on a 32-bit platform";
+  if big then rule_big_header ctx g rt;
   let hlen, data_len, objects, words =
     if big then 32, Bytes.get_int64_be b 8, Bytes.get_int64_be b 16, Bytes.get_int64_be b 24
     else 20, unsigned32 b 4, unsigned32 b 8, unsigned32 b (small_words_offset rt)
   in
-  (* T1-32: each field of the small header that the grammar reads is an
-     int of the runtime, before any row compares it (the big header is
-     read on 64 bits only) *)
-  if not big then begin
-    let fits what v =
-      if Int64.compare v (Int64.of_int rt.max_int) > 0 then
-        refuse ctx (Printf.sprintf "its marshal header declares %Lu %s, more than this runtime's int holds"
-                      v what)
-    in
-    match g with
-    | Marshal -> fits "data bytes" data_len; fits "objects" objects; fits "heap words" words
-    | Analyze -> fits "objects" objects
-  end;
+  if not big then rule_header_ints ctx g rt ~data_len ~objects ~words;
   let after = remaining - hlen in
   let h_objects = match g with
   | Marshal ->
@@ -313,8 +368,7 @@ let read_header ctx g rt ~remaining ~fill b =
                     objects after);
     Int64.to_int objects
   in
-  { hlen; h_data_len = saturate data_len; h_objects; h_words = saturate words;
-    h_data_len_txt = Printf.sprintf "%Lu" data_len; h_words_txt = Printf.sprintf "%Lu" words }
+  { hlen; h_data_len = saturate data_len; h_objects; h_words = saturate words; h_words_declared = words }
 
 (* The item-level scan *)
 
@@ -322,6 +376,7 @@ module type Input =
 sig
   type t
   val input_byte : t -> int
+  val skip : t -> int -> unit
 end
 
 type item =
@@ -353,6 +408,17 @@ let tag_limit = Obj.last_non_constant_constructor_tag
    neither break the refusal's line nor make it long. *)
 let id_print_max = 64
 
+(* The index [count - o] that a shared item of offset [o] names, in
+   decimal: from [o64], the offset as read, unsigned, when given (a
+   CODE_SHARED64 offset may pass [max_int], and the index is then negative
+   and up to 20 digits long), else from [o]. *)
+let named_index count o o64 = match o64 with
+| None -> string_of_int (count - o)
+| Some v ->
+  let c = Int64.of_int count in
+  if Int64.unsigned_compare v c <= 0 then Int64.to_string (Int64.sub c v)
+  else Printf.sprintf "-%Lu" (Int64.sub v c)
+
 module Make (I : Input) =
 struct
 
@@ -370,11 +436,11 @@ struct
     mutable words : int;
     mutable edges : int;
     mutable lookups : int;
-    (* The stack: object index (-1 for the frame of the root) and fields
-       left. [pending] is the sum of the fields left, each of which needs at
-       least one more byte. *)
-    mutable s_index : int array;
-    mutable s_left : int array;
+    (* The stack, from [stack_pool]: object index (-1 for the frame of the
+       root) and fields left. [pending] is the sum of the fields left, each
+       of which needs at least one more byte. *)
+    mutable s_index : frames;
+    mutable s_left : frames;
     mutable sp : int;
     mutable pending : int;
     (* The forward block whose field the next item is, and its byte, or -1;
@@ -394,9 +460,11 @@ struct
     in
     go 0
 
-  let start ?(runtime = running) ctx grammar ~keep src ~remaining =
+  (* [start] with the rules of the runtime [rt], which only [scan_string]
+     chooses. *)
+  let start_with rt ctx grammar ~keep src ~remaining =
     if remaining < 0 then invalid_arg "MarshalScan.Make.start";
-    let header = read_header ctx grammar runtime ~remaining ~fill:(fill src) (Bytes.create 32) in
+    let header = read_header ctx grammar rt ~remaining ~fill:(fill src) (Bytes.create 32) in
     let limit = match grammar with
     | Marshal -> header.hlen + header.h_data_len
     | Analyze -> remaining
@@ -404,13 +472,15 @@ struct
     (* sized by [h_objects] only now that row 5 has bounded it *)
     let state = take state_pool header.h_objects in
     Bytes.fill state 0 header.h_objects white;
-    let s_index, s_left = take_stack () in
-    s_index.(0) <- -1;
-    s_left.(0) <- 1;
-    { ctx; grammar; rt = runtime; keep; src; header; limit; pos = header.hlen; state;
+    let s_index, s_left = take stack_pool 64 in
+    s_index.{0} <- -1;
+    s_left.{0} <- 1;
+    { ctx; grammar; rt; keep; src; header; limit; pos = header.hlen; state;
       count = 0; words = 0; edges = 0; lookups = 0;
       s_index; s_left; sp = 1; pending = 1;
       forward = -1; forward_at = 0; new_forward = false }
+
+  let start ctx grammar ~keep src ~remaining = start_with running ctx grammar ~keep src ~remaining
 
   let objects st = st.header.h_objects
 
@@ -420,8 +490,8 @@ struct
   let need st n =
     if n > st.limit - st.pos then match st.grammar with
     | Marshal ->
-      refuse st.ctx (Printf.sprintf "its marshal data runs past the %s bytes its header declares"
-                       st.header.h_data_len_txt)
+      refuse st.ctx (Printf.sprintf "its marshal data runs past the %d bytes its header declares"
+                       st.header.h_data_len)
     | Analyze -> stock st.ctx st.grammar "input_value: truncated object"
 
   let byte st =
@@ -429,7 +499,11 @@ struct
     st.pos <- st.pos + 1;
     c
 
-  let skip st n = for _ = 1 to n do ignore (byte st) done
+  let skip st n =
+    if n > 0 then begin
+      I.skip st.src n;
+      st.pos <- st.pos + n
+    end
 
   (* An unsigned big-endian number on [n] bytes, [max_int] when it does not
      fit: every such number is a length or an offset that a bound compares. *)
@@ -442,16 +516,14 @@ struct
     done;
     !acc
 
-  (* T1-32: an unsigned 4-byte field of the item at [at], read as an
-     [Int64], which holds it on every runtime, and refused when it is above
-     the runtime's [max_int], before any rule compares it. *)
+  (* An unsigned 4-byte field of the item at [at], read as an [Int64],
+     which holds it on every runtime, then bounded by T1-32
+     ([rule_item_int]). *)
   let uint32 st ~at =
     need st 4;
     let v = ref 0L in
     for _ = 1 to 4 do v := Int64.logor (Int64.shift_left !v 8) (Int64.of_int (byte st)) done;
-    if Int64.compare !v (Int64.of_int st.rt.max_int) > 0 then
-      refuse st.ctx (Printf.sprintf "an item at byte %d declares %Lu, more than this runtime's int holds"
-                       at !v);
+    rule_item_int st.ctx st.rt ~at !v;
     Int64.to_int !v
 
   (* Signed, as [Analyze] reads them; [INT64] keeps its low 63 bits, as
@@ -508,12 +580,12 @@ struct
     | Marshal ->
       (* row 8 *)
       if st.words > h.h_words || (final && st.words < h.h_words) then
-        refuse st.ctx (Printf.sprintf "its marshal header declares %s heap words and its data needs %d"
-                         h.h_words_txt st.words);
+        refuse st.ctx (Printf.sprintf "its marshal header declares %Lu heap words and its data needs %d"
+                         h.h_words_declared st.words);
       (* row 9 *)
       if final && st.pos < st.limit then
-        refuse st.ctx (Printf.sprintf "its marshal header declares %s data bytes and its value ends after %d"
-                         h.h_data_len_txt (st.pos - h.hlen))
+        refuse st.ctx (Printf.sprintf "its marshal header declares %d data bytes and its value ends after %d"
+                         h.h_data_len (st.pos - h.hlen))
 
   (* A new object: its index is the count before it. A count above the
      header's is refused by row 7 before the state is written. *)
@@ -589,13 +661,17 @@ struct
                        at);
     n
 
-  (* T1's shared row and the colour rule of decision D2. *)
-  let shared st ~at o =
+  (* T1's shared row and the colour rule of decision D2: the item at [at]
+     names the object [count - o], [o] its offset as read, but a
+     CODE_SHARED64 offset above [max_int], passed as [max_int]; [o64], given
+     for that code alone, is the offset as read, unsigned, for the
+     refusal's text. *)
+  let shared st ~at ?o64 o =
     if Int.equal o 0 || o > st.count
        || (match st.grammar with Marshal -> Int.equal st.header.h_objects 0 | Analyze -> false)
     then
-      refuse st.ctx (Printf.sprintf "object %d named at byte %d is not one of the %d objects before it"
-                       (st.count - o) at st.count);
+      refuse st.ctx (Printf.sprintf "object %s named at byte %d is not one of the %d objects before it"
+                       (named_index st.count o o64) at st.count);
     let t = st.count - o in
     st.lookups <- st.lookups + 1;
     st.edges <- st.edges + 1;
@@ -619,6 +695,7 @@ struct
   let string st ~at len =
     bound_bytes st ~at len;
     let i = alloc st ~words:(string_words st.rt len) black in
+    rule_analyze_size st.ctx st.grammar st.rt ~upto:(st.pos + len);
     let s =
       if st.keep then String.init len (fun _ -> Char.chr (byte st))
       else (skip st len; "")
@@ -695,12 +772,15 @@ struct
     | 0x14 ->
       (match st.grammar with
        | Analyze -> refuse_code st ~at ~code
-       | Marshal -> shared st ~at (uint st 8))
+       | Marshal ->
+         let o64 = int64_bits st ~little:false in
+         shared st ~at ~o64 (saturate o64))
     | 0x08 ->
-      (* The header word, tag in its low byte and size above bit 10, is not
-         formed as one [int]: a block of 2^20 fields or more has a header
-         word above a 32-bit runtime's [max_int] (runtime/extern.c). Its
-         size, 22 bits, is an int of every runtime (T1-32). *)
+      (* T1-32's size of a CODE_BLOCK32 header: the header word, tag in its
+         low byte and size above bit 10, is not formed as one [int], since
+         a block of 2^20 fields or more has a header word above a 32-bit
+         runtime's [max_int] (runtime/extern.c); its size, 22 bits, is an
+         int of every runtime. *)
       need st 4;
       let b0 = byte st in
       let b1 = byte st in
@@ -742,21 +822,19 @@ struct
        | Marshal -> stock st.ctx st.grammar "input_value: ill-formed message")
 
   let push st i size =
-    if Int.equal st.sp (Array.length st.s_index) then begin
-      let n = 2 * st.sp in
-      let grow a = let b = Array.make n 0 in Array.blit a 0 b 0 st.sp; b in
-      st.s_index <- grow st.s_index;
-      st.s_left <- grow st.s_left
+    if Int.equal st.sp (Bigarray.Array1.dim st.s_index) then begin
+      st.s_index <- grow_frames st.s_index st.sp;
+      st.s_left <- grow_frames st.s_left st.sp
     end;
-    st.s_index.(st.sp) <- i;
-    st.s_left.(st.sp) <- size;
+    st.s_index.{st.sp} <- i;
+    st.s_left.{st.sp} <- size;
     st.sp <- st.sp + 1;
     st.pending <- st.pending + size
 
   (* Every object whose last field's subtree is read turns black. *)
   let pop_finished st =
-    while st.sp > 0 && Int.equal st.s_left.(st.sp - 1) 0 do
-      let i = st.s_index.(st.sp - 1) in
+    while st.sp > 0 && Int.equal st.s_left.{st.sp - 1} 0 do
+      let i = st.s_index.{st.sp - 1} in
       if i >= 0 then
         Bytes.set st.state i
           (if Char.equal (Bytes.get st.state i) grey_forward then black_forward else black);
@@ -766,7 +844,7 @@ struct
   let next st =
     if finished st then invalid_arg "MarshalScan.Make.next";
     let top = st.sp - 1 in
-    st.s_left.(top) <- st.s_left.(top) - 1;
+    st.s_left.{top} <- st.s_left.{top} - 1;
     st.pending <- st.pending - 1;
     let at = st.pos in
     st.new_forward <- false;
@@ -777,7 +855,7 @@ struct
        push st i size;
        if st.new_forward then begin st.forward <- i; st.forward_at <- at end
      | Infix ->
-       st.s_left.(top) <- st.s_left.(top) + 1;
+       st.s_left.{top} <- st.s_left.{top} + 1;
        st.pending <- st.pending + 1
      | Int _ | Shared _ | Atom _ | String _ | Double _ | Float_array _ | Code_pointer _ | Custom _ -> ());
     pop_finished st;
@@ -789,17 +867,16 @@ struct
   let finish st =
     if not (finished st) then invalid_arg "MarshalScan.Make.finish";
     rule_counts st ~final:true;
-    (match st.grammar with
-     | Analyze -> rule_value_size st.ctx st.rt (st.pos + 16)
-     | Marshal -> ());
+    rule_analyze_size st.ctx st.grammar st.rt ~upto:st.pos;
     give state_pool st.state;
-    give_stack (st.s_index, st.s_left);
+    give stack_pool (st.s_index, st.s_left);
     { bytes = st.pos; objects = st.count; edges = st.edges; lookups = st.lookups;
       words = st.words }
 
-  (* The scan alone: every item, nothing built. *)
-  let run ?runtime ctx grammar src ~remaining =
-    let st = start ?runtime ctx grammar ~keep:false src ~remaining in
+  (* The scan alone, with the rules of the runtime [rt]: every item,
+     nothing built. *)
+  let run rt ctx grammar src ~remaining =
+    let st = start_with rt ctx grammar ~keep:false src ~remaining in
     while not (finished st) do ignore (next st) done;
     finish st
 
@@ -820,14 +897,18 @@ struct
     let c = Char.code (Bytes.unsafe_get r.b r.i) in
     r.i <- r.i + 1;
     c
+
+  let skip r n =
+    if n > r.stop - r.i then begin r.i <- r.stop; raise End_of_file end
+    else if n > 0 then r.i <- r.i + n
 end
 
 module Bytes_scan = Make (Bytes_input)
 
-let scan_string ?runtime ctx g s ~pos =
+let scan_string ?(runtime = running) ctx g s ~pos =
   if pos < 0 || pos > String.length s then invalid_arg "MarshalScan.scan_string";
   let len = String.length s - pos in
-  Bytes_scan.run ?runtime ctx g (Bytes_input.make (Bytes.unsafe_of_string s) ~pos ~len) ~remaining:len
+  Bytes_scan.run runtime ctx g (Bytes_input.make (Bytes.unsafe_of_string s) ~pos ~len) ~remaining:len
 
 (* Reads at most [len] bytes of [ic] at [off] of [b], fewer only at the end
    of the file, and says how many. *)
@@ -879,6 +960,16 @@ struct
     r.lo <- r.lo + 1;
     c
 
+  (* Refills where [n] calls of [input_byte] would, so the binding digest
+     gets the same chunks. *)
+  let rec skip r n =
+    if n > 0 then begin
+      if Int.equal r.lo r.hi then refill r;
+      let k = min n (r.hi - r.lo) in
+      r.lo <- r.lo + k;
+      skip r (n - k)
+    end
+
   let consumed r = r.base + r.lo
 
   let digest r =
@@ -913,23 +1004,25 @@ let scan_channel ctx g ic ~pos ~size =
   let remaining = bytes_left ~pos ~size in
   LargeFile.seek_in ic pos;
   let src = Channel_input.make ic ~left:remaining in
-  let c = truncated ctx g (fun () -> Channel_scan.run ctx g src ~remaining) in
+  let c = truncated ctx g (fun () -> Channel_scan.run running ctx g src ~remaining) in
   (* On [Analyze], the range holds the 16 bytes of the digest after the
      value, read and not compared; fewer is [End_of_file], as the base's
      [Digest.input] raises it. *)
   (match g with
-   | Analyze -> for _ = 1 to 16 do ignore (Channel_input.input_byte src) done
+   | Analyze -> Channel_input.skip src 16
    | Marshal -> ());
   let len = Channel_input.consumed src in
   let digest = Channel_input.digest src in
   Channel_input.release src;
   (c, len, digest)
 
-let snapshot_buffer n = take snapshot_pool n
+let with_snapshot_buffer n f =
+  let b = take snapshot_pool n in
+  let r = f b in
+  give snapshot_pool b;
+  r
 
-let release_snapshot b = give snapshot_pool b
-
-let read_snapshot ctx ic ~pos ~size =
+let read_snapshot ctx ic ~pos ~size f =
   let remaining = bytes_left ~pos ~size in
   LargeFile.seek_in ic pos;
   let b = Bytes.create 32 in
@@ -937,13 +1030,15 @@ let read_snapshot ctx ic ~pos ~size =
   (* [h_data_len] is at most the bytes left in the file (row 4); the channel
      is at the byte after the header, whose bytes [read_header] read once *)
   let len = h.hlen + h.h_data_len in
-  let snap = snapshot_buffer len in
-  Bytes.blit b 0 snap 0 h.hlen;
-  truncated ctx Marshal (fun () -> really_input ic snap h.hlen h.h_data_len);
-  (snap, len)
+  with_snapshot_buffer len (fun snap ->
+      Bytes.blit b 0 snap 0 h.hlen;
+      truncated ctx Marshal (fun () -> really_input ic snap h.hlen h.h_data_len);
+      f snap ~len)
 
 let scan_snapshot ctx snap ~len =
-  let c = Bytes_scan.run ctx Marshal (Bytes_input.make snap ~pos:0 ~len) ~remaining:len in
-  if not (Int.equal c.bytes len) then
-    refuse ctx (Printf.sprintf "its marshal value takes %d of the %d bytes read for it" c.bytes len);
+  let c = Bytes_scan.run running ctx Marshal (Bytes_input.make snap ~pos:0 ~len) ~remaining:len in
+  (* each caller passes the length of the value: [read_snapshot]'s, or the
+     range that the scan at intern read and whose binding digest the
+     snapshot has *)
+  if not (Int.equal c.bytes len) then invalid_arg "MarshalScan.scan_snapshot";
   c
