@@ -66,6 +66,10 @@
                      alias K : KT := Placeholder becomes K := B, and the
                      sealed alias Q : AT := Z becomes Q := B.K.K.A, each
                      keeping its type and resolver.
+     cacheseen_acyclic
+                     CacheSeenA.vo (CacheSeen.v compiled as T.CacheSeenA),
+                     row K8b: cacheseen's K := B alone, Q left the alias
+                     of Z.
 
    The helpers, and the value layouts they rely on, module expressions
    included, are those of misc/rocqchk_forge_lib.ml; FTh's implementation
@@ -127,7 +131,7 @@ let declared_alias root ~name ~was ~target =
   let file = field x 0 in
   expect ~size:1 "the library's path (MPfile)" 0 file;
   let dsig = set_expression dsig name (me_no_functor (me_ident (List.fold_left dot file target))) in
-  struc_update root "D" (upd 0 (upd 1 (set 0 dsig)))
+  set_sig_struc root "D" dsig
 
 (* The module [mb], named [what], whose implementation must be FullStruct. *)
 let expect_fullstruct what mb =
@@ -271,7 +275,7 @@ let growth disk root =
     growth_struc ~what:"B" ~b_mp:(dot lib_mp "B") ~placeholder:(dot lib_mp "Placeholder")
       ~k_alias:false (nofunctor "module B" (field b 1))
   in
-  struc_update root "B" (upd 0 (upd 1 (set 0 b_struc)))
+  set_sig_struc root "B" b_struc
 
 (* The structure B in the body of the sealed functor F of [root]:
    [growth_struc] at F.B. F's implementation is Struct, whose structure is
@@ -286,7 +290,7 @@ let growth_in_body ~k_alias disk root =
     growth_struc ~what:"F.B" ~b_mp:(dot (dot lib_mp "F") "B") ~placeholder:(dot lib_mp "Placeholder")
       ~k_alias (sig_struc body "B")
   in
-  let body = struc_update body "B" (upd 0 (upd 1 (set 0 b_struc))) in
+  let body = set_sig_struc body "B" b_struc in
   (* The fields 0 of SFBmodule, of module_body and of the implementation
      wrapper, then the structure, field 1 of Struct. *)
   struc_update root "F" (upd 0 (upd 0 (upd 0 (set 1 body))))
@@ -312,41 +316,45 @@ let outer disk root =
      and its field 2, the result of MoreFunctor, NoFunctor of the body. *)
   struc_update root "F" (upd 0 (upd 1 (upd 2 (set 0 body))))
 
-(* The structure B of [root], whose module K, of type BT, is the alias of
-   P, made K := B, its type kept; and the module R := B.FF Z made
-   R := B.K.K.FF Z. *)
+(* [root] with its structure B, which must be FullStruct, made to hold
+   K := B where its module K is the alias of [was], K's type kept. *)
+let b_k_is_b disk root ~was =
+  let lib_mp = lib_path disk in
+  let b_mp = dot lib_mp "B" in
+  expect_fullstruct "B" (module_of root "B");
+  let b_struc = sig_struc root "B" in
+  expect_alias_of ~prefix:"B." b_struc [ "K" ] (dot lib_mp was);
+  set_sig_struc root "B" (set_expression b_struc "K" (me_no_functor (me_ident b_mp)))
+
+(* [b_k_is_b] with K of type BT the alias of P, and the module R := B.FF Z
+   made R := B.K.K.FF Z. *)
 let c7 disk root =
   let lib_mp = lib_path disk in
   let lib = mp_to_string lib_mp in
-  let b_mp = dot lib_mp "B" in
-  let kkff = dot (dot (dot b_mp "K") "K") "FF" in
-  let b = module_of root "B" in
-  expect_fullstruct "B" b;
-  let b_struc = nofunctor "module B" (field b 1) in
-  expect_alias_of ~prefix:"B." b_struc [ "K" ] (dot lib_mp "P");
+  let kkff = dot (dot (dot (dot lib_mp "B") "K") "K") "FF" in
+  let root = b_k_is_b disk root ~was:"P" in
   check_application root lib "R" ~head:"B.FF" ~arg:"Z";
-  let b_struc = set_expression b_struc "K" (me_no_functor (me_ident b_mp)) in
   let _, z = apply "R's expression" (no_functor "R's expression" (expression "R" (module_of root "R"))) in
-  say "forge: B.K := %s and R := %s Z" (mp_to_string b_mp) (mp_to_string kkff);
-  let root = struc_update root "B" (upd 0 (upd 1 (set 0 b_struc))) in
+  say "forge: B.K := %s and R := %s Z" (mp_to_string (dot lib_mp "B")) (mp_to_string kkff);
   set_expression root "R" (me_no_functor (me_apply (me_ident kkff) z))
 
-(* The structure B of [root], whose module K, of type KT, is the alias of
-   Placeholder, made K := B, and the module Q, of type AT, the alias of Z,
-   made Q := B.K.K.A; their types and resolvers are kept. *)
-let cacheseen disk root =
+(* [b_k_is_b] with K of type KT the alias of Placeholder; and, where
+   [cyclic], the module Q, of type AT, the alias of Z, made Q := B.K.K.A.
+   Types and resolvers are kept. *)
+let cacheseen ~cyclic disk root =
   let lib_mp = lib_path disk in
   let b_mp = dot lib_mp "B" in
   let bkka = dot (dot (dot b_mp "K") "K") "A" in
-  let b = module_of root "B" in
-  expect_fullstruct "B" b;
-  let b_struc = nofunctor "module B" (field b 1) in
-  expect_alias_of ~prefix:"B." b_struc [ "K" ] (dot lib_mp "Placeholder");
   expect_alias_of ~prefix:"" root [ "Q" ] (dot lib_mp "Z");
-  say "forge: B.K := %s and Q := %s" (mp_to_string b_mp) (mp_to_string bkka);
-  let b_struc = set_expression b_struc "K" (me_no_functor (me_ident b_mp)) in
-  let root = struc_update root "B" (upd 0 (upd 1 (set 0 b_struc))) in
-  set_expression root "Q" (me_no_functor (me_ident bkka))
+  let root = b_k_is_b disk root ~was:"Placeholder" in
+  if cyclic then begin
+    say "forge: B.K := %s and Q := %s" (mp_to_string b_mp) (mp_to_string bkka);
+    set_expression root "Q" (me_no_functor (me_ident bkka))
+  end
+  else begin
+    say "forge: B.K := %s" (mp_to_string b_mp);
+    root
+  end
 
 let forge shape disk =
   let root = root_struc disk in
@@ -372,7 +380,8 @@ let forge shape disk =
     | "c7" -> c7 disk root
     | "decl6w" -> say "forge: D.X := W"; declared_alias root ~name:"X" ~was:"W0" ~target:[ "W" ]
     | "decl6wk" -> say "forge: D.X := W.K"; declared_alias root ~name:"X" ~was:"W0" ~target:[ "W"; "K" ]
-    | "cacheseen" -> cacheseen disk root
+    | "cacheseen" -> cacheseen ~cyclic:true disk root
+    | "cacheseen_acyclic" -> cacheseen ~cyclic:false disk root
     | _ -> fail "unknown shape %s" shape
   in
   set_root_struc disk root;

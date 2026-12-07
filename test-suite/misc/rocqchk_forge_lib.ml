@@ -392,6 +392,10 @@ let module_of struc name =
    a functor. *)
 let sig_struc struc name = nofunctor ("module " ^ name) (field (module_of struc name) 1)
 
+(* [struc] with [s] as the structure of the type of its module [name]: the
+   fields 0 of SFBmodule, 1 of module_body (its type) and 0 of NoFunctor. *)
+let set_sig_struc struc name s = struc_update struc name (upd 0 (upd 1 (set 0 s)))
+
 let constant_of struc name =
   let sfb = struc_find struc name in
   expect ~size:1 ("field " ^ name ^ " (a constant)") 0 sfb;

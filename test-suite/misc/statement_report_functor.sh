@@ -878,6 +878,13 @@
 #       under -d statement-report-walk: each of [s; t] and [t; s] prints
 #       twice the refusal lines of [t], so t meets its refusal after s as
 #       alone, and no answer kept for s lets t skip it (cs_row).
+#   K8b  K8's runs on CacheSeen.v compiled as T.CacheSeenA and forged with
+#       B.K := B alone (shape cacheseen_acyclic): the reading of B.K.K is
+#       refused, B.K.K.A's link leads to Q and Q's to Z, with no cycle, so
+#       only the taint of that refusal keeps the answer of s's reading out
+#       of the cache. The same assertions as K8's, with the reason "the
+#       closure refused the module T.CacheSeenA.B.K.K, whose prefix
+#       T.CacheSeenA.B.K holds the same module" (cs_row).
 #   V1, H1 to H7  honest libraries that this test writes (the functions
 #       between "honest families" and "end of the honest families" say what
 #       each holds): V1, an honest input to the walk node's rule; H1, a
@@ -1127,7 +1134,7 @@ F567 F568 F569 F570 F571 F572 F573 F574 F575 F576 F577 F578 F579 F580 F581 F582 
 F590 F591 F592 F593 F594 F595
 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19
 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 B1 B2 B3 B4 B5 B6
-E1 E2 E3 X1 L2 L3 D1 Q1 Q2 Q3 W1 W2 W2b W5 V1 V3 V7 V8 H1 H2 H3 H4 H5 H6 H7 K1 K2 K3 K4 K5 K6 K7 K8
+E1 E2 E3 X1 L2 L3 D1 Q1 Q2 Q3 W1 W2 W2b W5 V1 V3 V7 V8 H1 H2 H3 H4 H5 H6 H7 K1 K2 K3 K4 K5 K6 K7 K8 K8b
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
 C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42 C43 C44 C45 C46 C47
 C48 C49 C50 C51 C52 C53 C54 C55 C56 C57 C58 C59 C60 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96
@@ -1143,7 +1150,7 @@ no-body: F17 F34 F35 F79 F80 F86 F87 F88 F89 F90 F91 F92 F93 F94 F95 F96 F97 F98
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 Q1 W2 W2b V3 V7 V8 L2 L3 B3 B6
 no-refusal: V1 Q2 Q3 W1 W5 H1 H2 H3 H4 H5 H6 H7
 compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45 C48 C49 C55 C56 C60 P59 P59b K1 K2 K4 K5 K6 K7
-compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 E3 K3 K8
+compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 E3 K3 K8 K8b
 fresh-walk: D1
 copy: F269 F278 F285 F286 F290 F292 F296 F298 F299 F300 F301 F304 F305 F309 F310 F311 F315 F317 F318 F320 F321 F322 F323 F325 F326 F327 F328 F329 F330 F331 F332 F333 F334 F335 F336 F337 F338 F339 F340 F341 F342 F343 F344 F345 F346 F347 F349 F350 F351 F352 F353 F354 F358 F359 F360 F364 F365 F366 F367 F368 F371 F372 F377 F378 F379 F380 F381 F382 F384 F385 F386 F387 F388 F389 F390 F391 F394 F395 F396 F397 F399 F400 F401 F402 F404 F405 F406 F407 F409 F410 F411 F412 F414 F415 F416 F417 F419 F421 F422 F423 F424 F425 F426 F427 F428 F429 F430 F431 F432 F433 F434 F435 F436 F437 F438 F439 F440 F441 F442 F443 F444 F445 F446 F447 F448 F449 F450 F451 F452 F453 F454 F455 F456 F457 F458 F459 F460 F461 F462 F463 F464 F466 F467 F468 F469 F471 F472 F473 F474 F475 F476 F477 F478 F480 F481 F482 F483 F485 F486 F487 F488 F489 F490 F491 F492 F493 F494 F495 F496 F497 F498 F499 F500 F501 F502 F503 F504 F505 F506 F507 F508 F510 F511 F512 F513 F515 F516 F517 F518 F519 F520 F521 F522 F524 F525 F526 F527 F529 F530 F531 F532 F534 F535 F536 F537 F539 F540 F541 F542 F544 F545 F546 F547 F549 F550 F552 F553 F574 F575
 copy-field: F270 F271 F279 F281 F282 F283 F284 F314 F357 F363
@@ -1859,6 +1866,7 @@ row K5 Decl6 s2 compare-stop - -
 row K6 Decl6w s2 compare-stop - -
 row K7 Decl6wk s2 compare-stop - -
 row K8 CacheSeen s,t compare-walk - -
+row K8b CacheSeenA s,t compare-walk - -
 row B1 B1 T.B1.b outcome-2 T.B1.R.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.hidden -
 row B2 B2 T.B2.b outcome-2 T.B2.R.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.hidden -
 row B3 B3 T.B3.b stop T.B3.R.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.q -
@@ -2152,6 +2160,13 @@ declare -A walk_pin=([F140]='T.PAlFun.Ra functor body|5'
 # The lines of -d statement-report-walk each begin with dbg_prefix, each
 # matched there and nowhere else in the line.
 dbg_prefix='Debug: [statement-report-walk] '
+
+# prefix_count <out> <prefix>: how many lines of the file <out> begin with
+# <prefix>; 0 where there is no such file.
+prefix_count() {
+  [ -f "$1" ] || { echo 0; return; }
+  awk -v p="$2" 'index($0, p) == 1 { n++ } END { print n + 0 }' "$1"
+}
 
 # The application line a row also needs, with -d statement-report-walk,
 # whole: the copy decision of the first copy on the chain the walk follows,
@@ -2744,9 +2759,10 @@ forged_lib() {
 # fstmt and fparam give them for the S libraries. The libraries of rows K5
 # to K7: Decl6.v as T.Decl6, T.Decl6w and T.Decl6wk, the latter two forged
 # by this test's forge.ml (shapes decl6w and decl6wk). The library of row
-# K8: CacheSeen.v, forged by this test's forge.ml (shape cacheseen). The
-# library of row V8: ChainStop.v, forged by misc/rocqchk-walk-stop/forge.ml
-# (shape alias-two-cycle).
+# K8: CacheSeen.v, forged by this test's forge.ml (shape cacheseen); of row
+# K8b: CacheSeen.v as T.CacheSeenA (shape cacheseen_acyclic). The library of
+# row V8: ChainStop.v, forged by misc/rocqchk-walk-stop/forge.ml (shape
+# alias-two-cycle).
 declare -A cycle_why
 for c in Two Three Held Follow Growth Typed Resolve Outer Back W2 C7; do
   forged_lib "$c" "$F/$c.v" "$F/forge.ml" "${c,,}" ok
@@ -2757,6 +2773,7 @@ forged_lib Decl6 "$F/Decl6.v" "$F/forge.ml" -
 forged_lib Decl6w "$F/Decl6.v" "$F/forge.ml" decl6w
 forged_lib Decl6wk "$F/Decl6.v" "$F/forge.ml" decl6wk
 forged_lib CacheSeen "$F/CacheSeen.v" "$F/forge.ml" cacheseen
+forged_lib CacheSeenA "$F/CacheSeen.v" "$F/forge.ml" cacheseen_acyclic
 forged_lib ChainStop "$F/ChainStop.v" misc/rocqchk-walk-stop/forge.ml alias-two-cycle
 
 # The B rows' libraries, which coqc writes with -noinit. B1 to B3: the
@@ -3832,7 +3849,7 @@ same_lines() {
 
 # same_count <out>: how many "same module" lines -d statement-report-walk
 # printed.
-same_count() { awk -v p="${dbg_prefix}same module " 'index($0, p) == 1 { n++ } END { print n + 0 }' "$1"; }
+same_count() { prefix_count "$1" "${dbg_prefix}same module "; }
 
 # stop_counts <out>: the stops that -d statement-report-walk printed, by
 # kind, "same <n> fields <n> cycle <n> held <n>": same, the refusals of a
@@ -4460,7 +4477,7 @@ ord_row() {
 # walk_count <out> <path>: how many walk lines -d statement-report-walk
 # printed for the module path <path>, one for each resolution of it that
 # the run computed and did not take from a cache.
-walk_count() { awk -v p="$walk_prefix$2: " 'index($0, p) == 1 { n++ } END { print n + 0 }' "$1"; }
+walk_count() { prefix_count "$1" "$walk_prefix$2: "; }
 
 # probe_runs <id> <dir> <library> <statement> <path>: the report under
 # -d statement-report-walk at -j 1 on [s] and on [s; s2], s2 a second
@@ -4608,57 +4625,51 @@ v8_row() {
   if [ -z "$why" ]; then pass_row V8; else fail_row V8 "$why"; fi
 }
 
-# refusal_count <out>: how many refusal lines of the same-module rule
-# -d statement-report-walk printed ("same module" and "fields again").
-refusal_count() {
-  awk -v s="${dbg_prefix}same module " -v f="${dbg_prefix}fields again " \
-    'index($0, s) == 1 || index($0, f) == 1 { n++ } END { print n + 0 }' "$1"
-}
-
-# cs_row: row K8 on T.CacheSeen (the header says what it asserts).
+# cs_row <id>: row K8 or K8b on the row's library (t_lib; the header says
+# what each asserts). Each run of [runs] is asked at -j 1 and -j 2, and a
+# statement of a run without its record fails the row.
 cs_row() {
-  local c=CacheSeen tag v reason why= s n1 n out first= j
-  local -A kp_rec=() refusals=()
-  if [ -n "${cycle_why[$c]:-}" ]; then fail_row K8 "${cycle_why[$c]}"; return; fi
+  local id=$1 c=${t_lib[$1]} tag v reason why= s n1 n out first= j ns nf want
+  local -A kp_rec=() refusals=() runs=([t]=t [st]='s t' [ts]='t s')
+  want="fail|the closure refused the module T.$c.B.K.K, whose prefix T.$c.B.K holds the same module"
+  if [ -n "${cycle_why[$c]:-}" ]; then fail_row "$id" "${cycle_why[$c]}"; return; fi
   kp_why=
   for j in 1 2; do
-    kp_run K8 "$w/$c" "$c" "t.j$j" "" -j "$j" -- t
-    kp_run K8 "$w/$c" "$c" "st.j$j" "" -j "$j" -- s t
-    kp_run K8 "$w/$c" "$c" "ts.j$j" "" -j "$j" -- t s
-  done
-  for tag in t.j1 st.j1 ts.j1 t.j2 st.j2 ts.j2; do
-    for s in t s; do
-      [ -n "${kp_rec[$s.$tag]+x}" ] || continue
-      IFS=$'\t' read -r v reason _ <<< "${kp_rec[$s.$tag]}"
-      echo "names K8 compare $tag: $s: ${v:-missing} (${reason:-missing})"
-      case "${v:-}|${reason:-}" in
-        "fail|the closure refused the module T.CacheSeen.B.K.K, whose prefix T.CacheSeen.B.K holds the same module") ;;
-        *) why=${why:-"$tag: $s: ${v:-missing} (${reason:-missing}), not a fail with the refusal reason"} ;;
-      esac
+    for tag in t st ts; do
+      # shellcheck disable=SC2086
+      kp_run "$id" "$w/$c" "$c" "$tag.j$j" "" -j "$j" -- ${runs[$tag]}
     done
-    first=${first:-$tag}
-    [ "${kp_rec[t.$tag]}" = "${kp_rec[t.$first]}" ] || why=${why:-"$tag: t has another record than at $first"}
+  done
+  for j in 1 2; do
+    for tag in t st ts; do
+      for s in ${runs[$tag]}; do
+        IFS=$'\t' read -r v reason _ <<< "${kp_rec[$s.$tag.j$j]:-}"
+        echo "names $id compare $tag.j$j: $s: ${v:-missing} (${reason:-missing})"
+        [ "${v:-}|${reason:-}" = "$want" ] \
+          || why=${why:-"$tag.j$j: $s: ${v:-missing} (${reason:-missing}), not a fail with the refusal reason"}
+      done
+      first=${first:-$tag.j$j}
+      [ "${kp_rec[t.$tag.j$j]:-}" = "${kp_rec[t.$first]:-}" ] \
+        || why=${why:-"$tag.j$j: t has another record than at $first"}
+    done
   done
   for tag in t st ts; do
-    case $tag in
-      t) printf 't T.CacheSeen.t -\n' > "$w/req/K8.$tag" ;;
-      st) printf 's T.CacheSeen.s -\nt T.CacheSeen.t -\n' > "$w/req/K8.$tag" ;;
-      ts) printf 't T.CacheSeen.t -\ns T.CacheSeen.s -\n' > "$w/req/K8.$tag" ;;
-    esac
-    out=$w/out/K8.r$tag
-    chk "$out" 60 -j 1 -d statement-report-walk -statement-report "$w/req/K8.$tag" -Q "$w/$c" T -admit T.CacheSeen
+    for s in ${runs[$tag]}; do printf '%s T.%s.%s -\n' "$s" "$c" "$s"; done > "$w/req/$id.$tag"
+    out=$w/out/$id.r$tag
+    chk "$out" 60 -j 1 -d statement-report-walk -statement-report "$w/req/$id.$tag" -Q "$w/$c" T -admit "T.$c"
     [ "$rc" = 0 ] || why=${why:-"the report on $tag exited with $rc"}
-    refusals[$tag]=$(refusal_count "$out")
-    echo "names K8 report $tag: refusal lines ${refusals[$tag]}"
+    read -r _ ns _ nf _ <<< "$(stop_counts "$out")"
+    refusals[$tag]=$((ns + nf))
+    echo "names $id report $tag: refusal lines ${refusals[$tag]}"
   done
-  n1=${refusals[t]:-0}
+  n1=${refusals[t]}
   [ "$n1" -gt 0 ] || why=${why:-"the report on [t] prints no refusal line"}
   for tag in st ts; do
-    n=${refusals[$tag]:-0}
+    n=${refusals[$tag]}
     [ "$n" = $((2 * n1)) ] || why=${why:-"the report on $tag prints $n refusal lines, not twice the $n1 of [t]"}
   done
   why=${kp_why:-$why}
-  if [ -z "$why" ]; then pass_row K8; else fail_row K8 "$why"; fi
+  if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
 }
 
 # kp_want <library> <mode> <statement>: "<verdict>|<reason>" that
@@ -4785,8 +4796,7 @@ kc_row() {
     case $tag in
       d*)
         if [ -n "$need" ]; then
-          n=$(awk -v p="$dbg_prefix$need" 'index($0, p) == 1 { n++ } END { print n + 0 }' \
-                "$w/out/$id.$tag" 2> /dev/null)
+          n=$(prefix_count "$w/out/$id.$tag" "$dbg_prefix$need")
           [ "${n:-0}" -gt 0 ] || why=${why:-"$tag: no debug line that begins with $need"}
         fi ;;
     esac
@@ -4870,7 +4880,7 @@ for id in "${order[@]}"; do
           $'fail\tthe axiom T.Decl6.W0.K.c is not permitted\tT.Decl6.W0.K.c\t-' "" j1 j2 ;;
     K6|K7) kc_row "$id" "\"T.${t_lib[$id]}.R2.K.c\"" \
              $'pass\t-\tT.'"${t_lib[$id]}"$'.R2.K.c\t-' "" j1 j2 ;;
-    K8) cs_row ;;
+    K8|K8b) cs_row "$id" ;;
     D1) d1_row ;;
     C31|C32|C35|C37|C38|C39) cb_row "$id" ;;
     C*|P*) c_row "$id" ;;
