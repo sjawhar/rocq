@@ -24,7 +24,8 @@
     at the end of its aliases and identity applications, the stored module
     that the reading of a prefix in its run reached ([fields_of_mp]), a
     module that holds itself, which only a crafted library holds: that
-    path is read as one that cannot be read. And its
+    path is read as one that cannot be read (the same-module rule,
+    [Module_gate]). And its
     [fields_of_expr] binds each functor argument where the application writes
     it. That is this reading's own rule: a reading that joined each
     argument's binding onto the substitution in scope captures an argument
@@ -78,41 +79,6 @@ let entry_budget env =
 (* The reading before any entry: no fields computed, no expression read. *)
 let no_reading =
   { fields_computed = ModPath.Set.empty; expressions_read = ModPath.Map.empty; run_steps = 0 }
-
-(* [compute ()], kept by [keep] unless a refusal counted while it ran
-   ([st.shared.refusals]): no cache keeps an answer that a refusal decided,
-   here or in [Module_reading], since an answer computed around a refusal
-   can rest on it. *)
-let keep_unless_refused st compute keep =
-  let refusals = st.shared.refusals in
-  let x = compute () in
-  if Int.equal refusals st.shared.refusals then keep x;
-  x
-
-(* A reading refuses the module path [mp], since its prefix [earlier] holds
-   the same module, or, with [earlier] = [mp], since the fields of [mp] are
-   asked for while they are being computed: [mp] then repeats on its own
-   path. Every gate and guard of the walk node's rule, here and in
-   [Module_reading], calls this where it picks its fallback: the refusal
-   counts in [st.shared.refusals], is kept in [st.shared.refused] where
-   none is kept yet, so that -compare fails the theorem whose closure met
-   it ([Check_closure.axioms_and_flags]), and with
-   [-d statement-report-walk] it prints the line
-   "same module <mp>: <earlier>", or "fields again <mp>: they are being
-   computed". *)
-let refuse st mp earlier =
-  let s = st.shared in
-  s.refusals <- s.refusals + 1;
-  if Option.is_empty s.refused then s.refused <- Some (mp, earlier);
-  if CDebug.get_flag Mod_impl.walk_debug_flag then
-    Feedback.msg_debug
-      (Pp.str
-         (if ModPath.equal mp earlier then
-            Printf.sprintf "[statement-report-walk] fields again %s: they are being computed"
-              (ModPath.to_string mp)
-          else
-            Printf.sprintf "[statement-report-walk] same module %s: %s"
-              (ModPath.to_string mp) (ModPath.to_string earlier)))
 
 (* [f ()] while the fields of the module at [mp] are being computed, and
    [Guarded] where they already are, a cycle of modules, which only a
@@ -211,24 +177,6 @@ let rec fields_of_functor f subs mp0 args = function
         Mod_subst.join (Mod_subst.map_mbid mbid mpa (Mod_subst.empty_delta_resolver mpa)) subs in
       fields_of_functor f subs mp0 args e
 
-(* The modules of the structure [struc] by label, the last of a label where
-   it repeats one, as [Field_index.index_fields] keeps it. *)
-let modules_of struc =
-  List.fold_left (fun modules (lab, field) -> match field with
-      | SFBmodule mb -> Id.Map.add lab mb modules
-      | SFBconst _ | SFBmind _ | SFBrules _ | SFBmodtype _ -> modules)
-    Id.Map.empty struc
-
-let rec functor_result = function
-  | NoFunctor struc -> struc
-  | MoreFunctor (_, _, sign) -> functor_result sign
-
-(* The structure this reading reads of the stored module [mb]: its
-   implementation for a sealed structure, its type otherwise. *)
-let read_structure mb = match mod_expr mb with
-  | Struct (_, struc) -> struc
-  | Algebraic _ | FullStruct | Abstract -> functor_result (mod_type mb)
-
 (* As vernac/assumptions.ml does with upstream Rocq's fix of #22533,
    which this tree's Print Assumptions does not carry: a module whose
    parent's implementation cannot be read is taken from the environment,
@@ -240,7 +188,10 @@ let read_structure mb = match mod_expr mb with
    from the parent's fields, and none where it comes from the environment,
    which starts a run. *)
 let rec lookup_module_in_impl st mp =
-  let environment () = let mb = Environ.lookup_module mp st.env in mb, mb, [] in
+  let environment () =
+    let origin = Mod_impl.stored_in_env st.env mp in
+    (origin :> module_body), origin, []
+  in
   match mp with
   | MPfile _ | MPbound _ -> environment ()
   | MPdot (mp', lab) ->
@@ -252,11 +203,12 @@ let rec lookup_module_in_impl st mp =
     | exception Not_found -> environment ()
 
 (* The fields of the implementation of the module at [mp], with their
-   [provenance], kept in [st.fields] and [st.provenance] where no refusal
-   counted while they were computed ([keep_unless_refused]). Where the
+   [provenance], kept in [st.earlier_fields] where no taint counted while
+   they were computed ([Module_gate.keep_unless_tainted]). Where the
    stored module that the reading of [mp] reaches, at the end of its aliases
    and identity applications ([fields_of_mb]), is the one that the reading
-   of a prefix of [mp] in its run reached, [mp] is refused ([refuse]) and
+   of a prefix of [mp] in its run reached, [mp] is refused
+   ([Module_gate.refuse]) and
    has no fields ([Not_found]): the module holds itself, which only a
    crafted library writes, such as [B.K := B], where [B.K]'s reading
    reaches [B]'s. A run is the stretch of prefixes each taken from the
@@ -277,16 +229,16 @@ let rec lookup_module_in_impl st mp =
    own origin; else they are the structure read, and their origins its
    stored modules. *)
 and fields_of_mp st mp =
-  match ModPath.Map.find_opt mp st.provenance with
-  | Some provenance -> ModPath.Map.find mp st.fields, provenance
+  match ModPath.Map.find_opt mp st.earlier_fields with
+  | Some found -> found
   | None ->
-    keep_unless_refused st (fun () ->
+    Module_gate.keep_unless_tainted st (fun () ->
         reading_fields st mp @@ fun () ->
         let mb, origin, run = lookup_module_in_impl st mp in
         let raw_fields, inner_mp, subs, reached =
           fields_of_mb st Mod_subst.empty_subst mp mb origin [] in
         (match List.find_opt (fun (_, r) -> r == reached) run with
-         | Some (earlier, _) -> refuse st mp earlier; raise Not_found
+         | Some (prefix, _) -> Module_gate.refuse st (Same_module { path = mp; prefix }); raise Not_found
          | None -> ());
         let fields, origins =
           match mod_expr mb, ModPath.equal inner_mp mp with
@@ -301,7 +253,7 @@ and fields_of_mp st mp =
               else Mod_subst.add_mp inner_mp mp (Mod_subst.empty_delta_resolver mp) subs
             in
             Modops.subst_structure subs mp fields,
-            modules_of (functor_result (mod_type source_origin))
+            Mod_impl.stored_type_modules source_origin
           | _ ->
             let subs =
               if ModPath.equal inner_mp mp then subs
@@ -309,12 +261,10 @@ and fields_of_mp st mp =
                 Mod_subst.add_mp inner_mp mp (mod_delta mb) subs
               else Mod_subst.add_mp inner_mp mp (Mod_subst.empty_delta_resolver mp) subs
             in
-            Modops.subst_structure subs mp raw_fields, modules_of (read_structure reached)
+            Modops.subst_structure subs mp raw_fields, Mod_impl.stored_modules reached
         in
         index_fields fields, { reached = (mp, reached) :: run; origins })
-      (fun (fields, provenance) ->
-         st.fields <- ModPath.Map.add mp fields st.fields;
-         st.provenance <- ModPath.Map.add mp provenance st.provenance)
+      (fun found -> st.earlier_fields <- ModPath.Map.add mp found st.earlier_fields)
 
 (* The fields that the module [mb] at [mp], read from the stored module
    [origin], gives with the arguments [args], with the stored module whose

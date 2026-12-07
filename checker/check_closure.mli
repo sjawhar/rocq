@@ -265,9 +265,9 @@ END STATEMENT REPORT
     fields they ask for while they are computing them, which repeats on its
     own path. An honest library holds neither; a crafted one whose links
     lead to paths that grow at each link does, and the reading then answers
-    as at a cycle, so the statement names the sealed parameter, and
-    [rocqchk -compare] fails a theorem whose closure met such a refusal
-    ([axioms_and_flags]). With
+    as where the implementation cannot be read, so the statement names the
+    sealed parameter, and [rocqchk -compare] fails a theorem whose closure
+    met such a refusal ([axioms_and_flags]). With
     [-d statement-report-walk],
     each module path resolved this way prints one debug line,
     [[statement-report-walk] walk <path>: <answer>, <n> steps], and a path
@@ -475,14 +475,15 @@ val closure_state :
 val axioms_and_flags :
   closure_state -> ?permitted:(Names.GlobRef.t -> bool) -> Names.Constant.t ->
   (string * Names.GlobRef.t) list * (string * string * Names.GlobRef.t) list
-  * (Names.ModPath.t * Names.ModPath.t) option
+  * Closure_types.refusal option
 (** The axioms the constant's proof reaches, each with the name it prints,
     sorted by that name, the relaxed typing flags [(kind, printed
     object, object)] it rests on, sorted by kind and printed name, and the
-    first module path that a reading of its closures refused for holding
-    one module twice, with the prefix that holds the same module (the path
-    itself where the reading asked for that module's fields while computing
-    them), if one did: in the head's walk, in the reading that does not
+    first refusal of the same-module rule ([Module_gate]) that a reading of
+    its closures met, if one did: a module path that holds one module twice,
+    with the prefix that holds the same module ([Same_module]), or a module
+    whose fields the reading asked for while computing them
+    ([Fields_again]); in the head's walk, in the reading that does not
     enter functor applications, or in that reading's node at the stop. No
     cache keeps an answer computed while a refusal counted, so the refusal
     is met by every theorem that needs the answer, in any order; the debug

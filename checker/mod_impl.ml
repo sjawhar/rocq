@@ -453,6 +453,13 @@ type _ reading =
    used. *)
 let walk_debug_flag, _ = CDebug.create_full ~name:"statement-report-walk" ()
 
+(* With the flag, the line "[statement-report-walk] <kind> <path>: <why>",
+   printed whole. *)
+let debug_line kind mp why =
+  if CDebug.get_flag walk_debug_flag then
+    Feedback.msg_debug
+      (Pp.str ("[statement-report-walk] " ^ kind ^ " " ^ ModPath.to_string mp ^ ": " ^ why))
+
 (* Where [copy_verdict] reads the entry of a module on the path of the
    functor the walk resolves, which it walks once, from the path's root
    down (mod_impl.mli states the rule at [Functor_body]'s [copy]):
@@ -1418,7 +1425,25 @@ let declared env mp =
      | NoFunctor _, Algebraic _ | MoreFunctor _, _ -> Expression)
   | exception Stop _ -> Absent
 
-type node = Node of module_body * module_body list | Env | Unread
+(* A module a loaded library stores, read from the environment or from a
+   stored entry, never one a reading built (mod_impl.mli). *)
+type stored = module_body
+
+let stored_in_env env mp = Environ.lookup_module mp env
+
+(* The modules of the structure [struc] by label, the last of a label where
+   it repeats one, as [Field_index.index_fields] keeps it. *)
+let modules_of struc =
+  List.fold_left (fun modules (lab, field) -> match field with
+      | SFBmodule mb -> Id.Map.add lab mb modules
+      | SFBconst _ | SFBmind _ | SFBrules _ | SFBmodtype _ -> modules)
+    Id.Map.empty struc
+
+let stored_modules mb = match mod_expr mb with
+  | Struct (_, struc) -> modules_of struc
+  | Algebraic _ | FullStruct | Abstract -> modules_of (functor_result (mod_type mb))
+
+let stored_type_modules mb = modules_of (functor_result (mod_type mb))
 
 (* The module the walk reads at [mp], in a walk of its own (mod_impl.mli
    states the answer): [module_at]'s, else the one the type of a declared
@@ -1432,9 +1457,7 @@ let node env mp =
       | None -> declared_at w mp
     with Stop _ -> None
   in
-  match found with
-  | Some (mb, ctx) -> Node (mb, ctx.frame)
-  | None -> if Option.has_some (lookup_module env mp) then Env else Unread
+  Option.map (fun (mb, ctx) -> mb, ctx.frame) found
 
 (* The -o summary's walk, kept for the last environment it asked about. *)
 let summary = ref None

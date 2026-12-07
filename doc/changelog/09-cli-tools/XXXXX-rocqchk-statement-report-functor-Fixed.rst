@@ -18,9 +18,11 @@
   whose links lead to paths that grow at each link is refused there, the
   statement listing the sealed parameter. ``rocqchk -compare`` fails a
   theorem whose closures met such a refusal, where nothing else fails it,
-  with a reason that names the refused path and its prefix that holds the
-  same module. The report, and ``rocqchk -compare`` for every
-  theorem, also names every axiom, assumption and relaxed typing flag that
+  with the reason ``the closure refused the module <path>, whose prefix
+  <prefix> holds the same module``, or ``the closure refused the module
+  <path>, whose fields it asked for while computing them``. The report,
+  and ``rocqchk -compare`` for every theorem, also names every axiom,
+  assumption and relaxed typing flag that
   the reading that does not enter functor applications names, except a
   sealed parameter whose implementation the new reading resolves, so it
   never names fewer real assumptions than that reading. This union can

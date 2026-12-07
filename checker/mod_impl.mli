@@ -407,30 +407,43 @@ val declared : Environ.env -> Names.ModPath.t -> declared
     functor's body, an alias where it leads). It reads with a walk of its
     own, as [resolve] does. *)
 
-(** The module the walk reads at a module path ([node]). *)
-type node =
-  | Node of Mod_declarations.module_body * Mod_declarations.module_body list
-  (** the stored module the walk reads there, as the entry of the
-      implementation that declares it, or, below a module declared with no
-      implementation, of that module's type, never a structure the walk
-      substituted or strengthened; and the stored module of each
-      application the walk reads it inside, the innermost first, at most
-      [max_depth] *)
-  | Env
-  (** none, though the environment holds a module at the path *)
-  | Unread
-  (** none, and the environment holds none *)
+(** A module that a loaded library stores, as the environment holds it or
+    as a stored entry holds it, never one a reading built by substitution or
+    strengthening. Only the functions below make one, so the readings that
+    compare stored modules by physical equality ([node]'s answers in
+    [Module_gate.admission], [Earlier.fields_of_mp]'s origins) compare
+    values that a library holds. *)
+type stored = private Mod_declarations.module_body
 
-val node : Environ.env -> Names.ModPath.t -> node
+val stored_in_env : Environ.env -> Names.ModPath.t -> stored
+(** The module the environment holds at the path. Raises [Not_found]. *)
+
+val stored_modules : stored -> stored Names.Id.Map.t
+(** The modules, by label, of the structure that a reading of the stored
+    module reads: its implementation for a sealed structure, its type
+    otherwise; the last of a label where the structure repeats one. *)
+
+val stored_type_modules : stored -> stored Names.Id.Map.t
+(** The modules, by label, of the stored module's type (the result type of
+    a functor), the last of a label where it repeats one. *)
+
+val functor_result : ('ty, 'a) Declarations.functorize -> 'a
+(** The structure a functor's type gives once every parameter is bound, or
+    the structure itself. *)
+
+val node : Environ.env -> Names.ModPath.t -> (stored * stored list) option
 (** The module the walk reads at this path, in a walk of its own that reads
     no answer of [resolve], so its answer depends on the environment and the
-    path alone: [Node] where it finds the module, from the path's root down,
-    as [declared] finds it, or else in the type of a module declared with no
-    implementation above it; [Env] or [Unread] where it finds none, or
-    stops on the way. The statement report reads no path that holds one
-    node twice among its prefixes ([Module_reading]): a library that coqc
-    compiled holds none, and a crafted one whose links lead a module back
-    into itself does. The [-o] summary never asks it. *)
+    path alone: where it finds the module, from the path's root down, as
+    [declared] finds it, or else in the type of a module declared with no
+    implementation above it, the stored module it reads there, as the entry
+    of the implementation that declares it or of that declared module's
+    type, and the stored module of each application the walk reads it
+    inside, the innermost first, at most [max_depth]; [None] where it finds
+    none, or stops on the way. The statement report reads no path that
+    holds one node twice among its prefixes ([Module_gate]): a library that
+    coqc compiled holds none, and a crafted one whose links lead a module
+    back into itself does. The [-o] summary never asks it. *)
 
 val walk_debug_flag : CDebug.flag
 (** The [-d statement-report-walk] flag. The resolution walk prints a line
@@ -446,6 +459,10 @@ val walk_debug_flag : CDebug.flag
     application that reaches a module that is not a functor, such as an
     identity application, one of a functor with no body, and one where the
     walk stops print no such line. *)
+
+val debug_line : string -> Names.ModPath.t -> string -> unit
+(** [debug_line kind mp why]: with [-d statement-report-walk], the line
+    [[statement-report-walk] <kind> <mp>: <why>], printed whole. *)
 
 val debug_counts : Environ.env -> unit
 (** With [-d checker-summary], print how many steps the walk took for this

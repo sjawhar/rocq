@@ -2051,13 +2051,14 @@ let run t env access senv0 ~answer_deps =
                              whose fields it asked for while computing them,
                              fails where it would pass
                              ([Check_closure.axioms_and_flags]). *)
-                          Option.map (fun (p, q) ->
-                              if ModPath.equal p q then
+                          Option.map (function
+                              | Closure_types.Fields_again p ->
                                 "the closure refused the module " ^ ModPath.to_string p
                                 ^ ", whose fields it asked for while computing them"
-                              else
-                                "the closure refused the module " ^ ModPath.to_string p ^ ", whose prefix "
-                                ^ ModPath.to_string q ^ " holds the same module")
+                              | Closure_types.Same_module { path; prefix } ->
+                                "the closure refused the module " ^ ModPath.to_string path
+                                ^ ", whose prefix " ^ ModPath.to_string prefix
+                                ^ " holds the same module")
                             refused
             in
             (match reason with

@@ -1106,9 +1106,10 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   module whose fields they ask for while they are computing them, which
   repeats on its own path. An honest library holds neither; only a crafted
   ``.vo`` does, such as one whose links lead to paths that grow at each
-  link, and such a reading then answers as at an alias cycle, so the
-  statement lists the sealed parameter. With ``-compare``, a theorem whose
-  closures met such a refusal fails where nothing else fails it, with the
+  link, and such a reading then answers as where the implementation cannot
+  be read, so the statement lists the sealed parameter. With ``-compare``,
+  a theorem whose closures met such a refusal fails where nothing else
+  fails it, with the
   reason ``the closure refused the module <path>, whose prefix <prefix>
   holds the same module``, or ``the closure refused the module <path>,
   whose fields it asked for while computing them``; a resolution asked for

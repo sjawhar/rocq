@@ -18,10 +18,33 @@
     state: [Mod_impl.resolve] ([resolution] in module_reading.ml),
     [Mod_impl.implementation] and [Mod_impl.declared]. A module path has
     one resolution, [Mod_impl.resolve]'s, and every question of where it
-    leads asks it: [resolve_path], and the links that the test of whether a
-    module is read through a functor application follows, compose it (an
-    application's link is what the walk answers for it, an alias's the path
-    its expression names). *)
+    leads asks it: [Field_owner.resolve_path], and the links that the test
+    of whether a module is read through a functor application follows,
+    compose it (an application's link is what the walk answers for it, an
+    alias's the path its expression names). *)
+
+val split_path : Names.ModPath.t -> Names.ModPath.t * Names.Id.t list
+(** The root of a module path, a library or a functor parameter, and the
+    labels from it down to the path. *)
+
+val extend_path : Names.ModPath.t -> Names.Id.t list -> Names.ModPath.t
+(** The path the labels give below a module path. *)
+
+val lookup_module_in_impl : Closure_types.state -> Names.ModPath.t -> Mod_declarations.module_body
+(** The module at the path as this reading reads it: the module the fields
+    of its parent declare, else, where those cannot be read, the one the
+    walk reads inside an application, else the environment's. Raises
+    [Not_found] where none holds it. *)
+
+(** One link of the reading of a module, as its expression names it: an
+    alias leads to the path it names; an application to the module
+    [Mod_impl.resolve] says it reaches ([Source]), or is one where
+    [Mod_impl.resolve] answers it with a functor body, no body or a stop
+    ([Application]); a module that no expression implements leads nowhere. *)
+type link = Source of Names.ModPath.t | Application | No_link
+
+val link_of : Closure_types.state -> Names.ModPath.t -> Mod_declarations.module_body -> link
+(** [link_of st p mb]: the link of the module [mb] at [p]. *)
 
 val lookup_constant :
   Closure_types.state -> Closure_types.view -> Names.Constant.t ->
@@ -55,36 +78,6 @@ val reference_views :
     reference of a declaration in the implementation view or in a view
     [Scope _], in a state with an [earlier] state, can take a view other
     than the declaration's. *)
-
-val resolve_path :
-  Closure_types.state -> block:bool -> Names.ModPath.t -> Names.Id.t -> Names.ModPath.t
-(** [resolve_path st ~block mp lab]: [mp] with each alias and identity
-    application on its path replaced by the module it names, repeatedly, to
-    the end of a chain, for the field [lab] below [mp] (an
-    inductive block where [block] holds). The path is read from its root
-    down, each module's own type before its implementation: a module whose
-    own type gives the field a body of its own, or holds its inductive block,
-    ends the reading, so [B.loop] with [B : S := A], where [S] defines
-    [loop], is [S]'s own declaration, and so is [B.N.loop] where [S] defines
-    [N.loop], though [B.N] reads as [A.N]. A link is followed where the
-    kernel links the module to its target, or the module's own type leaves
-    the field out, declares it without a body, or gives it an alias whose
-    body and kernel-name delta both link to the target's field. A
-    user-written same-label Const body alone gives no such link. A submodule
-    that a module's type makes the alias of another module ([with Module N
-    := Y]) is read as that module, whether the module links to a target, is
-    a structure or is an application. An unsealed structure, whose type is
-    its implementation, is read through to the module below it. The result
-    is the path at which the field's declaration is declared. A seal that
-    leaves the field without a body is seen through as the kernel's own
-    strengthening aliases are. A link from a module already followed, which
-    only a crafted library holds, ends the reading, and the result is then
-    [mp] itself. A module below a path the reading refuses for holding one
-    module twice among its prefixes ([Earlier.refuse]) is read as the
-    environment declares it, as one below an implementation that cannot be
-    read. The
-    result is a dedup key, never a name the report prints.
-    [Check_closure.named_once] keys each name by it. *)
 
 val copied_field : Closure_types.state -> Names.Constant.t -> bool
 (** Whether the constant is a field that a copy of a sealed module's type

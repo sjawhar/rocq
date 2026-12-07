@@ -227,7 +227,7 @@ let node st view obj =
   | Some n -> n
   | None ->
     (* a node that a refusal decided is not kept *)
-    Earlier.keep_unless_refused st
+    Module_gate.keep_unless_tainted st
       (fun () -> match obj with
          | GlobRef.ConstRef kn -> constant_node st view kn
          | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) -> mind_node st view mind
@@ -349,7 +349,7 @@ let union_closure ?stop st ~base:(base_axioms, base_flags) root =
   Printed_names.FlagSet.union head_flags base_flags
 
 (* The axioms and flags of [closure], each declaration named once, by the
-   rule check_closure.mli states ([Module_reading.resolve_path] gives the
+   rule check_closure.mli states ([Field_owner.resolve_path] gives the
    declaration a name stands for). [base] is what the reading that does not
    enter functor applications names ([closure] of [st.earlier]); a
    declaration it names under two or more names keeps each of those, and
@@ -368,7 +368,7 @@ let named_once st ~base:(base_axioms, base_flags) (axioms, flags) =
   let declaration obj =
     let name ~block kn =
       let mp, lab = KerName.repr kn in
-      KerName.make (Module_reading.resolve_path st ~block mp lab) lab
+      KerName.make (Field_owner.resolve_path st ~block mp lab) lab
     in
     match obj with
     | GlobRef.ConstRef c ->
@@ -496,12 +496,12 @@ let closure_state env access =
     warned_public = Cset_env.empty; warned_implementation = Cset_env.empty;
     entry_budget = Earlier.entry_budget env;
     entry_left = 0;
-    refusals = 0;
+    taints = 0;
     refused = None;
   }
   in
   let empty earlier = {
-    env; access; fields = ModPath.Map.empty; provenance = ModPath.Map.empty;
+    env; access; fields = ModPath.Map.empty; earlier_fields = ModPath.Map.empty;
     admissions = ModPath.Map.empty; computing = ModPath.Set.empty;
     resolutions = ModPath.Map.empty;
     resolving = ModPath.Set.empty;
@@ -566,10 +566,10 @@ type closure_state = state
    meet, in either reading or in the stop's earlier nodes, is the one
    [st.shared.refused] holds once they are computed: it is cleared here
    first; every gate records its refusal where it picks its fallback
-   ([Earlier.refuse]), before the reading's [Not_found] or
+   ([Module_gate.refuse]), before the reading's [Not_found] or
    [Earlier.Guarded] exit and before the union guard filters anything; a
    refused path is never cached, and no cache keeps an answer computed
-   while a refusal counted ([Earlier.keep_unless_refused]), so a refusal
+   while a refusal counted ([Module_gate.keep_unless_tainted]), so a refusal
    that an answer rests on is met again by every theorem that needs that
    answer, whatever ran before it. The debug follow-ups of
    [-d statement-report-walk] restore the record they found
