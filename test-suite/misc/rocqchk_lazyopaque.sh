@@ -63,6 +63,11 @@
 # (i) and (j) open their window with ROCQCHK_OPAQUE_AT=before:lib:dir,
 # which stops a process before it reads the table of [lib] until the test
 # lets it go, so that they need no timing.
+#
+# Against stock (ROCQCHK_STOCK), BET-2483 departs from it in three places,
+# which its pull request records: a validated table of the wrong type, (m)
+# and (o), and a negative opaques position, (r), end in this build's
+# refusal of the file, with exit 1, where stock fails otherwise.
 set -eu
 : "${BIN:=$(dirname "$(command -v rocq)")/}"
 export PATH="$BIN:$PATH"
@@ -502,6 +507,54 @@ for sel in checked dep admitted; do
   done
 done
 
+# BET-2483 departs from stock here, as its pull request records. Where
+# stock ends a run on the Validate failure of a table it validates
+# ("Failure: Validation failed: <msg> (in <frame>)", exit 129; R7), or on
+# an opaques segment whose position is negative (exit 129 or 1; R4), this
+# build refuses the file, with exit 1 and the line
+#   Fatal Error: User error: Corrupted file "<file>": library <lib>,
+#   segment opaques: <reason>. Try to rebuild it.
+# With ROCQCHK_STOCK, (m), (o) and (r) require that line there; without
+# it the reference is this build, compared with itself as before.
+#
+# validation_text OUT: stock's "Failure: Validation failed: ..." line in
+# OUT, from "Validation failed:" to the ")" that closes its frame.
+validation_text() {
+  sed -n 's/^Fatal Error: Failure: \(Validation failed: .*)\)\.\( .*\)\{0,1\}$/\1/p' "$1" | head -n 1
+}
+# stock_validation WHAT NAME: stock's run NAME ended with exit 129 ($R) on
+# a Validate failure, whose text goes to $v.
+stock_validation() {
+  expect "$1: stock's exit code" "$R" -eq 129
+  v=$(validation_text "$d/$2.out")
+  [ -n "$v" ] || { cat "$d/$2.out" >&2; fail "$1: stock did not fail on a Validate failure"; }
+}
+# refused WHAT RC NAME DIR LIB REASON: the run NAME, whose exit code is
+# RC, ended with exit 1 and the refusal of the opaques segment of
+# DIR/LIB.vo for REASON. The file is named as the checker opens it, under
+# its directory's physical path (CUnix.canonical_path_name).
+refused() {
+  local line
+  line="Fatal Error: User error: Corrupted file \"$(cd "$4" && pwd -P)/$5.vo\": library $5, segment opaques: $6. Try to rebuild it."
+  expect "$1: exit code" "$2" -eq 1
+  grep -qxF -- "$line" "$d/$3.out" \
+    || { cat "$d/$3.out" >&2; fail "$1: no line '$line'"; }
+}
+# nofatal NAME: the output of NAME without its fatal errors, each "Fatal
+# Error:" line and the lines that continue it, in $d/NAME.nf.
+nofatal() {
+  awk '/^Fatal Error: / { skip = 1; next }
+       skip && /^ / { next }
+       { skip = 0; print }' "$d/$1.out" > "$d/$1.nf"
+}
+# same_but_fatal REF NAME WHAT: the outputs of REF and NAME are the same
+# but for their fatal errors.
+same_but_fatal() {
+  nofatal "$1"; nofatal "$2"
+  diff -u "$d/$1.nf" "$d/$2.nf" > "$d/$2.diff" \
+    || { cat "$d/$2.diff" >&2; fail "$3: the output, but for the fatal errors, differs from $1"; }
+}
+
 # (m) and (n) tell the two ways stock reads a table apart: NoOp checked
 # (-norec NoOp) is validated; NoOp read only as UseNoOp's dependency
 # (-norec UseNoOp) is demarshalled without validation, and nothing reads
@@ -510,7 +563,8 @@ done
 # rejects it validated, and accepts it as a dependency. (n) The digest
 # stored after the segment differs from the table's hash: stock rejects it
 # validated, where it compares them, and accepts it as a dependency. With
-# ROCQCHK_STOCK, every exit code and -o output is compared with stock's.
+# ROCQCHK_STOCK, every exit code and -o output is compared with stock's,
+# but for (m) validated, which this build refuses (BET-2483 R7, above).
 for mut in m n; do
   t=$d/$mut; rm -rf "$t"; cp -a "$d/good" "$t"
   case $mut in
@@ -532,8 +586,14 @@ for mut in m n; do
       esac
       if [ -n "$STOCK" ]; then
         lrun "$STOCK" "$name-stock" -j $j -R "$t" "" "${args[@]}"
-        expect "($mut) $sel -j $j: exit code (stock's is $R)" "$rc" -eq "$R"
-        [ "$sel" = checked ] || same "$name-stock" "$name" "($mut) $sel -j $j, against stock"
+        if [ "$mut-$sel" = m-checked ]; then
+          # BET-2483 R7: stock fails on Validate (129), this build refuses.
+          stock_validation "($mut) $sel -j $j" "$name-stock"
+          refused "($mut) $sel -j $j" "$rc" "$name" "$t" NoOp "$v"
+        else
+          expect "($mut) $sel -j $j: exit code (stock's is $R)" "$rc" -eq "$R"
+          [ "$sel" = checked ] || same "$name-stock" "$name" "($mut) $sel -j $j, against stock"
+        fi
       fi
     done
   done
@@ -633,6 +693,21 @@ ocmp() {
       || { cat "$d/o-$tag-j$j.diff" >&2; fail "(o) $tag -j $j: the output differs from the reference's"; }
   done
 }
+# ocmp_refused TAG DIR LIB ARGS...: ocmp against stock for a run that
+# stock ends on the Validate failure of LIB's table (exit 129), where this
+# build refuses DIR/LIB.vo (exit 1; BET-2483 R7, see (m)): the output but
+# for the fatal errors is stock's.
+ocmp_refused() {
+  local tag=$1 dir=$2 lib=$3 j rc; shift 3
+  for j in 1 2 4 16; do
+    srun "o-$tag-j$j" coqchk -j "$j" "$@"
+    rc=$R
+    srun "o-$tag-j$j-ref" "$REF" -j "$j" "$@"
+    stock_validation "(o) $tag -j $j" "o-$tag-j$j-ref"
+    refused "(o) $tag -j $j" "$rc" "o-$tag-j$j" "$dir" "$lib" "$v"
+    same_but_fatal "o-$tag-j$j-ref" "o-$tag-j$j" "(o) $tag -j $j"
+  done
+}
 ocmp intact -R "$d/good" "" -norec Op -norec NoOp -norec Use
 ocmp admitted -R "$d/good" "" -admit Dep -norec Use
 ocmp wide -R "$d/good" "" -norec Wide
@@ -641,7 +716,11 @@ ocmp corrupt-dep -R "$d/d" "" -norec Use
 ocmp corrupt-admitted -R "$d/e" "" -admit Dep -norec Use
 ocmp truncated -R "$d/f" "" -norec Op
 ocmp illtyped -R "$d/g" "" -norec Op
-ocmp wrongtype-checked -R "$d/m" "" -norec NoOp
+if [ -n "$STOCK" ]; then
+  ocmp_refused wrongtype-checked "$d/m" NoOp -R "$d/m" "" -norec NoOp
+else
+  ocmp wrongtype-checked -R "$d/m" "" -norec NoOp
+fi
 ocmp wrongtype-dep -R "$d/m" "" -norec UseNoOp
 ocmp digest-checked -R "$d/n" "" -norec NoOp
 ocmp digest-dep -R "$d/n" "" -norec UseNoOp
@@ -738,9 +817,20 @@ for sel in checked dep; do
     srun "r-$sel-j$j" coqchk -j "$j" -R "$t" "" "${rargs[@]}"
     rc=$R
     srun "r-$sel-j$j-ref" "$REF" -j "$j" -R "$t" "" "${rargs[@]}"
-    expect "(r) $sel, -j $j: exit code (the reference's is $R)" "$rc" -eq "$R"
-    expect "(r) $sel, -j $j: the file is refused" "$rc" -ne 0
-    same "r-$sel-j$j-ref" "r-$sel-j$j" "(r) $sel, -j $j"
+    if [ -n "$STOCK" ]; then
+      # BET-2483 R4: stock ends with exit 129 or 1, and this build refuses
+      # the negative position with exit 1; the rest of the output is
+      # stock's.
+      [ "$R" = 1 ] || [ "$R" = 129 ] \
+        || { cat "$d/r-$sel-j$j-ref.out" >&2; fail "(r) $sel, -j $j: stock's exit code is $R, expected 1 or 129"; }
+      refused "(r) $sel, -j $j" "$rc" "r-$sel-j$j" "$t" "$rlib" \
+        "its position -1 is before the start of the file"
+      same_but_fatal "r-$sel-j$j-ref" "r-$sel-j$j" "(r) $sel, -j $j"
+    else
+      expect "(r) $sel, -j $j: exit code (the reference's is $R)" "$rc" -eq "$R"
+      expect "(r) $sel, -j $j: the file is refused" "$rc" -ne 0
+      same "r-$sel-j$j-ref" "r-$sel-j$j" "(r) $sel, -j $j"
+    fi
     if grep -q "changed while it was being checked" "$d/r-$sel-j$j.out"; then
       cat "$d/r-$sel-j$j.out" >&2
       fail "(r) $sel, -j $j: a file that never changed was reported as changed"
