@@ -759,6 +759,20 @@ instance when it holds a blank or a line break. Rocq's own commands never
 write such a name: only a plugin, or a modified ``.vo`` file, can. Printed,
 such a name could forge a line of the checker's output.
 
+``rocqchk`` also refuses a ``.vo`` file whose structure it cannot read: a
+table of segments without a ``summary``, ``library`` or ``opaques`` entry, a
+segment name whose declared length is negative or longer than the runtime's
+longest string, a negative segment position, a summary of the wrong shape, a
+value that fails validation, libraries whose dependencies form a cycle or name
+a dependency by the empty path, and an opaque proof whose index is outside its
+table or whose table no loaded library holds. It ends with exit code 1 and the
+error ``Corrupted file "<file>": library <library>, segment <segment>:
+<reason>. Try to rebuild it.``, at every ``-j``, also when the opaque proof is
+read by ``-statement-report``, ``-compare`` or ``-o``. A text that it prints
+from a ``.vo`` file in such an error is escaped and cut to its first 1024
+bytes (the OCaml version of the file to 64 bytes), followed by ``[... <length>
+bytes]``.
+
 This tool can be used for several purposes. One is to check that a
 compiled library provided by a third-party has not been forged and
 that loading it cannot introduce inconsistencies [#]_. Another point is
@@ -860,7 +874,10 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
      flag <name> <condition> <object>
      END STATEMENT REPORT
 
-  It does not change the exit status. If the report stops after its start
+  It does not change the exit status, except where an opaque proof that it
+  reads is refused as a damaged object (see above): the run then ends with
+  exit code 1 and that error, with no ``END STATEMENT REPORT`` line.
+  Otherwise, if the report stops after its start
   line, it has no ``END STATEMENT REPORT`` line and the checker emits a
   warning. A program that reads the report must treat such a stream as no
   report, not as partial evidence. The report stops this way at a name it
