@@ -167,16 +167,18 @@ let bytes_from ch pos =
    [library] and [segment] name what is read in a refusal: a negative
    position, which no seek can reach, and a value [Validate] rejects.
    A position past the end of the file is read at the end of the file,
-   which gives the base's past-end refusal: a seek past the largest offset
-   that [lseek] takes raises [Sys_error] (ext4), and where [lseek] takes
-   an offset near the largest one (tmpfs, xfs, btrfs, 9p) the read that
-   follows overflows the file offset and raises [Sys_error] too. The
-   length is read as an [int] and compared without boxing, so the normal
-   path allocates nothing (ocamlopt 4.14, 0 minor words a call): a clamp
-   that boxed one [Int64] there made test (u) of
-   test-suite/misc/rocqchk_lazyopaque.sh, whose unvalidated read of
+   which gives stock's past-end refusal. Sought as is, a position past
+   the largest offset that [lseek] takes raises [Sys_error] in the seek
+   (ext4), and where [lseek] takes an offset near the largest one (tmpfs,
+   xfs, btrfs, 9p) the read that follows overflows the file offset and
+   raises [Sys_error] too. The length is read as an [int] and compared
+   without boxing, so the normal path allocates nothing (ocamlopt 4.14, 0
+   minor words a call): a clamp that boxed one [Int64] there made test (u)
+   of test-suite/misc/rocqchk_lazyopaque.sh, whose unvalidated read of
    damaged bytes depends on the heap, accept the file in 25 of 25 runs. A
-   length past [max_int] (32-bit builds only) is read as an [Int64]. *)
+   length past [max_int] (over 1 GiB on a 32-bit build, over 4 EiB on a
+   64-bit one, which a sparse file on tmpfs, xfs or btrfs can have) is
+   read as an [Int64]. *)
 let marshal_in_at (type a) ~library ~segment ~validate ~value ~pos ~hash f ch : a =
   NewProfile.profile "marshal_in_segment" (fun () ->
   let () =

@@ -11,18 +11,19 @@
   Each now ends the run with exit code 1 and the error ``Corrupted file
   "<file>": library <library>, segment <segment>: <reason>. Try to rebuild
   it.``, at every ``-j``, also when ``-statement-report``, ``-compare`` or
-  ``-o`` reads the opaque proof. A segment position past the largest offset
-  the operating system's seek accepts is reported as a position just past
-  the end of the file is (``Corrupted file "<file>"``, or
-  ``premature end of file`` for a dependency), not as an anomaly. A segment
-  name longer than the rest of the file allocates nothing and is still
-  reported as ``premature end of file``. A text that ``rocqchk`` prints
-  from a ``.vo`` file in its errors is cut to its first 1024 bytes when it
-  is longer, and is escaped in these new errors, in a quoted name and
-  wherever it is cut. ``rocq compile`` and ``rocq native-precompile``
-  report a missing segment or a bad segment name length as ``Corrupted file
-  "<file>": segment <segment>: <reason>. Try to rebuild it.`` instead of an
-  anomaly. Every tool prints the OCaml version read from a ``.vo`` file
-  escaped, and cut to its first 64 bytes when it is longer
+  ``-o`` reads the opaque proof. A segment position past the end of the
+  file that the operating system cannot seek to, or read at, is reported
+  as a position just past the end of the file is (``Corrupted file
+  "<file>"``, or ``premature end of file`` for a dependency), not as an
+  anomaly. A segment name longer than the rest of the file allocates
+  nothing and is still reported as ``premature end of file``. A text that
+  ``rocqchk`` prints from a ``.vo`` file in its errors is cut to its first
+  1024 bytes when it is longer, and is escaped in these new errors, in a
+  quoted name and wherever it is cut. ``rocq compile`` and
+  ``rocq native-precompile`` report a missing segment or a bad segment name
+  length as ``Corrupted file "<file>": segment <segment>: <reason>. Try to
+  rebuild it.`` instead of an anomaly. Every tool prints the OCaml version
+  read from a ``.vo`` file escaped, and cut to its first 64 bytes when it
+  is longer
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).
