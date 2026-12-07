@@ -709,11 +709,10 @@ done
 # checker: Dep is an unchecked dependency here, so neither checks its
 # opaque bodies, and the kernel never unfolds an opaque body in
 # conversion. Stock never completes the run, so this is a call decided
-# where stock crashes, which Sami's ruling allows
-# (dispatch://INFRA-213/ask/0dfa81b0), ledger L8. Nothing is asserted
-# about -norec Use. What is asserted is the bound: where the damaged table
-# belongs to a library that is checked, Dep itself, it is validated, and
-# both refuse it at every -j, with the same exit code. Their outputs
+# where stock crashes. Nothing is asserted about -norec Use. What is
+# asserted is the bound: where the damaged table belongs to a library that
+# is checked, Dep itself, it is validated, and both refuse it at every -j,
+# with the same exit code. Their outputs
 # differ in the one way pinned above: stock's parse or digest compare
 # fails ("Corrupted file"), and this build's scan refuses the value first,
 # with a reason that depends on the bytes after the segment (at the time
@@ -858,13 +857,11 @@ for sel in checked dep; do
 done
 
 # (u) Eight damaged bytes in the marshalled table of a dependency that is
-# not validated (the second review's D1). The file is well framed and
-# every stored hash matches. Stock demarshals the table from the channel
-# and never accepts it: it reports "input_value: ill-formed message" or
-# another marshal error, or dies, from one run to the next. This build
-# never accepts it either: its scan refuses the value before anything
-# decodes it. A reader that rebuilt the value from a string with no such
-# scan accepted this file every time.
+# not validated. The file is well framed and every stored hash matches.
+# Stock demarshals the table from the channel and never accepts it: it
+# reports "input_value: ill-formed message" or another marshal error, or
+# dies, from one run to the next. This build never accepts it either: its
+# scan refuses the value before anything decodes it.
 for sel in dep admitted; do
   case $sel in
     dep) uargs=(-norec Use) ;;
@@ -881,12 +878,11 @@ for sel in dep admitted; do
 done
 
 # (v) A table whose declared length covers a 2 GiB tail of zeros (sparse),
-# its payload and digests intact, read under an address-space limit (the
-# second review's D5). Stock never reads the tail and accepts the file; a
-# reader that held the declared range in memory ran out of it. The main
-# process scans the table in a fixed buffer and never reads that declared
-# range, and the worker holds only the range the scan read, so the
-# output and the exit code must be stock's at every -j.
+# its payload and digests intact, read under an address-space limit.
+# Stock never reads the tail and accepts the file. The main process scans
+# the table in a fixed buffer and never reads that declared range, and the
+# worker holds only the range the scan read, so the output and the exit
+# code must be stock's at every -j.
 # The limit is what this build needs for the intact files at that -j, in
 # whole GiB, plus 1 GiB: a reader that held the 2 GiB range would need
 # more than that. It is measured, not fixed, because the runtime decides
@@ -925,12 +921,12 @@ for j in 1 2 4 16; do
 done
 rm -rf "$t"
 
-# (w) A damaged table together with something else that is wrong (the
-# third review's D2 to D4, and two cases it added). Stock parses every
-# table when it interns the library, after the library's other segments
-# and before the checks of its OCaml version and its name, and it interns
-# every library before it checks any. So the first table it cannot read,
-# in the order it interns them, is its error, unless what else is wrong
+# (w) A damaged table together with something else that is wrong. Stock
+# parses every table when it interns the library, after the library's
+# other segments and before the checks of its OCaml version and its name,
+# and it interns every library before it checks any. So the first table
+# it cannot read, in the order it interns them, is its error, unless what
+# else is wrong
 # comes earlier in that order. This build scans each table when it
 # interns the library, and decodes it later when it has workers, and must
 # still report stock's error: ocmp compares the exit code and the output
