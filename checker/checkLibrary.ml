@@ -166,9 +166,13 @@ let bytes_from ch pos =
    [marshal_in_segment] is this on a segment of the table of segments.
    [library] and [segment] name what is read in a refusal: a negative
    position, which no seek can reach, and a value [Validate] rejects.
-   A position past the end of the file is clamped to its length so that an
-   offset past the largest [lseek] takes meets end of file rather than
-   raising [Sys_error]. *)
+   A position past the end of the file that [lseek] refuses (an offset
+   past the largest it takes) raises [Sys_error] in the seek: it is read
+   as the end of the file, which gives the base's past-end refusal. Only
+   that failure is caught, so every other seek is stock's, with nothing
+   allocated before the read: an unvalidated read of damaged bytes
+   depends on the heap ([System.marshal_in]), and test (u) of
+   test-suite/misc/rocqchk_lazyopaque.sh holds stock's outcome there. *)
 let marshal_in_at (type a) ~library ~segment ~validate ~value ~pos ~hash f ch : a =
   NewProfile.profile "marshal_in_segment" (fun () ->
   let () =
@@ -176,9 +180,11 @@ let marshal_in_at (type a) ~library ~segment ~validate ~value ~pos ~hash f ch : 
       LoadRefusal.refuse ~file:f ~library ~segment
         (Printf.sprintf "its position %Ld is before the start of the file" pos)
   in
-  let size = LargeFile.in_channel_length ch in
-  let pos = if Int64.compare pos size > 0 then size else pos in
-  let () = LargeFile.seek_in ch pos in
+  let () =
+    try LargeFile.seek_in ch pos
+    with Sys_error _ when Int64.compare pos (LargeFile.in_channel_length ch) > 0 ->
+      LargeFile.seek_in ch (LargeFile.in_channel_length ch)
+  in
   if validate then
     let v =
       try
