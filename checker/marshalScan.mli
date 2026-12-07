@@ -241,9 +241,7 @@ type item =
 | String of int * string         (** a new string: its index, and its bytes when the scan keeps them, else [""] *)
 | Double of int * float          (** a new double: its index, and its value when the scan keeps it, else [0.] *)
 | Float_array of int * int       (** a new float array: its index and length; [Marshal] grammar only *)
-| Code_pointer of int            (** only when decision D6(2) is turned off: the code pointer's offset *)
-| Infix                          (** only when decision D6(2) is turned off: the next item fills the same field *)
-| Custom of int * string * int64 (** a [_j] custom block, its index and value: on a 32-bit runtime (table T1-32), or when decision D6(3) is turned off *)
+| Custom of int * string * int64 (** a [_j] custom block, its index and value: on a 32-bit runtime only, which stores a 63-bit primitive integer in one, decoded as an [Int64.t] *)
 
 module Make (I : Input) :
 sig

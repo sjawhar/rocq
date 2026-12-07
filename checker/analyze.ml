@@ -103,16 +103,13 @@ let parse ctx ~remaining chan =
   | MarshalScan.Double (i, f) ->
     let () = LargeArray.set memory i (Float64 f) in
     Ptr i, None
-  (* The scanner returns a custom block only for [_j], on a 32-bit
-     runtime (table T1-32 of the plan), where the base decoded it to an
-     [Int64] too, or when its rule on custom blocks (decision D6(3)) is
-     turned off; and the code pointer only when its rule on them (D6(2))
-     is: then it is read as before BET-2469. *)
-  | MarshalScan.Code_pointer addr -> Fun addr, None
+  (* A 32-bit runtime stores a 63-bit primitive integer in a [_j] custom
+     block, which the scanner returns on that runtime alone; it is decoded
+     as an [Int64]. *)
   | MarshalScan.Custom (i, _, v) ->
     let () = LargeArray.set memory i (Int64 v) in
     Ptr i, None
-  | MarshalScan.Infix | MarshalScan.Float_array _ ->
+  | MarshalScan.Float_array _ ->
     invalid_arg "Analyze.parse: an item outside the Analyze grammar"
   in
   let rec fill block off accu =

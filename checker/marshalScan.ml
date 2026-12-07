@@ -375,8 +375,6 @@ type item =
 | String of int * string
 | Double of int * float
 | Float_array of int * int
-| Code_pointer of int
-| Infix
 | Custom of int * string * int64
 
 (* The kind of the item [Make.step] read, whose numbers are in the scan's
@@ -390,8 +388,6 @@ type kind =
 | K_string
 | K_double
 | K_float_array
-| K_code_pointer
-| K_infix
 | K_custom
 
 (* The colour of each object index (decision D2), one byte each. A double
@@ -464,11 +460,10 @@ struct
     mutable new_forward : bool;
     (* The numbers of the item [step] read last, which [next] makes its
        [item] of: [it_index] the new object's index or a shared item's
-       target; [it_value] an int's value, an atom's or a block's tag, a
-       float array's length or a code pointer's offset; [it_size] a block's
-       size; with [keep], [it_string] a string's bytes and [it_double] a
-       double's value; [it_id] and [it_bits] a [_j] block's identifier and
-       value. *)
+       target; [it_value] an int's value, an atom's or a block's tag, or a
+       float array's length; [it_size] a block's size; with [keep],
+       [it_string] a string's bytes and [it_double] a double's value;
+       [it_id] and [it_bits] a [_j] block's identifier and value. *)
     mutable it_index : int;
     mutable it_value : int;
     mutable it_size : int;
@@ -674,7 +669,7 @@ struct
     | K_shared ->
       let c = Bytes.get st.state st.it_index in
       Char.equal c black_double || Char.equal c black_forward
-    | K_int | K_atom | K_string | K_float_array | K_code_pointer | K_infix | K_custom -> false
+    | K_int | K_atom | K_string | K_float_array | K_custom -> false
     in
     if not ok then
       refuse st.ctx (Printf.sprintf
@@ -684,12 +679,12 @@ struct
     st.forward <- -1
 
   (* Decision D6(2). *)
-  let rule_pointer st ~at ~infix : unit =
+  let rule_pointer st ~at ~infix =
     refuse st.ctx (Printf.sprintf "an item at byte %d is %s, which no library holds"
                      at (if infix then "an infix pointer" else "a code pointer"))
 
   (* Decision D6(3), outside the honest set ([honest_custom]). *)
-  let rule_custom st ~at ~id : unit =
+  let rule_custom st ~at ~id =
     let shown =
       if String.length id > id_print_max then String.escaped (String.sub id 0 id_print_max) ^ "..."
       else String.escaped id
@@ -799,20 +794,7 @@ struct
 
   let custom st ~at ~code =
     let id = identifier st in
-    if honest_custom st.rt ~code ~id then custom_j st ~id
-    else begin
-      rule_custom st ~at ~id;
-      (* What follows runs only when decision D6(3) is turned off: the
-         base's handling. Its [Analyze] decoded [_j] as CODE_CUSTOM or
-         CODE_CUSTOM_FIXED and refused CODE_CUSTOM_LEN as a code it does not
-         handle; [Marshal.from_channel] decodes [_j] in each of the three. *)
-      (match st.grammar with
-       | Analyze -> if Int.equal code 0x18 then refuse_code st ~at ~code
-       | Marshal -> if Int.equal code 0x18 then (need st 12; skip st 12));
-      if not (String.equal id "_j") then
-        stock st.ctx st.grammar "input_value: unknown custom block identifier";
-      custom_j st ~id
-    end
+    if honest_custom st.rt ~code ~id then custom_j st ~id else rule_custom st ~at ~id
 
   let[@inline] int st v =
     st.it_value <- v;
@@ -872,19 +854,8 @@ struct
     | 0x0D | 0x0E -> float_array st ~at ~code ~len_bytes:1
     | 0x07 | 0x0F -> float_array st ~at ~code ~len_bytes:4
     | 0x16 | 0x17 -> float_array st ~at ~code ~len_bytes:8
-    | 0x10 ->
-      rule_pointer st ~at ~infix:false;
-      (* only when decision D6(2) is turned off: the base's [Analyze] read *)
-      let addr = uint st 4 in
-      need st 16; skip st 16;
-      st.it_value <- addr;
-      K_code_pointer
-    | 0x11 ->
-      rule_pointer st ~at ~infix:true;
-      (* only when decision D6(2) is turned off: the next item fills the
-         same field *)
-      need st 4; skip st 4;
-      K_infix
+    | 0x10 -> rule_pointer st ~at ~infix:false
+    | 0x11 -> rule_pointer st ~at ~infix:true
     | 0x12 | 0x18 | 0x19 -> custom st ~at ~code
     | _ ->
       (match st.grammar with
@@ -925,10 +896,7 @@ struct
      | K_block ->
        push st st.it_index st.it_size;
        if st.new_forward then begin st.forward <- st.it_index; st.forward_at <- at end
-     | K_infix ->
-       st.s_left.{top} <- st.s_left.{top} + 1;
-       st.pending <- st.pending + 1
-     | K_int | K_shared | K_atom | K_string | K_double | K_float_array | K_code_pointer | K_custom -> ());
+     | K_int | K_shared | K_atom | K_string | K_double | K_float_array | K_custom -> ());
     pop_finished st;
     kind
 
@@ -942,8 +910,6 @@ struct
     | K_string -> String (st.it_index, st.it_string)
     | K_double -> Double (st.it_index, st.it_double)
     | K_float_array -> Float_array (st.it_index, st.it_value)
-    | K_code_pointer -> Code_pointer st.it_value
-    | K_infix -> Infix
     | K_custom -> Custom (st.it_index, st.it_id, st.it_bits)
 
   (* The end of the value: T2 rows 7-9, then, on [Analyze], whose value the
