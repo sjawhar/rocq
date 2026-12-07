@@ -165,7 +165,10 @@ let bytes_from ch pos =
    dependency, the demarshalling of [System.marshal_in].
    [marshal_in_segment] is this on a segment of the table of segments.
    [library] and [segment] name what is read in a refusal: a negative
-   position, which no seek can reach, and a value [Validate] rejects. *)
+   position, which no seek can reach, and a value [Validate] rejects.
+   A position past the end of the file is clamped to its length so that an
+   offset past the largest [lseek] takes meets end of file rather than
+   raising [Sys_error]. *)
 let marshal_in_at (type a) ~library ~segment ~validate ~value ~pos ~hash f ch : a =
   NewProfile.profile "marshal_in_segment" (fun () ->
   let () =
@@ -173,6 +176,8 @@ let marshal_in_at (type a) ~library ~segment ~validate ~value ~pos ~hash f ch : 
       LoadRefusal.refuse ~file:f ~library ~segment
         (Printf.sprintf "its position %Ld is before the start of the file" pos)
   in
+  let size = LargeFile.in_channel_length ch in
+  let pos = if Int64.compare pos size > 0 then size else pos in
   let () = LargeFile.seek_in ch pos in
   if validate then
     let v =
@@ -271,9 +276,11 @@ let index_text i =
 
 (* Whether [dp] is a list of strings, as a library name is. On an
    unvalidated route the library a handle names is whatever the file holds,
-   and [Opaqueproof.repr] does not look at it: an element that is an integer
-   makes the string comparison of a lookup and the printing of the name read
-   past it (a segfault), and a block that is not a string has its words
+   and [Opaqueproof.repr] does not look at it: a non-list block (a string,
+   a short block, a custom block) makes [LibraryOrdered.compare]'s
+   [List.rev] read raw or out-of-bounds words as list pointers (a segfault),
+   a cyclic list makes it loop, and an integer element makes
+   [DirPath.to_string] segfault while a non-string block has its words
    copied into the refusal. The walk checks a cell before it reads the next
    one, and [slow] moves one cell for each two of [fast], so a cyclic list
    ends the walk where they meet, and no honest name is cut at a length. *)
