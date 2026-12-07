@@ -353,6 +353,8 @@ let test_unreadable_opaque kn =
     CErrors.user_err Pp.(str "test unreadable opaque body")
   | None | Some _ -> ()
 
+let reported_as_axiom e = CErrors.noncritical e && not (LoadRefusal.is_load_refusal e)
+
 let constant_node st view kn =
   match lookup_constant st view kn with
   | None -> unresolved
@@ -367,13 +369,14 @@ let constant_node st view kn =
        The exit status is deliberately unchanged: a stored-nowhere body is an
        ordinary answer, and failing the whole check on it would turn every
        delayed proof into a failed grade. A reader who needs certainty reads the
-       warning, which names the constant. *)
+       warning, which names the constant. A refused object (LoadRefusal) is not
+       reported here: it ends the run, as it does everywhere else. *)
     let body, axiom = match cb.const_body with
       | Def c -> [declaration_view, c], false
       | OpaqueDef o ->
         (match (test_unreadable_opaque kn; st.access o) with
          | c, _ -> [declaration_view, c], false
-         | exception e when CErrors.noncritical e ->
+         | exception e when reported_as_axiom e ->
            Feedback.msg_warning
              Pp.(str "Statement report: the opaque body of " ++ str (Constant.to_string kn)
                  ++ str " could not be read, so it is reported as an axiom: " ++ CErrors.print e);

@@ -77,6 +77,12 @@ END STATEMENT REPORT
     these lines against a permitted list by name; [rocqchk -compare] judges
     each axiom and flag by the object itself ([axioms_and_flags]). *)
 
+val reported_as_axiom : exn -> bool
+(** Whether an opaque body whose read raised this exception is reported as an
+    axiom, with a warning: a non-critical exception ([CErrors.noncritical])
+    that is not a refusal of the object ([LoadRefusal.is_load_refusal]), which
+    ends the run instead. *)
+
 (** {6 The closure, for [rocqchk -compare]} *)
 
 type closure_state

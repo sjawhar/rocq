@@ -242,6 +242,16 @@ let get_output_path filename =
 let error_corrupted file s =
   CErrors.user_err (str file ++ str ": " ++ str s ++ str ". Try to rebuild it.")
 
+let bounded_text ~escape n s =
+  let len = String.length s in
+  if len <= n then (if escape then String.escaped s else s)
+  else String.escaped (String.sub s 0 n) ^ Printf.sprintf " [... %d bytes]" len
+
+let bounded_quote n s =
+  let len = String.length s in
+  if len <= n then "\"" ^ String.escaped s ^ "\""
+  else "\"" ^ String.escaped (String.sub s 0 n) ^ "\"" ^ Printf.sprintf " [... %d bytes]" len
+
 let check_caml_version ~caml:s ~file:f =
   if not (String.equal Coq_config.caml_version s) then
     CErrors.user_err (str ("The file " ^ f ^ " was compiled with OCaml") ++

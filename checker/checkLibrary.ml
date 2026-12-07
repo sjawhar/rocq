@@ -694,7 +694,15 @@ let intern_from_file ~intern_mode ~validated (dir, f) =
       let digest =
         Safe_typing.Dvo_or_vi seg_md.hash in
       sd,md,src,digest
-    with e -> Flags.if_verbose chk_pp (str" failed!]" ++ fnl ()); raise e in
+    with e ->
+      Flags.if_verbose chk_pp (str" failed!]" ++ fnl ());
+      (* [ObjFile] names the file and the segment; the refusal adds the
+         library the file was looked up by. *)
+      begin match e with
+      | ObjFile.Bad_vo { bad_segment; bad_reason; _ } ->
+        LoadRefusal.refuse ~file:f ~library:dir ~segment:bad_segment bad_reason
+      | _ -> raise e
+      end in
   depgraph := LibraryMap.add sd.md_name sd.md_deps !depgraph;
   let () = match src with
     | Hashed src -> opaque_sources := LibraryMap.add sd.md_name src !opaque_sources
