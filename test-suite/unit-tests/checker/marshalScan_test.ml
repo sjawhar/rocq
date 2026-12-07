@@ -779,7 +779,9 @@ let ut6 ut =
                      (Obj.reachable_words from_bytes))))))
     inputs
 
-(* UT7: the binding digest of decision D7. *)
+(* UT7: the binding digest of decision D7, and the window rule that the
+   scan's reads in place rely on, which it checks after each refill of an
+   input. *)
 
 let chunk = 65536
 
@@ -797,6 +799,49 @@ let chunk_digest b ~pos ~len =
 let blob n = String.init n (fun i -> Char.chr ((i * 131 + i / 251) land 0xFF))
 
 let hex = Digest.to_hex
+
+(* How a refill breaks the window's rule, [0 <= lo < hi <= Bytes.length
+   buf] (MarshalScan.Input). *)
+type fault =
+| Empty        (* returns with lo = hi *)
+| Past_end     (* sets hi past Bytes.length buf *)
+| Negative_lo  (* sets lo below 0 *)
+
+(* An input that hands out [s] in the chunks [sizes], one at each refill,
+   at the start of its buffer, and breaks the window's rule at refill
+   [k] (counted from 1) when [fault] is [Some (k, f)]: [Empty] hands out
+   nothing, the others hand out the chunk and then set [hi] or [lo]. *)
+module Faulty_input =
+struct
+  type t = {
+    win : S.window;
+    s : string;
+    mutable sizes : int list;
+    mutable at : int;       (* the bytes of [s] handed out *)
+    mutable refills : int;
+    fault : (int * fault) option;
+  }
+
+  let window r = r.win
+
+  let refill r =
+    r.refills <- r.refills + 1;
+    let w = r.win in
+    let now f = match r.fault with Some (k, g) -> k = r.refills && g = f | None -> false in
+    if now Empty then begin w.S.lo <- 0; w.S.hi <- 0 end
+    else match r.sizes with
+      | [] -> raise End_of_file
+      | n :: rest ->
+        r.sizes <- rest;
+        Bytes.blit_string r.s r.at w.S.buf 0 n;
+        r.at <- r.at + n;
+        w.S.lo <- 0;
+        w.S.hi <- n;
+        if now Past_end then w.S.hi <- Bytes.length w.S.buf + 1;
+        if now Negative_lo then w.S.lo <- -1
+end
+
+module Faulty_scan = S.Make (Faulty_input)
 
 let ut7 ut =
   List.iter (fun len -> check ut (sprintf "UT7 binding_digest of %d bytes" len) (fun () ->
@@ -837,7 +882,42 @@ let ut7 ut =
           eq_int "words" h.whsize c.S.words)))
     (List.concat_map (fun g -> List.map (fun r -> g, r)
                          ((match g with S.Marshal -> 21 | S.Analyze -> 37) :: [65535; 65536; 65537; 300000]))
-       both)
+       both);
+  (* MarshalScan.Make over an input that hands out the value
+     ("abcdefghijkl", 5) in three chunks: its 20-byte header, which the
+     scan's first refill fills; the block's and the string's first bytes,
+     which [byte] refills; the string's 12 bytes, which the scan skips
+     (keep:false) from a third refill, and the int. Each way the check
+     names, at each of the three refills, raises the check's
+     Invalid_argument; the same input keeping the rule scans the value. *)
+  let v = Marshal.to_string (opaque "abcdefghijkl", opaque 5) [] in
+  let scan fault =
+    let src = { Faulty_input.win = { S.buf = Bytes.make 32 '\000'; lo = 0; hi = 0 }; s = v;
+                sizes = [20; 2; String.length v - 22]; at = 0; refills = 0; fault } in
+    let st = Faulty_scan.start (ctx S.Marshal) S.Marshal ~keep:false src ~remaining:(String.length v) in
+    let i1 = Faulty_scan.next st in
+    let i2 = Faulty_scan.next st in
+    let i3 = Faulty_scan.next st in
+    let c = Faulty_scan.finish st in
+    src.Faulty_input.refills, [i1; i2; i3], c
+  in
+  check ut "UT7 Make over an input that keeps the window's rule, in three chunks" (fun () ->
+      let h = header v in
+      eq_int "header" 20 h.hlen;
+      same_bytes "data" "\xA0\x2Cabcdefghijkl\x45" (String.sub v h.hlen h.data_len);
+      let refills, items, c = scan None in
+      eq_int "refills" 3 refills;
+      if items <> [S.Block (0, 0, 2); S.String (1, ""); S.Int 5] then
+        failf "items: not Block (0, 0, 2), String (1, \"\"), Int 5";
+      expect_counts S.Marshal ~len:(String.length v) ~objects:h.nobj ~words:h.whsize ~lookups:0 c);
+  List.iter (fun (f, broken) ->
+      List.iter (fun (k, site) ->
+          check ut (sprintf "UT7 Make over an input whose refill %d (%s) %s" k site broken) (fun () ->
+              match scan (Some (k, f)) with
+              | _ -> failf "scanned, not refused"
+              | exception Invalid_argument m -> eq_str "Invalid_argument" "MarshalScan: Input.refill" m))
+        [1, "the header's"; 2, "a byte's"; 3, "a skip's"])
+    [Empty, "returns with lo = hi"; Past_end, "sets hi past Bytes.length buf"; Negative_lo, "sets lo below 0"]
 
 (* UT8: decision D18, in a child process with a minor heap of 4,096 words,
    so that collections run inside Analyze.instantiate's passes. *)

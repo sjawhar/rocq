@@ -328,7 +328,7 @@ let decode_snapshot (type a) ~mode (ctx : MarshalScan.context) ~value ~hash snap
         let () = print_scan ~mode ~at:At_read ctx counts in
         v, Bytes.sub_string snapshot (len - 16) 16)
   | MarshalScan.Marshal ->
-    let counts = MarshalScan.scan_range ctx snapshot ~len in
+    let counts = MarshalScan.scan_snapshot ctx snapshot ~len in
     let () = if not (Int.equal counts.MarshalScan.bytes len) then error_changed ctx in
     unvalidated_decode ~mode ~at:At_read ctx snapshot counts
 

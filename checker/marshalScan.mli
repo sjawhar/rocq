@@ -171,17 +171,14 @@ val read_snapshot :
     calls [f] on the buffer and [len]. *)
 
 val scan_snapshot : context -> Bytes.t -> len:int -> counts
-(** [scan_string] with [Marshal] on the first [len] bytes of a buffer, a
-    snapshot that [read_snapshot] made. [len] is the length of the value:
-    [Invalid_argument] when the value takes fewer bytes. After it returns,
-    [Marshal.from_bytes snapshot 0] reads exactly the bytes the scan
-    admitted. *)
-
-val scan_range : context -> Bytes.t -> len:int -> counts
-(** [scan_snapshot] without its check of [len], for a range that
-    [CheckLibrary.read_opaque_table] read, whose length that reader
-    compares with [counts.bytes]: the value at the start of the first [len]
-    bytes of the buffer takes [counts.bytes] of them, at most [len]. *)
+(** [scan_string] with [Marshal] on the first [len] bytes of a buffer: a
+    snapshot that [read_snapshot] made, or the range that
+    [CheckLibrary.read_opaque_table] read. The value at the buffer's start
+    takes [counts.bytes] of those bytes, at most [len]. On [Marshal] the
+    value admitted takes exactly its header's [hlen + data_len] bytes
+    (table T2 row 9), so [Marshal.from_bytes snapshot 0] reads exactly
+    [counts.bytes] bytes, all of them scanned; on [read_snapshot]'s [len],
+    which is that header's, [counts.bytes] is [len]. *)
 
 (** {6 The item-level interface}
 
@@ -203,7 +200,7 @@ val scan_range : context -> Bytes.t -> len:int -> counts
     Bytes.length buf]. The scan takes bytes by moving [lo] towards [hi],
     and reads no byte of [buf] outside that range. *)
 type window = {
-  mutable buf : Bytes.t;
+  buf : Bytes.t;
   mutable lo : int;
   mutable hi : int;
 }
@@ -216,7 +213,9 @@ sig
   val refill : t -> unit
   (** Called when the scan needs a byte and [lo = hi]: puts the input's
       next bytes in the window ([lo < hi] after it), or raises
-      [End_of_file] at the end of the input. *)
+      [End_of_file] at the end of the input. A refill that returns with the
+      window not holding a byte of [buf] ([0 <= lo < hi <= Bytes.length
+      buf]) makes the scan raise [Invalid_argument]. *)
 end
 
 module Bytes_input :

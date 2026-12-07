@@ -211,9 +211,10 @@ let rule_object_limit ctx rt objects = match value_limit rt with
 (* The size on the [Analyze] grammar: the bytes of the value up to [upto]
    and the 16 of the digest after it. Checked at the end of the value, where
    that is the value's size, and, before its bytes are read, at the end of
-   each string ([~at_least]), whose bytes the validated decode keeps with
-   one [String.init] that cannot hold more: the value then takes at least
-   that many bytes. [Marshal] checked the value's size at its header. *)
+   each string ([~at_least]), whose bytes the validated decode keeps in
+   one string ([Make.take_string]) that cannot hold more: the value then
+   takes at least that many bytes. [Marshal] checked the value's size at
+   its header. *)
 let[@inline] rule_analyze_size ctx g rt ~at_least ~upto = match g with
 | Analyze -> rule_value_size ctx rt ~at_least (if upto > max_int - 16 then max_int else upto + 16)
 | Marshal -> ()
@@ -327,10 +328,32 @@ let read_header ctx g rt ~remaining ~fill b =
 (* The item-level scan *)
 
 type window = {
-  mutable buf : Bytes.t;
+  buf : Bytes.t;
   mutable lo : int;
   mutable hi : int;
 }
+
+(* [refill src], the input's refill of the window [w] where the scan needs
+   a byte and [w.lo = w.hi], then the window's rule with that byte in it:
+   the scan reads the window in place with no bound check of its own, so a
+   refill that breaks the rule is refused here, once per refill. *)
+let[@inline] refill_window refill src w =
+  refill src;
+  if not (0 <= w.lo && w.lo < w.hi && w.hi <= Bytes.length w.buf) then
+    invalid_arg "MarshalScan: Input.refill"
+
+(* Moves [w] past the input's [n] next bytes, refilling it where reads of
+   those bytes would, so that a channel's chunks, and the binding digest
+   built from them, are the same; [End_of_file] when the input ends
+   first. *)
+let[@inline] advance refill src w n =
+  let left = ref n in
+  while !left > 0 do
+    if w.lo >= w.hi then refill_window refill src w;
+    let k = Stdlib.Int.min !left (w.hi - w.lo) in
+    w.lo <- w.lo + k;
+    left := !left - k
+  done
 
 module type Input =
 sig
@@ -394,10 +417,15 @@ let named_index count o o64 = match o64 with
   if Int64.unsigned_compare v c <= 0 then Int64.to_string (Int64.sub c v)
   else Printf.sprintf "-%Lu" (Int64.sub v c)
 
-(* The functor is inlined at each application ([@@inline]), and [step],
-   [item] and most functions they call on the common items are marked
-   [@inline], so that each input's scan is one loop: an OCaml call saves
-   every live register, and an item is a few bytes. *)
+(* Under flambda, which the verification harness's build has (OCaml
+   4.14.2+options with ocaml-option-flambda, built by [dune build -p],
+   whose release profile adds -O3 -unbox-closures), the functor is inlined
+   at each application ([@@inline]), and so are [step], [item] and most
+   functions they call on the common items, which are marked [@inline], so
+   that each input's scan is one loop: an OCaml call saves every live
+   register, and an item is a few bytes. Without flambda the functor is not
+   inlined, and [I.refill] and [I.window] are calls through its
+   argument. *)
 module Make (I : Input) =
 struct
 
@@ -450,7 +478,7 @@ struct
   let fill src w b off len =
     let rec go k =
       if Int.equal k len then k
-      else if w.lo < w.hi || (match I.refill src with () -> true | exception End_of_file -> false) then begin
+      else if w.lo < w.hi || (match refill_window I.refill src w with () -> true | exception End_of_file -> false) then begin
         let n = Stdlib.Int.min (len - k) (w.hi - w.lo) in
         Bytes.blit w.buf w.lo b (off + k) n;
         w.lo <- w.lo + n;
@@ -497,28 +525,19 @@ struct
     | Analyze -> stock st.ctx st.grammar "input_value: truncated object"
 
   (* The next byte, read in place: [buf]'s bytes from [lo] to [hi] are in
-     the buffer (the window's rule), so the read needs no bound check of
-     its own. *)
+     the buffer (the window's rule, which [refill_window] checks at each
+     refill), so the read needs no bound check of its own. *)
   let[@inline] byte st =
     let w = st.win in
-    if w.lo >= w.hi then I.refill st.src;
+    if w.lo >= w.hi then refill_window I.refill st.src w;
     let c = Char.code (Bytes.unsafe_get w.buf w.lo) in
     w.lo <- w.lo + 1;
     st.pos <- st.pos + 1;
     c
 
   let skip st n =
-    if n > 0 then begin
-      let w = st.win in
-      let left = ref n in
-      while !left > 0 do
-        if w.lo >= w.hi then I.refill st.src;
-        let k = Stdlib.Int.min !left (w.hi - w.lo) in
-        w.lo <- w.lo + k;
-        left := !left - k
-      done;
-      st.pos <- st.pos + n
-    end
+    advance I.refill st.src st.win n;
+    st.pos <- st.pos + n
 
   (* An unsigned big-endian number on [n] bytes, [max_int] when it does not
      fit: every such number is a length or an offset that a bound compares. *)
@@ -716,16 +735,12 @@ struct
       K_block
     end
 
-  (* [len] next bytes as a string: in place when the window holds them. *)
+  (* [len] next bytes as a string. *)
   let take_string st len =
-    let w = st.win in
-    if w.hi - w.lo >= len then begin
-      let s = Bytes.sub_string w.buf w.lo len in
-      w.lo <- w.lo + len;
-      st.pos <- st.pos + len;
-      s
-    end
-    else String.init len (fun _ -> Char.chr (byte st))
+    let b = Bytes.create len in
+    if fill st.src st.win b 0 len < len then raise End_of_file;
+    st.pos <- st.pos + len;
+    Bytes.unsafe_to_string b
 
   let[@inline] string st ~at len =
     bound_bytes st ~at len;
@@ -1010,17 +1025,6 @@ struct
     w.hi <- n;
     if Int.equal n 0 then raise End_of_file
 
-  (* Refills where the scan's reads would, so the binding digest gets the
-     same chunks. *)
-  let rec skip r n =
-    if n > 0 then begin
-      let w = r.win in
-      if Int.equal w.lo w.hi then refill r;
-      let k = Stdlib.Int.min n (w.hi - w.lo) in
-      w.lo <- w.lo + k;
-      skip r (n - k)
-    end
-
   let consumed r = r.base + r.win.lo
 
   let digest r =
@@ -1060,7 +1064,7 @@ let scan_channel ctx g ic ~pos ~size =
      value, read and not compared; fewer is [End_of_file], as the base's
      [Digest.input] raises it. *)
   (match g with
-   | Analyze -> Channel_input.skip src 16
+   | Analyze -> advance Channel_input.refill src (Channel_input.window src) 16
    | Marshal -> ());
   let len = Channel_input.consumed src in
   let digest = Channel_input.digest src in
@@ -1086,11 +1090,5 @@ let read_snapshot ctx ic ~pos ~size f =
       truncated ctx Marshal (fun () -> really_input ic snap h.hlen h.h_data_len);
       f snap ~len)
 
-let scan_range ctx b ~len =
-  Bytes_scan.run running ctx Marshal (Bytes_input.make b ~pos:0 ~len) ~remaining:len
-
 let scan_snapshot ctx snap ~len =
-  let c = scan_range ctx snap ~len in
-  (* [read_snapshot]'s [len] is the length of the value it read *)
-  if not (Int.equal c.bytes len) then invalid_arg "MarshalScan.scan_snapshot";
-  c
+  Bytes_scan.run running ctx Marshal (Bytes_input.make snap ~pos:0 ~len) ~remaining:len
