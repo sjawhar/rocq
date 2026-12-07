@@ -166,13 +166,17 @@ let bytes_from ch pos =
    [marshal_in_segment] is this on a segment of the table of segments.
    [library] and [segment] name what is read in a refusal: a negative
    position, which no seek can reach, and a value [Validate] rejects.
-   A position past the end of the file that [lseek] refuses (an offset
-   past the largest it takes) raises [Sys_error] in the seek: it is read
-   as the end of the file, which gives the base's past-end refusal. Only
-   that failure is caught, so every other seek is stock's, with nothing
-   allocated before the read: an unvalidated read of damaged bytes
-   depends on the heap ([System.marshal_in]), and test (u) of
-   test-suite/misc/rocqchk_lazyopaque.sh holds stock's outcome there. *)
+   A position past the end of the file is read at the end of the file,
+   which gives the base's past-end refusal: a seek past the largest offset
+   that [lseek] takes raises [Sys_error] (ext4), and where [lseek] takes
+   an offset near the largest one (tmpfs, xfs, btrfs, 9p) the read that
+   follows overflows the file offset and raises [Sys_error] too. The
+   length is read as an [int] and compared without boxing, so the normal
+   path allocates nothing (ocamlopt 4.14, 0 minor words a call): a clamp
+   that boxed one [Int64] there made test (u) of
+   test-suite/misc/rocqchk_lazyopaque.sh, whose unvalidated read of
+   damaged bytes depends on the heap, accept the file in 25 of 25 runs. A
+   length past [max_int] (32-bit builds only) is read as an [Int64]. *)
 let marshal_in_at (type a) ~library ~segment ~validate ~value ~pos ~hash f ch : a =
   NewProfile.profile "marshal_in_segment" (fun () ->
   let () =
@@ -181,9 +185,12 @@ let marshal_in_at (type a) ~library ~segment ~validate ~value ~pos ~hash f ch : 
         (Printf.sprintf "its position %Ld is before the start of the file" pos)
   in
   let () =
-    try LargeFile.seek_in ch pos
-    with Sys_error _ when Int64.compare pos (LargeFile.in_channel_length ch) > 0 ->
-      LargeFile.seek_in ch (LargeFile.in_channel_length ch)
+    match in_channel_length ch with
+    | size when Int64.compare pos (Int64.of_int size) > 0 -> LargeFile.seek_in ch (Int64.of_int size)
+    | _ -> LargeFile.seek_in ch pos
+    | exception Sys_error _ ->
+      let size = LargeFile.in_channel_length ch in
+      LargeFile.seek_in ch (if Int64.compare pos size > 0 then size else pos)
   in
   if validate then
     let v =
