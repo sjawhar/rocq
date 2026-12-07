@@ -698,12 +698,12 @@ let marshal_in_segment (type a) ~library ~validate ~value ~(segment : a ObjFile.
 
    [Parsed]: nothing is hashed when no other process will read the table
    ([-j 1], and [-j N] where workers are unavailable), nor when the
-   segment does not start in the file, where a read of it must do what
-   stock's seek and parse do, on this channel, which is where stock's is.
-   In both cases this process is the only reader, and it reads the table
-   here, with stock's own [marshal_in_segment]: the run then rejects what
-   stock rejects, where stock rejects it, down to the message, but for the
-   refusals of [marshal_in_at] (a negative position, an invalid value). *)
+   segment does not start in the file, where a read of it must go through
+   [marshal_in_segment] on this channel (at end of file when [pos > size],
+   so stock's parse sees end of file). In both cases this process is the
+   only reader, and the run rejects what stock rejects, where stock rejects
+   it, down to the message, except where [marshal_in_at] departs from stock
+   (see its comment). *)
 let intern_opaques ~library ~validate ~(segment : seg_proofs ObjFile.segment) f ch =
   NewProfile.profile "intern_opaques" (fun () ->
   let pos = segment.ObjFile.pos and len = segment.ObjFile.len in
@@ -838,7 +838,8 @@ let intern_from_file ~intern_mode ~validated (dir, f) =
          [CheckWorkers.validate_tables] keeps the rejections of a table
          nothing reads.
          Without workers there is nothing to gain by waiting, and [-j 1]
-         is stock to the byte: see [intern_opaques]. *)
+         reads the table directly through [marshal_in_segment]: see
+         [intern_opaques]. *)
       let src = intern_opaques ~library:dir ~validate ~segment:seg_opaque f ch in
       let () = match src with
         | Hashed s -> hashed_tables := (dir, s) :: !hashed_tables

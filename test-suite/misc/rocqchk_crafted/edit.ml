@@ -119,6 +119,12 @@ let hint_to_string h =
 
 let short s = if String.length s <= 40 then String.escaped s else Printf.sprintf "%s... (%d bytes)" (String.escaped (String.sub s 0 40)) (String.length s)
 
+let handle_edit cmd what v o = match what with
+  | "index" -> set 3 (Obj.repr (int_of_string v)) o
+  | "dp" -> set 2 (dp_of_string v) o
+  | "dpraw" -> set 2 (Obj.repr (String.make (int_of_string v) '\000')) o
+  | _ -> fail "%s: index, dp or dpraw" cmd
+
 let () =
   let a = Sys.argv in
   let n = Array.length a in
@@ -153,12 +159,7 @@ let () =
     List.iter (fun (l, dp, i) -> say "handle %s library %s index %d" l dp i) (handles a.(2))
   | "handle" when n = 7 ->
     let src = a.(2) and dst = a.(3) and label = a.(4) and what = a.(5) and v = a.(6) in
-    let edit o = match what with
-      | "index" -> set 3 (Obj.repr (int_of_string v)) o
-      | "dp" -> set 2 (dp_of_string v) o
-      | "dpraw" -> set 2 (Obj.repr (String.make (int_of_string v) '\000')) o
-      | _ -> fail "handle: index, dp or dpraw"
-    in
+    let edit = handle_edit "handle" what v in
     rewrite_vo ~src ~dst [ ("library", fun disk ->
         let struc = root_struc disk in
         let struc = struc_update struc label (fun sfb ->
@@ -192,12 +193,7 @@ let () =
        (tag 3) -> module_body field 0 (when_mod_body) -> field 0 (module_impl Struct, tag 1) -> field 1 (its
        structure), as checker/values.ml's v_sfb, v_module and v_impl give them *)
     let src = a.(2) and dst = a.(3) and modl = a.(4) and label = a.(5) and what = a.(6) and v = a.(7) in
-    let edit o = match what with
-      | "index" -> set 3 (Obj.repr (int_of_string v)) o
-      | "dp" -> set 2 (dp_of_string v) o
-      | "dpraw" -> set 2 (Obj.repr (String.make (int_of_string v) '\000')) o
-      | _ -> fail "mhandle: index, dp or dpraw"
-    in
+    let edit = handle_edit "mhandle" what v in
     let impl_struc what sfb =
       if Obj.is_int sfb || tag sfb <> 3 then fail "%s is not a module (SFBmodule)" what;
       let impl = field (field (field sfb 0) 0) 0 in
