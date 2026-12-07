@@ -258,7 +258,8 @@ let rec functor_result = function
    Assumptions is (sync_memo in vernac/assumptions.ml), since what a path
    resolves to depends on it. [resolve] reads each path it is asked about
    with a walk of its own, which shares with the others only the fields of
-   the libraries ([library_fields]). *)
+   the libraries ([library_fields]) and the kept ends of the alias chains at
+   the roots of libraries ([alias_ends]). *)
 type walk = {
   env : Environ.env;
   (* whether [applied] reads a module the walk does not find from a declared
@@ -275,7 +276,12 @@ type walk = {
      while it was [pristine], whose chain ends where it ends ([alias_ends]) *)
   mutable unkept : bool;
   (* whether the walk asked [resolve]'s caller for an answer or met a stop
-     ([refuse]): then it keeps no chain end ([alias_ends]) *)
+     ([refuse]): then it keeps no chain end ([alias_ends]). The rest of
+     [pristine] already implies it: a stop ends the walk by exception
+     before [resolve]'s keep, and the caller is asked only after a step.
+     The flag states the condition explicitly, so that it keeps holding if
+     a later change catches [Stop] inside the walk or asks the caller
+     before a step. *)
 }
 
 let fresh_walk ?(read_declared = false) env =
@@ -289,8 +295,18 @@ let keep_fields w paths fields =
   w.reading <- List.fold_left (fun s mp -> ModPath.Set.remove mp s) w.reading paths;
   fields
 
+(* The map that the cache [cell] keeps for [env], compared by identity: a
+   fresh one, kept in place of the last, for another environment. *)
+let kept_for cell env =
+  match !cell with
+  | Some (env', kept) when env' == env -> kept
+  | Some _ | None ->
+    let kept = ref ModPath.Map.empty in
+    cell := Some (env, kept);
+    kept
+
 (* The fields of the library at [mp], a path [MPfile], kept once for the
-   environment they are read in, compared by identity: a library is a
+   environment they are read in ([kept_for]): a library is a
    structure, whose fields are read with no step and no stop and depend on
    the environment alone, so a walk that takes them from here answers as one
    that reads them itself. [resolve] starts a walk for each path it is asked
@@ -302,13 +318,7 @@ let keep_fields w paths fields =
 let libraries = ref None
 
 let library_fields env mp =
-  let kept = match !libraries with
-    | Some (env', kept) when env' == env -> kept
-    | Some _ | None ->
-      let kept = ref ModPath.Map.empty in
-      libraries := Some (env, kept);
-      kept
-  in
+  let kept = kept_for libraries env in
   match ModPath.Map.find_opt mp !kept with
   | Some fields -> Some fields
   | None ->
@@ -459,12 +469,12 @@ type _ reading =
    used. *)
 let walk_debug_flag, _ = CDebug.create_full ~name:"statement-report-walk" ()
 
-(* With the flag, the line "[statement-report-walk] <kind> <path>: <why>",
-   printed whole. *)
+(* With the flag, the line "[statement-report-walk] <kind> <path>: <why ()>",
+   printed whole; [why] is called only with the flag. *)
 let debug_line kind mp why =
   if CDebug.get_flag walk_debug_flag then
     Feedback.msg_debug
-      (Pp.str ("[statement-report-walk] " ^ kind ^ " " ^ ModPath.to_string mp ^ ": " ^ why))
+      (Pp.str ("[statement-report-walk] " ^ kind ^ " " ^ ModPath.to_string mp ^ ": " ^ why ()))
 
 (* Where [copy_verdict] reads the entry of a module on the path of the
    functor the walk resolves, which it walks once, from the path's root
@@ -840,10 +850,7 @@ let body : type a. a reading -> app:ModPath.t ->
     | Fields -> fields_of_structure ctx struc
     | Resolution resolved ->
       let copy, reason = verdict resolved in
-      if CDebug.get_flag walk_debug_flag then
-        Feedback.msg_debug
-          (Pp.str ("[statement-report-walk] application " ^ ModPath.to_string app ^ ": "
-                   ^ reason ()));
+      debug_line "application" app reason;
       Functor_body { structure = struc; subst = ctx.subst; copy }
 
 (* An application of a functor that has no body ([applied]): [struc] is
@@ -1303,16 +1310,18 @@ and fields_in_implementation w mp =
 
 (* The end of the alias chain that [resolve]'s walk follows from an alias
    at the root of a library, such as [Module Q2 : ST := Q1] with
-   [Module Q1 : ST := Q0], kept once for the environment, compared by
-   identity, as [library_fields] keeps the fields of a library: without
+   [Module Q1 : ST := Q0], kept once for the environment ([kept_for]), as
+   [library_fields] keeps the fields of a library: without
    this, n aliases each resolved in a walk of their own would follow the
    chain again from each one, n^2/2 links in all. An answer is kept only
    from a walk that is still [pristine] when it returns: it took no step
    and kept no fields of its own, so every module it read came from a
    library's fields ([library_fields], a function of the environment), and
    it followed only aliases at the roots of libraries; it asked the caller
-   for no answer and met no stop ([unkept]: no alias cycle, no
-   implementation read again while it is read, no bound). Nothing of the
+   for no answer and met no stop (no alias cycle, no implementation read
+   again while it is read, no bound: a stop raises out of the walk before
+   the keep, and the caller is asked only after a step; [unkept] states
+   both). Nothing of the
    caller's, of the walk's reading set or of its step count then enters
    the answer, so it depends on the environment alone: every walk that
    follows the chain from one of its links, as long as that walk is
@@ -1320,19 +1329,11 @@ and fields_in_implementation w mp =
    asked the caller or met a stop keeps nothing, so the chain resolved
    again after a stop on it meets that stop again. [resolve] keeps the
    answer for each alias its walk followed so ([links]); a pristine walk
-   that reaches an alias kept here answers with what is kept. No stop is
+   that reads an alias kept here answers with what is kept. No stop is
    skipped: a path of the walk's [reading] that the kept chain would meet
    again leads to that alias through aliases, so the walk that kept it
    would have met a cycle there, stopped, and kept nothing. *)
 let alias_ends : (Environ.env * resolution ModPath.Map.t ref) option ref = ref None
-
-let alias_ends_kept env =
-  match !alias_ends with
-  | Some (env', kept) when env' == env -> kept
-  | Some _ | None ->
-    let kept = ref ModPath.Map.empty in
-    alias_ends := Some (env, kept);
-    kept
 
 let pristine w =
   not w.unkept && Int.equal w.steps 0
@@ -1344,7 +1345,7 @@ let at_library_root = function
 
 (* The kept end of the chain of the alias [mp], where the walk can take it. *)
 let kept_end w mp =
-  if pristine w && at_library_root mp then ModPath.Map.find_opt mp !(alias_ends_kept w.env)
+  if pristine w && at_library_root mp then ModPath.Map.find_opt mp !(kept_for alias_ends w.env)
   else None
 
 (* [mp], an alias whose module the walk has just found, is a link to keep. *)
@@ -1375,16 +1376,17 @@ let rec reached resolved w mp ctx mb =
   match mod_type mb, mod_expr mb with
   | MoreFunctor _, _ -> No_body
   | NoFunctor _, Algebraic (MENoFunctor (MEident target)) ->
-    let target = alias_target w w.reading mp ctx target in
-    (match kept_end w target with
+    (match kept_end w mp with
      | Some r -> r
      | None ->
+       follow_link w mp;
+       let target = alias_target w w.reading mp ctx target in
        match module_at w target with
        | None -> Module target
        | Some (mb, ctx) ->
          match mod_type mb, mod_expr mb with
          | NoFunctor _, Algebraic (MENoFunctor (MEident _)) ->
-           follow_link w target; start_reading w target; reached resolved w target ctx mb
+           start_reading w target; reached resolved w target ctx mb
          | MoreFunctor _, _ -> No_body
          | NoFunctor _, (Algebraic _ | Struct _ | FullStruct | Abstract) -> Module target)
   | NoFunctor _, Algebraic (MENoFunctor (MEapply _ as me)) ->
@@ -1426,24 +1428,18 @@ and read_reached resolved w f ctx mb =
 
 let resolve resolved env mp =
   let w = fresh_walk ~read_declared:true env in
+  (* [unkept]: the walk asked the caller *)
   let resolved p = w.unkept <- true; resolved p in
   let answer =
     match module_at w mp with
     | None -> No_body
-    | Some (mb, ctx) ->
-      match mod_type mb, mod_expr mb with
-      | NoFunctor _, Algebraic (MENoFunctor (MEident _)) ->
-        (match kept_end w mp with
-         | Some r -> r
-         | None -> follow_link w mp; start_reading w mp; reached resolved w mp ctx mb)
-      | (NoFunctor _ | MoreFunctor _), (Algebraic _ | Struct _ | FullStruct | Abstract) ->
-        start_reading w mp; reached resolved w mp ctx mb
+    | Some (mb, ctx) -> start_reading w mp; reached resolved w mp ctx mb
   in
   (* a walk that followed only aliases at the roots of libraries, asked the
      caller nothing and met no stop keeps where their chain ends
-     ([alias_ends]) *)
+     ([alias_ends]); a stop raised out before this *)
   if pristine w then begin
-    let kept = alias_ends_kept env in
+    let kept = kept_for alias_ends env in
     List.iter (fun q -> kept := ModPath.Map.add q answer !kept) w.links
   end;
   answer, w.steps

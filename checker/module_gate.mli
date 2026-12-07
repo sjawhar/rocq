@@ -10,7 +10,8 @@
 
 (** The same-module rule of the statement report's readings (module_gate.ml
     states it): its gate on walk nodes, the record of each refusal, and the
-    count that keeps every answer that a refusal decided out of the caches. *)
+    count that keeps out of the caches every answer that a refusal, or a
+    stop of a resolution met again, decided. *)
 
 val taint : Closure_types.state -> unit
 (** One more answer that no cache may keep: the state's [taints] count goes
@@ -19,7 +20,7 @@ val taint : Closure_types.state -> unit
 val keep_unless_tainted : Closure_types.state -> (unit -> 'a) -> ('a -> unit) -> 'a
 (** [keep_unless_tainted st compute keep]: [compute ()], given to [keep]
     unless the state's [taints] count grew while it ran, so that no cache
-    keeps an answer a refusal decided. *)
+    keeps an answer a refusal, or a stop of a resolution met again, decided. *)
 
 val refuse : Closure_types.state -> Closure_types.refusal -> unit
 (** A reading does not read a module path: the refusal taints the state
@@ -38,7 +39,8 @@ val admission : Closure_types.state -> Names.ModPath.t -> Closure_types.admissio
 
 val refused : Closure_types.state -> Names.ModPath.t -> bool
 (** The gate of [Mod_impl]'s three entry points in [Module_reading] and of
-    its [typed_inside] descent: whether the path is refused ([admission]),
-    each refusal recorded ([refuse]). The caller answers a refused path as
-    one the walk cannot read, and keeps no answer for it, so that every
-    read of a refused path misses the caches and meets the refusal again. *)
+    [View_rule.typed_inside]'s descent: whether the path is refused
+    ([admission]), each refusal recorded ([refuse]). The caller answers a
+    refused path as one the walk cannot read, and keeps no answer for it,
+    so that every read of a refused path misses the caches and meets the
+    refusal again. *)

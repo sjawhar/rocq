@@ -30,7 +30,7 @@ type view =
   (** [Scope m]: the declaration that was in scope where a term of the
       module at [m] was typed, for a reference into a module that encloses
       that term, read below the innermost such module
-      ([Module_reading.reference_views] gives it; check_closure.mli states
+      ([View_rule.reference_views] gives it; check_closure.mli states
       the rule) *)
 
 type vref = view * GlobRef.t
@@ -106,27 +106,27 @@ type state = {
   (* [Mod_impl.implementation]'s answer for each module path it was asked
      about so far: the structure it reads there inside an application,
      indexed ([body_fields]), the modules the terms read there were typed
-     inside ([typed_inside]), and each argument bound to a non-functor
-     parameter they were typed against ([arguments]), which only the state
-     that has an [earlier] state fills, as [resolutions]; a function of the
-     environment and the path, asked after the gate, so a refused path has
-     no entry *)
+     inside ([View_rule.typed_inside]), and each argument bound to a
+     non-functor parameter they were typed against ([arguments]), which
+     only the state that has an [earlier] state fills, as [resolutions]; a
+     function of the environment and the path, asked after the gate, so a
+     refused path has no entry *)
   mutable applications : bool ModPath.Map.t;
   (* whether the implementation of each module path asked about so far is
      read through a functor application ([through_application]), kept only
      where no taint counted while it was computed, which only the state
      that has an [earlier] state fills, as [resolutions] *)
   mutable declared : Mod_impl.declared ModPath.Map.t;
-  (* [Mod_impl.declared]'s answer for each module path [typed_inside] asked
-     about so far, a function of the environment and the path, asked after
-     the gate, which only the state that has an [earlier] state fills, as
-     [resolutions] *)
+  (* [Mod_impl.declared]'s answer for each module path that
+     [View_rule.typed_inside] asked about so far, a function of the
+     environment and the path, asked after the gate, which only the state
+     that has an [earlier] state fills, as [resolutions] *)
   mutable scopes : (field_index * bool) option ModPath.Map.t ModPath.Map.t;
   (* for each module [m] and each module path [p] asked about so far, the
      fields of [p] as they were in scope where a term of [m] was typed and
      whether that declaration is [p]'s own implementation (a plain structure
      all the way down), or [None] where they cannot be placed
-     ([Module_reading.scoped]), kept only where no taint counted while
+     ([View_rule.scoped]), kept only where no taint counted while
      they were computed, which only the state that has an [earlier] state
      fills, as [resolutions] *)
   mutable public_nodes : node GlobRef.Map_env.t;
@@ -140,9 +140,9 @@ type state = {
   (* the state of the reading that does not enter functor applications
      ([Earlier]), whose fields and nodes are those that reading gives; [None]
      for that state itself *)
-  mutable reading : reading;
-  (* what [Earlier] is reading, for its guards; it changes only in the
-     earlier state, the one [Earlier] reads with *)
+  reading : reading;
+  (* what [Earlier] is reading, for its guards: [Earlier] changes its
+     fields in place, only in the earlier state, the one it reads with *)
   shared : shared;
   (* what a state shares with its [earlier] state *)
 }

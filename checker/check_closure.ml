@@ -30,12 +30,12 @@ open Names
 open Declarations
 open Closure_types
 
-(* The state types are in closure_types.mli; the module reading and the
-   view rule, which this file reaches through [lookup_constant],
-   [lookup_mind] and [reference_views], in module_reading.ml
-   ([Module_reading]); and the reading that does not enter functor
-   applications, which the union closure walks for every statement and every
-   theorem, in earlier.ml ([Earlier]). *)
+(* The state types are in closure_types.mli; the module reading in
+   module_reading.ml ([Module_reading]); the view rule, which this file
+   reaches through [lookup_constant], [lookup_mind] and [reference_views],
+   in view_rule.ml ([View_rule]); and the reading that does not enter
+   functor applications, which the union closure walks for every statement
+   and every theorem, in earlier.ml ([Earlier]). *)
 
 (** {6 The objects a declaration mentions} *)
 
@@ -173,7 +173,7 @@ let declaration_node ?(at_stop = false) st view kn declaration_view cb =
   let refs =
     if at_stop then
       List.map (fun obj -> declaration_view, obj) (GlobRef.Set_env.elements refs)
-    else Module_reading.reference_views st declaration_view (Constant.modpath kn) refs in
+    else View_rule.reference_views st declaration_view (Constant.modpath kn) refs in
   { refs; axiom; flags = Relaxed_flags.of_constant kn cb }
 
 (* A field that a copy of a sealed module's type leaves without a body, read
@@ -190,14 +190,14 @@ let copied st view kn =
   | None, _ | Some _, Public -> false
 
 let constant_node st view kn =
-  match Module_reading.lookup_constant st view kn with
+  match View_rule.lookup_constant st view kn with
   | None -> unresolved
   | Some (declaration_view, cb) ->
     let n = declaration_node st view kn declaration_view cb in
     if not n.axiom && copied st declaration_view kn then { n with axiom = true } else n
 
 let mind_node st view mind =
-  match Module_reading.lookup_mind st view mind with
+  match View_rule.lookup_mind st view mind with
   | None -> unresolved
   | Some (declaration_view, mib) ->
     let todo =
@@ -207,7 +207,7 @@ let mind_node st view mind =
         (push_context mib.mind_params_ctxt []) mib.mind_packets
     in
     let refs = walk st (fresh_gen st) GlobRef.Set_env.empty todo in
-    let refs = Module_reading.reference_views st declaration_view (MutInd.modpath mind) refs in
+    let refs = View_rule.reference_views st declaration_view (MutInd.modpath mind) refs in
     Array.iter (fun mip ->
         if not (CheckNames.valid_id mip.mind_typename) then
           CErrors.user_err
@@ -339,7 +339,7 @@ let union_closure ?stop st ~base:(base_axioms, base_flags) root =
   let head_axioms, head_flags = closure ?stop st root in
   let kept = function
     | GlobRef.ConstRef c ->
-      (match Module_reading.lookup_constant st Implementation c with
+      (match View_rule.lookup_constant st Implementation c with
        | Some (Implementation, cb) ->
          not (Declareops.constant_has_body cb) || Module_reading.copied_field st c
        | Some ((Public | Scope _), _) | None -> true)
@@ -606,7 +606,7 @@ let axioms_and_flags st ?permitted kn =
           in
           { n with
             refs = others
-                   @ Module_reading.reference_views st Implementation (Constant.modpath c)
+                   @ View_rule.reference_views st Implementation (Constant.modpath c)
                      implementation }
       in
       fun view c ->
@@ -639,14 +639,14 @@ let axioms_and_flags st ?permitted kn =
                earlier walk built the node of each of its axioms without a
                guard, and [lookup_constant e] has just read the fields the
                node is built from. *)
-            let bodyless () = match Module_reading.lookup_constant st view c with
+            let bodyless () = match View_rule.lookup_constant st view c with
               | Some (dview, cb) ->
                 declaration_node ~at_stop:true st view c dview { cb with const_body = Undef None }
               | None -> unresolved
             in
             if GlobRef.Set_env.mem obj earlier_axioms then
               Some (try earlier_node earlier_view c obj with Earlier.Guarded -> bodyless ())
-            else (match Module_reading.lookup_constant e earlier_view c with
+            else (match View_rule.lookup_constant e earlier_view c with
                 | Some _ ->
                   (try Some (earlier_node earlier_view c obj) with Earlier.Guarded -> None)
                 | None | exception Earlier.Guarded -> Some (bodyless ())))

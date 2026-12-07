@@ -44,8 +44,9 @@ let refuse st r =
   taint st;
   if Option.is_empty s.refused then s.refused <- Some r;
   match r with
-  | Same_module { path; prefix } -> Mod_impl.debug_line "same module" path (ModPath.to_string prefix)
-  | Fields_again p -> Mod_impl.debug_line "fields again" p "they are being computed"
+  | Same_module { path; prefix } ->
+    Mod_impl.debug_line "same module" path (fun () -> ModPath.to_string prefix)
+  | Fields_again p -> Mod_impl.debug_line "fields again" p (fun () -> "they are being computed")
 
 (* Whether the reading reads the module path [p], kept for the state:
    [Refused] where [p] or a prefix of it has the walk node

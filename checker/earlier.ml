@@ -111,7 +111,7 @@ let fresh_reading () =
    changed in place, and its handler gives it back, with the budget, on
    every exit, an exception included, before the exception goes on: a
    level the exception passes through finds the reading as it was when the
-   level began, as the copies of the reading did. *)
+   level began. *)
 let reading_fields st mp f =
   let r = st.reading in
   if ModPath.Set.mem mp r.fields_computed then raise Guarded;

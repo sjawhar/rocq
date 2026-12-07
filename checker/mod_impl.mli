@@ -310,11 +310,13 @@ val resolve :
     through a nested resolution, only until the outermost resolution that
     met the stop returns. Each call reads with a walk of
     its own, which starts with no step taken and nothing read but the
-    fields of the libraries, which every walk of the environment shares
-    since they depend on it alone: but for that stop, its answer depends on
-    the environment and the path alone, because the one caller passes
+    fields of the libraries and the kept ends of alias chains at the roots
+    of libraries, which every walk of the environment shares since they
+    depend on it alone: but for that stop, its answer depends on the
+    environment and the path alone, because the one caller passes
     [resolve]'s own answers, it takes no step of the -o summary's walk, and
-    a run that resolves many paths reads each library's fields once. The
+    a run that resolves many paths reads each library's fields once and
+    follows each such chain once. The
     modules that enclose the path are read as the -o summary reads them.
     Raises [Stop] where the walk stops. *)
 
@@ -427,10 +429,6 @@ val stored_type_modules : stored -> stored Names.Id.Map.t
 (** The modules, by label, of the stored module's type (the result type of
     a functor), the last of a label where it repeats one. *)
 
-val functor_result : ('ty, 'a) Declarations.functorize -> 'a
-(** The structure a functor's type gives once every parameter is bound, or
-    the structure itself. *)
-
 val node : Environ.env -> Names.ModPath.t -> (stored * stored list) option
 (** The module the walk reads at this path, in a walk of its own that reads
     no answer of [resolve], so its answer depends on the environment and the
@@ -460,9 +458,10 @@ val walk_debug_flag : CDebug.flag
     identity application, one of a functor with no body, and one where the
     walk stops print no such line. *)
 
-val debug_line : string -> Names.ModPath.t -> string -> unit
+val debug_line : string -> Names.ModPath.t -> (unit -> string) -> unit
 (** [debug_line kind mp why]: with [-d statement-report-walk], the line
-    [[statement-report-walk] <kind> <mp>: <why>], printed whole. *)
+    [[statement-report-walk] <kind> <mp>: <why ()>], printed whole; [why]
+    is called only with the flag. *)
 
 val debug_counts : Environ.env -> unit
 (** With [-d checker-summary], print how many steps the walk took for this
