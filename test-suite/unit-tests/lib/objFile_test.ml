@@ -13,6 +13,8 @@
      System.bounded_quote);
    - UT-refusal: the refusal's text (LoadRefusal, CheckLibrary.cycle_reason,
      CheckLibrary.missing_table_reason);
+   - UT-w1: an opaque proof index outside its table
+     (CheckLibrary.outside_table_reason);
    - UT-w2: an opaque proof whose table no loaded library holds
      (CheckLibrary.missing_table_reason, refusal_library,
      refusal_file_from). *)
@@ -314,6 +316,19 @@ let ut_refusal = "UT-refusal" >::: [
         assert_refusal ~library:(dirpath "T.X") ~shown:"T.X" ~segment:"summary" piece);
   ]
 
+(* UT-w1: the reason of the refusal of an opaque proof index outside its
+   table. *)
+
+(* An index that is a block, as a crafted file read unvalidated can give a
+   handle: a reason names it [(not an integer)], never by its address. *)
+let block_index : int = Obj.magic (ref 7)
+
+let ut_w1 = "UT-w1" >::: [
+    "w1-index-block" >:: (fun () ->
+        assert_string "opaque proof index (not an integer) is outside the table of length 1"
+          (CheckLibrary.outside_table_reason ~index:block_index ~length:1));
+  ]
+
 (* UT-w2: plan table T9, the rows "w2-*". The library a refusal names is
    the root of the constant's user name, never of its canonical name. *)
 
@@ -347,8 +362,13 @@ let ut_w2 = "UT-w2" >::: [
     "w2-file-none" >:: (fun () ->
         assert_string "no file of library T.X is loaded"
           (CheckLibrary.refusal_file_from ~recorded:nowhere ~locate:nowhere lib_x));
+    "w2-index-block" >:: (fun () ->
+        assert_string
+          "the opaque proof of T.X.q names index (not an integer) of the table of library T.Nope, which no loaded library holds"
+          (CheckLibrary.missing_table_reason ~constant:(same "T.X.q")
+             ~table:(dirpath "T.Nope") ~index:block_index));
   ]
 
 let () =
   Utest.run_tests __FILE__ (Utest.open_log_out_ch __FILE__)
-    [ut_namelen; ut_handler; ut_catch; ut_cut; ut_refusal; ut_w2]
+    [ut_namelen; ut_handler; ut_catch; ut_cut; ut_refusal; ut_w1; ut_w2]

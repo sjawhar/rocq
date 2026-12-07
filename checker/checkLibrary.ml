@@ -262,6 +262,13 @@ let read_opaque_table dp src =
    user name; the reason names the canonical one when the two differ. *)
 let refusal_library kn = ModPath.dp (Constant.modpath kn)
 
+(* An opaque proof's index as a reason prints it. On an unvalidated route
+   the index of a handle is whatever the file holds, and
+   [Opaqueproof.repr_handle] is the identity, so a crafted index can be a
+   block: [%d] would print its address, halved. *)
+let index_text i =
+  if Obj.is_int (Obj.repr i) then string_of_int i else "(not an integer)"
+
 let missing_table_reason ~constant ~table ~index =
   let user = Constant.user constant and canonical = Constant.canonical constant in
   let suffix =
@@ -269,9 +276,12 @@ let missing_table_reason ~constant ~table ~index =
     else " (canonical " ^ LoadRefusal.text (KerName.to_string canonical) ^ ")"
   in
   Printf.sprintf
-    "the opaque proof of %s%s names index %d of the table of library %s, which no loaded library holds"
-    (LoadRefusal.text (Constant.to_string constant)) suffix index
+    "the opaque proof of %s%s names index %s of the table of library %s, which no loaded library holds"
+    (LoadRefusal.text (Constant.to_string constant)) suffix (index_text index)
     (LoadRefusal.text (DirPath.to_string table))
+
+let outside_table_reason ~index ~length =
+  "opaque proof index " ^ index_text index ^ " is outside the table of length " ^ string_of_int length
 
 let refusal_file_from ~recorded ~locate dp =
   match recorded dp with
@@ -320,9 +330,11 @@ let access_opaque_table kn dp i =
   let t = opaque_table dp in
   let n = Array.length t in
   let () =
+    (* A block compares as its word, never in [0, n): it is refused, and
+       never used as an index. *)
     if i < 0 || i >= n then
       LoadRefusal.refuse ~file:(refusal_file dp) ~library:dp ~segment:opaques_seg.ObjFile.id
-        (Printf.sprintf "opaque proof index %d is outside the table of length %d" i n)
+        (outside_table_reason ~index:i ~length:n)
   in
   t.(i)
 
@@ -580,9 +592,13 @@ type summary_disk = {
 
 let summary_seg : summary_disk ObjFile.id = ObjFile.make_id "summary"
 
-(* A summary read unvalidated ([Dep] mode) is whatever the file holds, never
-   checked against [Values.v_libsum]: before its [md_ocaml], field 3 of 5, is
-   read as a string, it must be a record of 5 fields whose third is a string. *)
+(* Before its [md_ocaml], field 3 of 5, is read as a string, a summary must
+   be a record of 5 fields whose third is a string. The check runs on every
+   route, validated or not. A summary read unvalidated ([Dep] mode) is
+   whatever the file holds, and a validated one can reach the check too:
+   [Values.v_libsum] is a tuple, and [Validate] checks that a tuple is a
+   block of its size with a scan tag, not that its tag is 0
+   ([Validate.val_block], [Validate.val_tuple]). *)
 let check_summary_shape ~file ~library sd =
   let r = Obj.repr sd in
   if not (Obj.is_block r && Obj.tag r = 0 && Obj.size r = 5

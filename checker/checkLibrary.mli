@@ -56,12 +56,22 @@ val refusal_file_from :
     the one [locate] gives, else [no file of library <l> is loaded], the
     library's name through [LoadRefusal.text]. It raises nothing. *)
 
+val index_text : int -> string
+(** An opaque proof's index as a refusal prints it: the number, or
+    [(not an integer)] when it is a block, which a crafted file read
+    unvalidated can give a handle ([Opaqueproof.repr_handle] is the
+    identity). *)
+
+val outside_table_reason : index:int -> length:int -> string
+(** The reason of the refusal of a handle whose [index] is outside its
+    table of [length] entries, the index through [index_text]. *)
+
 val missing_table_reason : constant:Constant.t -> table:DirPath.t -> index:int -> string
 (** The reason of the refusal of the constant's handle that names [index] of
     the table of the library [table], which no loaded library holds. It names
     the constant by its user name, then [(canonical <name>)] when its
     canonical name differs, each name and [table] through
-    [LoadRefusal.text]. *)
+    [LoadRefusal.text], and [index] through [index_text]. *)
 
 (** {6 The challenge side of [rocqchk -compare]} *)
 
