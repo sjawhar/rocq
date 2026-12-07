@@ -8,8 +8,10 @@
 (*         *     (see LICENSE file for the text of the license)         *)
 (************************************************************************)
 
-(** The checker's scan of one marshalled value of a [.vo] segment, before
-    anything is built from it.
+(** The checker's scan of one marshalled value of a [.vo] segment: on its
+    own, which builds nothing (before [Marshal.from_bytes] decodes the
+    value, or with nothing decoded), or item by item, while
+    [Analyze.Make.parse] builds its graph from the items the scan returns.
 
     One pass over the stream, in the stream's own order, which is a pre-order
     walk of the value: each object index is white before its allocation, grey
@@ -119,8 +121,12 @@ type counts = {
 
 (** {6 Scans}
 
-    Header and framing checks, applied in order (matching [caml_input_val]
-    for checks 1-3):
+    Header and framing checks. Checks 1-5 run in order on the header,
+    checks 1-3 in [caml_input_val]'s order. Check 6 runs at each read of an
+    item's bytes, but for the contents of a string or a float array, which
+    the item's length bound keeps before the limit. Checks 7 and 8 run at
+    each allocation, and checks 7-9 at the end of the value, each time in
+    check order:
     + Empty stream (0 bytes available): stock ["premature end of file"].
     + Truncated header (fewer than 20 bytes, or big magic with fewer than
       12 more bytes): stock ["input_value: truncated object"].
@@ -147,8 +153,8 @@ type counts = {
     + Object count mismatch: allocated objects must equal the header's
       declared count (checked on allocation when exceeding, and at end).
     + Heap word count mismatch ([Marshal] only): allocated heap words must
-      equal the header's declared word size (checked on allocation when
-      exceeding, and at end).
+      equal the header's declared word size, saturated at [max_int]
+      (checked on allocation when exceeding, and at end).
     + Trailing bytes ([Marshal] only): at the end of the value, consumed
       bytes must equal [hlen + data_len]. *)
 
@@ -160,14 +166,16 @@ val scan_string : ?runtime:runtime -> context -> grammar -> string -> pos:int ->
 (** [scan_string ctx g s ~pos] scans the one value at [pos] of [s], header
     first; the bytes of [s] after [pos] are the bytes left in the file.
     [counts.bytes] is the number of bytes the value takes from [pos]
-    (header plus data). [Marshal]: header checks 1-9 in order (checks 1-3
-    raise stock's [System.error_corrupted] texts, checks 4-9 [Load_refused]),
-    plus the per-item grammar, arity/length, reference, cycle and
-    disallowed-item checks. [Analyze]: header checks 1-3 and 6 raise a
-    non-critical exception that [CheckLibrary.marshal_in_at] maps to
-    [Corrupted file "<f>"] as stock does; header checks 5 and 7 (objects
-    counted against the header's [objects]) and the per-item [Analyze]
-    checks raise [Load_refused]. [runtime] (default: the running runtime's,
+    (header plus data). [Marshal]: header checks 1-9, each where the list
+    above runs it (checks 1-3 raise stock's [System.error_corrupted] texts,
+    checks 4-9 [Load_refused]), plus the per-item grammar, arity/length,
+    reference, cycle and disallowed-item checks. [Analyze]: header checks
+    1-3 and 6, and on a 32-bit runtime the codes only a 64-bit one reads,
+    raise a [Failure], a non-critical exception that
+    [CheckLibrary.marshal_in_at] maps to [Corrupted file "<f>"] as stock
+    does; header checks 5 and 7 (objects counted against the header's
+    [objects]) and the other per-item [Analyze] checks raise
+    [Load_refused]. [runtime] (default: the running runtime's,
     which every other scan applies): the runtime-dependent rules that
     apply; the unit tests give another. *)
 
@@ -223,7 +231,9 @@ val scan_snapshot : context -> Bytes.t -> len:int -> counts
     [start] reads and checks the header and takes the
     state, [objects] sizes the graph, each [next] returns the next item of
     the walk, already checked against the item, disallowed-item and colour
-    rules, and [finish] checks the end of the value. The items come in the stream's
+    rules but for a forward block's field rule, which the next call checks
+    on its field, and [finish] checks the end of the value. The items
+    come in the stream's
     pre-order: the item after a [Block] of size [n] is its field 0, and its
     [n] fields, each with its whole subtree, come before the next field of
     the enclosing block; the value has ended once the root's item and its
@@ -290,8 +300,9 @@ sig
       does, and takes the colour state, one byte per declared object.
       [keep]: [String] and [Double] items carry their bytes and value. On the
       [Analyze] grammar, the stock framing failures (header checks 1-3 and 6)
-      are [Failure]s, and an [End_of_file] of [i] itself passes through. The
-      runtime-dependent rules are the running runtime's. *)
+      are [Failure]s. An [End_of_file] of [i] while the header is read fails
+      header check 1 or 2, and one after the header passes through [next].
+      The runtime-dependent rules are the running runtime's. *)
 
   val objects : t -> int
   (** The header's object count, bounded by header check 5: what the caller's graph
@@ -299,9 +310,12 @@ sig
 
   val next : t -> item
   (** The next item, after the per-item grammar, disallowed-item and colour
-      checks, with header check 6 at each read, header checks 7 and 8 at
-      each allocation, and on [Analyze] the 32-bit value-size limit at each
-      string. A [Block]'s size and a [String]'s length are at most the
+      checks, but for a forward block's field rule, which the next call
+      checks on its field. Header check 6 runs at each read of the item's
+      bytes but a string's or a float array's contents, header check 7 at
+      each allocation, and on [Marshal] header check 8 too, and on
+      [Analyze] the 32-bit value-size limit at each string. A [Block]'s
+      size and a [String]'s length are at most the
       bytes left before the limit (the end of the data on [Marshal], of the
       stream on [Analyze]), less one for each field still owed.
       [Invalid_argument] once the value has ended. *)

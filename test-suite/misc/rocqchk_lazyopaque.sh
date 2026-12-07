@@ -701,10 +701,11 @@ done
 #
 # Where Dep is not validated, stock reads the table with Marshal, and what
 # the runtime does with the value it builds from those bytes is not
-# defined: stock never accepts the file, dying by SIGSEGV or stopping on a
-# demarshalling error ("input_value: ill-formed message"). This build scans
-# the header and its data before anything is decoded from them. No verdict
-# depends on those bytes in either
+# defined: on the release base stock died by SIGSEGV or stopped on a
+# demarshalling error ("input_value: ill-formed message") in each of 95
+# runs, over five heap sizes and two builds of the fixture. This build
+# scans the header and its data before anything is decoded from them. No
+# verdict depends on those bytes in either
 # checker: Dep is an unchecked dependency here, so neither checks its
 # opaque bodies, and the kernel never unfolds an opaque body in
 # conversion. Stock never completes the run, so this is a call decided
@@ -817,13 +818,13 @@ done
 # (t) A marshal header that claims more data than an [int] holds, and 256
 # objects. Stock hands the bytes to its runtime: where it does not
 # validate, the demarshalling first tries to allocate that many bytes and
-# ends with "Out of memory" (exit code 129); where it validates, it reads
-# no data length, and the parse and the digest after it fail ("Corrupted
+# ends with "Out of memory" (exit code 129); where it validates, it ignores
+# the data length, and the parse and the digest after it fail ("Corrupted
 # file"). This build scans the header before it allocates anything from it
 # and refuses the file with exit code 1 and the loader's
 # refusal, which names the library and the segment: where it does not
 # validate, a data length longer than the rest of the file; where it
-# validates, which reads no data length, the value there is the small int
+# validates, which ignores the data length, the value there is the small int
 # that the first byte of the digest stored after the header makes, which
 # holds none of the 256 objects the header declares. Both texts differ
 # from stock's, and so does the exit code where stock does not validate:

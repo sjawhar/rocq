@@ -1,23 +1,29 @@
 #!/usr/bin/env bash
 # rocqchk must refuse, where it interns a library and with a fatal diagnostic
 # naming the library and the segment, every .vo segment (summary, library,
-# opaques) whose marshalled value holds a cycle, an invalid reference, a
-# header that declares more or less than its items, or a Marshal item coqc
-# never writes, on every load route and -j mode, while every honest .vo
-# keeps its verdict.
+# opaques) whose marshalled value holds a cycle, an invalid reference, more
+# or fewer objects than its header declares, or an item no library holds (a
+# block tag, a code or infix pointer, a custom block or an empty float
+# array), on every load route and -j mode, and also, where the library is
+# not validated, a header whose data length or word size is not what its
+# items need. Every honest .vo keeps its verdict.
 #
 # The inventory below is the list of the ids this test judges, each with its
-# path tags, the code paths the id reaches:
+# path tags. A tag names a decision path whose rule the id tests: a category
+# of the change, not a call path that each run of the id takes.
 #
-#   W1: the validated scan inside Analyze.parse.
-#   W2: the Dep scan and snapshot decode in marshal_in_at.
+#   W1: the validated scan of Analyze.Make's parse, reached through
+#       Analyze.parse_channel_with_counts and parse_bytes_with_counts.
+#   W2: the unvalidated (Dep) scan and snapshot decode: marshal_in_at's
+#       Marshal branch, and diff.ml's differential program, which runs that
+#       pipeline directly.
 #   W3: the scan of Hashed tables in intern_opaques, the challenge's included.
 #   W4: the snapshot, compare and decode of read_opaque_table.
 #   W5: fatal propagation of a refusal (worker exit, statement report, -compare).
 #   W6: the header and length rules.
 #   W7: the kept stock texts and the debug lines.
 #   W8: the counters and stack safety.
-#   W9: honest verdicts.
+#   W9: the honest verdicts and the stock outcomes the change keeps.
 #   W10: the U items: the item rules (tags, pointers, custom blocks, float
 #        arrays) and the Marshal header counts of U4.
 #

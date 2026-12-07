@@ -14,9 +14,9 @@ Nothing else goes to stdout. It exits 1 when an id failed, 0 otherwise. With ROC
 failed id's runs (command, outcome, reason, the last lines of output) follow on stderr.
 
 Every rocqchk run is `rocqchk -o -bytecode-compiler yes -d checker-scan -Q <tree> T` and the row's arguments,
-under `timeout --foreground 60`, `ulimit -s 8192` and an address-space limit of 24 GiB (so a header that causes a
-huge allocation fails there with Out of memory instead of exhausting the machine's memory), with stdin /dev/null,
-stdout and stderr together, and ROCQCHK_CHECK_AT=before:<the row's library>:<dir>
+under `timeout --foreground 60`, `ulimit -s 8192` and an address-space limit of 24 GiB, or the inherited one where
+the hard limit is lower (so a huge allocation fails at that limit instead of exhausting the machine's memory),
+with stdin /dev/null, stdout and stderr together, and ROCQCHK_CHECK_AT=before:<the row's library>:<dir>
 whose `go` file is already there, so the hook only leaves a before-<pid> mark when the check of that library
 begins. The window rows (T1a, T1b, T2a-*, T2b-*) add ROCQCHK_OPAQUE_AT and drive its stop points. DIFF-corpus's
 differential program, which decodes what the scanner admits, runs under the same stack and address-space limits.
@@ -221,7 +221,7 @@ def build_trees(E, T, limit):
     T.make("m4", XC, byte(vobytes.wrongtype, "opaques", "library"))
     T.make("lazyu-poke", ["Dep.vo"], lambda d: vobytes.poke(os.path.join(d, "Dep.vo"), "opaques", 24,
                                                            bytes.fromhex("deadbeefdeadbeef")), base="lazyu")
-    # The U1-U4 trees: the placeholder trees u-ph-<seg> (forge.ml place), then u-<id>-<seg> (vobytes.place; the
+    # The U1-U5 trees: the placeholder trees u-ph-<seg> (forge.ml place), then u-<id>-<seg> (vobytes.place; the
     # accepted controls in an extra opaques entry, u-ph-opqx, instead of opq), and for U4 u-<kind>-<seg> from the
     # honest X (vobytes.uheader). A library-segment change is followed by vobytes.redigest of ClX.vo.
     for seg in ("sum", "lib", "opq", "opqx"):

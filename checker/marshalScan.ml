@@ -81,9 +81,9 @@ let refuse ctx reason =
 (* A refusal stock already makes, in stock's words (header checks 1-3 and
    OCaml's [intern_rec] messages). On the [Marshal] grammar, the text of
    [System.marshal_in] for the same failure of [Marshal.from_channel]. On
-   the [Analyze] grammar, a [Failure]: [CheckLibrary.marshal_in_at] turns
-   every non-critical exception of the parse into [Corrupted file "<f>"],
-   matching stock. *)
+   the [Analyze] grammar, a [Failure], which [CheckLibrary.marshal_in_at]
+   turns into [Corrupted file "<f>"], matching stock, as it does every
+   non-critical exception of the parse but [Load_refused]. *)
 let stock ctx g msg = match g with
 | Marshal -> System.error_corrupted ctx.file msg
 | Analyze -> failwith msg
@@ -153,8 +153,9 @@ let[@inline] int_holds rt v = Int64.compare v (Int64.of_int rt.max_int) <= 0
    data length, the object count and the word size; [Analyze]: the object
    count), unsigned on 4 bytes, is an int of the runtime: above its
    [max_int] it is refused before any header check compares it. The big
-   header, read on 64 bits only, has 8-byte fields that header checks 4, 5
-   and 8 compare as [Int64]s. *)
+   header, read on 64 bits only, has 8-byte fields: header checks 4 and 5
+   compare its data length and object count as [Int64]s, and header
+   check 8 compares its word size saturated at [max_int]. *)
 let rule_header_ints ctx g rt ~data_len ~objects ~words =
   let fits what v =
     if not (int_holds rt v) then
@@ -417,14 +418,14 @@ let named_index count o o64 = match o64 with
   if Int64.unsigned_compare v c <= 0 then Int64.to_string (Int64.sub c v)
   else Printf.sprintf "-%Lu" (Int64.sub v c)
 
-(* Under flambda (for example OCaml 4.14 with ocaml-option-flambda, built
-   by [dune build -p], whose release profile adds -O3 -unbox-closures), the
-   functor is inlined at each application ([@@inline]), and so are [step],
-   [item] and most functions they call on the common items, which are
-   marked [@inline], so
-   that each input's scan is one loop: an OCaml call saves every live
-   register, and an item is a few bytes. Without flambda the functor is not
-   inlined, and [I.refill] and [I.window] are calls through its
+(* The annotations ask flambda (for example OCaml 4.14 with
+   ocaml-option-flambda, built by [dune build -p], whose release profile
+   adds -O3 -unbox-closures) to inline the functor at each application
+   ([@@inline]), and [step], [item] and most functions they call on the
+   common items ([@inline]), so that each input's scan can be one loop
+   with no OCaml call for each item: such a call saves every live
+   register, and an item is a few bytes. Without flambda the functor is
+   not inlined, and [I.refill] and [I.window] are calls through its
    argument. *)
 module Make (I : Input) =
 struct
@@ -607,9 +608,10 @@ struct
                        at n r)
 
   (* Header checks 7-9: all three on the [Marshal] grammar; header check 7
-     alone on [Analyze]. [final]: the value has ended. Each check runs as
-     soon as its count passes the header's, and when the value ends, in
-     check order. *)
+     alone on [Analyze]. [final]: the value has ended. Checks 7 and 8
+     refuse a count at the allocation that takes it past the header's, and
+     a count below the header's when the value ends; check 9 runs only
+     when the value ends. Each call runs its checks in check order. *)
   let rule_counts st ~final =
     let h = st.header in
     (* header check 7 *)
@@ -909,10 +911,10 @@ struct
     | K_float_array -> Float_array (st.it_index, st.it_value)
     | K_custom -> Custom (st.it_index, st.it_bits)
 
-  (* The end of the value: header checks 7-9, then, on [Analyze], whose
-     value the 16 bytes of its digest follow, the 32-bit value-size limit
-     ([Marshal] checked it in the header). The scan's buffers go back to
-     their pools. *)
+  (* The end of the value: header checks 7-9 on [Marshal], which checked
+     the 32-bit value-size limit at the header; on [Analyze], header
+     check 7, then that limit, with the 16 bytes of the digest that follow
+     the value counted. The scan's buffers go back to their pools. *)
   let finish st =
     if not (finished st) then invalid_arg "MarshalScan.Make.finish";
     rule_counts st ~final:true;
@@ -1011,7 +1013,7 @@ end
 module Channel_scan = Make (Channel_input)
 
 (* A position before the file's start, which a crafted table of segments
-   can give, holds no byte: header check 1 refuses it, in stock's words. *)
+   can give, has no bytes left, as a position at or past its end has. *)
 let bytes_left ~pos ~size =
   if Int64.compare pos 0L < 0 then 0
   else

@@ -399,7 +399,7 @@ def redigest(client, old_x, new_x):
     return "verified redigest: %s: %s -> %s" % (client, old.hex(), new.hex())
 
 
-# --- The U1-U3 items: one Marshal item put where forge.ml left the placeholder int PH (CODE_INT64
+# --- The U1-U3 and U5 items: one Marshal item put where forge.ml left the placeholder int PH (CODE_INT64
 # 0x00005AFE5AFE5AFE), data_len, num_objects and size_64 set to what the items need, so that the
 # item is the only defect. Each: (item bytes, objects, heap words) as runtime/intern.c of OCaml 4.14 counts them (a
 # custom block of deserialized size s: one object and 2 + (s + 7) / 8 words; a code pointer: none).

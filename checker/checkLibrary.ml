@@ -236,14 +236,15 @@ let unvalidated_decode (type a) ~mode ~at ctx snapshot counts : a =
   with Failure s -> System.error_corrupted ctx.MarshalScan.file s
 
 (* What is read for the segment [segment] of the table of segments, from
-   the channel, after the [MarshalScan] scan, for a library
-   interned in [mode]; [ctx] gives the scan's context of a segment (the
+   the channel, for a library interned in [mode], and scanned by
+   [MarshalScan]; [ctx] gives the scan's context of a segment (the
    file, the library, the segment and the route) from its name. On a route
    the library is validated on ([MarshalScan.grammar_of_route]), the
-   [Analyze] parse of the value at the segment's position and a comparison
-   of the digest stored after it with the segment's hash
-   ([validated_decode]). On the others, the marshal header there and its
-   data read once into a snapshot ([MarshalScan.read_snapshot], whose
+   [Analyze] parse of the value at the segment's position, which scans
+   each item as it reads it, and a comparison of the digest stored after
+   it with the segment's hash ([validated_decode]). On the others, the
+   marshal header there and its data read once into a snapshot
+   ([MarshalScan.read_snapshot], whose
    framing failures keep stock's texts), then the scan and the
    demarshalling of that same snapshot ([unvalidated_decode]); no digest
    is read after it, as stock reads none. *)

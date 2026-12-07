@@ -9,17 +9,18 @@
 (************************************************************************)
 
 (** The buffers that [MarshalScan] reuses from one scan to the next: a
-    buffer made for each scan or
-    snapshot would be garbage in the major heap, which a worker's lazy GC
-    ([CheckWorkers.tune_gc]) keeps until the worker ends, and the worker of
-    [CheckWorkers.validate_tables] reads every table of the run.
+    buffer made for each scan or snapshot would be garbage in the major
+    heap. A worker's GC ([CheckWorkers.tune_gc]) never compacts that heap
+    and, from -j 10, lets it hold more garbage before it collects it, and
+    the worker of [CheckWorkers.validate_tables] reads every table of the
+    run.
 
     One rule for every pool (the colour state, the stack, the channel's
     chunk, the snapshot): a buffer goes back when its use returns, and a use
     that ends with an exception gives nothing back; the next use takes a new
     buffer, and the old one is garbage. Not back on an exception too,
     because that needs a handler around each use, and a user of
-    [MarshalScan.Make] ([Analyze.parse]) holds the state and the stack
+    [MarshalScan.Make] ([Analyze.Make.parse]) holds the state and the stack
     across its calls of [MarshalScan.Make.next]: a refusal there would have
     to give them back from that user. *)
 

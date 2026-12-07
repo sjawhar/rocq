@@ -1,12 +1,13 @@
 (* Unit tests UT1-UT10 for MarshalScan, the checker's scan of the marshalled
-   value of a .vo segment before anything is built from it, for the
-   forward blocks that Analyze.instantiate builds, and for Analyze's entry
-   points with their stock signatures.
+   value of a .vo segment, for the forward blocks that Analyze.instantiate
+   builds, and for Analyze's entry points with their stock signatures.
 
    Every expectation comes from MarshalScan's documented contract or from
    OCaml itself (Marshal.to_string, Marshal.from_channel,
    Marshal.from_bytes, Obj.reachable_words), never from the scanner's
-   internals. The streams are OCaml 4.14's 64-bit format
+   internals, but for UT7's checks of the texts of the scanner's own
+   Invalid_argument for a broken window ("MarshalScan: Input.refill" and
+   "MarshalScan: Input.window"). The streams are OCaml 4.14's 64-bit format
    (runtime/caml/intext.h, runtime/intern.c): a small
    header of 20 bytes (magic 0x8495A6BE, data_len, num_objects, size_32,
    size_64) or a big one of 32 bytes (magic 0x8495A6BF, 0, data_len,
@@ -670,7 +671,7 @@ let ut3_rows () =
     rows "check 8: size_64 equal to the words" (l ()) ok;
     rows2 "check 8: size_64 one above the words" (l ~words:10 ()) (Refuse (t_words 10 9)) ok;
     rows2 "checks 7 and 8 passed at one item" (l ~nobj:2 ~words:8 ()) (Refuse (t_objects 2 3)) (Refuse (t_objects 2 3));
-    (* header check 9: the Analyze grammar compares a digest instead, after the scan *)
+    (* header check 9, Marshal only: the Analyze grammar ignores data_len *)
     rows2 "check 9: the value ends before data_len" (l ~data_len:8 () ^ "\x00") (Refuse (t_ends 8 7)) (acc ~len:27 3 9);
     rows "checks 7, 8 and 9 at the end of the value" (l ~data_len:8 ~nobj:4 ~words:10 () ^ "\x00") (Refuse (t_objects 4 3));
     rows2 "checks 8 and 9 at the end of the value" (l ~data_len:8 ~words:10 () ^ "\x00")

@@ -83,12 +83,12 @@ def refused_reason(res, lib, f, side, at, forbid=(), intern=None):
 
 
 class Refuse:
-    """The inventory's "Refuse" for a loader refusal: a fatal line matching MarshalScan.refusal_text for the row's
-    library and segment (naming the file of that library the run read), then `refused_reason` with the row's mode
-    and validated. `scanning`: the Hashed scan refused the table (a `scanning at intern` line for its file before
-    the refusal, no `scanned at intern` line for it). `reason`: a compiled regex that the first such line's reason
-    (its text after `segment <seg>: `, without `. Try to rebuild it.`) must match whole, for a row judged on the
-    text of one rule rather than on any loader refusal."""
+    """The inventory's "Refuse" for a loader refusal: a fatal line that holds the start of MarshalScan.refusal_text for
+    the row's library and segment (naming the file of that library the run read), then `refused_reason` with the
+    row's mode and validated. `scanning`: the Hashed scan refused the table (a `scanning at intern` line for its
+    file before the refusal, no `scanned at intern` line for it). `reason`: a compiled regex that the first such
+    line's reason (its text after `segment <seg>: `, without `. Try to rebuild it.`) must match whole, for a row
+    judged on the text of one rule rather than on any loader refusal."""
 
     def __init__(self, lib, seg, mode, valid, side="answer", scanning=False, forbid=(), reason=None):
         self.lib, self.seg, self.mode, self.valid, self.side = lib, seg, mode, valid, side

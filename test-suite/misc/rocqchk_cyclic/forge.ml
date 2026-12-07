@@ -35,7 +35,7 @@
              no list, so Validate fails on it, and its error printer would
              print the cycle.
    place, the placeholder int PH = 0x5AFE5AFE5AFE (marshalled as CODE_INT64
-         00 00 5A FE 5A FE 5A FE) where vobytes.py then writes a U1-U3 item:
+         00 00 5A FE 5A FE 5A FE) where vobytes.py then writes a U1-U3 or U5 item:
          sum   md_info := block 0 [| PH |];
          lib   the library segment's second field (Any in v_lib) :=
                block 0 [| PH |];

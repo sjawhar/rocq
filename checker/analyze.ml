@@ -76,16 +76,19 @@ type input = M.t
 
 module Scan = MarshalScan.Make(M)
 
-(* One pass over the stream: [Scan]
-   reads the header and each item, and checks them (the bounds of the
-   header's object count and of each block's size and string's length by
-   the bytes left, invalid references, cycles when [ctx.cycles], the codes
-   and the items no checked library holds) before it returns them, so that
-   a refused stream raises [MarshalScan.Load_refused] before anything here
-   is allocated from it; this builds the indexed graph from the items it
-   returns. The graph has the header's object count of entries, which the
-   value must allocate exactly ([Scan.finish]). Returns the graph and the
-   scan's counts. *)
+(* One pass over the stream: [Scan] reads the header and each item, and
+   checks them before it returns them: the header's object count and each
+   block's size and string's length against the bytes left, invalid
+   references, cycles when [ctx.cycles], and the codes and the items no
+   checked library holds (a forward block's field when the next item is
+   read). So nothing here is allocated from a count or a size before it
+   has passed its bound. The scan's own refusals raise
+   [MarshalScan.Load_refused]; a failure stock reports in its own words
+   raises [Failure], and an input that ends early [End_of_file]. This
+   builds the indexed graph from the items the scan returns. The graph
+   has the header's object count of entries, which the value must
+   allocate exactly ([Scan.finish]). Returns the graph and the scan's
+   counts. *)
 let parse ctx ~remaining chan =
   let st = Scan.start ctx MarshalScan.Analyze ~keep:true chan ~remaining in
   let memory = LargeArray.make (Scan.objects st) (Struct ((-1), [||])) in
