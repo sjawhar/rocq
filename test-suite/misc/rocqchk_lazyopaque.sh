@@ -640,37 +640,29 @@ stock_cut() {
     "$d/$1" > "$d/$2"
 }
 
-# ocmp TAG ARGS...: this build against the reference, at every -j: the
-# exit code, and the output but for the batch line.
+# ocmp TAG [refused LIB] ARGS...: this build against the reference, at every
+# -j: the exit code, and the output but for the batch line. With "refused
+# LIB", for a file whose opaques table of LIB this build's scan refuses
+# where stock says "Corrupted file": this build's output holds the loader's
+# refusal, and the two outputs are the same once it is cut back to stock's
+# line.
 ocmp() {
-  local tag=$1 j rc; shift
+  local tag=$1 lib= j rc ours ref what=; shift
+  if [ "$1" = refused ]; then lib=$2; what=" but for the loader's refusal"; shift 2; fi
   for j in 1 2 4 16; do
     srun "o-$tag-j$j" coqchk -j "$j" "$@"
     rc=$R
     srun "o-$tag-j$j-ref" "$REF" -j "$j" "$@"
     expect "(o) $tag -j $j: exit code (the reference's is $R)" "$rc" -eq "$R"
+    [ -z "$lib" ] || loader_refused "o-$tag-j$j.out" "$lib" "(o) $tag -j $j"
     noworker "o-$tag-j$j"; noworker "o-$tag-j$j-ref"
-    diff -u "$d/o-$tag-j$j-ref.nw" "$d/o-$tag-j$j.nw" > "$d/o-$tag-j$j.diff" \
-      || { cat "$d/o-$tag-j$j.diff" >&2; fail "(o) $tag -j $j: the output differs from the reference's"; }
-  done
-}
-
-# ocmp_cut TAG LIB ARGS...: ocmp for a file whose opaques table of LIB this
-# build's scan refuses where stock says "Corrupted file": the exit code is
-# the reference's, this build's output holds the loader's refusal, and the
-# two outputs are the same once it is cut back to stock's line.
-ocmp_cut() {
-  local tag=$1 lib=$2 j rc; shift 2
-  for j in 1 2 4 16; do
-    srun "o-$tag-j$j" coqchk -j "$j" "$@"
-    rc=$R
-    srun "o-$tag-j$j-ref" "$REF" -j "$j" "$@"
-    expect "(o) $tag -j $j: exit code (the reference's is $R)" "$rc" -eq "$R"
-    loader_refused "o-$tag-j$j.out" "$lib" "(o) $tag -j $j"
-    noworker "o-$tag-j$j"; noworker "o-$tag-j$j-ref"
-    stock_cut "o-$tag-j$j.nw" "o-$tag-j$j-cut.nw"; stock_cut "o-$tag-j$j-ref.nw" "o-$tag-j$j-ref-cut.nw"
-    diff -u "$d/o-$tag-j$j-ref-cut.nw" "$d/o-$tag-j$j-cut.nw" > "$d/o-$tag-j$j.diff" \
-      || { cat "$d/o-$tag-j$j.diff" >&2; fail "(o) $tag -j $j: the output differs from the reference's but for the loader's refusal"; }
+    ours=o-$tag-j$j.nw; ref=o-$tag-j$j-ref.nw
+    if [ -n "$lib" ]; then
+      stock_cut "$ours" "o-$tag-j$j-cut.nw"; stock_cut "$ref" "o-$tag-j$j-ref-cut.nw"
+      ours=o-$tag-j$j-cut.nw; ref=o-$tag-j$j-ref-cut.nw
+    fi
+    diff -u "$d/$ref" "$d/$ours" > "$d/o-$tag-j$j.diff" \
+      || { cat "$d/o-$tag-j$j.diff" >&2; fail "(o) $tag -j $j: the output differs from the reference's$what"; }
   done
 }
 ocmp intact -R "$d/good" "" -norec Op -norec NoOp -norec Use
@@ -685,7 +677,7 @@ ocmp corrupt-admitted -R "$d/e" "" -admit Dep -norec Use
 # ("Corrupted file"); this build's scan refuses the value first, with a
 # reason that depends on those bytes (at the time of writing: the header
 # declares 22 objects and the data holds 19).
-ocmp_cut truncated Op -R "$d/f" "" -norec Op
+ocmp truncated refused Op -R "$d/f" "" -norec Op
 ocmp illtyped -R "$d/g" "" -norec Op
 ocmp wrongtype-checked -R "$d/m" "" -norec NoOp
 ocmp wrongtype-dep -R "$d/m" "" -norec UseNoOp

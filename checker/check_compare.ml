@@ -1521,9 +1521,9 @@ let load_challenge t senv0 ~answer_deps =
             then None else Some dp)
           answer_deps
       in
-      MarshalScan.trace "challenge load begin";
+      CheckLibrary.trace_checker_scan "challenge load begin";
       let needed, all = CheckLibrary.intern_challenge t.files shared in
-      MarshalScan.trace "challenge load end";
+      CheckLibrary.trace_checker_scan "challenge load end";
       ignore (check_provenance t ~side:"challenge" (CheckLibrary.challenge_files all));
       let challenge_deps = CheckLibrary.challenge_deps needed in
       check_dep_digests t ~challenge:(CheckLibrary.challenge_deps all) ~answer:answer_deps;

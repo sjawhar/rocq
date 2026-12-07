@@ -780,7 +780,13 @@ with OCaml's ``Marshal`` (for instance a dependency of ``A`` in
 ``rocqchk -norec A``), the header's data length and heap size must also
 equal what the data needs. On a library that it validates, it also refuses
 every marshal code that its own decoder does not read, such as a float
-array. Each of these refusals ends the run with exit code 1 and the error
+array. A ``rocqchk`` built on a 32-bit OCaml runtime follows that runtime
+where it differs: it accepts the custom block ``_j`` (``CODE_CUSTOM_FIXED``),
+in which such a build stores primitive integers, counts heap sizes in 4-byte
+words against the header's 32-bit heap size, and refuses a big header, a
+marshal code that only a 64-bit runtime reads, a header field or a length
+above its ``max_int``, and a segment of more than 16,777,211 bytes.
+Each of these refusals ends the run with exit code 1 and the error
 
 .. code-block:: text
 

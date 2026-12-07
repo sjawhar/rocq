@@ -66,7 +66,7 @@ module type Input = MarshalScan.Input
 module type S =
 sig
   type input
-  val parse : MarshalScan.context -> remaining:int -> input -> (data * obj LargeArray.t)
+  val parse : MarshalScan.context -> remaining:int -> input -> (data * obj LargeArray.t) * MarshalScan.counts
 end
 
 module Make(M : Input) =
@@ -84,7 +84,8 @@ module Scan = MarshalScan.Make(M)
    a refused stream raises [MarshalScan.Load_refused] before anything here
    is allocated from it; this builds the indexed graph from the items it
    returns. The graph has the header's object count of entries, which the
-   value must allocate exactly ([Scan.finish]). *)
+   value must allocate exactly ([Scan.finish]). Returns the graph and the
+   scan's counts. *)
 let parse ctx ~remaining chan =
   let st = Scan.start ctx MarshalScan.Analyze ~keep:true chan ~remaining in
   let memory = LargeArray.make (Scan.objects st) (Struct ((-1), [||])) in
@@ -102,9 +103,11 @@ let parse ctx ~remaining chan =
   | MarshalScan.Double (i, f) ->
     let () = LargeArray.set memory i (Float64 f) in
     Ptr i, None
-  (* The scanner returns the next three only when its rule on code
-     pointers (decision D6(2)) or on custom blocks (D6(3)) is turned off:
-     then they are read as before BET-2469, the custom block being [_j]. *)
+  (* The scanner returns a custom block only for [_j], on a 32-bit
+     runtime (table T1-32 of the plan), where the base decoded it to an
+     [Int64] too, or when its rule on custom blocks (decision D6(3)) is
+     turned off; and the code pointer only when its rule on them (D6(2))
+     is: then it is read as before BET-2469. *)
   | MarshalScan.Code_pointer addr -> Fun addr, None
   | MarshalScan.Custom (i, _, v) ->
     let () = LargeArray.set memory i (Int64 v) in
@@ -129,8 +132,7 @@ let parse ctx ~remaining chan =
   let ans = [|Atm (-1)|] in
   let () = fill ans 0 [] in
   let counts = Scan.finish st in
-  let () = MarshalScan.print_scan ctx MarshalScan.Analyze counts in
-  (ans.(0), memory)
+  (ans.(0), memory), counts
 
 let parse ctx ~remaining chan : _ * _ =
   NewProfile.profile "analyze"
@@ -145,32 +147,20 @@ struct
   let input_byte = input_byte
 end
 
-module IString =
-struct
-  type t = (string * int ref)
-
-  let input_byte (s, off) =
-    if !off >= String.length s then raise End_of_file;
-    let ans = Char.code (s.[!off]) in
-    let () = incr off in
-    ans
-end
-
 module PChannel = Make(IChannel)
-module PString = Make(IString)
+module PBytes = Make(MarshalScan.Bytes_input)
 
 (* The bytes of the file from the channel's position, which the value read
    there may use: what bounds the header's object count and each item. *)
 let parse_channel ctx ch =
-  let left = Int64.sub (LargeFile.in_channel_length ch) (LargeFile.pos_in ch) in
   let remaining =
-    if Int64.compare left 0L < 0 then 0
-    else if Int64.compare left (Int64.of_int max_int) > 0 then max_int
-    else Int64.to_int left
-  in
+    MarshalScan.bytes_left ~pos:(LargeFile.pos_in ch) ~size:(LargeFile.in_channel_length ch) in
   PChannel.parse ctx ~remaining ch
 
-let parse_string ctx s = PString.parse ctx ~remaining:(String.length s) (s, ref 0)
+let parse_bytes ctx b ~len =
+  PBytes.parse ctx ~remaining:len (MarshalScan.Bytes_input.make b ~pos:0 ~len)
+
+let parse_string ctx s = parse_bytes ctx (Bytes.unsafe_of_string s) ~len:(String.length s)
 
 (* An accepted forward block ([Obj.forward_tag], size 1) is built only once
    its field exists (BET-2469, decision D18 of its plan). [Obj.new_block]

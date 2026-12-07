@@ -148,11 +148,11 @@ struct
      value from it. Every other rule of the scan holds. Votour does not
      know which library a file holds before it reads it. *)
   let context ~file ~segment = {
-    MarshalScan.file; library = "?"; segment; mode = "Rec"; route = MarshalScan.Rec;
-    site = MarshalScan.Decode; at = MarshalScan.At_read; by_worker = false; cycles = false }
+    MarshalScan.file; library = "?"; segment; route = MarshalScan.Rec; site = MarshalScan.Decode;
+    cycles = false }
 
   let input ~file ~segment ch =
-    let obj, mem = parse_channel (context ~file ~segment) ch in
+    let (obj, mem), _ = parse_channel (context ~file ~segment) ch in
     let () = memory := mem in
     let () = sizes := LargeArray.make (LargeArray.length mem) (-1) in
     let seen = LargeArray.make (LargeArray.length mem) false in

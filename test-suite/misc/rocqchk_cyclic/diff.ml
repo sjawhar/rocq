@@ -99,13 +99,12 @@ let text_of = function
 let atom_words = Obj.reachable_words (Obj.repr [||])
 
 let check label file (segment, pos) =
-  let ctx = { S.file; library = label; segment; mode = "Dep"; route = S.Dep; site = S.Decode;
-              at = S.At_intern; by_worker = false; cycles = true } in
+  let ctx = { S.file; library = label; segment; route = S.Dep; site = S.Decode; cycles = true } in
   let ch = open_in_bin file in
   let size = LargeFile.in_channel_length ch in
   match
-    let snap = S.read_snapshot ctx ch ~pos ~size in
-    snap, S.scan_snapshot ctx snap
+    let snap, len = S.read_snapshot ctx ch ~pos ~size in
+    snap, S.scan_snapshot ctx snap ~len
   with
   | exception e ->
     close_in_noerr ch;

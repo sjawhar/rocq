@@ -10,7 +10,12 @@
   length 0. On a library read without validation, the header's data length
   and heap size must also equal what the data needs; on a validated
   library, a marshal code that ``rocqchk``'s own reader does not decode is
-  refused. ``rocqchk`` scans each segment it reads (summary, library,
+  refused. On a 32-bit OCaml runtime, ``rocqchk`` follows that runtime: it
+  accepts the custom block ``_j`` (``CODE_CUSTOM_FIXED``) that holds such a
+  build's primitive integers, compares the header's 32-bit heap size, and
+  refuses a big header, a code that only a 64-bit runtime reads, a field
+  above its ``max_int`` and a segment of more than 16,777,211 bytes.
+  ``rocqchk`` scans each segment it reads (summary, library,
   opaque proofs) for these before it rebuilds the segment's value, for
   every library and at every ``-j``, and the run then ends with exit code 1
   on a line that starts with ``Fatal Error: User error: Corrupted file``

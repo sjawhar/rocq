@@ -150,6 +150,49 @@ let blk32 tag size = "\x08" ^ be 4 ((size lsl 10) lor tag)
 
 let fwd = blk32 250 1
 
+(* [f code at] for each item of [s] from [pos] to [stop], [at] its code's
+   byte: a run of whole items as extern writes them (no custom block, no
+   code pointer), read without the scanner. A run cut inside an item ends
+   there. *)
+let iter_items s ~pos ~stop f =
+  let p = ref pos in
+  let u k = if !p + k > stop then (p := stop; 0) else (let v = uint s !p k in p := !p + k; v) in
+  let skip k = p := !p + k in
+  while !p < stop do
+    let at = !p in
+    let c = u 1 in
+    f c at;
+    if c >= 0x40 then ()
+    else if c >= 0x20 then skip (c land 0x1F)
+    else match c with
+      | 0x00 | 0x04 -> skip 1
+      | 0x01 | 0x05 -> skip 2
+      | 0x02 | 0x06 | 0x08 -> skip 4
+      | 0x03 | 0x13 | 0x14 | 0x0B | 0x0C -> skip 8
+      | 0x09 -> let n = u 1 in skip n
+      | 0x0A -> let n = u 4 in skip n
+      | 0x15 -> let n = u 8 in skip n
+      | 0x0D | 0x0E -> let n = u 1 in skip (8 * n)
+      | 0x07 | 0x0F -> let n = u 4 in skip (8 * n)
+      | 0x16 | 0x17 -> let n = u 8 in skip (8 * n)
+      | c -> failf "code 0x%02x in a run of items extern writes" c
+  done
+
+(* A run of whole items with bits 8 and 9 of each CODE_BLOCK32 and
+   CODE_BLOCK64 header cleared, every other byte as it is. Those bits are
+   the header's colour: OCaml 4.14's extern writes them clear
+   (Make_header (sz, tag, Caml_white), runtime/extern.c:529 of 4.14.2),
+   OCaml 5's set (NOT_MARKABLE, extern.c:604 of 5.2.0), and intern reads
+   the tag from bits 0-7 and the size from bit 10 up (Tag_hd, Wosize_hd:
+   runtime/intern.c:450-454 of 4.14.2, 574-578 of 5.2.0). What the tests
+   compare a real value's bytes through. *)
+let colour_free s =
+  let b = Bytes.of_string s in
+  iter_items s ~pos:0 ~stop:(String.length s) (fun c at ->
+      let k = match c with 0x08 -> at + 3 | 0x13 -> at + 7 | _ -> -1 in
+      if k >= 0 && k < Bytes.length b then Bytes.set b k (Char.chr (Char.code (Bytes.get b k) land 0xFC)));
+  Bytes.to_string b
+
 (* Files *)
 
 let with_temp_file contents f =
@@ -175,14 +218,13 @@ let from_channel_at path pos =
 
 (* The scanner *)
 
-let context route mode site =
-  { S.file = "t.vo"; library = "T.X"; segment = "opaques"; mode; route; site;
-    at = S.At_intern; by_worker = false; cycles = true }
+let context route site =
+  { S.file = "t.vo"; library = "T.X"; segment = "opaques"; route; site; cycles = true }
 
 (* The Marshal grammar is the Dep route's, the Analyze grammar the validated one's. *)
 let ctx = function
-  | S.Marshal -> context S.Dep "Dep" S.Decode
-  | S.Analyze -> context S.Rec "Rec" S.Decode
+  | S.Marshal -> context S.Dep S.Decode
+  | S.Analyze -> context S.Rec S.Decode
 
 let gname = function S.Marshal -> "Marshal" | S.Analyze -> "Analyze"
 
@@ -192,18 +234,17 @@ let both = [S.Marshal; S.Analyze]
    counted (a switch without naked pointers), else 0 (decision D4). *)
 let atom_words = Obj.reachable_words (Obj.repr [||])
 
-let accepted g s ~pos =
-  match S.scan_string (ctx g) g s ~pos with
+let accepted ?runtime g s ~pos =
+  match S.scan_string ?runtime (ctx g) g s ~pos with
   | r -> r
   | exception S.Load_refused r -> failf "%s grammar refused it: %s" (gname g) r.S.r_reason
   | exception e -> failf "%s grammar raised %s" (gname g) (Printexc.to_string e)
 
-(* The counts of an accepted value and the length the scan returns. Edges
-   (decision D2) are the tree edges, one to each object but the root, plus
-   the shared items; lookups are the shared items. *)
-let expect_counts g ~len ~objects ~words ~lookups ((c : S.counts), taken) =
+(* The counts of an accepted value, whose bytes are the length the value
+   takes. Edges (decision D2) are the tree edges, one to each object but
+   the root, plus the shared items; lookups are the shared items. *)
+let expect_counts g ~len ~objects ~words ~lookups (c : S.counts) =
   let what field = gname g ^ " grammar, " ^ field in
-  eq_int (what "length taken") len taken;
   eq_int (what "bytes") len c.S.bytes;
   eq_int (what "objects") objects c.S.objects;
   eq_int (what "words") words c.S.words;
@@ -215,9 +256,9 @@ let corrupted ctx reason =
   sprintf "Corrupted file \"%s\": library %s, segment %s: %s. Try to rebuild it."
     ctx.S.file ctx.S.library ctx.S.segment reason
 
-let expect_refusal g s ~pos reason =
+let expect_refusal ?runtime g s ~pos reason =
   let ctx = ctx g in
-  match S.scan_string ctx g s ~pos with
+  match S.scan_string ?runtime ctx g s ~pos with
   | _ -> failf "%s grammar accepted it, expected the refusal %S" (gname g) reason
   | exception (S.Load_refused r as e) ->
     let what field = gname g ^ " grammar, the refusal's " ^ field in
@@ -231,9 +272,9 @@ let expect_refusal g s ~pos reason =
     failf "%s grammar raised %s, expected the refusal %S" (gname g) (Printexc.to_string e) reason
 
 (* Stock's texts (System.error_corrupted): a UserError "<file>: <text>. Try to rebuild it." *)
-let expect_stock g s ~pos text =
+let expect_stock ?runtime g s ~pos text =
   let text = sprintf "%s: %s. Try to rebuild it." (ctx g).S.file text in
-  match S.scan_string (ctx g) g s ~pos with
+  match S.scan_string ?runtime (ctx g) g s ~pos with
   | _ -> failf "%s grammar accepted it, expected %S" (gname g) text
   | exception CErrors.UserError msg -> eq_str (gname g ^ " grammar, stock text") text (Pp.string_of_ppcmds msg)
   | exception S.Load_refused r ->
@@ -243,8 +284,8 @@ let expect_stock g s ~pos text =
 (* The validated path's stock framing errors: a non-critical exception
    other than Load_refused, which CheckLibrary.marshal_in_at turns into
    Corrupted file "<f>" (table T2, rows 1-3 and 6). *)
-let expect_noncritical g s ~pos =
-  match S.scan_string (ctx g) g s ~pos with
+let expect_noncritical ?runtime g s ~pos =
+  match S.scan_string ?runtime (ctx g) g s ~pos with
   | _ -> failf "%s grammar accepted it, expected a non-critical exception" (gname g)
   | exception S.Load_refused r ->
     failf "%s grammar refused it (%S), expected stock's non-critical exception" (gname g) r.S.r_reason
@@ -260,20 +301,25 @@ type expect =
 
 let acc ?len ?(lookups = 0) objects words = Accept { len; objects; words; lookups }
 
-type row = { name : string; g : S.grammar; input : string; pos : int; expect : expect }
+(* [runtime]: the runtime whose rules the scan applies (table T1-32); the
+   running one when [None]. *)
+type row = { name : string; g : S.grammar; input : string; pos : int; expect : expect;
+             runtime : S.runtime option }
 
-let row ?(pos = 0) name g input expect = { name; g; input; pos; expect }
-let rows2 ?pos name input em ea = [ row ?pos name S.Marshal input em; row ?pos name S.Analyze input ea ]
-let rows ?pos name input e = rows2 ?pos name input e e
+let row ?(pos = 0) ?runtime name g input expect = { name; g; input; pos; expect; runtime }
+let rows2 ?pos ?runtime name input em ea =
+  [ row ?pos ?runtime name S.Marshal input em; row ?pos ?runtime name S.Analyze input ea ]
+let rows ?pos ?runtime name input e = rows2 ?pos ?runtime name input e e
 
 let run_expect r =
+  let runtime = r.runtime in
   match r.expect with
   | Accept { len; objects; words; lookups } ->
     let len = match len with Some l -> l | None -> String.length r.input - r.pos in
-    expect_counts r.g ~len ~objects ~words ~lookups (accepted r.g r.input ~pos:r.pos)
-  | Refuse reason -> expect_refusal r.g r.input ~pos:r.pos reason
-  | Stock text -> expect_stock r.g r.input ~pos:r.pos text
-  | Noncritical -> expect_noncritical r.g r.input ~pos:r.pos
+    expect_counts r.g ~len ~objects ~words ~lookups (accepted ?runtime r.g r.input ~pos:r.pos)
+  | Refuse reason -> expect_refusal ?runtime r.g r.input ~pos:r.pos reason
+  | Stock text -> expect_stock ?runtime r.g r.input ~pos:r.pos text
+  | Noncritical -> expect_noncritical ?runtime r.g r.input ~pos:r.pos
 
 let run_rows ut ut_id l =
   List.iter (fun r -> check ut (sprintf "%s %s, %s grammar" ut_id r.name (gname r.g)) (fun () -> run_expect r)) l
@@ -396,7 +442,8 @@ let ut1 ut =
       eq_int "header and data_len" len (h.hlen + h.data_len);
       List.iter (fun (off, expected) ->
           let off = if off < 0 then h.data_len + off else off in
-          eq_str (sprintf "data bytes at %d" off) expected (String.sub cs.bytes (h.hlen + off) (String.length expected)))
+          eq_str (sprintf "data bytes at %d" off) (colour_free expected)
+            (colour_free (String.sub cs.bytes (h.hlen + off) (String.length expected))))
         cs.codes;
       let file = prefix ^ cs.bytes ^ trailer and pos = String.length prefix in
       let v, read = with_temp_file file (fun path -> from_channel_at path pos) in
@@ -424,6 +471,11 @@ let ut2_accepted () =
   let last = Obj.last_non_constant_constructor_tag in
   let d = double ~big:false 1.5 in
   [ stream "block whose size equals the bytes left" (blk32 0 10 ^ String.make 10 '\x41') 1 11;
+    (* bits 8 and 9 of the header set, as OCaml 5's extern writes them: the same tag and size *)
+    stream "CODE_BLOCK32 whose header has bits 8 and 9 set"
+      ("\x08" ^ be 4 ((10 lsl 10) lor 0x300) ^ String.make 10 '\x41') 1 11;
+    stream "CODE_BLOCK32 of tag 16 whose header has bits 8 and 9 set"
+      ("\x08" ^ be 4 ((1 lsl 10) lor 0x300 lor 16) ^ "\x41") 1 2;
     stream "small block whose size equals the bytes left" ("\xF0" ^ String.make 7 '\x41') 1 8;
     stream "CODE_STRING8 whose length equals the bytes left" "\x09\x0A0123456789" 1 3;
     stream ~analyze:false "float array with 8n equal to the bytes left" ("\x0E\x02" ^ d ^ double ~big:false (-2.25)) 1 3;
@@ -634,7 +686,7 @@ let ut4 ut =
       let bytes = Marshal.to_string v [] in
       check ut ("UT4 " ^ name ^ ", the stream") (fun () ->
           let h = header bytes in
-          same_bytes "data" data (String.sub bytes h.hlen h.data_len));
+          same_bytes "data" (colour_free data) (colour_free (String.sub bytes h.hlen h.data_len)));
       List.iter (fun g -> check ut (sprintf "UT4 %s, %s grammar" name (gname g)) (fun () ->
           let h = header bytes in
           expect_counts g ~len:(String.length bytes) ~objects:h.nobj ~words:h.whsize ~lookups
@@ -691,10 +743,10 @@ let ut6 ut =
       let h = header bytes in
       let file = prefix ^ bytes ^ trailer and pos = String.length prefix in
       with_temp_file file (fun path ->
-          let snap = with_in path (fun ic ->
+          let snap, len = with_in path (fun ic ->
               S.read_snapshot ctx ic ~pos:(Int64.of_int pos) ~size:(Int64.of_int (String.length file))) in
-          same_bytes "the snapshot" bytes (Bytes.to_string snap);
-          let c = S.scan_snapshot ctx snap in
+          same_bytes "the snapshot" bytes (Bytes.sub_string snap 0 len);
+          let c = S.scan_snapshot ctx snap ~len in
           eq_int "bytes" (String.length bytes) c.S.bytes;
           eq_int "objects" h.nobj c.S.objects;
           eq_int "words" h.whsize c.S.words;
@@ -757,7 +809,7 @@ let ut7 ut =
       let fb = Bytes.of_string file in
       with_temp_file file (fun path ->
           let c, got, digest = with_in path (fun ic ->
-              S.scan_channel (context (ctx g).S.route (ctx g).S.mode S.Intern_scan) g ic
+              S.scan_channel (context (ctx g).S.route S.Intern_scan) g ic
                 ~pos:(Int64.of_int pre) ~size:(Int64.of_int (String.length file))) in
           eq_int "range" range got;
           eq_str "digest against binding_digest" (hex (S.binding_digest fb ~pos:pre ~len:range)) (hex digest);
@@ -794,7 +846,7 @@ let ut8_child () =
   let minor_heap = (Gc.get ()).Gc.minor_heap_size in
   if minor_heap <> 4096 then bad "a minor heap of %d words, not 4096: OCAMLRUNPARAM=s=4096 did not apply" minor_heap;
   let before = (Gc.quick_stat ()).Gc.minor_collections in
-  let res = Analyze.instantiate (Analyze.parse_string (ctx S.Analyze) s) in
+  let res = Analyze.instantiate (fst (Analyze.parse_string (ctx S.Analyze) s)) in
   if (Gc.quick_stat ()).Gc.minor_collections = before then bad "no minor collection ran in Analyze.instantiate";
   Gc.full_major ();
   (* [depth] forward blocks from [x], the last one holding the double [d] *)
@@ -859,6 +911,170 @@ let ut8 () =
                           (if k = Sys.sigsegv then " (SIGSEGV)" else "") log)
       | Unix.WSTOPPED k -> assert_failure (sprintf "the UT8 child stopped on signal %d" k))
 
+(* UT9: table T1-32, the rules that depend on the runtime, through the
+   scanner's [runtime] argument, so that this 64-bit run checks the rules
+   of a 32-bit runtime too. *)
+
+let r32 = { S.word_size = 32; max_int = 1 lsl 30 - 1 }
+let r64 = { S.word_size = 64; max_int }
+
+(* A small header whose two word sizes are given apart: size_32 (bytes
+   12-15) and size_64 (bytes 16-19). *)
+let mk_sizes ~nobj ~size32 ~size64 data =
+  small_magic ^ be 4 (String.length data) ^ be 4 nobj ^ be 4 size32 ^ be 4 size64 ^ data
+
+(* The codes only a 64-bit runtime reads, and their text on a 32-bit one. *)
+let codes_64 = [0x03; 0x13; 0x14; 0x15; 0x16; 0x17]
+let t_ill = "input_value: ill-formed message"
+let t_too_large = "input_value: integer too large"
+
+(* The item codes of a value that Marshal.to_string wrote with a small
+   header, in stream order: what the stream holds, read without the
+   scanner. *)
+let item_codes s =
+  let h = header s and out = ref [] in
+  iter_items s ~pos:h.hlen ~stop:(h.hlen + h.data_len) (fun c _ -> out := c :: !out);
+  !out
+
+let t_int b n = sprintf "an item at byte %d declares %d, more than this runtime's int holds" b n
+let t_int_header n what = sprintf "its marshal header declares %d %s, more than this runtime's int holds" n what
+let t_size n = sprintf "its marshal value is %d bytes, more than a 32-bit rocqchk can hold (16,777,211)" n
+let t_objects_32 n = sprintf "its marshal header declares %d objects, more than a 32-bit rocqchk can hold (16,777,211)" n
+
+(* A CODE_STRING32 value of [total] bytes, header included, with its two
+   word sizes. *)
+let string_value total =
+  let len = total - 25 in
+  mk_sizes ~nobj:1 ~size32:(1 + (len + 4) / 4) ~size64:(1 + (len + 8) / 8)
+    ("\x0A" ^ be 4 len ^ String.make len 's')
+
+let ut9_rows () =
+  let j = "\x19_j\x00" ^ be 8 5 in
+  (* list123's header with the given data_len, num_objects and size_32 *)
+  let header_field ~data_len ~nobj ~size32 =
+    small_magic ^ be 4 data_len ^ be 4 nobj ^ be 4 size32 ^ be 4 9 ^ list123 in
+  let max32 = 1 lsl 30 - 1 in
+  let above = [1 lsl 30; 0x7FFFFFF0; 0xFFFFFFFC] in
+  let d = double ~big:true 1.5 ^ double ~big:true (-2.25) in
+  let dl = double ~big:false 1.5 ^ double ~big:false (-2.25) in
+  let limit = 16_777_211 in
+  let fits = string_value limit and over = string_value (limit + 1) in
+  (* on Analyze, the value and the 16 bytes of its digest *)
+  let fits_a = string_value (limit - 16) ^ trailer and over_a = string_value (limit - 15) ^ trailer in
+  let words32 total = 1 + (total - 25 + 4) / 4 and words64 total = 1 + (total - 25 + 8) / 8 in
+  List.concat [
+    (* _j as CODE_CUSTOM_FIXED: on 32 bits a new object of 4 words *)
+    rows ~runtime:r32 "CODE_CUSTOM_FIXED _j, 32 bits" (mk_sizes ~nobj:1 ~size32:4 ~size64:3 j) (acc 1 4);
+    rows ~runtime:r32 "a block holding CODE_CUSTOM_FIXED _j, 32 bits"
+      (mk_sizes ~nobj:2 ~size32:6 ~size64:5 ("\x90" ^ j)) (acc 2 6);
+    rows ~runtime:r64 "CODE_CUSTOM_FIXED _j, 64 bits" (mk_sizes ~nobj:1 ~size32:4 ~size64:3 j)
+      (Refuse (t_custom 20 "_j"));
+    rows ~runtime:r32 "CODE_CUSTOM _j, 32 bits" (mk_sizes ~nobj:1 ~size32:4 ~size64:3 ("\x12_j\x00" ^ be 8 5))
+      (Refuse (t_custom 20 "_j"));
+    rows ~runtime:r32 "CODE_CUSTOM_LEN _j, 32 bits"
+      (mk_sizes ~nobj:1 ~size32:4 ~size64:3 ("\x18_j\x00" ^ be 4 8 ^ be 8 8 ^ be 8 5)) (Refuse (t_custom 20 "_j"));
+    rows ~runtime:r32 "CODE_CUSTOM_FIXED _i, 32 bits" (mk_sizes ~nobj:1 ~size32:3 ~size64:3 ("\x19_i\x00" ^ be 4 5))
+      (Refuse (t_custom 20 "_i"));
+    (* the big magic *)
+    rows2 ~runtime:r32 "big header, 32 bits" (mk ~big:true ~nobj:3 ~words:9 list123)
+      (Stock "input_value: object too large to be read back on a 32-bit platform") Noncritical;
+    rows ~runtime:r64 "big header, 64 bits" (mk ~big:true ~nobj:3 ~words:9 list123) (acc 3 9);
+    (* the word size field the runtime reads: (1, 1.5), 2 objects, 5 words
+       on 64 bits and 6 on 32; the other field holds 0 *)
+    (let pair size32 size64 = mk_sizes ~nobj:2 ~size32 ~size64 ("\xA0\x41\x0C" ^ double ~big:false 1.5) in
+     List.concat [
+       rows2 ~runtime:r32 "word size at bytes 12-15 one below, 32 bits" (pair 5 0) (Refuse (t_words 5 6)) (acc 2 6);
+       rows ~runtime:r32 "word size at bytes 12-15 equal, 32 bits" (pair 6 0) (acc 2 6);
+       rows2 ~runtime:r32 "word size at bytes 12-15 one above, 32 bits" (pair 7 0) (Refuse (t_words 7 6)) (acc 2 6);
+       rows2 ~runtime:r64 "word size at bytes 16-19 one below, 64 bits" (pair 0 4) (Refuse (t_words 4 5)) (acc 2 5);
+       rows ~runtime:r64 "word size at bytes 16-19 equal, 64 bits" (pair 0 5) (acc 2 5);
+       rows2 ~runtime:r64 "word size at bytes 16-19 one above, 64 bits" (pair 0 6) (Refuse (t_words 6 5)) (acc 2 5) ]);
+    (* each unsigned field with max_int 2^30 - 1: 2^30 - 1 passes on to the
+       next rule, every value above is refused before any comparison *)
+    rows2 ~runtime:r32 "data_len 2^30 - 1, 32 bits" (header_field ~data_len:max32 ~nobj:3 ~size32:9)
+      (Refuse (t_datalen max32 7)) (acc 3 9);
+    (* on Analyze the next rule is the object count a 32-bit rocqchk can hold *)
+    rows2 ~runtime:r32 "num_objects 2^30 - 1, 32 bits" (header_field ~data_len:7 ~nobj:max32 ~size32:9)
+      (Refuse (t_nobj_data max32 7)) (Refuse (t_objects_32 max32));
+    rows2 ~runtime:r32 "word size 2^30 - 1, 32 bits" (header_field ~data_len:7 ~nobj:3 ~size32:max32)
+      (Refuse (t_words max32 9)) (acc 3 9);
+    rows ~runtime:r32 "CODE_STRING32 of length 2^30 - 1, 32 bits"
+      (mk_sizes ~nobj:1 ~size32:2 ~size64:2 ("\x0A" ^ be 4 max32 ^ "abcd")) (Refuse (t_bytes 20 max32 4));
+    rows2 ~runtime:r32 "CODE_DOUBLE_ARRAY32 of length 2^30 - 1, 32 bits"
+      (mk_sizes ~nobj:1 ~size32:3 ~size64:2 (byte code_floats32_native ^ be 4 max32 ^ double ~big:false 1.5))
+      (Refuse (t_bytes 20 (8 * max32) 8)) (Refuse (t_code 20 code_floats32_native));
+    rows ~runtime:r32 "CODE_SHARED32 of offset 2^30 - 1, 32 bits"
+      (mk_sizes ~nobj:1 ~size32:2 ~size64:2 ("\x90\x06" ^ be 4 max32)) (Refuse (t_ref (1 - max32) 21 1));
+  ]
+  @ List.concat_map (fun v -> List.concat [
+      rows2 ~runtime:r32 (sprintf "data_len %d, 32 bits" v) (header_field ~data_len:v ~nobj:3 ~size32:9)
+        (Refuse (t_int_header v "data bytes")) (acc 3 9);
+      rows ~runtime:r32 (sprintf "num_objects %d, 32 bits" v) (header_field ~data_len:7 ~nobj:v ~size32:9)
+        (Refuse (t_int_header v "objects"));
+      rows2 ~runtime:r32 (sprintf "word size %d, 32 bits" v) (header_field ~data_len:7 ~nobj:3 ~size32:v)
+        (Refuse (t_int_header v "heap words")) (acc 3 9);
+      rows ~runtime:r32 (sprintf "CODE_STRING32 of length %d, 32 bits" v)
+        (mk_sizes ~nobj:1 ~size32:2 ~size64:2 ("\x0A" ^ be 4 v ^ "abcd")) (Refuse (t_int 20 v));
+      rows2 ~runtime:r32 (sprintf "CODE_DOUBLE_ARRAY32 of length %d, 32 bits" v)
+        (mk_sizes ~nobj:1 ~size32:3 ~size64:2 (byte code_floats32_native ^ be 4 v ^ double ~big:false 1.5))
+        (Refuse (t_int 20 v)) (Refuse (t_code 20 code_floats32_native));
+      rows ~runtime:r32 (sprintf "CODE_SHARED32 of offset %d, 32 bits" v)
+        (mk_sizes ~nobj:1 ~size32:2 ~size64:2 ("\x90\x06" ^ be 4 v)) (Refuse (t_int 21 v)) ])
+    above
+  (* on Analyze, a header object count above the value limit of a 32-bit
+     runtime: at the limit the next rule (row 5) decides *)
+  @ [ row ~runtime:r32 "num_objects 16,777,211 on Analyze, 32 bits" S.Analyze
+        (header_field ~data_len:7 ~nobj:limit ~size32:9) (Refuse (t_nobj_after limit 7));
+      row ~runtime:r32 "num_objects 16,777,212 on Analyze, 32 bits" S.Analyze
+        (header_field ~data_len:7 ~nobj:(limit + 1) ~size32:9) (Refuse (t_objects_32 (limit + 1)));
+      row ~runtime:r64 "num_objects 16,777,212 on Analyze, 64 bits" S.Analyze
+        (header_field ~data_len:7 ~nobj:(limit + 1) ~size32:9) (Refuse (t_nobj_after (limit + 1) 7)) ]
+  (* blocks whose header word is above 2^30 - 1, their size not *)
+  @ List.concat_map (fun n ->
+      rows ~runtime:r32 (sprintf "CODE_BLOCK32 of %d fields, 32 bits" n)
+        (mk ~nobj:1 ~words:(1 + n) (blk32 0 n ^ String.make n '\x41')) (acc 1 (1 + n)))
+    [1 lsl 20; 1 lsl 22 - 1]
+  (* the size of the value: Sys.max_string_length on 32 bits, no limit on 64 *)
+  @ List.concat [
+    [ row ~runtime:r32 "value of 16,777,211 bytes, 32 bits" S.Marshal fits (acc 1 (words32 limit));
+      row ~runtime:r32 "value of 16,777,212 bytes, 32 bits" S.Marshal over (Refuse (t_size (limit + 1)));
+      row ~runtime:r64 "value of 16,777,212 bytes, 64 bits" S.Marshal over (acc 1 (words64 (limit + 1)));
+      row ~runtime:r32 "value of 16,777,195 bytes and its digest, 32 bits" S.Analyze fits_a
+        (acc ~len:(limit - 16) 1 (words32 (limit - 16)));
+      row ~runtime:r32 "value of 16,777,196 bytes and its digest, 32 bits" S.Analyze over_a
+        (Refuse (t_size (limit + 1)));
+      row ~runtime:r64 "value of 16,777,196 bytes and its digest, 64 bits" S.Analyze over_a
+        (acc ~len:(limit - 15) 1 (words64 (limit - 15))) ] ]
+  (* the codes only a 64-bit runtime reads: on 32 bits refused at their
+     code byte; on 64 bits as T1 says *)
+  @ List.concat_map (fun (name, nobj, size32, size64, lookups, data, analyze64) ->
+      let s = mk_sizes ~nobj ~size32 ~size64 data in
+      let text = if Char.equal data.[0] '\x03' then t_too_large else t_ill in
+      rows2 ~runtime:r32 (name ^ ", 32 bits") s (Stock text) Noncritical
+      @ rows2 ~runtime:r64 (name ^ ", 64 bits") s (acc ~lookups nobj size64) analyze64)
+    [ "CODE_INT64", 0, 0, 0, 0, "\x03" ^ be 8 (1 lsl 40), acc 0 0;
+      "CODE_BLOCK64", 1, 3, 3, 0, "\x13" ^ be 8 (2 lsl 10) ^ "\x41\x42", acc 1 3;
+      "CODE_SHARED64", 2, 5, 5, 1, "\xA0\x90\x41\x14" ^ be 8 1, Refuse (t_code 23 0x14);
+      "CODE_STRING64", 1, 2, 2, 0, "\x15" ^ be 8 3 ^ "abc", Refuse (t_code 20 0x15);
+      "CODE_DOUBLE_ARRAY64_BIG", 1, 5, 3, 0, "\x16" ^ be 8 2 ^ d, Refuse (t_code 20 0x16);
+      "CODE_DOUBLE_ARRAY64_LITTLE", 1, 5, 3, 0, "\x17" ^ be 8 2 ^ dl, Refuse (t_code 20 0x17) ]
+
+let ut9 ut =
+  run_rows ut "UT9" (ut9_rows ());
+  (* each UT1 value as Marshal.to_string wrote it: the words counted at
+     64 bits against bytes 16-19, and at 32 bits, where the value holds no
+     code only a 64-bit runtime reads, against bytes 12-15 *)
+  List.iter (fun cs ->
+      let v = cs.value in
+      List.iter (fun g ->
+          check ut (sprintf "UT9 %s, words at 64 bits, %s grammar" cs.cname (gname g)) (fun () ->
+              eq_int "words against bytes 16-19" (uint v 16 4) (accepted ~runtime:r64 g v ~pos:0).S.words);
+          if not (List.exists (fun c -> List.mem c codes_64) (item_codes v)) then
+            check ut (sprintf "UT9 %s, words at 32 bits, %s grammar" cs.cname (gname g)) (fun () ->
+                eq_int "words against bytes 12-15" (uint v 12 4) (accepted ~runtime:r32 g v ~pos:0).S.words))
+        (if cs.analyze then both else [S.Marshal]))
+    (ut1_cases ())
+
 let () =
   if Array.length Sys.argv = 2 && String.equal Sys.argv.(1) ut8_flag then
     exit (match ut8_child () with
@@ -874,4 +1090,5 @@ let () =
       ut_test "UT6 the differential oracle of D4" ut6;
       ut_test "UT7 the binding digest of D7" ut7;
       mk_test "UT8 forward blocks built by Analyze.instantiate (D18)" (TestCase ut8);
+      ut_test "UT9 the rules of a 32-bit runtime (T1-32)" ut9;
     ]

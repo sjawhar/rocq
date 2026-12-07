@@ -7,10 +7,10 @@
 # keeps its verdict (BET-2469; the plan's section "The case inventory").
 #
 # The inventory below is the list of the ids this test judges, each with its
-# decision paths (W1-W10, the plan's "R4 map"); the case table, the fixtures'
-# forgers and the judges are in misc/rocqchk_cyclic/ (run.py, forge.ml,
-# vobytes.py, diff.ml, the honest .v sources and the -compare config). The
-# test prints one line per id, in this order:
+# decision paths (W1-W10, the plan's "R4 map"); the runner, the case table,
+# the judges and the fixtures' forgers are in misc/rocqchk_cyclic/ (run.py,
+# cases.py, judges.py, forge.ml, vobytes.py, diff.ml, the honest .v sources
+# and the -compare config). The test prints one line per id, in this order:
 #
 #   ok <id>
 #   FAIL <id> (path <W>): <reason>
