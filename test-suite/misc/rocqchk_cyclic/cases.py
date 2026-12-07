@@ -155,19 +155,16 @@ def case_table(limit):
     add("M2-nobj-dep", "s-nobj", ClX, Refuse("T.X", "opaques", "Dep", "no"))
     add("M2-nobj1-dep", "s-nobj1", ClX, Refuse("T.X", "opaques", "Dep", "no"))
     # T1's own bounds (bound_fields, bound_bytes): the item at byte 20, the first after the 20-byte header
-    # (vobytes.py's layouts), declares more fields or bytes than the bytes left, which are the data's 4 after it
-    # on Marshal and run to the file's end on Analyze. The rows of mu-w6-arity are judged on that text, not on
-    # any loader refusal.
-    t1_text = {"arity32": "declares 4194303 fields, more than the %s bytes left can hold",
-               "arity64": "declares 1099511627776 fields, more than the %s bytes left can hold",
-               "str": "declares 2147483648 bytes, more than the %s bytes left"}
-
-    def t1(i, left):
-        return re.compile(r"an item at byte 20 " + t1_text[i] % left)
-
-    for i, t in (("arity32", "s-block32"), ("arity64", "s-block64"), ("str", "s-string32")):
-        add("M2-%s-rec" % i, t, X, Refuse("T.X", "opaques", "Root", "yes", reason=t1(i, r"\d+")))
-        add("M2-%s-dep" % i, t, ClX, Refuse("T.X", "opaques", "Dep", "no", reason=t1(i, "4")))
+    # (vobytes.py's layouts), declares more fields or bytes than the bytes left. The -rec rows read on the Analyze
+    # grammar, where the bytes left run to the file's end (any number); the -dep rows on the Marshal grammar,
+    # where they are the data's 4 after the item. The rows of mu-w6-arity are judged on that text, not on any
+    # loader refusal.
+    for i, t, text in (("arity32", "s-block32", "4194303 fields, more than the %s bytes left can hold"),
+                       ("arity64", "s-block64", "1099511627776 fields, more than the %s bytes left can hold"),
+                       ("str", "s-string32", "2147483648 bytes, more than the %s bytes left")):
+        reason = "an item at byte 20 declares " + text
+        add("M2-%s-rec" % i, t, X, Refuse("T.X", "opaques", "Root", "yes", reason=re.compile(reason % r"\d+")))
+        add("M2-%s-dep" % i, t, ClX, Refuse("T.X", "opaques", "Dep", "no", reason=re.compile(reason % "4")))
     add("M2-code-rec", "s-dblarr8", X, Refuse("T.X", "opaques", "Root", "yes"))
     add("M2-code-dep", "s-code1a", ClX, Stock("T.X", "input_value: ill-formed message"))
     add("M2-chal-frame-j2", "honest", X, Stock("T.X", "input_value: bad object", side="challenge"), j=2,

@@ -333,6 +333,10 @@ type window = {
   mutable hi : int;
 }
 
+(* The window's rule, [0 <= lo <= hi <= Bytes.length buf]: the bytes from
+   [lo] to [hi] are in the buffer. *)
+let[@inline] in_buffer w = 0 <= w.lo && w.lo <= w.hi && w.hi <= Bytes.length w.buf
+
 (* [refill src], the input's refill of the window [w] where the scan needs
    a byte and [w.lo = w.hi], then the window's rule with that byte in it:
    the scan reads the window in place with no bound check of its own, so a
@@ -340,7 +344,7 @@ type window = {
    refill. *)
 let[@inline] refill_window refill src w =
   refill src;
-  if not (0 <= w.lo && w.lo < w.hi && w.hi <= Bytes.length w.buf) then
+  if not (w.lo < w.hi && in_buffer w) then
     invalid_arg "MarshalScan: Input.refill"
 
 (* Moves [w] past the input's [n] next bytes, refilling it where reads of
@@ -496,7 +500,7 @@ struct
   let start_with rt ctx grammar ~keep src ~remaining =
     if remaining < 0 then invalid_arg "MarshalScan.Make.start";
     let win = I.window src in
-    if not (0 <= win.lo && win.lo <= win.hi && win.hi <= Bytes.length win.buf) then
+    if not (in_buffer win) then
       invalid_arg "MarshalScan: Input.window";
     let header = read_header ctx grammar rt ~remaining ~fill:(fill src win) (Bytes.create 32) in
     let limit = match grammar with
