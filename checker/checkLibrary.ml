@@ -140,6 +140,10 @@ let opaque_sources : opaque_source LibraryMap.t ref = ref LibraryMap.empty
    libraries its batch needs, and keeps them until it exits. *)
 let opaque_cache : seg_proofs LibraryMap.t ref = ref LibraryMap.empty
 
+(* The file each library this process interned was read from, for the
+   refusal of a handle into its table of opaque proofs. *)
+let library_files : string LibraryMap.t ref = ref LibraryMap.empty
+
 (* The bytes hashed when the library was interned are no longer there, or
    differ: the file changed during the run, which stock, reading it once,
    cannot see. The message has the form of [System.marshal_in]'s. *)
@@ -237,23 +241,74 @@ let read_opaque_table dp src =
       let () = CheckWorkers.note_table_read ~bytes:src.src_snap in
       t)
 
-(* The table of [dp], read on first use and kept for this process. *)
-let opaque_table dp =
+(* A handle that names a library with no table (path W2) is refused in the
+   name of the library through which the checker reached its constant: the
+   root of the constant's user name, whose file holds the declaration, on
+   every route. A forged delta resolver moves the canonical name, never the
+   user name; the reason names the canonical one when the two differ. *)
+let refusal_library kn = ModPath.dp (Constant.modpath kn)
+
+let missing_table_reason ~constant ~table ~index =
+  let user = Constant.user constant and canonical = Constant.canonical constant in
+  let canonical =
+    if KerName.equal user canonical then ""
+    else " (canonical " ^ LoadRefusal.text (KerName.to_string canonical) ^ ")"
+  in
+  Printf.sprintf
+    "the opaque proof of %s%s names index %d of the table of library %s, which no loaded library holds"
+    (LoadRefusal.text (Constant.to_string constant)) canonical index
+    (LoadRefusal.text (DirPath.to_string table))
+
+let refusal_file_from ~recorded ~locate dp =
+  match recorded dp with
+  | Some f -> f
+  | None ->
+    match locate dp with
+    | Some f -> f
+    | None -> "no file of library " ^ LoadRefusal.text (DirPath.to_string dp) ^ " is loaded"
+
+(* The file the load path gives a library, or [None]: set with the load path,
+   below ([try_locate_absolute_library]). *)
+let locate_library_file : (DirPath.t -> string option) ref = ref (fun _ -> None)
+
+(* The file a refusal of the opaque proofs of [dp] names, looked up only when
+   the refusal is built: the file this process read [dp] from, else the one
+   the load path gives it. *)
+let refusal_file dp =
+  refusal_file_from ~recorded:(fun dp -> LibraryMap.find_opt dp !library_files)
+    ~locate:!locate_library_file dp
+
+(* The table of [dp], read on first use and kept for this process. Every
+   library this process interned has one. [handle] is the constant and the
+   index of the handle that names [dp], when the table is read for an opaque
+   body: a handle that names a library with no table is refused (path W2). *)
+let opaque_table ?handle dp =
   match LibraryMap.find_opt dp !opaque_cache with
   | Some t -> t
   | None ->
-    let src = match LibraryMap.find_opt dp !opaque_sources with
-      | Some src -> src
-      | None -> assert false
+    let src = match LibraryMap.find_opt dp !opaque_sources, handle with
+      | Some src, _ -> src
+      | None, Some (kn, i) ->
+        let library = refusal_library kn in
+        LoadRefusal.refuse ~file:(refusal_file library) ~library ~segment:"opaques"
+          (missing_table_reason ~constant:kn ~table:dp ~index:i)
+      | None, None -> assert false
     in
     let t = read_opaque_table dp src in
     opaque_cache := LibraryMap.add dp t !opaque_cache;
     t
 
-let access_opaque_table dp i =
-  let t = opaque_table dp in
+(* The entry of the handle [i] of the opaque constant [kn] in the table of
+   [dp]; an index outside the table is refused (path W1). *)
+let access_opaque_table kn dp i =
   let i = Opaqueproof.repr_handle i in
-  let () = assert (0 <= i && i < Array.length t) in
+  let t = opaque_table ~handle:(kn, i) dp in
+  let n = Array.length t in
+  let () =
+    if i < 0 || i >= n then
+      LoadRefusal.refuse ~file:(refusal_file dp) ~library:dp ~segment:"opaques"
+        (Printf.sprintf "opaque proof index %d is outside the table of length %d" i n)
+  in
   t.(i)
 
 (* A test-only cross-check, off by default: with ROCQCHK_COOK_CROSS_CHECK
@@ -275,9 +330,9 @@ let cook_cross_check ci stored cooked =
       CErrors.anomaly
         Pp.(str "cook cross-check: the shared cook differs from the stock cook.")
 
-let indirect_accessor o =
+let indirect_accessor kn o =
   let (sub, ci, dp, i) = Opaqueproof.repr o in
-  let c = access_opaque_table dp i in
+  let c = access_opaque_table kn dp i in
   let c = match c with
   | None ->  CErrors.user_err Pp.(str "Cannot access opaque delayed proof.")
   | Some (c, _unchecked) -> c
@@ -454,6 +509,11 @@ let try_locate_absolute_library dir =
   with
     | LibUnmappedDir -> error_unmapped_dir (path_of_dirpath dir)
     | LibNotFound -> error_lib_not_found (path_of_dirpath dir)
+
+let () =
+  locate_library_file := fun dir ->
+    try Some (snd (try_locate_absolute_library dir))
+    with e when CErrors.noncritical e -> None
 
 let try_locate_qualified_library lib = match lib with
 | PhysicalFile f ->
@@ -708,6 +768,7 @@ let intern_from_file ~intern_mode ~validated (dir, f) =
     | Hashed src -> opaque_sources := LibraryMap.add sd.md_name src !opaque_sources
     | Parsed t -> opaque_cache := LibraryMap.add sd.md_name t !opaque_cache
   in
+  library_files := LibraryMap.add sd.md_name f !library_files;
   mk_library sd md f digest
 
 let intern_from_file ~intern_mode ~validated dirf : library_t =
@@ -988,6 +1049,7 @@ type tables = {
   tb_opaque_sources : opaque_source LibraryMap.t;
   tb_opaque_cache : seg_proofs LibraryMap.t;
   tb_depgraph : (compilation_unit_name * Safe_typing.vodigest) array LibraryMap.t;
+  tb_library_files : string LibraryMap.t;
   tb_hashed : (DirPath.t * opaque_source) list;
   tb_load_paths : CUnix.physical_path list * logical_path list;
 }
@@ -1001,6 +1063,7 @@ let fresh_tables () = {
   tb_opaque_sources = LibraryMap.empty;
   tb_opaque_cache = LibraryMap.empty;
   tb_depgraph = LibraryMap.empty;
+  tb_library_files = LibraryMap.empty;
   tb_hashed = [];
   tb_load_paths = !load_paths;
 }
@@ -1011,6 +1074,7 @@ let swap_tables t =
     tb_opaque_sources = !opaque_sources;
     tb_opaque_cache = !opaque_cache;
     tb_depgraph = !depgraph;
+    tb_library_files = !library_files;
     tb_hashed = !hashed_tables;
     tb_load_paths = !load_paths;
   } in
@@ -1018,6 +1082,7 @@ let swap_tables t =
   opaque_sources := t.tb_opaque_sources;
   opaque_cache := t.tb_opaque_cache;
   depgraph := t.tb_depgraph;
+  library_files := t.tb_library_files;
   hashed_tables := t.tb_hashed;
   load_paths := t.tb_load_paths;
   old

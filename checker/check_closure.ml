@@ -110,7 +110,8 @@ let find_constant fields label = Id.Map.find_opt label fields.constants
 let find_mind fields label = Id.Map.find_opt label fields.minds
 type state = {
   env : Environ.env;
-  access : Opaqueproof.opaque -> Opaqueproof.opaque_proofterm;
+  access : Constant.t -> Opaqueproof.opaque -> Opaqueproof.opaque_proofterm;
+  (* the body of an opaque constant, given the constant and its handle *)
   mutable fields : field_index ModPath.Map.t;
   (* the indexed fields of the implementation of each module looked up so far *)
   mutable public_nodes : node GlobRef.Map_env.t;
@@ -374,7 +375,7 @@ let constant_node st view kn =
     let body, axiom = match cb.const_body with
       | Def c -> [declaration_view, c], false
       | OpaqueDef o ->
-        (match (test_unreadable_opaque kn; st.access o) with
+        (match (test_unreadable_opaque kn; st.access kn o) with
          | c, _ -> [declaration_view, c], false
          | exception e when reported_as_axiom e ->
            Feedback.msg_warning

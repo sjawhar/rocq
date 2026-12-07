@@ -23,7 +23,8 @@ val read_requests : string -> request list
     are skipped. A tab or carriage return on any line is an error.
     @raise CErrors.UserError on any other line. *)
 
-val print : Environ.env -> (Opaqueproof.opaque -> Opaqueproof.opaque_proofterm) ->
+val print : Environ.env ->
+  (Names.Constant.t -> Opaqueproof.opaque -> Opaqueproof.opaque_proofterm) ->
   request list -> unit
 (** Print the report, one line per message on the feedback channel:
 
@@ -87,8 +88,8 @@ val reported_as_axiom : exn -> bool
 
 type closure_state
 
-val closure_state :
-  Environ.env -> (Opaqueproof.opaque -> Opaqueproof.opaque_proofterm) -> closure_state
+val closure_state : Environ.env ->
+  (Names.Constant.t -> Opaqueproof.opaque -> Opaqueproof.opaque_proofterm) -> closure_state
 (** A state the walk's caches live in; share one across the constants of a
     run. *)
 

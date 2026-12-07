@@ -8,7 +8,9 @@
 (*         *     (see LICENSE file for the text of the license)         *)
 (************************************************************************)
 
-val set_indirect_accessor : (Opaqueproof.opaque -> Opaqueproof.opaque_proofterm) -> unit
+val set_indirect_accessor :
+  (Names.Constant.t -> Opaqueproof.opaque -> Opaqueproof.opaque_proofterm) -> unit
+(** The body of an opaque constant, given the constant and its handle. *)
 
 val compile_module_bytecode : Environ.env -> Vmlibrary.t -> Names.ModPath.t ->
   'a Mod_declarations.generic_module_body ->
