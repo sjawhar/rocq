@@ -50,6 +50,10 @@ def t3(lib, seg):
                       % (re.escape(lib), re.escape(seg)))
 
 
+# The end of every refusal's text (MarshalScan.refusal_text), after its reason.
+TRY = ". Try to rebuild it."
+
+
 def first(*reasons):
     for r in reasons:
         if r:
@@ -83,11 +87,13 @@ class Refuse:
     """The inventory's "Refuse" for a new refusal: a fatal line matching T3's pattern for the row's library and
     segment (naming the file of that library the run read), then `refused_reason` with the row's mode and
     validated. `scanning`: the Hashed scan refused the table (a `scanning at intern` line for its file before the
-    refusal, no `scanned at intern` line for it)."""
+    refusal, no `scanned at intern` line for it). `reason`: a compiled regex that the first such line's reason
+    (its text after `segment <seg>: `, without `. Try to rebuild it.`) must match whole, for a row judged on the
+    text of one rule rather than on any loader refusal."""
 
-    def __init__(self, lib, seg, mode, valid, side="answer", scanning=False, forbid=()):
+    def __init__(self, lib, seg, mode, valid, side="answer", scanning=False, forbid=(), reason=None):
         self.lib, self.seg, self.mode, self.valid, self.side = lib, seg, mode, valid, side
-        self.scanning, self.forbid = scanning, list(forbid)
+        self.scanning, self.forbid, self.reason = scanning, list(forbid), reason
 
     def __call__(self, res, refs):
         f = lib_file(res, self.lib, self.side)
@@ -98,6 +104,10 @@ class Refuse:
         at = hits[0][0]
         if not any(same_file(m.group(1), f, res.rdir) for _, m in hits):
             return "the loader's diagnostic names another file than %s's" % self.lib
+        if self.reason is not None:
+            rest = res.lines[at][hits[0][1].end():]
+            if not (rest.endswith(TRY) and self.reason.fullmatch(rest[:-len(TRY)])):
+                return "refused for %s, segment %s, with another reason than the row's rule" % (self.lib, self.seg)
         r = refused_reason(res, self.lib, f, self.side, at, forbid=self.forbid, intern=(self.mode, self.valid))
         if r:
             return r

@@ -198,7 +198,9 @@ val scan_snapshot : context -> Bytes.t -> len:int -> counts
 (** The bytes of an input that the scan reads in place: [buf]'s bytes from
     [lo] to [hi] are the input's next bytes, and [0 <= lo <= hi <=
     Bytes.length buf]. The scan takes bytes by moving [lo] towards [hi],
-    and reads no byte of [buf] outside that range. *)
+    and reads no byte of [buf] outside that range. It checks the rule on
+    the window it starts with and after each refill, and raises
+    [Invalid_argument] where the rule is broken ([Input]). *)
 type window = {
   buf : Bytes.t;
   mutable lo : int;
@@ -209,7 +211,10 @@ module type Input =
 sig
   type t
   val window : t -> window
-  (** The input's window, the same record for the whole scan. *)
+  (** The input's window, the same record for the whole scan. The window
+      that [Make.start] finds, before it reads the header, may be empty
+      ([lo = hi]); one that breaks the window's rule makes it raise
+      [Invalid_argument]. *)
   val refill : t -> unit
   (** Called when the scan needs a byte and [lo = hi]: puts the input's
       next bytes in the window ([lo < hi] after it), or raises

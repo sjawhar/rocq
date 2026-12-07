@@ -336,7 +336,8 @@ type window = {
 (* [refill src], the input's refill of the window [w] where the scan needs
    a byte and [w.lo = w.hi], then the window's rule with that byte in it:
    the scan reads the window in place with no bound check of its own, so a
-   refill that breaks the rule is refused here, once per refill. *)
+   refill that breaks the rule raises [Invalid_argument] here, once per
+   refill. *)
 let[@inline] refill_window refill src w =
   refill src;
   if not (0 <= w.lo && w.lo < w.hi && w.hi <= Bytes.length w.buf) then
@@ -489,10 +490,14 @@ struct
     go 0
 
   (* [start] with the rules of the runtime [rt], which only [scan_string]
-     chooses. *)
+     chooses. It checks the window's rule once, on the window the scan
+     starts with, which may be empty ([lo = hi]); [refill_window] checks it
+     after each refill. *)
   let start_with rt ctx grammar ~keep src ~remaining =
     if remaining < 0 then invalid_arg "MarshalScan.Make.start";
     let win = I.window src in
+    if not (0 <= win.lo && win.lo <= win.hi && win.hi <= Bytes.length win.buf) then
+      invalid_arg "MarshalScan: Input.window";
     let header = read_header ctx grammar rt ~remaining ~fill:(fill src win) (Bytes.create 32) in
     let limit = match grammar with
     | Marshal -> header.hlen + header.h_data_len
@@ -525,8 +530,9 @@ struct
     | Analyze -> stock st.ctx st.grammar "input_value: truncated object"
 
   (* The next byte, read in place: [buf]'s bytes from [lo] to [hi] are in
-     the buffer (the window's rule, which [refill_window] checks at each
-     refill), so the read needs no bound check of its own. *)
+     the buffer (the window's rule, which [start_with] checks on the window
+     the scan starts with and [refill_window] after each refill), so the
+     read needs no bound check of its own. *)
   let[@inline] byte st =
     let w = st.win in
     if w.lo >= w.hi then refill_window I.refill st.src w;

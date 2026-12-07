@@ -19,7 +19,8 @@ under `timeout --foreground 60`, `ulimit -s 8192` and an address-space limit of 
 a header that makes the base allocate tens of GiB fails there with Out of memory instead of taking the machine's
 memory), with stdin /dev/null, stdout and stderr together, and ROCQCHK_CHECK_AT=before:<the row's library>:<dir>
 whose `go` file is already there, so the hook only leaves a before-<pid> mark when the check of that library
-begins. The window rows (T1a, T1b, T2a, T2b-*) add ROCQCHK_OPAQUE_AT and drive its stop points.
+begins. The window rows (T1a, T1b, T2a, T2b-*) add ROCQCHK_OPAQUE_AT and drive its stop points. DIFF-corpus's
+differential program, which decodes what the scanner admits, runs under the same stack and address-space limits.
 """
 import concurrent.futures
 import copy
@@ -42,9 +43,10 @@ from cases import C6_RUNS, CONTROLS, PLACE_SEG, SEGMENT, case_table, u_items  # 
 from judges import Accept, c6_linear  # noqa: E402
 
 LIMIT = 60
-WRAP = ('ulimit -s 8192 || exit 125; '
-        'ulimit -v 25165824 2>/dev/null || [ "$(ulimit -H -v)" != unlimited ] || exit 125; '
-        'echo $$ > "$0" || exit 125; exec "$@"')
+# The stack and the guard of every rocqchk run and of the differential program; exit 125 when one cannot be set.
+LIMITS = ('ulimit -s 8192 || exit 125; '
+          'ulimit -v 25165824 2>/dev/null || [ "$(ulimit -H -v)" != unlimited ] || exit 125; ')
+WRAP = LIMITS + 'echo $$ > "$0" || exit 125; exec "$@"'
 SAFE_PATH = re.compile(r"^[A-Za-z0-9_./+-]+$")
 
 
@@ -531,9 +533,11 @@ def diff_corpus(E, T):
                     inputs.append(("%s/%s" % (name, f), p))
     with open(os.path.join(d, "list"), "w") as f:
         f.write("".join("%s\t%s\n" % i for i in inputs))
-    rc, out = E.step(["./diff.exe", "list"], cwd=d, limit=600)
+    rc, out = E.step(["bash", "-c", LIMITS + 'exec "$@"', "_", "./diff.exe", "list"], cwd=d, limit=600)
     if rc == 124:
         return "the differential program did not end within its limit"
+    if rc in (125, 126, 127):
+        return "the differential program could not start under its limits"
     if rc != 0:
         return "the differential program did not complete"
     rows = {}
