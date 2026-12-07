@@ -183,6 +183,10 @@ forged o5long c5 ocaml "$E" handle @D@/X.vo @D@/X.vo q dp "T.{ctl:1048576}"
 redigested o5a c5a handle @D@/X.vo @D@/X.vo q dp T.Nope
 redigested o5as c5as mhandle @D@/X.vo @D@/X.vo M q dp T.Nope
 redigested o5s c5s mhandle @D@/X.vo @D@/X.vo M q dp T.Nope
+# W2 through a handle whose library is not a library name (a 16-byte NUL string, tag 252, not a list): Validate
+# refuses it on a validated route, so only the dependency route (X a dependency of the checked Client, -o reading
+# its sealed M.q) reaches the is_dirpath guards (without them, LibraryOrdered.compare's List.rev segfaults)
+redigested o5n c5s mhandle @D@/X.vo @D@/X.vo M q dpraw 16
 # W2 through a forged delta-resolver equivalence (c5d): the admitted Holder's root resolver gives q the canonical
 # name T.Target.q and q's handle names T.Nope; Client is compiled again against that Holder.vo (a redigested client
 # would lose the pair), so that its `use` names the pair the compiler reads through the resolver (cterm prints it).

@@ -5,8 +5,11 @@
 
      ocaml edit.ml handle SRC DST LABEL index N      the opaque handle of the top-level constant LABEL: index := N
      ocaml edit.ml handle SRC DST LABEL dp DIRPATH   ... its library := DIRPATH (dotted, outermost first)
-     ocaml edit.ml mhandle SRC DST M LABEL dp DP     the same for the constant LABEL of the top-level module M's
-                                                     implementation (a module sealed by a signature keeps one)
+     ocaml edit.ml handle SRC DST LABEL dpraw N      ... its library := a string of N NUL bytes (tag 252, not a
+                                                     list at all; its words read as NULL pointers in List.rev)
+     ocaml edit.ml mhandle SRC DST M LABEL dp DP     the same (index N, dp DP or dpraw N) for the constant LABEL of
+                                                     the top-level module M's implementation (a module sealed by a
+                                                     signature keeps one)
      ocaml edit.ml equiv SRC DST LABEL DIRPATH       the root module's delta resolver += <the library>.LABEL -> Equiv
                                                      DIRPATH.LABEL, both names read from the library's terms
      ocaml edit.ml cterm SRC LABEL                   print each constant LABEL's declaration names (Same or Dual)
@@ -28,7 +31,9 @@
 
    A SPEC is lit:TEXT, ascii:N (N bytes 'a'), ctl:N (N bytes cycling through terminal escape sequences and control
    bytes), bad8:N (N bytes 0xFF 0xFE ..., invalid UTF-8). A DIRPATH component written {SPEC} is that string.
-   Every edit reads the written file back and prints one line that begins `verified`. *)
+   Every edit reads the written file back and prints one line that begins `verified`. A handle's library prints
+   outermost first, a non-list value as <imm N> or <block tag T size S>, and a non-string component as <int N> or
+   <block tag T>. *)
 
 let spec s =
   let n_of p = int_of_string (String.sub s (String.length p) (String.length s - String.length p)) in
@@ -59,6 +64,23 @@ let dp_of_string s =
   in
   List.fold_left (fun l c -> block 0 [| Obj.repr c; l |]) (Obj.repr 0) comps
 
+(* A handle's library in words, the components outermost first as dp_to_string orders them, for a library that
+   need not be a list of strings (dpraw): a non-zero immediate prints as <imm N>, a block that is not a cons cell as
+   <block tag T size S>, a string component as itself, an immediate component as <int N>, any other block as
+   <block tag T> *)
+let dp_show dp =
+  let comp c =
+    if Obj.is_int c then Printf.sprintf "<int %d>" (to_int c)
+    else if tag c = Obj.string_tag then to_str c
+    else Printf.sprintf "<block tag %d>" (tag c)
+  in
+  if Obj.is_int dp then
+    if to_int dp = 0 then "" else Printf.sprintf "<imm %d>" (to_int dp)
+  else if tag dp <> 0 || Obj.size dp <> 2 then
+    Printf.sprintf "<block tag %d size %d>" (tag dp) (Obj.size dp)
+  else
+    String.concat "." (List.rev_map comp (list_of dp))
+
 let seg_value file name =
   let _, _, contents = read_vo file in
   match Array.find_opt (fun (n, _) -> String.equal n name) contents with
@@ -78,7 +100,7 @@ let handles file =
       let sfb = item_field it in
       if tag sfb = 0 && is_block (field (field sfb 0) 2) && tag (field (field sfb 0) 2) = 2 then
         let o = opaque_of_cb (item_label it) (field sfb 0) in
-        Some (item_label it, dp_to_string (field o 2), to_int (field o 3))
+        Some (item_label it, dp_show (field o 2), to_int (field o 3))
       else None)
     (list_of struc)
 
@@ -134,7 +156,8 @@ let () =
     let edit o = match what with
       | "index" -> set 3 (Obj.repr (int_of_string v)) o
       | "dp" -> set 2 (dp_of_string v) o
-      | _ -> fail "handle: index or dp"
+      | "dpraw" -> set 2 (Obj.repr (String.make (int_of_string v) '\000')) o
+      | _ -> fail "handle: index, dp or dpraw"
     in
     rewrite_vo ~src ~dst [ ("library", fun disk ->
         let struc = root_struc disk in
@@ -172,7 +195,8 @@ let () =
     let edit o = match what with
       | "index" -> set 3 (Obj.repr (int_of_string v)) o
       | "dp" -> set 2 (dp_of_string v) o
-      | _ -> fail "mhandle: index or dp"
+      | "dpraw" -> set 2 (Obj.repr (String.make (int_of_string v) '\000')) o
+      | _ -> fail "mhandle: index, dp or dpraw"
     in
     let impl_struc what sfb =
       if Obj.is_int sfb || tag sfb <> 3 then fail "%s is not a module (SFBmodule)" what;
@@ -189,7 +213,7 @@ let () =
         set_root_struc disk struc; disk) ];
     let s = impl_struc modl (item_field (List.find (fun it -> item_label it = modl) (list_of (root_struc (seg_value dst "library"))))) in
     let o = opaque_of_cb label (field (item_field (List.find (fun it -> item_label it = label) (list_of s))) 0) in
-    say "verified mhandle: %s: %s.%s's opaque handle: library %s index %d" dst modl label (dp_to_string (field o 2)) (to_int (field o 3))
+    say "verified mhandle: %s: %s.%s's opaque handle: library %s index %d" dst modl label (dp_show (field o 2)) (to_int (field o 3))
   | "table" when n = 6 ->
     let src = a.(2) and dst = a.(3) and k = int_of_string a.(5) in
     rewrite_vo ~src ~dst [ ("opaques", fun t ->

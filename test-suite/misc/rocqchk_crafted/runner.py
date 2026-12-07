@@ -42,7 +42,8 @@ Validate's dump prints) and @OCAMLV@ (the build's OCaml version)):
               noerror: no line that begins `Error`
   scan        {"on": "ref"|"last"|"output", "drop": [paths]}: the message (the block of the refusal line, the
               last fatal block, or the whole output) holds only 0x0A and 0x20-0x7E once the paths are removed
-              (decision D10 of the plan)
+              (decision D10 of the plan); "ref" scans the last fatal block when no block is the expected
+              refusal, and nothing when the run prints no fatal line
   context     the lines from `Context:` to the one before the next `Fatal Error:` are these, digests masked
               and spaces and newlines left out (Validate's dump, which stays as at the base; where its Format
               boxes break lines follows the width of the paths it prints)
@@ -438,7 +439,8 @@ def judge(e, data, rc, ctx):
         why.append("its output holds an error")
     if "scan" in e:
         on = e["scan"]["on"]
-        msg = {"ref": ref_block and "\n".join(ref_block), "last": last and "\n".join(last), "output": text}[on]
+        ref = ref_block if ref_block is not None else last
+        msg = {"ref": ref and "\n".join(ref), "last": last and "\n".join(last), "output": text}[on]
         if msg is not None:
             for p in e["scan"]["drop"]:
                 msg = msg.replace(x(p), "")
