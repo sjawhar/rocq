@@ -1,9 +1,8 @@
-(* Row DIFF-corpus of misc/rocqchk_cyclic.sh (BET-2469; the plan's decision
-   D4 and Verification #k1 (8)): every segment that the checker reads
-   without validation (the Dep path) and that MarshalScan admits is decoded
-   twice, by Marshal.from_bytes on the scanner's snapshot and by
-   Marshal.from_channel on the file, and the two values and the scanner's
-   counts must agree:
+(* Row DIFF-corpus of misc/rocqchk_cyclic.sh: every segment that the
+   checker reads without validation (the Dep path) and that MarshalScan
+   admits is decoded twice, by Marshal.from_bytes on the scanner's snapshot
+   and by Marshal.from_channel on the file, and the two values and the
+   scanner's counts must agree:
 
    - Marshal.to_string of the two values is the same string;
    - that string's header (extern's own accounting) holds the scanner's

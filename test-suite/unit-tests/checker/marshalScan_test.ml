@@ -1,13 +1,12 @@
-(* BET-2469: the unit tests UT1-UT9 of the plan (its section "Unit tests")
-   for MarshalScan, the checker's scan of the marshalled value of a .vo
-   segment before anything is built from it, and for the forward blocks
-   that Analyze.instantiate builds (decision D18).
+(* Unit tests UT1-UT9 for MarshalScan, the checker's scan of the marshalled
+   value of a .vo segment before anything is built from it, and for the
+   forward blocks that Analyze.instantiate builds.
 
-   Every expectation comes from the plan's tables and decisions (T1 items,
-   T1-32, T2 headers, D2, D4, D6, D7, D18) or from OCaml itself
-   (Marshal.to_string, Marshal.from_channel, Marshal.from_bytes,
-   Obj.reachable_words), never from the scanner. The streams are OCaml
-   4.14's 64-bit format (runtime/caml/intext.h, runtime/intern.c): a small
+   Every expectation comes from MarshalScan's documented contract or from
+   OCaml itself (Marshal.to_string, Marshal.from_channel,
+   Marshal.from_bytes, Obj.reachable_words), never from the scanner's
+   internals. The streams are OCaml 4.14's 64-bit format
+   (runtime/caml/intext.h, runtime/intern.c): a small
    header of 20 bytes (magic 0x8495A6BE, data_len, num_objects, size_32,
    size_64) or a big one of 32 bytes (magic 0x8495A6BF, 0, data_len,
    num_objects, size_64), every field big-endian, then the items. In a
@@ -229,7 +228,7 @@ let gname = function S.Marshal -> "Marshal" | S.Analyze -> "Analyze"
 let both = [S.Marshal; S.Analyze]
 
 (* Words Obj.reachable_words counts for an atom: 1 where static atoms are
-   counted (a switch without naked pointers), else 0 (decision D4). *)
+   counted (a switch without naked pointers), else 0. *)
 let atom_words = Obj.reachable_words (Obj.repr [||])
 
 let accepted ?runtime g s ~pos =
@@ -239,8 +238,8 @@ let accepted ?runtime g s ~pos =
   | exception e -> failf "%s grammar raised %s" (gname g) (Printexc.to_string e)
 
 (* The counts of an accepted value, whose bytes are the length the value
-   takes. Edges (decision D2) are the tree edges, one to each object but
-   the root, plus the shared items; lookups are the shared items. *)
+   takes. Edges are the tree edges, one to each object but the root, plus
+   the shared items; lookups are the shared items. *)
 let expect_counts g ~len ~objects ~words ~lookups (c : S.counts) =
   let what field = gname g ^ " grammar, " ^ field in
   eq_int (what "bytes") len c.S.bytes;
@@ -249,7 +248,7 @@ let expect_counts g ~len ~objects ~words ~lookups (c : S.counts) =
   eq_int (what "lookups") lookups c.S.lookups;
   eq_int (what "edges") (max (objects - 1) 0 + lookups) c.S.edges
 
-(* Table T3's text of a new refusal. *)
+(* Text of a loader refusal (MarshalScan.refusal_text). *)
 let corrupted ctx reason =
   sprintf "Corrupted file \"%s\": library %s, segment %s: %s. Try to rebuild it."
     ctx.S.file ctx.S.library ctx.S.segment reason
@@ -281,7 +280,7 @@ let expect_stock ?runtime g s ~pos text =
 
 (* The validated path's stock framing errors: a non-critical exception
    other than Load_refused, which CheckLibrary.marshal_in_at turns into
-   Corrupted file "<f>" (table T2, rows 1-3 and 6). *)
+   Corrupted file "<f>" (header checks 1-3 and 6). *)
 let expect_noncritical ?runtime g s ~pos =
   match S.scan_string ?runtime (ctx g) g s ~pos with
   | _ -> failf "%s grammar accepted it, expected a non-critical exception" (gname g)
@@ -299,8 +298,8 @@ type expect =
 
 let acc ?len ?(lookups = 0) objects words = Accept { len; objects; words; lookups }
 
-(* [runtime]: the runtime whose rules the scan applies (table T1-32); the
-   running one when [None]. *)
+(* [runtime]: the runtime whose rules the scan applies; the running one
+   when [None]. *)
 type row = { name : string; g : S.grammar; input : string; pos : int; expect : expect;
              runtime : S.runtime option }
 
@@ -322,7 +321,7 @@ let run_expect r =
 let run_rows ut ut_id l =
   List.iter (fun r -> check ut (sprintf "%s %s, %s grammar" ut_id r.name (gname r.g)) (fun () -> run_expect r)) l
 
-(* The texts of tables T1 and T2 *)
+(* Refusal reason texts for item and header checks *)
 
 let t_fields b n r = sprintf "an item at byte %d declares %d fields, more than the %d bytes left can hold" b n r
 let t_bytes b n r = sprintf "an item at byte %d declares %d bytes, more than the %d bytes left" b n r
@@ -350,13 +349,13 @@ let t_ends d c = sprintf "its marshal header declares %d data bytes and its valu
 (* Values built at run time, so that no constant is shared by the compiler. *)
 let opaque = Sys.opaque_identity
 
-(* UT1: each code of table T1 that a library can hold. *)
+(* UT1: each marshal code that a library can hold. *)
 
 type case = {
   cname : string;
   bytes : string;                 (* the header and the data *)
   codes : (int * string) list;    (* bytes the data holds at an offset (from its end if negative) *)
-  analyze : bool;                 (* T1's column "Analyze" admits every item *)
+  analyze : bool;                 (* the Analyze grammar admits every item *)
   lookups : int;                  (* shared items *)
   atoms : int;                    (* distinct atom tags *)
   value : string;                 (* Marshal.to_string of the value the bytes decode to *)
@@ -459,7 +458,7 @@ let ut1 ut =
         (if cs.analyze then both else [S.Marshal])))
     (ut1_cases ())
 
-(* UT2: each refusal of table T1 and decision D6, each length bound at its
+(* UT2: each refused item code and disallowed tag, each length bound at its
    limit. The accepted streams also go to UT6. *)
 
 type stream = { sname : string; data : string; objects : int; words : int; slookups : int; s_analyze : bool }
@@ -604,8 +603,8 @@ let ut2 ut =
   check ut "UT2 is_load_refusal of another exception" (fun () ->
       if S.is_load_refusal (Failure "stub") then failf "is_load_refusal (Failure _) says yes")
 
-(* UT3: table T2, row by row, in order. LIST123 is [1; 2; 3]: three cons
-   cells, 7 bytes, 3 objects, 9 words. *)
+(* UT3: header and framing checks 1-9, in order. LIST123 is [1; 2; 3]:
+   three cons cells, 7 bytes, 3 objects, 9 words. *)
 
 let list123 = "\xA0\x41\xA0\x42\xA0\x43\x40"
 
@@ -630,7 +629,7 @@ let ut3_rows () =
     rows2 "row 3: OCaml 5.1's compressed magic number" ("\x84\x95\xA6\xBD" ^ String.sub (l ()) 4 23) bad Noncritical;
     rows2 "rows 3 and 4: bad magic number, data_len past the file"
       ("BAD!" ^ be 4 0x7FFFFFFF ^ be 4 3 ^ be 4 9 ^ be 4 9 ^ list123) bad Noncritical;
-    (* row 4: data_len against the 7 or 8 bytes left in the file *)
+    (* header check 4: data_len against the 7 or 8 bytes left in the file *)
     rows "row 4: data_len one below the bytes left" (l () ^ "\x00") (acc ~len:27 3 9);
     rows "row 4: data_len equal to the bytes left" (l ()) ok;
     rows2 "row 4: data_len one above the bytes left" (l ~data_len:8 ()) (Refuse (t_datalen 8 7)) ok;
@@ -638,7 +637,7 @@ let ut3_rows () =
     rows2 "row 4: big header, data_len 2^40" (l ~big:true ~data_len:(1 lsl 40) ()) (Refuse (t_datalen (1 lsl 40) 7)) ok;
     rows2 "rows 4 and 5: data_len and num_objects too large" (l ~data_len:8 ~nobj:100 ())
       (Refuse (t_datalen 8 7)) (Refuse (t_nobj_after 100 7));
-    (* row 5: num_objects against data_len (Marshal) or the bytes after the header (Analyze) *)
+    (* header check 5: num_objects against data_len (Marshal) or the bytes after the header (Analyze) *)
     rows "row 5: num_objects one below data_len" (mk ~nobj:7 ~words:20 seven) (acc 7 20);
     rows "row 5: num_objects equal to data_len" (mk ~nobj:8 ~words:22 eight) (acc 8 22);
     rows2 "row 5: num_objects one above data_len" (mk ~nobj:9 ~words:22 eight)
@@ -647,7 +646,7 @@ let ut3_rows () =
       (Refuse (t_nobj_data 9 8)) (Refuse (t_nobj_after 9 8));
     rows2 "row 5: num_objects above data_len, not above the bytes after the header" (mk ~nobj:9 ~words:22 eight ^ "\x00")
       (Refuse (t_nobj_data 9 8)) (Refuse (t_objects 9 8));
-    (* row 6: (1, 100000), 7 bytes, whose CODE_INT32 at byte 22 needs
+    (* header check 6: (1, 100000), 7 bytes, whose CODE_INT32 at byte 22 needs
        bytes 23-26. With data_len 5 the pair's two fields still fit the
        arity bound and the integer runs past data_len (Marshal; the rest of
        its bytes are in the file) or past the stream (Analyze). *)
@@ -656,24 +655,24 @@ let ut3_rows () =
      [ row "row 6: an item past data_len" S.Marshal cut (Refuse (t_past 5));
        row "row 6: data_len is not read" S.Analyze cut (acc 1 3);
        row "row 6: an item past the stream" S.Analyze (String.sub cut 0 25) Noncritical ]);
-    (* row 7 on both grammars *)
+    (* header check 7 on both grammars *)
     rows "row 7: num_objects one below the objects" (l ~nobj:2 ()) (Refuse (t_objects 2 3));
     rows "row 7: num_objects equal to the objects" (l ()) ok;
     rows "row 7: num_objects one above the objects" (l ~nobj:4 ()) (Refuse (t_objects 4 3));
     rows "row 7: big header, num_objects one above the objects" (l ~big:true ~nobj:4 ()) (Refuse (t_objects 4 3));
-    (* row 8: the Analyze grammar does not read the word size *)
+    (* header check 8: the Analyze grammar does not read the word size *)
     rows2 "row 8: size_64 one below the words" (l ~words:8 ()) (Refuse (t_words 8 9)) ok;
     rows "row 8: size_64 equal to the words" (l ()) ok;
     rows2 "row 8: size_64 one above the words" (l ~words:10 ()) (Refuse (t_words 10 9)) ok;
     rows2 "rows 7 and 8 passed at one item" (l ~nobj:2 ~words:8 ()) (Refuse (t_objects 2 3)) (Refuse (t_objects 2 3));
-    (* row 9: the Analyze grammar compares a digest instead, after the scan *)
+    (* header check 9: the Analyze grammar compares a digest instead, after the scan *)
     rows2 "row 9: the value ends before data_len" (l ~data_len:8 () ^ "\x00") (Refuse (t_ends 8 7)) (acc ~len:27 3 9);
     rows "rows 7, 8 and 9 at the end of the value" (l ~data_len:8 ~nobj:4 ~words:10 () ^ "\x00") (Refuse (t_objects 4 3));
     rows2 "rows 8 and 9 at the end of the value" (l ~data_len:8 ~words:10 () ^ "\x00")
       (Refuse (t_words 10 9)) (acc ~len:27 3 9);
   ]
 
-(* UT4: the colour rule of decision D2. *)
+(* UT4: three-colour cycle detection. *)
 
 let ut4_rows () =
   let s = mk in
@@ -740,8 +739,8 @@ let ut5 ut =
         both)
     chains
 
-(* UT6: decision D4's differential oracle, on every value that UT1 and UT2
-   accept on the Marshal grammar, and on values holding atoms. *)
+(* UT6: differential oracle on Dep snapshots, on every value that UT1 and
+   UT2 accept on the Marshal grammar, and on values holding atoms. *)
 
 type twice = { first : int array; second : int array }
 
@@ -779,7 +778,7 @@ let ut6 ut =
                      (Obj.reachable_words from_bytes))))))
     inputs
 
-(* UT7: the binding digest of decision D7, and the window rule that the
+(* UT7: the chunked binding digest, and the window invariant that the
    scan's reads in place rely on, which it checks on the window an input
    starts with and after each refill of the input. *)
 
@@ -929,8 +928,9 @@ let ut7 ut =
           | exception Invalid_argument m -> eq_str "Invalid_argument" "MarshalScan: Input.window" m))
     [(0, 33), "has hi past Bytes.length buf"; (-1, 4), "has lo below 0"; (5, 3), "has lo above hi"]
 
-(* UT8: decision D18, in a child process with a minor heap of 4,096 words,
-   so that collections run inside Analyze.instantiate's passes. *)
+(* UT8: forward blocks built by Analyze.instantiate, in a child process
+   with a minor heap of 4,096 words, so that collections run inside
+   Analyze.instantiate's passes. *)
 
 let ut8_flag = "--marshalScan-ut8-child"
 
@@ -1018,9 +1018,9 @@ let ut8 () =
                           (if k = Sys.sigsegv then " (SIGSEGV)" else "") log)
       | Unix.WSTOPPED k -> assert_failure (sprintf "the UT8 child stopped on signal %d" k))
 
-(* UT9: table T1-32, the rules that depend on the runtime, through the
-   scanner's [runtime] argument, so that this 64-bit run checks the rules
-   of a 32-bit runtime too. *)
+(* UT9: the rules that depend on the runtime (32-bit vs 64-bit), through
+   the scanner's [runtime] argument, so that this 64-bit run checks the
+   rules of a 32-bit runtime too. *)
 
 let r32 = { S.word_size = 32; max_int = 1 lsl 30 - 1 }
 let r64 = { S.word_size = 64; max_int }
@@ -1041,7 +1041,7 @@ let item_codes s =
 let t_int b n = sprintf "an item at byte %d declares %d, more than this runtime's int holds" b n
 let t_int_header n what = sprintf "its marshal header declares %d %s, more than this runtime's int holds" n what
 (* The size of the value, from its end; [t_size_at_least]: a lower bound of
-   it, from the end of a string on Analyze (table T1-32). *)
+   it, from the end of a string on Analyze (32-bit value-size limit). *)
 let t_size n = sprintf "its marshal value is %d bytes, more than a 32-bit rocqchk can hold (16,777,211)" n
 let t_size_at_least n =
   sprintf "its marshal value is at least %d bytes, more than a 32-bit rocqchk can hold (16,777,211)" n
@@ -1085,7 +1085,7 @@ let ut9_rows () =
     (* the word size field the runtime reads: (1, 1.5), 2 objects, 5 words
        on 64 bits and 6 on 32; the other field holds 0. The double is a
        CODE_DOUBLE_LITTLE item, or with [~big] a CODE_DOUBLE_BIG one, which
-       takes the same 3 words on 32 bits (T1-32) *)
+       takes the same 3 words on 32 bits *)
     (let pair ?(big = false) size32 size64 =
        mk ~nobj:2 ~words:size64 ~size32 ("\xA0\x41" ^ (if big then "\x0B" else "\x0C") ^ double ~big 1.5) in
      List.concat [
@@ -1132,7 +1132,7 @@ let ut9_rows () =
         (mk ~nobj:1 ~words:2 ("\x90\x06" ^ be 4 v)) (Refuse (t_int 21 v)) ])
     above
   (* on Analyze, a header object count above the value limit of a 32-bit
-     runtime: at the limit the next rule (row 5) decides *)
+     runtime: at the limit header check 5 decides *)
   @ [ row ~runtime:r32 "num_objects 16,777,211 on Analyze, 32 bits" S.Analyze
         (l123 ~nobj:limit ()) (Refuse (t_nobj_after limit 7));
       row ~runtime:r32 "num_objects 16,777,212 on Analyze, 32 bits" S.Analyze
@@ -1178,8 +1178,8 @@ let ut9_rows () =
   (* the stack: a chain of 2^22 + 1 blocks of one field, whose frames (the
      root's, and one for each block) pass 2^22 entries, accepted with exact
      counts under the 32-bit rules (4 MiB, under the 32-bit size of a
-     value). That depth is all this row shows: [~runtime] changes the rules
-     of T1-32, not the type of the stack, and Sys.max_array_length is
+     value). That depth is all this row shows: [~runtime] changes the
+     runtime-dependent rules, not the type of the stack, and Sys.max_array_length is
      2^54 - 1 on the 64-bit runs of this test, so an [array] stack passes
      it too. That a 32-bit rocqchk holds more frames than its
      Sys.max_array_length (2^22 - 1) rests on the type of the stack alone,
@@ -1188,7 +1188,7 @@ let ut9_rows () =
      rows ~runtime:r32 "a chain of 2^22 + 1 blocks of one field, its frames past 2^22, exact counts, 32 bits"
        (mk ~nobj:n ~words:(2 * n) (String.make n '\x90' ^ "\x40")) (acc n (2 * n)))
   (* the codes only a 64-bit runtime reads: on 32 bits refused at their
-     code byte; on 64 bits as T1 says *)
+     code byte; on 64 bits handled per grammar *)
   @ List.concat_map (fun (name, nobj, size32, size64, lookups, data, analyze64) ->
       let s = mk ~nobj ~words:size64 ~size32 data in
       let text = if Char.equal data.[0] '\x03' then t_too_large else t_ill in
@@ -1224,13 +1224,13 @@ let () =
         | exception e -> prerr_endline ("UT8 child: " ^ Printexc.to_string e); 2)
   else
     run_tests __FILE__ (open_log_out_ch __FILE__) [
-      ut_test "UT1 each accepted code of T1, against Marshal.from_channel" ut1;
-      ut_test "UT2 each refusal of T1 and D6, each length bound at its limit" ut2;
-      ut_test "UT3 each row of T2, in order" (fun ut -> run_rows ut "UT3" (ut3_rows ()));
-      ut_test "UT4 the colour rule of D2" ut4;
+      ut_test "UT1 each accepted marshal code, against Marshal.from_channel" ut1;
+      ut_test "UT2 each refused item and disallowed tag, each length bound at its limit" ut2;
+      ut_test "UT3 header and framing checks 1-9, in order" (fun ut -> run_rows ut "UT3" (ut3_rows ()));
+      ut_test "UT4 three-colour cycle detection" ut4;
       ut_test "UT5 a chain 1,000,000 deep" ut5;
-      ut_test "UT6 the differential oracle of D4" ut6;
-      ut_test "UT7 the binding digest of D7" ut7;
-      mk_test "UT8 forward blocks built by Analyze.instantiate (D18)" (TestCase ut8);
-      ut_test "UT9 the rules of a 32-bit runtime (T1-32)" ut9;
+      ut_test "UT6 differential oracle on Dep snapshots" ut6;
+      ut_test "UT7 chunked binding digest and input window invariant" ut7;
+      mk_test "UT8 forward blocks built by Analyze.instantiate" (TestCase ut8);
+      ut_test "UT9 32-bit runtime rules" ut9;
     ]

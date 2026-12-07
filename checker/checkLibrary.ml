@@ -147,8 +147,8 @@ let opaque_cache : seg_proofs LibraryMap.t ref = ref LibraryMap.empty
 
 (* The bytes the scan read when the library was interned are no longer
    there, or differ: the file changed during the run, which stock, reading
-   it once, cannot see. A loader refusal (decision D8 of BET-2469's plan),
-   named for the table's library and its segment, [opaques]. *)
+   it once, cannot see. Raises a loader refusal named for the table's
+   library and its segment, [opaques]. *)
 let error_changed ctx =
   MarshalScan.refuse ctx "its opaque proofs changed while it was being checked"
 
@@ -157,9 +157,8 @@ let bytes_from ch pos =
   let n = Int64.sub (LargeFile.pos_in ch) pos in
   if Int64.compare n (Int64.of_int max_int) > 0 then max_int else Int64.to_int n
 
-(* The -d checker-scan output: the lines of decision D10 of BET-2469's
-   plan, [intern], [scan], [opaques ...] here and [challenge load ...] in
-   [Check_compare.load_challenge]. *)
+(* The -d checker-scan output: [intern], [scan], [opaques ...] here and
+   [challenge load ...] in [Check_compare.load_challenge]. *)
 let scan_debug, _ = CDebug.create_full ~name:"checker-scan" ()
 
 let scan_debugging () = CDebug.get_flag scan_debug
@@ -237,7 +236,7 @@ let unvalidated_decode (type a) ~mode ~at ctx snapshot counts : a =
   with Failure s -> System.error_corrupted ctx.MarshalScan.file s
 
 (* What is read for the segment [segment] of the table of segments, from
-   the channel, after the scan of [MarshalScan] (BET-2469), for a library
+   the channel, after the [MarshalScan] scan, for a library
    interned in [mode]; [ctx] gives the scan's context of a segment (the
    file, the library, the segment and the route) from its name. On a route
    the library is validated on ([MarshalScan.grammar_of_route]), the
@@ -264,9 +263,9 @@ let marshal_in_at (type a) ~ctx ~mode ~value ~(segment : a ObjFile.segment) ch :
         unvalidated_decode ~mode ~at:At_intern ctx snapshot (MarshalScan.scan_snapshot ctx snapshot ~len)))
     ()
 
-(* Under -d checker-scan only, the line [opaques <library> <file>: <what>
-   by pid <p> <main|worker>], then [, range <pos>+<n>] and [tail] when
-   given: the [opaques] lines of decision D10 of BET-2469's plan. *)
+(* Under -d checker-scan only, writes the [opaques] trace line
+   [opaques <library> <file>: <what> by pid <p> <main|worker>], followed
+   by [, range <pos>+<n>] and [tail] when given. *)
 let trace_opaques ?range ?(tail = "") (ctx : MarshalScan.context) what =
   if scan_debugging () then
     trace_checker_scan
@@ -357,14 +356,12 @@ let decode_snapshot (type a) ~mode (ctx : MarshalScan.context) ~value ~hash snap
    every stream the scan admits, the two run the same allocation and the
    same decoder of the runtime over those bytes (OCaml 4.14,
    runtime/intern.c). They differ where that decoder reads past the data
-   length the header declares, which is how a reader built on
-   [Marshal.from_string] once accepted a dependency's table with eight
-   damaged bytes that [Marshal.from_channel] refused (lazyopaque (u)); the
-   scan refuses such a value before any decode. The reader before
-   BET-2469 read the range twice, once to hash it and once to parse the
-   table from the file, so a file that changed between those two reads of
-   one process was decoded without being seen; one snapshot leaves no such
-   gap. The snapshot is the scanned range, never the length the table of
+   length the header declares, where [Marshal.from_bytes] would read past
+   the segment while [Marshal.from_channel] refuses (lazyopaque (u)); the
+   scan refuses such a value before any decode. Reading the range once
+   into one snapshot rather than once to hash and once to parse leaves no
+   TOCTOU gap between checking the digest and decoding. The snapshot is
+   the scanned range, never the length the table of
    segments declares, so a declared length over a 2 GiB tail costs nothing
    (lazyopaque (v)); it is the only copy of those bytes, in the process's
    snapshot buffer, which [MarshalScan.with_snapshot_buffer] lends this
@@ -681,7 +678,7 @@ type intern_mode = Rec | Root | Dep (* Rec = standard, Root = -norec, Dep = depe
 
 let intern_mode_name = function Rec -> "Rec" | Root -> "Root" | Dep -> "Dep"
 
-(* The route of the library [dir] read in [intern_mode] (BET-2469): a
+(* The route of the library [dir] read in [intern_mode]: a
    library of the challenge of [rocqchk -compare] ([challenge]) is read
    without validation in every mode, as [intern_challenge] has stock read
    it; any other is validated as stock validates it: in [Rec] or [Root]
@@ -699,8 +696,8 @@ let depgraph = ref LibraryMap.empty
 (* What the main process does with the table of opaque proofs of a
    library it interns.
 
-   [Hashed]: the scan of the table from [pos] (decision D7 of BET-2469's
-   plan), read once, sequentially, in a fixed buffer, with the grammar of
+   [Hashed]: the scan of the table from [pos], read once, sequentially, in
+   a fixed buffer, with the grammar of
    the decoder that will read it: [Analyze] where the library is
    validated, [Marshal] where it is not. It builds nothing and decodes
    nothing, so it counts no table read ([CheckWorkers.note_table_read]
@@ -835,7 +832,7 @@ let intern_from_file ~challenge ~intern_mode ~validated (dir, f) =
                             (validated_name route))
   in
   test_at "ROCQCHK_INTERN_AT" "before" dir;
-  (* The scan's context of each segment, by its name (BET-2469). *)
+  (* The scan's context of each segment, by its name. *)
   let ctx segment = {
     MarshalScan.file = f; library; segment; route; site = MarshalScan.Decode; cycles = true }
   in

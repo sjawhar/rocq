@@ -1,6 +1,6 @@
-"""The case table of misc/rocqchk_cyclic.sh (BET-2469; the plan's section "The case inventory"): every rocqchk run
-of the test, with its tree, its arguments and its judge (judges.py), and the placements of the R4 items. run.py
-builds the trees these runs read, runs them and prints one line per id of the inventory."""
+"""The case table of misc/rocqchk_cyclic.sh: every rocqchk run of the test, with its tree, its arguments and its
+judge (judges.py), and the placements of the U1-U4 items. run.py builds the trees these runs read, runs them and
+prints one line per id of the inventory."""
 import re
 
 import vobytes
@@ -10,7 +10,7 @@ from judges import (Accept, ChalUnused, Deep, Hashed, Parsed, Refuse, Stock, Val
 # C6's runs: (label, n), the label naming the run "C6-<label>" and n the size of its library T.C6_<n>.
 C6_RUNS = (("N", 2000), ("2N", 4000), ("4N", 8000))
 
-# The sixteen placements of the R4 items: (suffix, segment, form, -j). sum-* and lib-* at -j 1.
+# The sixteen placements of the U1-U4 items: (suffix, segment, form, -j). sum-* and lib-* at -j 1.
 PLACES = [("sum-rec", "sum", "rec", 1), ("sum-depval", "sum", "depval", 1), ("sum-dep", "sum", "dep", 1),
           ("sum-chal", "sum", "chal", 1),
           ("lib-rec", "lib", "rec", 1), ("lib-depval", "lib", "depval", 1), ("lib-dep", "lib", "dep", 1),
@@ -28,7 +28,7 @@ CONTROLS = ("U1-fwd-double", "U1-fwd-fwd-double")
 
 
 def u_items(limit):
-    """{id: (placements, accepted, item or U4 kind)} of every R4 id this run holds."""
+    """{id: (placements, accepted, item or U4 kind)} of every U1-U4 id this run holds."""
     out = {}
     for k, item in vobytes.UITEMS.items():
         if k == "U1-fwd0":
@@ -154,11 +154,10 @@ def case_table(limit):
     add("M2-nobj-rec", "s-nobj", X, Refuse("T.X", "opaques", "Root", "yes"))
     add("M2-nobj-dep", "s-nobj", ClX, Refuse("T.X", "opaques", "Dep", "no"))
     add("M2-nobj1-dep", "s-nobj1", ClX, Refuse("T.X", "opaques", "Dep", "no"))
-    # T1's own bounds (bound_fields, bound_bytes): the item at byte 20, the first after the 20-byte header
+    # Per-item length bounds (bound_fields, bound_bytes): the item at byte 20, the first after the 20-byte header
     # (vobytes.py's layouts), declares more fields or bytes than the bytes left. The -rec rows read on the Analyze
     # grammar, where the bytes left run to the file's end (any number); the -dep rows on the Marshal grammar,
-    # where they are the data's 4 after the item. The rows of mu-w6-arity are judged on that text, not on any
-    # loader refusal.
+    # where they are the data's 4 after the item. These rows are judged on that text, not on any loader refusal.
     for i, t, text in (("arity32", "s-block32", "4194303 fields, more than the %s bytes left can hold"),
                        ("arity64", "s-block64", "1099511627776 fields, more than the %s bytes left can hold"),
                        ("str", "s-string32", "2147483648 bytes, more than the %s bytes left")):
@@ -188,7 +187,7 @@ def case_table(limit):
     add("M8-schema-cycle-rec", "m8", X,
         Refuse("T.X", "summary", "Root", "yes", forbid=[("Validation failed", re.compile(r"Validation failed"))]))
 
-    # --- U: the R4 items, each on its placements
+    # --- U: the U1-U4 items, each on its placements
     for uid, (places, accepted, _) in sorted(u_items(limit).items()):
         for suffix, seg, form, j in PLACES:
             if suffix not in places:

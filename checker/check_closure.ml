@@ -371,8 +371,7 @@ let constant_node st view kn =
        A loader refusal ([MarshalScan.Load_refused]: the table's bytes changed
        since the library was interned, or its scan refused them) is fatal
        instead: it goes on to the caller, which ends the run with it, exit 1, as
-       the same refusal does when the library is interned (BET-2469, decision
-       D9 of its plan). *)
+       the same refusal does when the library is interned. *)
     let body, axiom = match cb.const_body with
       | Def c -> [declaration_view, c], false
       | OpaqueDef o ->

@@ -4,10 +4,10 @@
 # opaques) whose marshalled value holds a cycle, an invalid reference, a
 # header that declares more or less than its items, or a Marshal item coqc
 # never writes, on every load route and -j mode, while every honest .vo
-# keeps its verdict (BET-2469; the plan's section "The case inventory").
+# keeps its verdict.
 #
 # The inventory below is the list of the ids this test judges, each with its
-# decision paths (W1-W10, the plan's "R4 map"); the runner, the case table,
+# path tag (W1-W10); the runner, the case table,
 # the judges and the fixtures' forgers are in misc/rocqchk_cyclic/ (run.py,
 # cases.py, judges.py, forge.ml, vobytes.py, diff.ml, the honest .v sources
 # and the -compare config). The test prints one line per id, in this order:
@@ -18,8 +18,6 @@
 # a reason being fixed for each kind of failure (no exit code, signal, time,
 # pid or path in it), and exits 1 when an id failed. An id the run could not
 # reach (a fixture or forge failed) is "FAIL <id> (path <W>): not run".
-# The ids H1-*, H2-*, STD-* and UT-scanner of the inventory are the R1
-# check's (the planner's kit), not this test's.
 #
 # A third column "tag-above-limit" holds an id only where the runtime's
 # Obj.last_non_constant_constructor_tag is below its tag: U1-tag-244 and

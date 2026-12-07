@@ -8,8 +8,8 @@
 (*         *     (see LICENSE file for the text of the license)         *)
 (************************************************************************)
 
-(* The buffers MarshalScan reuses (BET-2469, decision D13): see the .mli
-   for the rule every pool follows. *)
+(* The buffers MarshalScan reuses: see the .mli for the rule every pool
+   follows. *)
 
 type 'a pool = {
   mutable kept : 'a;     (* the longest buffer given back, or [empty] *)

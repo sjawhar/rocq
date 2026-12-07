@@ -76,7 +76,7 @@ type input = M.t
 
 module Scan = MarshalScan.Make(M)
 
-(* One pass over the stream (BET-2469, decision D3 of its plan): [Scan]
+(* One pass over the stream: [Scan]
    reads the header and each item, and checks them (the bounds of the
    header's object count and of each block's size and string's length by
    the bytes left, invalid references, cycles when [ctx.cycles], the codes
@@ -179,18 +179,17 @@ let parse_bytes ctx b ~len =
 let parse_string ctx s = parse_bytes ctx (Bytes.unsafe_of_string s) ~len:(String.length s)
 
 (* An accepted forward block ([Obj.forward_tag], size 1) is built only once
-   its field exists (BET-2469, decision D18 of its plan). [Obj.new_block]
-   fills a new block with [()], and a collection that meets a forward block
-   whose field is not a double, a forward block or a lazy block replaces
-   every pointer to it by that field (runtime/minor_gc.c; the major GC's
-   mark alike), so a forward block allocated in the first pass and filled
-   in the second could be lost to its [()]. The scanner admits a forward
-   block only when its field is a double or such a forward block (decision
-   D6(1)), so each chain of forward blocks ends at a double, which the
-   first pass builds. Between the passes each chain is built from its end,
-   on an explicit stack, each block by [Obj.with_tag], which copies the
-   field into the new block before anything else can allocate
-   (runtime/obj.c). *)
+   its field exists. [Obj.new_block] fills a new block with [()], and a
+   collection that meets a forward block whose field is not a double, a
+   forward block or a lazy block replaces every pointer to it by that field
+   (runtime/minor_gc.c; the major GC's mark alike), so a forward block
+   allocated in the first pass and filled in the second could be lost to
+   its [()]. The scanner admits a forward block only when its field is a
+   double or such a forward block, so each chain of forward blocks ends at
+   a double, which the first pass builds. Between the passes each chain is
+   built from its end, on an explicit stack, each block by [Obj.with_tag],
+   which copies the field into the new block before anything else can
+   allocate (runtime/obj.c). *)
 let instantiate (p, mem) =
   let len = LargeArray.length mem in
   let ans = LargeArray.make len (Obj.repr 0) in

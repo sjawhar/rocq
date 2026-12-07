@@ -9,7 +9,7 @@
 (************************************************************************)
 
 (** The checker's scan of one marshalled value of a [.vo] segment, before
-    anything is built from it (BET-2469).
+    anything is built from it.
 
     One pass over the stream, in the stream's own order, which is a pre-order
     walk of the value: each object index is white before its allocation, grey
@@ -74,9 +74,11 @@ type refusal = {
 }
 
 exception Load_refused of refusal
-(** Every new refusal of the scan (tables T1, T1-32, T2 rows 4-9, decision
-    D6 of the plan). Its registered [CErrors] handler prints [refusal_text]
-    as one [Pp.str], with no break hint, so [CErrors.exit_code] is 1. *)
+(** Every loader refusal of the scan (header bounds, count or size
+    mismatches, disallowed item codes or tags, invalid references, cycles,
+    and runtime limits). Its registered [CErrors] handler prints
+    [refusal_text] as one [Pp.str], with no break hint, so
+    [CErrors.exit_code] is 1. *)
 
 val refusal_text : refusal -> string
 (** [Corrupted file "<file>": library <library>, segment <segment>: <reason>. Try to rebuild it.] *)
@@ -94,8 +96,8 @@ type runtime = {
   word_size : int;  (** [Sys.word_size] *)
   max_int : int;    (** [max_int] *)
 }
-(** The rules that depend on the runtime (the plan's table T1-32) read
-    these: on 32 bits, the words of strings, doubles and float arrays,
+(** The runtime-dependent rules read these: on 32 bits, the words of
+    strings, doubles and float arrays,
     [_j] as [CODE_CUSTOM_FIXED] accepted, the big header and the codes only
     a 64-bit runtime reads refused in the runtime's own words, the word size
     field at bytes 12-15 of the small header, each unsigned 4-byte count,
@@ -115,7 +117,32 @@ type counts = {
   words : int;    (** heap words the items need, as [intern_rec] allocates them on the runtime's word size *)
 }
 
-(** {6 Scans} *)
+(** {6 Scans}
+
+    Header and framing checks, applied in order (matching [caml_input_val]
+    for checks 1-3):
+    + Empty stream (0 bytes available): stock ["premature end of file"].
+    + Truncated header (fewer than 20 bytes, or big magic with fewer than
+      12 more bytes): stock ["input_value: truncated object"].
+    + Bad magic (neither small [0x8495A6BE] nor big [0x8495A6BF]), or big
+      magic on a 32-bit runtime: stock ["input_value: bad object"] or
+      ["input_value: object too large to be read back on a 32-bit platform"].
+    + Declared data length ([Marshal] only): must not exceed the bytes left
+      after the header (and on 32 bits, [hlen + data_len] must fit within
+      [Sys.max_string_length]).
+    + Declared object count: must not exceed [data_len] ([Marshal]) or the
+      bytes left after the header ([Analyze]; and on 32 bits,
+      [Sys.max_string_length]).
+    + Truncated item data: an item needs a byte past the limit ([hlen +
+      data_len] on [Marshal], [remaining] on [Analyze]): [Load_refused] on
+      [Marshal], stock ["input_value: truncated object"] on [Analyze].
+    + Object count mismatch: allocated objects must equal the header's
+      declared count (checked on allocation when exceeding, and at end).
+    + Heap word count mismatch ([Marshal] only): allocated heap words must
+      equal the header's declared word size (checked on allocation when
+      exceeding, and at end).
+    + Trailing bytes ([Marshal] only): at the end of the value, consumed
+      bytes must equal [hlen + data_len]. *)
 
 val bytes_left : pos:int64 -> size:int64 -> int
 (** The bytes of a file of [size] bytes from [pos], as an [int] ([max_int]
@@ -125,19 +152,20 @@ val scan_string : ?runtime:runtime -> context -> grammar -> string -> pos:int ->
 (** [scan_string ctx g s ~pos] scans the one value at [pos] of [s], header
     first; the bytes of [s] after [pos] are the bytes left in the file.
     [counts.bytes] is the number of bytes the value takes from [pos]
-    (header plus data). [Marshal]: every row of table T2 in order (rows 1-3
-    raise stock's [System.error_corrupted] texts, rows 4-9 [Load_refused]),
-    then T1 and D6 on each item. [Analyze]: rows 1-3 and 6 raise a
+    (header plus data). [Marshal]: header checks 1-9 in order (checks 1-3
+    raise stock's [System.error_corrupted] texts, checks 4-9 [Load_refused]),
+    plus the per-item grammar, arity/length, reference, cycle and
+    disallowed-item checks. [Analyze]: header checks 1-3 and 6 raise a
     non-critical exception that [CheckLibrary.marshal_in_at] maps to
-    [Corrupted file "<f>"] as stock does; row 5 and row 7 (objects counted
-    against the header's [objects]), T1's [Analyze] column and D6 raise
-    [Load_refused]. [runtime] (default: the running runtime's, which every
-    other scan applies): the rules of table T1-32 that apply; the unit
-    tests give another. *)
+    [Corrupted file "<f>"] as stock does; header checks 5 and 7 (objects
+    counted against the header's [objects]) and the per-item [Analyze]
+    checks raise [Load_refused]. [runtime] (default: the running runtime's,
+    which every other scan applies): the runtime-dependent rules that
+    apply; the unit tests give another. *)
 
 val scan_channel :
   context -> grammar -> in_channel -> pos:int64 -> size:int64 -> counts * int * Digest.t
-(** The [Hashed] scan (decision D7): reads the value at [pos] of a file of
+(** The [Hashed] scan: reads the value at [pos] of a file of
     [size] bytes sequentially through a fixed 65,536-byte buffer, builds
     nothing, and returns the counts, the length of the authoritative range
     and the binding digest of exactly the range's bytes, all from that one
@@ -153,7 +181,7 @@ val binding_digest : Bytes.t -> pos:int -> len:int -> Digest.t
 (** {6 Snapshots}
 
     A snapshot is the one copy of the bytes of one value that is scanned
-    and then decoded (decisions D4 and D7), in the first [len] bytes of the
+    and then decoded, in the first [len] bytes of the
     process's snapshot buffer. *)
 
 val with_snapshot_buffer : int -> (Bytes.t -> 'a) -> 'a
@@ -164,9 +192,9 @@ val with_snapshot_buffer : int -> (Bytes.t -> 'a) -> 'a
 
 val read_snapshot :
   context -> in_channel -> pos:int64 -> size:int64 -> (Bytes.t -> len:int -> 'a) -> 'a
-(** The [Dep] path (decision D4): [read_snapshot ctx ic ~pos ~size f]
-    reads the marshal header at [pos] of a file of [size] bytes, applies T2
-    rows 1-5 to it, then reads the header and its data length's bytes once
+(** The [Dep] path: [read_snapshot ctx ic ~pos ~size f] reads the marshal
+    header at [pos] of a file of [size] bytes, applies header checks 1-5 to
+    it, then reads the header and its data length's bytes once
     into the first [len] bytes of a buffer of [with_snapshot_buffer], and
     calls [f] on the buffer and [len]. *)
 
@@ -176,18 +204,18 @@ val scan_snapshot : context -> Bytes.t -> len:int -> counts
     [CheckLibrary.read_opaque_table] read. The value at the buffer's start
     takes [counts.bytes] of those bytes, at most [len]. On [Marshal] the
     value admitted takes exactly its header's [hlen + data_len] bytes
-    (table T2 row 9), so [Marshal.from_bytes snapshot 0] reads exactly
+    (header check 9), so [Marshal.from_bytes snapshot 0] reads exactly
     [counts.bytes] bytes, all of them scanned; on [read_snapshot]'s [len],
     which is that header's, [counts.bytes] is [len]. *)
 
 (** {6 The item-level interface}
 
     What [Analyze.Make.parse] calls, item by item, so that it builds its
-    indexed graph from this decoder and this colour state in its one pass
-    (decision D3): [start] reads and checks the header and takes the
+    indexed graph from this decoder and this colour state in its one pass:
+    [start] reads and checks the header and takes the
     state, [objects] sizes the graph, each [next] returns the next item of
-    the walk, already checked by table T1, decision D6 and the colour rule,
-    and [finish] checks the end of the value. The items come in the stream's
+    the walk, already checked against the item, disallowed-item and colour
+    rules, and [finish] checks the end of the value. The items come in the stream's
     pre-order: the item after a [Block] of size [n] is its field 0, and its
     [n] fields, each with its whole subtree, come before the next field of
     the enclosing block; the value has ended once the root's item and its
@@ -250,28 +278,28 @@ sig
   val start : context -> grammar -> keep:bool -> I.t -> remaining:int -> t
   (** [start ctx g ~keep i ~remaining] reads the header from [i], whose
       stream holds [remaining] bytes from the header's first byte (the bytes
-      left in the file), applies table T2 rows 1-5 to it as [scan_string]
+      left in the file), applies header checks 1-5 to it as [scan_string]
       does, and takes the colour state, one byte per declared object.
       [keep]: [String] and [Double] items carry their bytes and value. On the
-      [Analyze] grammar, the stock framing failures (rows 1-3 and 6) are
-      [Failure]s, and an [End_of_file] of [i] itself passes through. The
-      rules of table T1-32 are the running runtime's. *)
+      [Analyze] grammar, the stock framing failures (header checks 1-3 and 6)
+      are [Failure]s, and an [End_of_file] of [i] itself passes through. The
+      runtime-dependent rules are the running runtime's. *)
 
   val objects : t -> int
-  (** The header's object count, bounded by row 5: what the caller's graph
+  (** The header's object count, bounded by header check 5: what the caller's graph
       may be sized by. *)
 
   val next : t -> item
-  (** The next item, after the checks of table T1, decision D6 and the
-      colour rule of decision D2, with table T2 row 6 at each read, rows 7
-      and 8 at each allocation, and on [Analyze] the size of table T1-32 at
-      each string. A [Block]'s size and a [String]'s length are at most the
+  (** The next item, after the per-item grammar, disallowed-item and colour
+      checks, with header check 6 at each read, header checks 7 and 8 at
+      each allocation, and on [Analyze] the 32-bit value-size limit at each
+      string. A [Block]'s size and a [String]'s length are at most the
       bytes left before the limit (the end of the data on [Marshal], of the
       stream on [Analyze]), less one for each field still owed.
       [Invalid_argument] once the value has ended. *)
 
   val finish : t -> counts
-  (** T2 rows 7-9 at the end of the value ([Analyze]: row 7, then the size
-      of table T1-32), and the counts; the colour state and the stack go
+  (** Header checks 7-9 at the end of the value ([Analyze]: header check 7,
+      then the 32-bit value-size limit), and the counts; the colour state and the stack go
       back to be reused. [Invalid_argument] before the value has ended. *)
 end

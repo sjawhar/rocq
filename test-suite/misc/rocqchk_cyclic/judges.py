@@ -1,6 +1,5 @@
-"""The judges of misc/rocqchk_cyclic.sh (BET-2469; the plan's section "The case inventory", decisions D10-D12,
-tables T3-T5): each is one function from a rocqchk run's record (cases.Spec's run, run.Result) to the reason the
-run fails its row, or None. run.py runs the case table of cases.py and calls them."""
+"""The judges of misc/rocqchk_cyclic.sh: each is one function from a rocqchk run's record (cases.Spec's run,
+run.Result) to the reason the run fails its row, or None. run.py runs the case table of cases.py and calls them."""
 import os
 import re
 import struct
@@ -64,8 +63,8 @@ def first(*reasons):
 def refused_reason(res, lib, f, side, at, forbid=(), intern=None):
     """What every refused run must also show, in this order, after its refusal line at index `at` for `lib`'s
     file `f`: exit 1 within 60 s, no Anomaly, Stack overflow, Statement report stopped, Worker process or Out of
-    memory line (nor one of `forbid`), no verdict file; with `intern` = (mode, validated), the `intern` line of
-    decision D10 for f with them; on the answer side no CHECK_AT mark, on the challenge side the refusal between
+    memory line (nor one of `forbid`), no verdict file; with `intern` = (mode, validated), the matching `intern`
+    trace line for f; on the answer side no CHECK_AT mark, on the challenge side the refusal between
     `challenge load begin` and a `challenge load end` the run never prints."""
     r = first(status_reason(res, 1), forbidden_reason(res, FORBIDDEN + list(forbid)))
     if r:
@@ -84,10 +83,10 @@ def refused_reason(res, lib, f, side, at, forbid=(), intern=None):
 
 
 class Refuse:
-    """The inventory's "Refuse" for a new refusal: a fatal line matching T3's pattern for the row's library and
-    segment (naming the file of that library the run read), then `refused_reason` with the row's mode and
-    validated. `scanning`: the Hashed scan refused the table (a `scanning at intern` line for its file before the
-    refusal, no `scanned at intern` line for it). `reason`: a compiled regex that the first such line's reason
+    """The inventory's "Refuse" for a loader refusal: a fatal line matching MarshalScan.refusal_text for the row's
+    library and segment (naming the file of that library the run read), then `refused_reason` with the row's mode
+    and validated. `scanning`: the Hashed scan refused the table (a `scanning at intern` line for its file before
+    the refusal, no `scanned at intern` line for it). `reason`: a compiled regex that the first such line's reason
     (its text after `segment <seg>: `, without `. Try to rebuild it.`) must match whole, for a row judged on the
     text of one rule rather than on any loader refusal."""
 
@@ -137,9 +136,9 @@ def scanning_reason(res, lib, f, at):
 
 
 class Stock:
-    """The inventory's "Refuse" for a row that keeps a stock refusal text (T2 rows 1-3, intern's own texts): the
-    validated route's `Corrupted file "<f>"` (text None) or the Dep route's `<f>: <text>. Try to rebuild it.`, f
-    the file of the row's library, then `refused_reason`; the `intern` line is not read (decision D12)."""
+    """The inventory's "Refuse" for a row that keeps a stock refusal text (header checks 1-3, intern's own texts):
+    the validated route's `Corrupted file "<f>"` (text None) or the Dep route's `<f>: <text>. Try to rebuild it.`,
+    f the file of the row's library, then `refused_reason`; the `intern` line is not read."""
 
     def __init__(self, lib, text, side="answer"):
         self.lib, self.text, self.side = lib, text, side
@@ -284,7 +283,7 @@ SCAN = re.compile(r"^scan (?P<lib>\S+) (?P<file>.+) (?P<seg>summary|library|opaq
 
 
 class ValidationFailed:
-    """M4-schema-rec: the base's refusal, `Fatal Error: Failure: Validation failed: ...` and its exit 129."""
+    """M4-schema-rec: stock's refusal, `Fatal Error: Failure: Validation failed: ...` and its exit 129."""
 
     def __call__(self, res, refs):
         if not any(l.startswith("Fatal Error: Failure: Validation failed: ") for l in res.lines):
@@ -299,11 +298,11 @@ UNREADABLE_WARNING = [("unreadable opaque warning", re.compile(r"Statement repor
 
 
 class WindowRefuse:
-    """T1a, T2a-*, T2b-*: the window reached as the row says, then exit 1 with T3's changed-table text for T.Swap,
-    opaques, and no Anomaly, Stack overflow or unreadable-opaque-body warning line. T2a-* (worker): also `Worker
-    process PID exited with code 1`. main_reread: also the main process's `read by pid <main> main, range <r>,
-    digest ok` line for T.Swap's table, so its own read of the restored file succeeded and the worker's refusal
-    ended the run. T2b-*-sr (report): no `Statement report stopped` and no `END STATEMENT REPORT` line. On
+    """T1a, T2a-*, T2b-*: the window reached as the row says, then exit 1 with the changed-table refusal text for
+    T.Swap, opaques, and no Anomaly, Stack overflow or unreadable-opaque-body warning line. T2a-* (worker): also
+    `Worker process PID exited with code 1`. main_reread: also the main process's `read by pid <main> main, range
+    <r>, digest ok` line for T.Swap's table, so its own read of the restored file succeeded and the worker's
+    refusal ended the run. T2b-*-sr (report): no `Statement report stopped` and no `END STATEMENT REPORT` line. On
     -compare, no verdict file."""
 
     def __init__(self, worker=False, report=False, main_reread=False):
@@ -378,14 +377,13 @@ def c6_growth_rule(runs, counts):
 
 
 def c6_linear(results, runs):
-    """C6-linear (the architect's rule, dispatch://BET-2469/comment/4116c4dc-ab3f-4767-b98e-001b7c8b820f): at each
-    of N, 2N and 4N (`runs`, cases.C6_RUNS: (label, n) of each, in that order) the `bytes` of the
-    `scan T.C6_<n> ... library` line equals the library value's own length, read from that run's .vo (the segment
-    grows faster than 2.25 times once shared offsets need CODE_SHARED32); each of objects, edges and lookups grows
-    by at most 2.25 times from each run to the next; and lookups <= edges. This function reads the runs in order and
-    gives the reason a run cannot be read; it checks each run's bytes with c6_bytes_rule as soon as it has read the
-    run, then, once every run is read, the growth and lookups with c6_growth_rule. The first failure gives the
-    reason. test_judges.py tests the two rules."""
+    """C6-linear: at each of N, 2N and 4N (`runs`, cases.C6_RUNS: (label, n) of each, in that order) the `bytes`
+    of the `scan T.C6_<n> ... library` line equals the library value's own length, read from that run's .vo (the
+    segment grows faster than 2.25 times once shared offsets need CODE_SHARED32); each of objects, edges and
+    lookups grows by at most 2.25 times from each run to the next; and lookups <= edges. This function reads the
+    runs in order and gives the reason a run cannot be read; it checks each run's bytes with c6_bytes_rule as soon
+    as it has read the run, then, once every run is read, the growth and lookups with c6_growth_rule. The first
+    failure gives the reason. test_judges.py tests the two rules."""
     counts = []
     for label, n in runs:
         rs = results.get("C6-" + label)

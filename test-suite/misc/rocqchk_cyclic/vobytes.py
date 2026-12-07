@@ -1,6 +1,5 @@
-"""Byte-level edits of .vo files for misc/rocqchk_cyclic.sh (BET-2469), ported from the planner's kit
-(bet2469-kit forge/vobytes.py). run.py imports it; every edit raises ForgeError when its read-back fails, and
-returns a "verified ..." line otherwise.
+"""Byte-level edits of .vo files for misc/rocqchk_cyclic.sh. run.py imports it; every edit raises ForgeError when
+its read-back fails, and returns a "verified ..." line otherwise.
 
 A .vo file (lib/objFile.ml), all integers big-endian: int32 magic 0x436F7121 | int32 vo version | int64 position
 of the segment table | segments | table. A segment: its data, then the 16-byte MD5 of the data (the trailing
@@ -400,8 +399,8 @@ def redigest(client, old_x, new_x):
     return "verified redigest: %s: %s -> %s" % (client, old.hex(), new.hex())
 
 
-# --- The R4 items (spec v9; the plan's "The R4 items"): one Marshal item put where forge.ml left the placeholder
-# int PH (CODE_INT64 0x00005AFE5AFE5AFE), data_len, num_objects and size_64 set to what the items need, so that the
+# --- The U1-U3 items: one Marshal item put where forge.ml left the placeholder int PH (CODE_INT64
+# 0x00005AFE5AFE5AFE), data_len, num_objects and size_64 set to what the items need, so that the
 # item is the only defect. Each: (item bytes, objects, heap words) as runtime/intern.c of OCaml 4.14 counts them (a
 # custom block of deserialized size s: one object and 2 + (s + 7) / 8 words; a code pointer: none).
 PH9 = bytes([0x03]) + struct.pack(">Q", 0x5AFE5AFE5AFE)

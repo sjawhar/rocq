@@ -624,7 +624,7 @@ noworker() {
        { skip = 0; print }' "$d/$1.out" > "$d/$1.nw"
 }
 
-# The difference from stock that (o) and (p) pin (BET-2469): where stock
+# The difference from stock that (o) and (p) pin: where stock
 # refuses a file with its 'Corrupted file "<f>"' and this build's scan of
 # the value refuses it first, this build's line goes on with the library,
 # the segment and the reason: 'Corrupted file "<f>": library <l>, segment
@@ -701,14 +701,10 @@ done
 #
 # Where Dep is not validated, stock reads the table with Marshal, and what
 # the runtime does with the value it builds from those bytes is not
-# defined: stock never accepts the file, and on the release base it died by
-# SIGSEGV or stopped on a demarshalling error ("input_value: ill-formed
-# message") in every one of 95 runs, over five heap sizes and two builds
-# of the fixture; the fork's release before BET-2469, which read the table
-# with stock's own call (System.marshal_in), ended 0 there, five times of
-# five, at -j 1 and -j 2 (dispatch://INFRA-211, the port's compatibility
-# review). This build scans the header and its data before anything is
-# decoded from them (BET-2469). No verdict depends on those bytes in either
+# defined: stock never accepts the file, dying by SIGSEGV or stopping on a
+# demarshalling error ("input_value: ill-formed message"). This build scans
+# the header and its data before anything is decoded from them. No verdict
+# depends on those bytes in either
 # checker: Dep is an unchecked dependency here, so neither checks its
 # opaque bodies, and the kernel never unfolds an opaque body in
 # conversion. Stock never completes the run, so this is a call decided
@@ -824,7 +820,7 @@ done
 # ends with "Out of memory" (exit code 129); where it validates, it reads
 # no data length, and the parse and the digest after it fail ("Corrupted
 # file"). This build scans the header before it allocates anything from it
-# (BET-2469) and refuses the file with exit code 1 and the loader's
+# and refuses the file with exit code 1 and the loader's
 # refusal, which names the library and the segment: where it does not
 # validate, a data length longer than the rest of the file; where it
 # validates, which reads no data length, the value there is the small int

@@ -39,8 +39,8 @@ val indirect_accessor : Opaqueproof.opaque -> Opaqueproof.opaque_proofterm
 
 val trace_checker_scan : string -> unit
 (** Under [-d checker-scan] only: writes the line, as is, on standard error,
-    through [Format.err_formatter]'s output functions, and flushes. The lines
-    of decision D10 of BET-2469's plan ([intern], [scan], [opaques ...],
+    through [Format.err_formatter]'s output functions, and flushes. The
+    checker-scan trace lines ([intern], [scan], [opaques ...],
     [challenge load ...]) are all written through it. The line is given
     without its newline, which [trace_checker_scan] writes after it. *)
 

@@ -8,8 +8,8 @@
 (*         *     (see LICENSE file for the text of the license)         *)
 (************************************************************************)
 
-(** The buffers that [MarshalScan] reuses from one scan to the next
-    (BET-2469, decision D13's memory rule): a buffer made for each scan or
+(** The buffers that [MarshalScan] reuses from one scan to the next: a
+    buffer made for each scan or
     snapshot would be garbage in the major heap, which a worker's lazy GC
     ([CheckWorkers.tune_gc]) keeps until the worker ends, and the worker of
     [CheckWorkers.validate_tables] reads every table of the run.

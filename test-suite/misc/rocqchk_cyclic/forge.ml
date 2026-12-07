@@ -1,8 +1,7 @@
 #use "./misc/rocqchk_forge_lib.ml";;
 
-(* The value-level forgers of misc/rocqchk_cyclic.sh (BET-2469), from the
-   planner's kit (bet2469-kit forge/c4.ml, c2.ml, c5.ml, summary.ml,
-   uplace.ml). Run from test-suite/, one command a run:
+(* The value-level forgers of misc/rocqchk_cyclic.sh. Run from test-suite/,
+   one command a run:
 
      ocaml misc/rocqchk_cyclic/forge.ml c4 LIB.vo CLIENT.vo LIB_DP OUT_LIB.vo OUT_CLIENT.vo
      ocaml misc/rocqchk_cyclic/forge.ml c2 LIB.vo CLIENT.vo LIB_DP OUT_LIB.vo OUT_CLIENT.vo
@@ -36,7 +35,7 @@
              no list, so Validate fails on it, and its error printer would
              print the cycle.
    place, the placeholder int PH = 0x5AFE5AFE5AFE (marshalled as CODE_INT64
-         00 00 5A FE 5A FE 5A FE) where vobytes.py then writes an R4 item:
+         00 00 5A FE 5A FE 5A FE) where vobytes.py then writes a U1-U3 item:
          sum   md_info := block 0 [| PH |];
          lib   the library segment's second field (Any in v_lib) :=
                block 0 [| PH |];
@@ -48,7 +47,7 @@
    taglimit prints Obj.last_non_constant_constructor_tag of this toplevel's
          runtime, once the summary of LIB.vo says that coqc ran on the same
          OCaml (md_ocaml = Sys.ocaml_version), so it is the limit of the
-         rocqchk under test too (decision D6(1) of the plan).
+         rocqchk under test too.
 
    Every rewritten segment gets a fresh MD5 in the table and after its
    data (rocqchk_forge_lib.ml's rewrite_vo); every other segment is kept

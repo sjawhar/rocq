@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""The unit test of judges.c6_bytes_rule and judges.c6_growth_rule, the arithmetic of C6-linear's rule (BET-2469;
-the plan's table T6, its C6-linear row, and the architect's rule
-dispatch://BET-2469/comment/4116c4dc-ab3f-4767-b98e-001b7c8b820f): one test for each boundary row, and the order of
-c6_growth_rule's checks, which decides the reason when two of them fail. judges.c6_linear, which reads the runs,
+"""The unit test of judges.c6_bytes_rule and judges.c6_growth_rule, the arithmetic of C6-linear's rule: one test
+for each boundary case, and the order of c6_growth_rule's checks, which decides the reason when two of them fail.
+judges.c6_linear, which reads the runs,
 checks each run's bytes with c6_bytes_rule as soon as it has read the run, so before any check of c6_growth_rule.
 It is pure: it starts no process and reads no file. misc/rocqchk_cyclic.sh runs it before run.py, and fails when it
 fails:

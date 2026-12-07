@@ -715,7 +715,7 @@ let run senv =
    the report reads after the libraries were interned, such as one whose
    bytes changed since) is not a report that cannot be completed: it ends the
    run as [fatal_exn] does, exit 1, as the same refusal does when the library
-   is interned (BET-2469, decision D9 of its plan). *)
+   is interned. *)
 let print_statement_report env requests =
   try Check_closure.print env CheckLibrary.indirect_accessor requests
   with

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""The runner of misc/rocqchk_cyclic.sh (BET-2469; the plan's section "The case inventory", decisions D10-D12,
-tables T1-T5).
+"""The runner of misc/rocqchk_cyclic.sh.
 
   python3 misc/rocqchk_cyclic/run.py WORK_DIR INVENTORY
 
@@ -15,9 +14,9 @@ Nothing else goes to stdout. It exits 1 when an id failed, 0 otherwise. With ROC
 failed id's runs (command, outcome, reason, the last lines of output) follow on stderr.
 
 Every rocqchk run is `rocqchk -o -bytecode-compiler yes -d checker-scan -Q <tree> T` and the row's arguments,
-under `timeout --foreground 60`, `ulimit -s 8192` and an address-space limit of 24 GiB (the planner's kit's guard:
-a header that makes the base allocate tens of GiB fails there with Out of memory instead of taking the machine's
-memory), with stdin /dev/null, stdout and stderr together, and ROCQCHK_CHECK_AT=before:<the row's library>:<dir>
+under `timeout --foreground 60`, `ulimit -s 8192` and an address-space limit of 24 GiB (so a header that causes a
+huge allocation fails there with Out of memory instead of exhausting the machine's memory), with stdin /dev/null,
+stdout and stderr together, and ROCQCHK_CHECK_AT=before:<the row's library>:<dir>
 whose `go` file is already there, so the hook only leaves a before-<pid> mark when the check of that library
 begins. The window rows (T1a, T1b, T2a-*, T2b-*) add ROCQCHK_OPAQUE_AT and drive its stop points. DIFF-corpus's
 differential program, which decodes what the scanner admits, runs under the same stack and address-space limits.
@@ -172,7 +171,7 @@ def forge(E, *args):
 
 
 def tag_limit(E, T):
-    """Obj.last_non_constant_constructor_tag of the runtime under test (decision D6(1)), or None."""
+    """Obj.last_non_constant_constructor_tag of the runtime under test, or None."""
     if "honest" not in T.dirs:
         return None
     rc, out = E.step(["ocaml", "misc/rocqchk_cyclic/forge.ml", "taglimit", os.path.join(T.dirs["honest"], "X.vo")])
@@ -222,7 +221,7 @@ def build_trees(E, T, limit):
     T.make("m4", XC, byte(vobytes.wrongtype, "opaques", "library"))
     T.make("lazyu-poke", ["Dep.vo"], lambda d: vobytes.poke(os.path.join(d, "Dep.vo"), "opaques", 24,
                                                            bytes.fromhex("deadbeefdeadbeef")), base="lazyu")
-    # The R4 trees: the placeholder trees u-ph-<seg> (forge.ml place), then u-<id>-<seg> (vobytes.place; the
+    # The U1-U4 trees: the placeholder trees u-ph-<seg> (forge.ml place), then u-<id>-<seg> (vobytes.place; the
     # accepted controls in an extra opaques entry, u-ph-opqx, instead of opq), and for U4 u-<kind>-<seg> from the
     # honest X (vobytes.uheader). A library-segment change is followed by vobytes.redigest of ClX.vo.
     for seg in ("sum", "lib", "opq", "opqx"):
@@ -371,9 +370,9 @@ MARK = re.compile(r"^(before|captured|decoded)-(\d+)$")
 
 
 class Window:
-    """Drives ROCQCHK_OPAQUE_AT's stop points for one window row (decision D10): a process stops at <point> of
-    its read of T.Swap's table, creates <dir>/<point>-<pid> and goes on when <dir>/go or <dir>/go-<point>-<pid>
-    exists. Nothing here signals a process; every wait ends when the run ends or 60 s after it started."""
+    """Drives ROCQCHK_OPAQUE_AT's stop points for one window row: a process stops at <point> of its read of
+    T.Swap's table, creates <dir>/<point>-<pid> and goes on when <dir>/go or <dir>/go-<point>-<pid> exists.
+    Nothing here signals a process; every wait ends when the run ends or 60 s after it started."""
 
     def __init__(self, runner, res, env):
         self.R, self.res, self.env = runner, res, env

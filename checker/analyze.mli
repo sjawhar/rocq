@@ -30,8 +30,8 @@ val parse_channel :
     bytes left in the file after that position bounding it, and returns the
     entry point and the reification of the memory, and the scan's counts,
     leaving [ch] at the byte after the value. A refused stream raises
-    [MarshalScan.Load_refused], or, for the framing failures the checker
-    reported before ([MarshalScan.scan_string]), [Failure] or
+    [MarshalScan.Load_refused], or, for stock framing failures
+    ([MarshalScan.scan_string]), [Failure] or
     [End_of_file], each before anything is allocated from the count or the
     item it refuses. *)
 
