@@ -336,10 +336,12 @@ let decode_snapshot (type a) ~mode (ctx : MarshalScan.context) ~value ~hash snap
    [opaque_source]), with one read of the file. At the [before] point it
    opens the file as it is now and reads those [src_len] bytes from
    [src_pos] once, into one snapshot that nothing writes after that, and
-   closes the file. A file that holds fewer bytes there, or whose bytes
-   have another binding digest than the scan computed, or, not validated,
-   whose value there takes fewer bytes than the range ([decode_snapshot]),
-   changed since the library was interned, and is refused (lazyopaque
+   closes the file. A file that can no longer be opened, positioned or
+   read there (a [Sys_error], such as a path that is now a directory),
+   that holds fewer bytes there, or whose bytes have another binding
+   digest than the scan computed, or, not validated, whose value there
+   takes fewer bytes than the range ([decode_snapshot]), changed since the
+   library was interned, and is refused as a changed table (lazyopaque
    (j)). The digest is what binds the bytes to the ones the main process
    scanned: another table that is well formed and acyclic passes every
    scan, and fails the digest compare. Everything after the compare
@@ -375,7 +377,7 @@ let read_opaque_table dp src =
         let ch = try open_in_bin ctx.MarshalScan.file with Sys_error _ -> error_changed ctx in
         Fun.protect ~finally:(fun () -> close_in_noerr ch) (fun () ->
             try LargeFile.seek_in ch src.src_pos; really_input ch snapshot 0 src.src_len
-            with End_of_file -> error_changed ctx)
+            with End_of_file | Sys_error _ -> error_changed ctx)
       in
       let () =
         if not (String.equal (MarshalScan.binding_digest snapshot ~pos:0 ~len:src.src_len) src.src_digest)
