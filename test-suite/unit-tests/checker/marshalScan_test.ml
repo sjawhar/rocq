@@ -1083,12 +1083,20 @@ let ut9_rows () =
       (Stock "input_value: object too large to be read back on a 32-bit platform") Noncritical;
     rows ~runtime:r64 "big header, 64 bits" (mk ~big:true ~nobj:3 ~words:9 list123) (acc 3 9);
     (* the word size field the runtime reads: (1, 1.5), 2 objects, 5 words
-       on 64 bits and 6 on 32; the other field holds 0 *)
-    (let pair size32 size64 = mk ~nobj:2 ~words:size64 ~size32 ("\xA0\x41\x0C" ^ double ~big:false 1.5) in
+       on 64 bits and 6 on 32; the other field holds 0. The double is a
+       CODE_DOUBLE_LITTLE item, or with [~big] a CODE_DOUBLE_BIG one, which
+       takes the same 3 words on 32 bits (T1-32) *)
+    (let pair ?(big = false) size32 size64 =
+       mk ~nobj:2 ~words:size64 ~size32 ("\xA0\x41" ^ (if big then "\x0B" else "\x0C") ^ double ~big 1.5) in
      List.concat [
        rows2 ~runtime:r32 "word size at bytes 12-15 one below, 32 bits" (pair 5 0) (Refuse (t_words 5 6)) (acc 2 6);
        rows ~runtime:r32 "word size at bytes 12-15 equal, 32 bits" (pair 6 0) (acc 2 6);
        rows2 ~runtime:r32 "word size at bytes 12-15 one above, 32 bits" (pair 7 0) (Refuse (t_words 7 6)) (acc 2 6);
+       rows2 ~runtime:r32 "CODE_DOUBLE_BIG, word size at bytes 12-15 one below, 32 bits" (pair ~big:true 5 0)
+         (Refuse (t_words 5 6)) (acc 2 6);
+       rows ~runtime:r32 "CODE_DOUBLE_BIG, word size at bytes 12-15 equal, 32 bits" (pair ~big:true 6 0) (acc 2 6);
+       rows2 ~runtime:r32 "CODE_DOUBLE_BIG, word size at bytes 12-15 one above, 32 bits" (pair ~big:true 7 0)
+         (Refuse (t_words 7 6)) (acc 2 6);
        rows2 ~runtime:r64 "word size at bytes 16-19 one below, 64 bits" (pair 0 4) (Refuse (t_words 4 5)) (acc 2 5);
        rows ~runtime:r64 "word size at bytes 16-19 equal, 64 bits" (pair 0 5) (acc 2 5);
        rows2 ~runtime:r64 "word size at bytes 16-19 one above, 64 bits" (pair 0 6) (Refuse (t_words 6 5)) (acc 2 5) ]);

@@ -173,8 +173,9 @@ DIFF-corpus	W2
 EOF
 }
 
-# Every id as not run, when the runner printed nothing: no python3, or a
-# runner that stopped before its judges.
+# Every id as not run, when the runner printed nothing: no python3, a
+# failed unit test of the judges (misc/rocqchk_cyclic/test_judges.py, run
+# before the runner), or a runner that stopped before its judges.
 not_run() {
   inventory | while IFS=$'\t' read -r id paths _; do
     echo "FAIL $id (path $paths): not run"
@@ -184,11 +185,13 @@ not_run() {
 W=$(mktemp -d) || { not_run; exit 1; }
 inventory > "$W/inventory.tsv"
 rc=1
-if command -v python3 > /dev/null; then
+if ! command -v python3 > /dev/null; then
+  echo "rocqchk_cyclic: no python3" >&2
+elif ! python3 -B misc/rocqchk_cyclic/test_judges.py >&2; then
+  echo "rocqchk_cyclic: the unit test of the judges failed" >&2
+else
   python3 misc/rocqchk_cyclic/run.py "$W" "$W/inventory.tsv" > "$W/lines"
   rc=$?
-else
-  echo "rocqchk_cyclic: no python3" >&2
 fi
 if [ -s "$W/lines" ]; then
   cat "$W/lines"
