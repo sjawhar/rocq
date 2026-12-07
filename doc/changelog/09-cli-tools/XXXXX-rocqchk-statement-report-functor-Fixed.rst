@@ -6,7 +6,9 @@
   ``Axiom a``, a statement that uses ``FThZ.q`` listed ``FThZ.q`` as its
   axiom; it now lists ``FThZ.a``, and a statement whose application
   reaches no axiom lists none. The walk is the one ``rocqchk -o`` uses,
-  started anew for each module path, with its two bounds (64 nested
+  started for each module path with nothing read but the fields of the
+  libraries and the kept ends of alias chains at their roots, which
+  every walk of the environment shares, with its two bounds (64 nested
   applications, 100000 steps) and its stops; where it stops, the
   statement lists the sealed parameter, as before, and the other
   statements are unchanged. The readings around the walk that stop only

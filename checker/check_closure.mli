@@ -252,8 +252,11 @@ END STATEMENT REPORT
     it reaches, and the module is the one at the path that gives, read the
     same way.
     This uses the walk of the [-o] summary ([Mod_impl.resolve]), started
-    anew for each module path: where it stops, at an application read
-    inside [Mod_impl.max_depth] nested applications, past
+    for each module path with nothing read but the fields of the libraries
+    and the kept ends of alias chains at their roots (mod_impl.ml's
+    [alias_ends]), which every walk of the environment shares: where it
+    stops, at an application read inside [Mod_impl.max_depth] nested
+    applications, past
     [Mod_impl.max_steps] steps, or at a shape that only a crafted library
     holds, the statement names the sealed parameter, and the other
     statements are not affected. The readings around the walk that stop

@@ -43,8 +43,9 @@ val resolution : Closure_types.state -> Names.ModPath.t -> Mod_impl.resolution
 val fields_of_mp : Closure_types.state -> Names.ModPath.t -> Field_index.field_index
 (** The fields of the implementation of the module at the path, as this
     reading reads them. Raises [Not_found] where it cannot read them: an
-    unapplied functor, a path no module holds, a refused path, or fields
-    asked for again while they are computed. *)
+    unapplied functor, a path no module holds, a path whose resolution or
+    implementation is refused, or fields asked for again while they are
+    computed. *)
 
 val algebraic : Closure_types.state -> Names.ModPath.t -> bool
 (** Whether the module at the path, as [lookup_module_in_impl] gives it, is

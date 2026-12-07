@@ -113,8 +113,9 @@ type state = {
      refused path has no entry *)
   mutable applications : bool ModPath.Map.t;
   (* whether the implementation of each module path asked about so far is
-     read through a functor application ([through_application]), kept only
-     where no taint counted while it was computed, which only the state
+     read through a functor application, kept only from a computation for
+     the path asked that met no taint and no link back to a module it
+     followed ([Module_reading.through_application]), which only the state
      that has an [earlier] state fills, as [resolutions] *)
   mutable declared : Mod_impl.declared ModPath.Map.t;
   (* [Mod_impl.declared]'s answer for each module path that

@@ -1089,7 +1089,9 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   environment holds only by its type, so the field has no body there, and
   ``Print Assumptions`` lists the field too.
   Applications are read with
-  the walk of ``-o``, started anew for each module path, with its bounds: an
+  the walk of ``-o``, started for each module path with nothing read but
+  the fields of the libraries and the kept ends of alias chains at their
+  roots, which every walk of the environment shares, with its bounds: an
   application read inside 64 nested applications, or a walk that would take
   more than 100000 steps, stops it, as does a shape that only a crafted
   ``.vo`` holds, such as an alias cycle. Where the walk stops, the statement

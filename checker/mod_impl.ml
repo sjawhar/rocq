@@ -276,12 +276,12 @@ type walk = {
      while it was [pristine], whose chain ends where it ends ([alias_ends]) *)
   mutable unkept : bool;
   (* whether the walk asked [resolve]'s caller for an answer or met a stop
-     ([refuse]): then it keeps no chain end ([alias_ends]). The rest of
-     [pristine] already implies it: a stop ends the walk by exception
-     before [resolve]'s keep, and the caller is asked only after a step.
-     The flag states the condition explicitly, so that it keeps holding if
-     a later change catches [Stop] inside the walk or asks the caller
-     before a step. *)
+     ([refuse]): then it keeps no chain end ([alias_ends]). A stop raises
+     out of the walk before [resolve]'s keep; the caller is asked only
+     after a step, which [pristine]'s step count already excludes. The
+     flag states the condition explicitly, so that it keeps holding if a
+     later change catches [Stop] inside the walk or asks the caller before
+     a step. *)
 }
 
 let fresh_walk ?(read_declared = false) env =
@@ -1318,10 +1318,7 @@ and fields_in_implementation w mp =
    and kept no fields of its own, so every module it read came from a
    library's fields ([library_fields], a function of the environment), and
    it followed only aliases at the roots of libraries; it asked the caller
-   for no answer and met no stop (no alias cycle, no implementation read
-   again while it is read, no bound: a stop raises out of the walk before
-   the keep, and the caller is asked only after a step; [unkept] states
-   both). Nothing of the
+   for no answer and met no stop ([unkept]). Nothing of the
    caller's, of the walk's reading set or of its step count then enters
    the answer, so it depends on the environment alone: every walk that
    follows the chain from one of its links, as long as that walk is
@@ -1437,7 +1434,7 @@ let resolve resolved env mp =
   in
   (* a walk that followed only aliases at the roots of libraries, asked the
      caller nothing and met no stop keeps where their chain ends
-     ([alias_ends]); a stop raised out before this *)
+     ([alias_ends]) *)
   if pristine w then begin
     let kept = kept_for alias_ends env in
     List.iter (fun q -> kept := ModPath.Map.add q answer !kept) w.links
