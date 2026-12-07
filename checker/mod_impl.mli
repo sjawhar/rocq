@@ -261,9 +261,9 @@ type resolution =
       of an ascribed application ([Ars := J3 RS]), [E.F] passes through
       that sealed owner ([RS.G]). Where the walk holds no entry on [F]'s
       path, as on a link's target, it fails closed: [F] is a copy, whose
-      text is the result type of [F]'s own entry. [None] also for a module
-      that is not implemented
-      by an expression. Where the environment holds the applied functor
+      text is the result type of [F]'s own entry. [copy] is [None] for a
+      module that is not implemented by an expression (the last case of
+      [structure] above). Where the environment holds the applied functor
       only by a type, with no link to an implementation, as after an
       [Include] of a bare functor, the walk reads no body, and the field is
       named in every variant, as Print Assumptions names it. *)
@@ -280,7 +280,8 @@ val resolve :
   (Names.ModPath.t -> resolution) -> Environ.env -> Names.ModPath.t -> resolution * int
 (** [resolve resolved env mp]: what the expression that implements the
     module at [mp] reaches, and how many steps the walk took. [resolved]
-    must be the caller's own cached answers of [resolve] for [env], which
+    must be the caller's own answers of [resolve] for [env], cached where
+    they rest on no stop of the caller's (below), which
     the walk asks of an expression on the path of each functor on the
     chain it follows to the body it reads ([Functor_body]'s [copy]): at
     each expression above that functor that it reads in the environment or
@@ -290,24 +291,32 @@ val resolve :
     the kernel links to another module ([Sub] in
     [U with Module Sub := Ou.Sub]). Before the walk for [mp] enters
     [copy_verdict] for a functor, it has already read, to find that
-    functor, the fields of every module along its path, of every hidden one
-    in [w.read], and of every alias or identity target those expressions
-    reached, so a chain of implementations leading back to [mp] hits [mp]
-    in the walk's [reading] set and stops there. A link the walk follows on
-    a resolver alone is no such chain: a crafted library whose resolver
-    makes a module another name for an application can lead
-    [copy_verdict] back to [mp] while [mp]'s answer is not yet known, and
-    the caller then answers [No_body] for [mp] there
-    ([Module_reading.resolution]), so the walk fails closed and ends.
-    Each call reads with a walk of
+    functor, the fields of every module along its path, of every hidden one,
+    which it keeps in [w.read], or in [w.reached] where an application
+    reaches that module with no argument left ([Hid] in [R := Mk Z] with
+    [Mk (X : FT) := Hid]), and of every alias or identity target those
+    expressions reached. [resolved] answers a path with a walk of its own, which starts
+    with an empty [reading] set, so a chain of such nested resolutions
+    never meets the [reading] set of the walk that asked it. In a library
+    that coqc compiled no such chain leads back to a path whose resolution
+    runs: a module names only modules declared before it, through its
+    expression and through the links the kernel gives it, so each nested
+    resolution asks about modules declared before the one whose walk asked
+    it. A crafted library whose resolver makes a module another name for
+    an application can lead [copy_verdict] back to [mp] while [mp]'s
+    answer is not yet known; the caller then answers [No_body] for [mp]
+    there ([Module_reading.resolution]), so the walk fails closed and
+    ends, and it keeps an answer that rests on that stop, directly or
+    through a nested resolution, only until the outermost resolution that
+    met the stop returns. Each call reads with a walk of
     its own, which starts with no step taken and nothing read but the
     fields of the libraries, which every walk of the environment shares
-    since they depend on it alone: its answer depends on the environment
-    and the path alone because the one caller passes [resolve]'s own cached
-    answers, it takes no step of the -o summary's walk, and a run that
-    resolves many paths reads each library's fields once. The modules that
-    enclose the path are read as the -o summary reads them. Raises [Stop]
-    where the walk stops. *)
+    since they depend on it alone: but for that stop, its answer depends on
+    the environment and the path alone, because the one caller passes
+    [resolve]'s own answers, it takes no step of the -o summary's walk, and
+    a run that resolves many paths reads each library's fields once. The
+    modules that enclose the path are read as the -o summary reads them.
+    Raises [Stop] where the walk stops. *)
 
 (** What [implementation] reads at a module path, as its documentation
     below describes: the structure it reads as the implementation there
@@ -397,6 +406,31 @@ val declared : Environ.env -> Names.ModPath.t -> declared
     one its enclosing implementation declares (an application read in its
     functor's body, an alias where it leads). It reads with a walk of its
     own, as [resolve] does. *)
+
+(** The module the walk reads at a module path ([node]). *)
+type node =
+  | Node of Mod_declarations.module_body * Mod_declarations.module_body list
+  (** the stored module the walk reads there, as the entry of the
+      implementation that declares it, or, below a module declared with no
+      implementation, of that module's type, never a structure the walk
+      substituted or strengthened; and the stored module of each
+      application the walk reads it inside, the innermost first, at most
+      [max_depth] *)
+  | Env
+  (** none, though the environment holds a module at the path *)
+  | Unread
+  (** none, and the environment holds none *)
+
+val node : Environ.env -> Names.ModPath.t -> node
+(** The module the walk reads at this path, in a walk of its own that reads
+    no answer of [resolve], so its answer depends on the environment and the
+    path alone: [Node] where it finds the module, from the path's root down,
+    as [declared] finds it, or else in the type of a module declared with no
+    implementation above it; [Env] or [Unread] where it finds none, or
+    stops on the way. The statement report reads no path that holds one
+    node twice among its prefixes ([Module_reading]): a library that coqc
+    compiled holds none, and a crafted one whose links lead a module back
+    into itself does. The [-o] summary never asks it. *)
 
 val walk_debug_flag : CDebug.flag
 (** The [-d statement-report-walk] flag. The resolution walk prints a line

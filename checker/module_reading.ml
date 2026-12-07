@@ -28,6 +28,52 @@ let fields_of_signature = function
   | NoFunctor struc -> struc
   | MoreFunctor _ -> raise Not_found
 
+(* Whether the reading reads the module path [p], kept for the state:
+   [Refused] where [p] or a prefix of it has the walk node
+   ([Mod_impl.node]) of an earlier prefix, two nodes being the same where
+   the stored module and each stored module of their frames are the same
+   values. A node is the walk's own reading of the path, which no answer of
+   this reading, no strengthening and no view enters, so the answer is a
+   function of the environment and the path, and it is computed from the
+   root down before any reading work at [p]. A library that coqc compiled
+   holds no path with one node twice: each module the walk descends to was
+   completed before the one it descends from, or is read inside one more
+   application; a crafted library whose links lead a module back into
+   itself, as [B.K := B] makes [B.K.K] the module [B.K] again, does. *)
+let rec admission st p =
+  match ModPath.Map.find_opt p st.admissions with
+  | Some found -> found
+  | None ->
+    let above = match p with
+      | MPdot (enclosing, _) -> admission st enclosing
+      | MPfile _ | MPbound _ -> Admitted []
+    in
+    let found = match above with
+      | Refused _ as refused -> refused
+      | Admitted nodes ->
+        match Mod_impl.node st.env p with
+        | Mod_impl.Node (mb, frame) ->
+          let same (_, mb', frame') = mb == mb' && List.equal (==) frame frame' in
+          (match List.find_opt same nodes with
+           | Some (earlier, _, _) -> Refused (p, earlier)
+           | None -> Admitted ((p, mb, frame) :: nodes))
+        | Mod_impl.Env | Mod_impl.Unread -> Admitted nodes
+    in
+    st.admissions <- ModPath.Map.add p found st.admissions;
+    found
+
+(* The gate of [Mod_impl]'s three entry points here and of [typed_inside]'s
+   descent: whether [p] is refused ([admission]), each refusal recorded
+   ([Earlier.refuse]). The caller answers a refused path as one the walk
+   cannot read, and keeps no answer for it, so that every read of a refused
+   path misses the caches and meets the refusal again. *)
+let refused st p = match admission st p with
+  | Admitted _ -> false
+  | Refused (q, earlier) -> Earlier.refuse st q earlier; true
+
+(* What [implementation] answers where the walk reads nothing. *)
+let no_implementation = { Mod_impl.struc = None; inside = []; arguments = [] }
+
 (* [Mod_impl.implementation] at [mp], cached for the state: the fields of
    the structure the walk reads as the implementation of the module at
    [mp], where it reads it inside an application, or of the result type of
@@ -36,10 +82,11 @@ let fields_of_signature = function
    modules the terms of the structure it reads at [mp] were typed inside,
    found where it is declared; and each argument bound to a non-functor
    parameter those terms were typed against; [None] and none where the walk
-   stops. *)
+   stops, and, kept for no state, where [mp] is refused ([refused]). *)
 let implementation st mp =
   match ModPath.Map.find_opt mp st.bodies with
   | Some found -> found
+  | None when refused st mp -> no_implementation
   | None ->
     let found = match Mod_impl.implementation st.env mp with
       | { Mod_impl.struc; inside; arguments } ->
@@ -49,7 +96,7 @@ let implementation st mp =
                   (Mod_declarations.subst_structure Mod_declarations.subst_dom_codom subst mp structure))
               struc;
           inside; arguments }
-      | exception Mod_impl.Stop _ -> { Mod_impl.struc = None; inside = []; arguments = [] }
+      | exception Mod_impl.Stop _ -> no_implementation
     in
     st.bodies <- ModPath.Map.add mp found st.bodies;
     found
@@ -78,7 +125,8 @@ let labels_below m p =
   in
   below p []
 
-(* [Mod_impl.resolve]'s answer for the module at [mp], kept once for a state.
+(* [Mod_impl.resolve]'s answer for the module at [mp], kept for the state
+   where it rests on no stop of [resolving] and no refusal (below).
    [Mod_impl]'s walk has three entry points here, each cached for the state:
    [Mod_impl.resolve] (this), [Mod_impl.implementation] ([implementation])
    and [Mod_impl.declared] ([declared]). Every question of where a module
@@ -87,12 +135,30 @@ let labels_below m p =
    names), and the walk asks it of an application that holds a functor the
    walk reaches ([Mod_impl.Functor_body]'s [copy]).
    Where its walk stops, the answer is [No_body]: nothing is read, and the
-   closure keeps the public declaration. The answer is kept before the debug
-   channel resolves its module, so that a cycle of such answers ends. A path
-   is marked while its walk runs ([resolving]); where that walk asks the
-   path again, as a crafted resolver that makes a module another name for
-   an application can lead [Mod_impl.copy_verdict] to do, the answer there
-   is [No_body], so the walk fails closed and ends.
+   closure keeps the public declaration. A path is marked while its walk
+   runs ([resolving]); where that walk asks the path again, as a crafted
+   resolver that makes a module another name for an application can lead
+   [Mod_impl.copy_verdict] to do, the answer there is [No_body], so the walk
+   fails closed and ends. That answer rests on which resolutions were
+   running, and so does every answer computed while that stop was met
+   inside it: of the walk that met it and of every resolution that
+   encloses that walk, the outermost one included, and of every resolution
+   that takes such an answer from [held]. Those answers are kept only in
+   the [pass] of the outermost resolution, which the next outermost
+   resolution does not see; every answer computed while neither those stops
+   nor the state's [refusals] grew is kept for the state
+   ([st.resolutions]). So only an answer computed with no stop is reused
+   across outermost resolutions, and an outermost resolution, which starts
+   with nothing marked, answers as it would in a fresh state, whatever the
+   closure read before. Within one outermost resolution each path is read
+   at most once, so the cost of a cycle of crafted resolvers stays bounded.
+   A path that holds one module twice among its prefixes ([refused]) is
+   answered [No_body] before any walk, a stop too: no answer that rests on
+   it is kept for the state, so each read of it meets the refusal again.
+   Every such stop, and every answer taken from [held], also counts in the
+   state's [refusals], so no cache around the
+   resolution, of fields, nodes, applications or scopes, keeps an answer
+   that rests on it ([Earlier.keep_unless_refused]).
    With [-d statement-report-walk] ([Mod_impl.walk_debug_flag]) it prints one
    line for each module path it resolves, "walk <path>: <answer>, <n> steps",
    the answer being "module <path>", "functor body", "no body", or "stop: "
@@ -101,10 +167,75 @@ let labels_below m p =
    path whose answer is a module implemented by an expression has that module
    resolved too, with a line of its own, so that the lines name the
    application an alias leads to even where the closure needs only the alias;
-   without the flag, the closure resolves only the paths it needs, and the
-   answers are the same either way. The path asked again while its walk runs
-   has a stop line of its own. *)
+   without the flag, the closure resolves only the paths it needs. Those
+   resolutions run after the outermost resolution returns, with nothing
+   marked, each module once ([resolve_outermost]). Neither the answer of
+   such a follow-up nor a field it caches ([fields_of_mp], which
+   [algebraic] reads) is then computed under an outer resolution's mark, and
+   the answers are the same with the flag or without it. The path asked
+   again while its walk runs has a stop line of its own, and a refused path
+   the line of its refusal ([refused]). *)
+
+(* What one outermost resolution keeps: [stops], the stops of [resolving]
+   met so far and the answers of [held] read so far, a count that only goes
+   up, so that a resolution has met one where the count grew while it ran,
+   whatever exception it raised before; [held], the answers that rest on
+   one; and [follow], the modules the flag resolves once it returns. *)
+type pass = {
+  mutable stops : int;
+  mutable held : Mod_impl.resolution ModPath.Map.t;
+  mutable follow : ModPath.t list;
+}
+
+let fresh_pass () = { stops = 0; held = ModPath.Map.empty; follow = [] }
+
+(* A stop of [resolving] met, or an answer taken from [held], which rests
+   on one: counted in [pass] and in the state's [refusals], so that no cache
+   keeps an answer that rests on it. It is no refusal of the walk node's
+   rule, so it does not fail -compare's verdict ([Earlier.refuse]). *)
+let count_stop st pass =
+  pass.stops <- pass.stops + 1;
+  st.shared.refusals <- st.shared.refusals + 1
+
+(* With [-d statement-report-walk], the one line of an answer taken from
+   [held], which rests on a stop of [resolving]: "held <mp>: <why>", a
+   prefix no other line of the flag starts with (a stop of [resolving]
+   itself has its walk line, and fields asked again while they are computed
+   theirs, [Earlier.refuse]). *)
+let stop_line kind mp why =
+  if CDebug.get_flag Mod_impl.walk_debug_flag then
+    Feedback.msg_debug
+      (Pp.str ("[statement-report-walk] " ^ kind ^ " " ^ ModPath.to_string mp ^ ": " ^ why))
+
 let rec resolution st mp =
+  match ModPath.Map.find_opt mp st.resolutions with
+  | Some r -> r
+  | None ->
+    if CDebug.get_flag Mod_impl.walk_debug_flag then
+      resolve_outermost st (ref (ModPath.Set.singleton mp)) mp
+    else resolve_in st (fresh_pass ()) mp
+
+(* [mp] resolved with nothing marked, in a [pass] of its own; then, with the
+   flag, each module that one of its resolutions answered and that an
+   expression implements, unless [followed] holds it already. A refusal met
+   by those follow-ups counts, so that no cache keeps what they read, but
+   is not the first refusal of a -compare theorem, since without the flag
+   they do not run. *)
+and resolve_outermost st followed mp =
+  let pass = fresh_pass () in
+  let r = resolve_in st pass mp in
+  let shared = st.shared in
+  let first = shared.refused in
+  Fun.protect ~finally:(fun () -> shared.refused <- first) (fun () ->
+      List.iter (fun s ->
+          if not (ModPath.Set.mem s !followed) then begin
+            followed := ModPath.Set.add s !followed;
+            if algebraic st s then ignore (resolve_outermost st followed s : Mod_impl.resolution)
+          end)
+        (List.rev pass.follow));
+  r
+
+and resolve_in st pass mp =
   let walk_line mp answer steps =
     if CDebug.get_flag Mod_impl.walk_debug_flag then
       Feedback.msg_debug
@@ -113,17 +244,25 @@ let rec resolution st mp =
   in
   match ModPath.Map.find_opt mp st.resolutions with
   | Some r -> r
+  | None ->
+  match ModPath.Map.find_opt mp pass.held with
+  | Some r ->
+    stop_line "held" mp "an answer that rests on a stop";
+    count_stop st pass; r
   | None when ModPath.Set.mem mp st.resolving ->
     walk_line mp (fun () ->
         "stop: the module " ^ ModPath.to_string mp
         ^ ", whose resolution it is already reading: the resolutions form a cycle") 0;
+    count_stop st pass;
     Mod_impl.No_body
+  | None when refused st mp -> pass.stops <- pass.stops + 1; Mod_impl.No_body
   | None ->
+    let stops = pass.stops and refusals = st.shared.refusals in
     st.resolving <- ModPath.Set.add mp st.resolving;
     let r, steps, answer =
       Fun.protect ~finally:(fun () -> st.resolving <- ModPath.Set.remove mp st.resolving)
         (fun () ->
-           match Mod_impl.resolve (resolution st) st.env mp with
+           match Mod_impl.resolve (resolve_in st pass) st.env mp with
            | r, steps ->
              r, steps, (fun () -> match r with
                  | Mod_impl.Module source -> "module " ^ ModPath.to_string source
@@ -134,10 +273,12 @@ let rec resolution st mp =
              (fun () -> "stop: " ^ Pp.string_of_ppcmds at ^ ", " ^ Pp.string_of_ppcmds why))
     in
     walk_line mp answer steps;
-    st.resolutions <- ModPath.Map.add mp r st.resolutions;
+    if Int.equal pass.stops stops && Int.equal refusals st.shared.refusals then
+      st.resolutions <- ModPath.Map.add mp r st.resolutions
+    else pass.held <- ModPath.Map.add mp r pass.held;
     (match r with
-     | Mod_impl.Module s when CDebug.get_flag Mod_impl.walk_debug_flag && algebraic st s ->
-       ignore (resolution st s : Mod_impl.resolution)
+     | Mod_impl.Module s when CDebug.get_flag Mod_impl.walk_debug_flag ->
+       pass.follow <- s :: pass.follow
      | Mod_impl.Module _ | Mod_impl.Functor_body _ | Mod_impl.No_body -> ());
     r
 
@@ -196,11 +337,23 @@ and lookup_module_in_impl st mp = match mp with
      modules are renamed too, so that a module of the body can be the
      [source] of an alias in it;
    - one that reads no body, or a walk that stops, gives no fields
-     ([Not_found]): the caller then keeps the public declaration. *)
+     ([Not_found]): the caller then keeps the public declaration.
+   Fields asked again while they are computed ([st.computing]), which only
+   a crafted library leads to, are none there ([Not_found]): [mp] repeats
+   on its own path, a refusal of the same-module rule
+   ([Earlier.refuse]); fields are kept for the state where no refusal
+   counted while they were computed ([Earlier.keep_unless_refused]). *)
 and fields_of_mp st mp =
   match ModPath.Map.find_opt mp st.fields with
   | Some fields -> fields
+  | None when ModPath.Set.mem mp st.computing ->
+    Earlier.refuse st mp mp;
+    raise Not_found
   | None ->
+    st.computing <- ModPath.Set.add mp st.computing;
+    Fun.protect ~finally:(fun () -> st.computing <- ModPath.Set.remove mp st.computing)
+    @@ fun () ->
+    Earlier.keep_unless_refused st (fun () ->
     let mb = lookup_module_in_impl st mp in
     let fields =
       match mod_expr mb with
@@ -222,9 +375,8 @@ and fields_of_mp st mp =
       | Struct (_, struc) -> fields_of_signature (Modops.annotate_struct_body struc (mod_type mb))
       | Abstract | FullStruct -> fields_of_signature (mod_type mb)
     in
-    let fields = index_fields fields in
-    st.fields <- ModPath.Map.add mp fields st.fields;
-    fields
+    index_fields fields)
+      (fun fields -> st.fields <- ModPath.Map.add mp fields st.fields)
 
 (* Whether the module at [mp], as [lookup_module_in_impl] gives it, is
    implemented by an expression. *)
@@ -313,7 +465,8 @@ and declared_under_application st source =
                 Option.map (fun mb -> source, mb) (below child mb labs))
           | Mod_impl.Module target ->
             let given = extend_path target (lab :: labs) in
-            if ModPath.Set.mem given seen then None else read (ModPath.Set.add given seen) given
+            if ModPath.Set.mem given seen then None
+            else read (ModPath.Set.add given seen) given
     in
     let root, labs = split_path source in
     scope root labs
@@ -330,15 +483,16 @@ and declared_under_application st source =
    no expression implements, or that is not found, leads nowhere. *)
 type link = Source of ModPath.t | Application | No_link
 
-let link st p =
-  match mod_expr (lookup_module_in_impl st p) with
+let link_of st p mb =
+  match mod_expr mb with
   | Algebraic (MENoFunctor (MEident target)) -> Source target
   | Algebraic _ ->
     (match resolution st p with
      | Mod_impl.Module s -> Source s
      | Mod_impl.Functor_body _ | Mod_impl.No_body -> Application)
   | Struct _ | FullStruct | Abstract -> No_link
-  | exception Not_found -> No_link
+
+let link st p = try link_of st p (lookup_module_in_impl st p) with Not_found -> No_link
 
 (* Whether the implementation of the module at [p] is read through a functor
    application: [p] is at or under one, or is an alias, an identity
@@ -349,7 +503,8 @@ let link st p =
    followed to their end, reach [A] and [A.x]. A link that leads back to a
    module the chain has already followed, a cycle that only a crafted library
    holds, counts as an application there, as [Mod_impl.resolve] stops on it.
-   The answer is kept for the state: [reference_views] asks it of the module
+   The answer is kept for the state where no refusal decided it
+   ([Earlier.keep_unless_refused]): [reference_views] asks it of the module
    of each reference it reads. *)
 let through_application st p =
   let rec through seen p =
@@ -367,9 +522,8 @@ let through_application st p =
   match ModPath.Map.find_opt p st.applications with
   | Some found -> found
   | None ->
-    let found = through ModPath.Set.empty p in
-    st.applications <- ModPath.Map.add p found st.applications;
-    found
+    Earlier.keep_unless_refused st (fun () -> through ModPath.Set.empty p)
+      (fun found -> st.applications <- ModPath.Map.add p found st.applications)
 
 (* Whether the constant [kn] is a field that a copy of a sealed module's type
    leaves without a body, read in an application of that copy or a module
@@ -396,10 +550,12 @@ let copied_field st kn =
   in
   up [] mp
 
-(* [Mod_impl.declared] at [q], cached for the state. *)
+(* [Mod_impl.declared] at [q], cached for the state; [Absent], kept for no
+   state, where [q] is refused ([refused]). *)
 let declared st q =
   match ModPath.Map.find_opt q st.declared with
   | Some d -> d
+  | None when refused st q -> Mod_impl.Absent
   | None ->
     let d = Mod_impl.declared st.env q in
     st.declared <- ModPath.Map.add q d st.declared;
@@ -418,27 +574,127 @@ let link_end st m =
   in
   last ModPath.Set.empty m
 
-(* [mp] with each alias and identity application on its path replaced by the
-   module it names ([link]), the longest prefix that has one first, repeated
-   until none is left: the fully resolved path that two names of one
-   declaration share where a chain of aliases and identity applications, of
-   any length, links them. A seal on the way is seen through, as the kernel's
-   own strengthening aliases are ([link]), so names an identity application
-   gives its own canonical are resolved alike; the resolved path is a key,
-   never a name the report prints. A link back to a module already resolved,
-   which only a crafted library holds, ends there.
-   [Check_closure.named_once] dedups the report's declarations by it. *)
-let resolve_path st mp =
-  let rec resolve seen mp =
-    let rec rewrite p tail = match link st p with
-      | Source t when not (ModPath.Set.mem p seen) ->
-        Some (resolve (ModPath.Set.add p seen) (extend_path t tail))
-      | Source _ | Application | No_link ->
-        (match p with
-         | MPdot (parent, lab) -> rewrite parent (lab :: tail)
-         | MPfile _ | MPbound _ -> None)
+(* How the own type of the module [mb] at [p] bears on the field [lab] of
+   the module [tail] below [p] (an inductive block where [block] holds),
+   [t] being the module [p] links to ([link]), if it links to one. Each
+   module on the way down [tail] is read with its own resolver, as the
+   kernel registers its fields by it.
+   - [Own]: the type gives the field a declaration of its own, which the
+     kernel checked against that type: a body, transparent or opaque, or the
+     inductive block, except the alias that strengthening makes of [t]'s
+     field, a Const body whose target is [t]'s field and to which the
+     resolver maps the field. So [B.N.loop] is [B]'s own with [B : S := A]
+     or [Module B : S. Module N := A.N. End B.], where [S] defines
+     [N.loop], and with a type that writes [Include Y] beside [B := A].
+   - [Follow (q, target)]: the reading goes on at the path [target], [q]
+     being the module whose link it follows. A submodule [q] of the type, on
+     the way down [tail], that is the kernel's alias of a module [u] other
+     than [t]'s module there, and whose own type declares the field, gives
+     the field's path below [u], whether [p] links to a module or not: with
+     [B : T with Module N := Y], [B.N.loop] is [Y.loop], not [A.N.loop],
+     whether [B] is [A] so ascribed, a structure or an application whose
+     body writes [Module N := A.N]. Else, where [p] links to [t] and the type
+     leaves the field open, [q] is [p] and [target] the path below [t].
+   - [Descend]: [p] links to no module and the type leaves the field open,
+     or [p] is an unsealed structure, whose type is its implementation: the
+     reading goes on at the module below [p], with that module's own link.
+   The type leaves the field open in each of these cases:
+   - The kernel links [p] to its target ([Mod_subst.mp_is_alias]).
+   - The type, or the type of a submodule on the way, is a functor's type.
+   - The type leaves the field out, declares it without a body, or gives it
+     only the alias that strengthening makes of [t]'s field.
+   - The type makes a submodule on the way an alias of [t]'s module there,
+     or an alias whose own type does not declare the field. *)
+type owner = Own | Follow of ModPath.t * ModPath.t | Descend
+
+let owner mb p t tail lab ~block =
+  let open_step = match t with
+    | Some t -> Follow (p, extend_path t tail)
+    | None -> Descend
+  in
+  let find l struc = List.find_map (fun (l', field) -> if Id.equal l l' then Some field else None) struc in
+  (* whether the type [sign] declares the field [lab] of the module [rest] below it *)
+  let rec declares sign rest = match sign, rest with
+    | MoreFunctor _, _ -> false
+    | NoFunctor struc, [] ->
+      (match find lab struc with
+       | Some (SFBconst _) -> not block
+       | Some (SFBmind _) -> block
+       | Some (SFBrules _ | SFBmodule _ | SFBmodtype _) | None -> false)
+    | NoFunctor struc, l :: rest ->
+      (match find l struc with
+       | Some (SFBmodule sub) -> declares (mod_type sub) rest
+       | Some (SFBconst _ | SFBmind _ | SFBrules _ | SFBmodtype _) | None -> false)
+  in
+  (* [cur], the module of the type [sign] and of the resolver [delta]; [tcur],
+     [t]'s module there *)
+  let rec down cur tcur delta sign tail = match sign, tail with
+    | MoreFunctor _, _ -> open_step
+    | NoFunctor struc, [] ->
+      let kn = KerName.make cur lab in
+      let strengthened target =
+        Option.cata (fun tcur -> KerName.equal target (KerName.make tcur lab)) false tcur
+      in
+      (match find lab struc with
+       | Some (SFBconst cb) when not block ->
+         (match cb.const_body with
+          | Undef _ -> open_step
+          | Def c ->
+            (match Constr.kind c with
+             | Constr.Const (k, _)
+               when strengthened (Constant.user k)
+                 && KerName.equal (Mod_subst.kn_of_delta delta kn) (Constant.canonical k) -> open_step
+             | _ -> Own)
+          | OpaqueDef _ | Primitive _ | Symbol _ -> Own)
+       | Some (SFBmind _) when block ->
+         if strengthened (Mod_subst.kn_of_delta delta kn) then open_step else Own
+       | Some (SFBconst _ | SFBmind _ | SFBrules _ | SFBmodule _ | SFBmodtype _) | None -> open_step)
+    | NoFunctor struc, l :: rest ->
+      match find l struc with
+      | Some (SFBmodule sub) ->
+        let cur = MPdot (cur, l) and tcur = Option.map (fun m -> MPdot (m, l)) tcur in
+        (match mod_type sub with
+         | MoreFunctor _ -> open_step
+         | NoFunctor _ as sign ->
+           let delta = mod_delta sub in
+           if not (Mod_subst.mp_is_alias delta cur) then down cur tcur delta sign rest
+           else
+             let u = Mod_subst.mp_of_delta delta cur in
+             if Option.cata (ModPath.equal u) false tcur || not (declares sign rest) then open_step
+             else Follow (cur, extend_path u rest))
+      | Some (SFBconst _ | SFBmind _ | SFBrules _ | SFBmodtype _) | None -> open_step
+  in
+  match mod_expr mb with
+  | FullStruct -> Descend
+  | Algebraic _ | Struct _ | Abstract ->
+    if Mod_subst.mp_is_alias (mod_delta mb) p then open_step
+    else down p t (mod_delta mb) (mod_type mb) tail
+
+(* module_reading.mli states what this gives. [path] is the path the
+   reading has reached, and [walk] reads it from its root down, with the
+   [owner] of each module. [seen] holds the modules whose links the reading
+   followed. *)
+let resolve_path st ~block mp lab =
+  let rec resolve seen path =
+    let rec walk p = function
+      | [] -> path
+      | l :: tail ->
+        let p = MPdot (p, l) in
+        match lookup_module_in_impl st p with
+        | exception Not_found -> walk p tail
+        | mb ->
+          let t = match link_of st p mb with
+            | Source t -> Some t
+            | Application | No_link -> None
+          in
+          match owner mb p t tail lab ~block with
+          | Own -> path
+          | Descend -> walk p tail
+          | Follow (q, target) ->
+            if ModPath.Set.mem q seen then mp else resolve (ModPath.Set.add q seen) target
     in
-    Option.default mp (rewrite mp [])
+    let root, labs = split_path path in
+    walk root labs
   in
   resolve ModPath.Set.empty mp
 
@@ -472,7 +728,9 @@ let encloses typing q = List.exists (ModPath.subpath q) typing
    about, and a stop of that walk is a cycle that only a crafted library
    holds. What ends [down] below a module the term was typed inside is a
    seal, or an application that [Mod_impl.resolve] answers with a functor
-   body or none, a stop of [Mod_impl.resolve]'s walk included. *)
+   body or none, a stop of [Mod_impl.resolve]'s walk included, and so does,
+   with [false], a module that holds one module twice among its prefixes
+   ([refused]), as a link back to a module already followed does. *)
 let typed_inside st typing p =
   let encloses = encloses typing in
   (* [p] read through the first module on its path, from the root down,
@@ -512,6 +770,7 @@ let typed_inside st typing p =
         not (ModPath.Set.mem q seen) && typed (ModPath.Set.add q seen) (extend_path target labs)
       in
       if encloses q then down seen q labs
+      else if refused st q then false
       else match declared st q with
         | Mod_impl.Structure | Mod_impl.Absent -> down seen q labs
         | Mod_impl.Alias target -> leads target
@@ -656,7 +915,8 @@ let parameter_argument st m p =
    the module at [m] was typed, and whether that declaration is [p]'s own
    implementation (a plain structure all the way down, [scope_walk]'s
    [implemented]; [false] through a parameter, whose argument
-   [reference_views] classifies for itself), cached for the state: as the
+   [reference_views] classifies for itself), cached for the state where no
+   refusal decided it ([Earlier.keep_unless_refused]): as the
    own declaration of an argument the term names [p] through gives them
    ([parameter_fields]), else below the innermost module on [p]'s path
    that encloses that term ([anchor], [scope_walk]). [None] where neither
@@ -666,15 +926,13 @@ let scoped st m p =
   match ModPath.Map.find_opt p at_m with
   | Some found -> found
   | None ->
-    let found = match parameter_fields st m p with
-      | Some fields -> Option.map (fun fields -> (fields, false)) fields
-      | None ->
-        let typing = typing_modules st m in
-        Option.bind (anchor typing p) (fun e ->
-            scope_walk st typing ModPath.Set.empty e p)
-    in
-    st.scopes <- ModPath.Map.add m (ModPath.Map.add p found at_m) st.scopes;
-    found
+    Earlier.keep_unless_refused st (fun () ->
+        match parameter_fields st m p with
+        | Some fields -> Option.map (fun fields -> (fields, false)) fields
+        | None ->
+          let typing = typing_modules st m in
+          Option.bind (anchor typing p) (fun e -> scope_walk st typing ModPath.Set.empty e p))
+      (fun found -> st.scopes <- ModPath.Map.add m (ModPath.Map.add p found at_m) st.scopes)
 
 (* [get]'s answer for [kn] in the fields of its module ([fields_of_mp]), or,
    where those do not hold it, in the implementation the walk reads that

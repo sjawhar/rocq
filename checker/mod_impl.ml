@@ -99,7 +99,10 @@ open Mod_declarations
    reaches that module, as [IdS Na.Sub] does, it keeps that module on the
    path as it keeps a sealed owner ([read_module], [applied]): [Sub] is
    held only by [U], whatever the implementation gives for it.
-   [depth] counts the applications it is read inside of. [inside] lists,
+   [depth] counts the applications it is read inside of, and [frame] holds
+   the stored module of each of those applications, as its entry was read,
+   the innermost first, so that it has [depth] entries; the walk never reads
+   it, and only [node] gives it out. [inside] lists,
    for a structure read inside an application, the modules whose
    implementation its terms were typed inside, each with the modules below
    it, as denoted where it is
@@ -119,13 +122,15 @@ type context = {
   sealed : Mod_subst.substitution;
   owned : bool;
   depth : int;
+  frame : module_body list;
   inside : ModPath.t list;
   params : ModPath.t list;
 }
 
 let root_context mp =
   { raw = mp; subst = Mod_subst.empty_subst; declared = Mod_subst.empty_subst;
-    sealed = Mod_subst.empty_subst; owned = false; depth = 0; inside = []; params = [] }
+    sealed = Mod_subst.empty_subst; owned = false; depth = 0; frame = []; inside = [];
+    params = [] }
 
 (* What one module's implementation declares, read by label: the modules
    under it, which the walk goes through, and whether each constant has a
@@ -230,6 +235,15 @@ let rec functor_result = function
    implementation leads to is kept as the empty record, which answers for
    every label as a structure without that label does. [steps] counts the
    steps the walk has taken ([max_steps] below says what a step is).
+   [reached] holds, for a module that an application reaches with no
+   argument left, such as [Hid] in [R := Mk Z] with [Mk (X : FT) := Hid],
+   the fields the walk read there as that application's implementation,
+   sealed as [read_module] seals that module's expression ([applied]):
+   the implementation of that module that the walk read. [read] does not
+   hold them, since their context maps the structure's path to the
+   application's, and a later read of the module, which takes the fields
+   [read] holds for it, reads it under its own path. [copy_verdict] reads
+   [reached] where [read] holds no entry ([implementation_read]).
 
    [reading] holds the paths whose fields are being read and are not kept
    yet. A library rocqchk checks cannot make a module its own
@@ -253,12 +267,14 @@ type walk = {
      [unread] there and refuses as an unread application refuses *)
   read_declared : bool;
   mutable read : fields ModPath.Map.t;
+  mutable reached : fields ModPath.Map.t;
   mutable steps : int;
   mutable reading : ModPath.Set.t;
 }
 
 let fresh_walk ?(read_declared = false) env =
-  { env; read_declared; read = ModPath.Map.empty; steps = 0; reading = ModPath.Set.empty }
+  { env; read_declared; read = ModPath.Map.empty; reached = ModPath.Map.empty; steps = 0;
+    reading = ModPath.Set.empty }
 
 let start_reading w mp = w.reading <- ModPath.Set.add mp w.reading
 
@@ -469,10 +485,16 @@ type holder = Open | Owner | Typed
    the entry is declared at, its [holder], the scope [below] it, in which
    the modules it declares are read, the implementation of it that the walk
    read ([impl], where one is known) and, for the reason, what it is
-   ([what]). An entry is the one the environment, a type's text or [w.read]
-   holds, not substituted: the walk reads its constructor, its ascription,
-   its labels and, in its type, which constants have a body; a path it
-   names, the target of a link, the walk maps through [ctx]. *)
+   ([what]). One record has another [scope]: an alias or identity
+   application whose target is a sealed owner that the walk read in the
+   environment or in an implementation, which takes that target's [scope]
+   ([link] in [copy_verdict]), so that a functor declared directly in the
+   target is decided as it is at the target itself; its [impl] is still the
+   implementation read at the link's own path and scope. An entry is the
+   one the environment, a type's text, [w.read] or [w.reached] holds, not
+   substituted: the walk reads its constructor, its ascription, its labels
+   and, in its type, which constants have a body; a path it names, the
+   target of a link, the walk maps through [ctx]. *)
 type on_path = {
   path : ModPath.t;
   entry : module_body;
@@ -495,9 +517,11 @@ let declared_in_type mb lab =
   | MoreFunctor _ -> None
 
 (* The implementation of the module at [mp] that the walk read, whose entry
-   [mb] is declared where [ctx] says: the fields the walk kept for [mp], or
+   [mb] is declared where [ctx] says: the fields the walk kept for [mp]; or
    else, where the entry comes from the environment or an implementation
-   ([own]) and is a structure, that structure. *)
+   ([own]) and is a structure, that structure; or else the fields an
+   application read at [mp], reaching that module with no argument left
+   ([reached]). [None] where the walk read none of these. *)
 let implementation_read w mp own ctx mb =
   match ModPath.Map.find_opt mp w.read with
   | Some fields when fields.implemented -> Some fields
@@ -505,7 +529,10 @@ let implementation_read w mp own ctx mb =
     match own, mod_type mb, mod_expr mb with
     | true, NoFunctor _, Struct (_, struc) | true, NoFunctor struc, FullStruct ->
       Some (fields_of_structure ctx struc)
-    | _, (NoFunctor _ | MoreFunctor _), (Struct _ | FullStruct | Algebraic _ | Abstract) -> None
+    | _, (NoFunctor _ | MoreFunctor _), (Struct _ | FullStruct | Algebraic _ | Abstract) ->
+      match ModPath.Map.find_opt mp w.reached with
+      | Some fields when fields.implemented -> Some fields
+      | Some _ | None -> None
 
 (* Whether the kernel links the module [mb], declared at [raw], to what its
    expression reaches. A module that is not a functor is linked when its
@@ -848,8 +875,9 @@ let outermost_enclosing = function
    renames, such as [Ms] to [Mi] for [Mi := Id Ms] and [R := Mi.F A], was
    renamed by an application [ctx.inside] already holds. Each argument bound
    to a non-functor parameter is kept beside those of [ctx] ([params]).
-   [None] where [args] do not fit [sign]. *)
-let application_context app site ctx sign args =
+   [app_mb], the module the walk read at [app], goes in front of [site]'s
+   [frame]. [None] where [args] do not fit [sign]. *)
+let application_context app app_mb site ctx sign args =
   let rec arguments sign args = match sign, args with
     | MoreFunctor (_, mtb, sign), arg :: args ->
       (match mod_type mtb with
@@ -870,20 +898,20 @@ let application_context app site ctx sign args =
         | MoreFunctor _ -> []
       in
       let inside = app :: reached @ Option.List.cons enclosing ctx.inside in
-      { raw = ctx.raw; subst; declared; sealed; owned; depth = site.depth + 1; inside;
-        params = arguments sign args @ ctx.params })
+      { raw = ctx.raw; subst; declared; sealed; owned; depth = site.depth + 1;
+        frame = app_mb :: site.frame; inside; params = arguments sign args @ ctx.params })
     (bind ctx.subst sign args)
 
 (* [application_context], where the walk stops at the depth bound above and
    where [args] do not fit [sign]. The stop names the functor by the path
    it has where it is read. *)
-let instantiate w app site ctx sign args =
+let instantiate w app app_mb site ctx sign args =
   let stop why = refuse w (pr_application app (Mod_subst.subst_mp ctx.subst ctx.raw) args) why in
   if site.depth >= max_depth then
     stop Pp.(str "which is read inside " ++ int max_depth
              ++ str " nested applications, the most it reads")
   else
-    match application_context app site ctx sign args with
+    match application_context app app_mb site ctx sign args with
     | Some ctx -> ctx
     | None -> stop (Pp.str "whose arguments do not fit the functor's parameters")
 
@@ -905,27 +933,31 @@ let not_a_functor w mp =
     (Pp.str "which is not a functor but is implemented by a functor or by a \
              'with' constraint")
 
-(* The seal of an expression the walk follows out of a module. A sealed
-   owner that is not a functor and is implemented by an expression, an
-   alias or an application ([seals]), such as [Na : U := Ou] or
-   [Na : U := Id Ou], gets its type and no link to the structure its
-   expression reaches, so the walk reads that structure through the
-   module's path, [owner]: the path [raw] of that structure is mapped to
-   [owner]'s in [sealed] ([seal]). Every place the walk follows such an
-   expression applies the one test, [seals], and each is one of the ways an
-   expression is followed: the alias loop of [read_module], which keeps the
+(* The seal of an expression the walk follows out of a module, declared
+   where [ctx] says as [mb] gives it. The walk seals what that expression
+   reaches where [mb] is a sealed owner that is not a functor and is
+   implemented by an expression, an alias or an application ([seals]),
+   such as [Na : U := Ou] or [Na : U := Id Ou], which gets its type and no
+   link to the structure its expression reaches, and where a sealed
+   owner's implementation declares [mb] ([owned]), such as [Sub] in
+   [Na : U. Include Ou. End Na] or a submodule that the type of a module
+   declared there writes, so that the owner stays on the path. That is the
+   one test, [seals_reached], and every place the walk follows such an
+   expression applies it: the alias loop of [read_module], which keeps the
    links it seals in [pending] ([finish]), an application there, a module
    that an application reaches with no argument left ([applied]), and an
    alias or an application that a declared module's type writes
-   ([declared_below]). The alias loop and an application there also seal
-   a module that a sealed owner's implementation declares ([owned]), such
-   as [Sub] in [Na : U. Include Ou. End Na], so that the owner stays on
-   the path; the structure a seal reaches is read as owned too. The seal
-   cannot be kept with the module where the walk enters it: the structure
-   is reached through the target's own context, and the target's own
-   fields, kept for its own path, stay unsealed. A functor that is a sealed
-   owner is not sealed so: the walk decides at that functor itself, on the
-   chain of functors it follows ([applied]). *)
+   ([declared_below], [sealed_by]). There the walk reads the structure the
+   expression reaches through the module's path, [owner]: the path [raw]
+   of that structure is mapped to [owner]'s in [sealed] ([seal]), and the
+   structure is read as owned too. The seal cannot be kept with the module
+   where the walk enters it: the structure is reached through the
+   target's own context, and the target's own fields, kept for its own
+   path, stay unsealed. A functor that is a sealed owner is not sealed so:
+   the walk decides at that functor itself, on the chain of functors it
+   follows ([applied]). *)
+let seals_reached ctx mb = seals ctx.raw mb || ctx.owned
+
 let seal owner raw ctx =
   { ctx with sealed = Mod_subst.add_mp raw owner (Mod_subst.empty_delta_resolver owner) ctx.sealed;
              owned = true }
@@ -934,8 +966,10 @@ let seal_fields owner fields =
   if fields.implemented then { fields with ctx = seal owner fields.ctx.raw fields.ctx } else fields
 
 (* [fields], which the walk read by following the expression of [mb],
-   declared at [raw], out of [owner], sealed where [mb] seals. *)
-let sealed_by owner raw mb fields = if seals raw mb then seal_fields owner fields else fields
+   declared where [ctx] says, out of [owner], sealed where
+   [seals_reached] holds. *)
+let sealed_by owner ctx mb fields =
+  if seals_reached ctx mb then seal_fields owner fields else fields
 
 (* An alias is followed as a loop, over the paths read so far, and not as a
    call: a chain of them is as long as a library cares to make it, and each
@@ -964,12 +998,11 @@ let rec read_module w read pending ctx mb =
     finish w read pending no_fields
   | NoFunctor _, Algebraic (MENoFunctor (MEident target)) ->
     (* [Module M := N] and [Module M : T := N]: N is the implementation. M
-       seals where it is a sealed owner ([seals]) and where a sealed owner's
-       implementation declares it ([owned]): the alias that [Include] makes
-       is one of these. *)
+       seals where [seals_reached] holds: the alias that [Include] makes in
+       a sealed owner's implementation is one of these. *)
     let target = alias_target w w.reading (List.hd read) ctx target in
     let read, pending =
-      if seals ctx.raw mb || ctx.owned then [], read :: pending else read, pending
+      if seals_reached ctx mb then [], read :: pending else read, pending
     in
     (match ModPath.Map.find_opt target w.read with
      | Some fields -> finish w read pending fields
@@ -982,9 +1015,8 @@ let rec read_module w read pending ctx mb =
     (* [Module R := F A] and [Module R : T := F A]: F's body, instantiated,
        sealed as an alias seals. *)
     let app = List.hd read in
-    let fields = applied Fields w app ctx ctx [] None me [] in
-    finish w read pending
-      (if seals ctx.raw mb || ctx.owned then seal_fields app fields else fields)
+    let fields = applied Fields w app mb ctx ctx [] None me [] in
+    finish w read pending (sealed_by app ctx mb fields)
   | NoFunctor _, Algebraic (MENoFunctor (MEwith _) | MEMoreFunctor _) ->
     not_a_functor w (List.hd read)
   | NoFunctor _, Struct (_, struc) ->
@@ -1007,10 +1039,12 @@ and finish w read pending fields =
 (* What the application [me] of the module [app] reaches: the body of the
    functor [me] applies, to [me]'s arguments and then to [args], with the
    functor's path mapped to [app]'s and each of its parameters to its
-   argument ([body]). [ctx] gives the paths [me] names, and [site] is where
-   [app] is read. An alias of a functor, a functor that is a partial
-   application, and a functor an expression defines over parameters of its
-   own, [Module G (X : S) := E], are followed to the functor they name, as
+   argument ([body]). [ctx] gives the paths [me] names, [site] is where
+   [app] is read, and [app_mb] is the module the walk read at [app], which
+   the body's context holds in its [frame]. An alias of a functor, a
+   functor that is a partial application, and a functor an expression
+   defines over parameters of its own, [Module G (X : S) := E], are
+   followed to the functor they name, as
    [fields_of_expr] and [fields_of_expression] in vernac/assumptions.ml
    follow them. Each functor resolved costs the steps [max_steps] says. A
    functor declared with [Declare Module] has no body to read, and neither
@@ -1049,10 +1083,10 @@ and finish w read pending fields =
    an identity functor, and answers that module, whether an implementation
    leads to it or not; the -o summary reads on through its
    implementation. *)
-and applied : type a. a reading -> walk -> ModPath.t -> context -> context ->
+and applied : type a. a reading -> walk -> ModPath.t -> module_body -> context -> context ->
   structure_body list -> (copied * (unit -> string)) option ->
   (Constr.t * UVars.AbstractContext.t option) module_alg_expr -> ModPath.t list -> a =
-  fun reading w app site ctx outer found me args ->
+  fun reading w app app_mb site ctx outer found me args ->
   match unapply [] me with
   | None ->
     refuse w (Pp.seq [Pp.str "the application "; ModPath.print app])
@@ -1071,7 +1105,7 @@ and applied : type a. a reading -> walk -> ModPath.t -> context -> context ->
     let no_body ctx sign types =
       let ctx = match sign with
         | MoreFunctor _ ->
-          Option.default no_fields.ctx (application_context app site ctx sign args)
+          Option.default no_fields.ctx (application_context app app_mb site ctx sign args)
         | NoFunctor _ -> no_fields.ctx
       in
       unread reading ctx (functor_result sign) types
@@ -1084,7 +1118,7 @@ and applied : type a. a reading -> walk -> ModPath.t -> context -> context ->
         | None -> copy_verdict w resolved (Mod_subst.subst_mp ctx.sealed ctx.raw) ctx mb
       in
       let read_body ctx struc' =
-        body reading ~app ~verdict (instantiate w app site ctx sign args) struc'
+        body reading ~app ~verdict (instantiate w app app_mb site ctx sign args) struc'
       in
       match mod_expr mb with
       | Struct (_, struc) ->
@@ -1112,8 +1146,8 @@ and applied : type a. a reading -> walk -> ModPath.t -> context -> context ->
               | Some copied, why -> Some (copied, why)
               | None, _ -> None
           in
-          applied reading w app site { ctx with subst } (functor_result sign :: outer) found
-            me args
+          applied reading w app app_mb site { ctx with subst } (functor_result sign :: outer)
+            found me args
     in
     match module_at w f with
     | None ->
@@ -1143,12 +1177,14 @@ and applied : type a. a reading -> walk -> ModPath.t -> context -> context ->
       | Resolution _, NoFunctor _, [] -> Module f
       | Fields, NoFunctor _, [] ->
         (* A module that the application reaches with no argument left, such
-           as [Na] in [Id Na] or [Na.Sub] in [IdS Na.Sub]: what its
-           expression reaches is sealed where [Na] seals ([seals]) and where
-           a sealed owner's implementation declares it ([owned]), as
-           [read_module] seals it. *)
-        let fields = functor_at ctx mb in
-        if seals ctx.raw mb || ctx.owned then seal_fields f fields else fields
+           as [Na] in [Id Na], [Na.Sub] in [IdS Na.Sub] or [Hid] in [Mk Z]
+           with [Mk (X : FT) := Hid]: what its expression reaches is sealed
+           where [seals_reached] holds, as [read_module] seals it, and, in
+           the statement report's walk ([read_declared]), kept for [f] in
+           [reached] for the copy decision. *)
+        let fields = sealed_by f ctx mb (functor_at ctx mb) in
+        if w.read_declared then w.reached <- ModPath.Map.add f fields w.reached;
+        fields
       | _, _, _ -> functor_at ctx mb
 
 (* A path's own root is the only module read from the environment. Under it,
@@ -1181,9 +1217,12 @@ and module_at w mp =
    such as a declared module or one below it ([applied Fields] then
    returns [unread], whose [modules] map is empty, whereas [fields_of_mb] in
    vernac/assumptions.ml also reads the declared type there). An alias or an
-   application that type ascribes a type, [Module E : U := X], seals as it
-   does in an implementation ([sealed_by]): the module below it is read
-   through [E]'s path. *)
+   application that type writes seals as it does in an implementation, where
+   [seals_reached] holds ([sealed_by]): where the type ascribes it a type,
+   [Module E : U := X], and where a sealed owner's implementation declares
+   the declared module ([owned]), as [Declare Module D : DT] in
+   [Nd : UD. ... End Nd.] with [DT] writing [Module Sub := Ou.Sub]. The
+   module below it is then read through [E]'s path. *)
 and declared_at w mp = declared_below w ModPath.Set.empty mp
 
 and declared_below w followed mp =
@@ -1200,14 +1239,14 @@ and declared_below w followed mp =
           let target = alias_target w followed enclosing ctx target in
           let found = at (ModPath.Set.add target followed) (MPdot (target, lab)) in
           (* [found] is the member [lab] of the structure the alias reaches:
-             that structure is sealed where the alias seals *)
+             that structure is sealed where [seals_reached] holds *)
           Option.map (fun (m, c) -> match c.raw with
-              | MPdot (raw, _) when seals ctx.raw mb -> m, seal enclosing raw c
+              | MPdot (raw, _) when seals_reached ctx mb -> m, seal enclosing raw c
               | MPdot _ | MPfile _ | MPbound _ -> m, c)
             found
         | NoFunctor _, Algebraic (MENoFunctor (MEapply _ as me)) ->
-          let fields = applied Fields w enclosing ctx ctx [] None me [] in
-          member (sealed_by enclosing ctx.raw mb fields) lab
+          let fields = applied Fields w enclosing mb ctx ctx [] None me [] in
+          member (sealed_by enclosing ctx mb fields) lab
         | NoFunctor _, (Algebraic _ | Struct _) | MoreFunctor _, _ -> None)
 
 (* The path is walked from its root down, so that its own depth costs no
@@ -1283,7 +1322,7 @@ let rec reached resolved w mp ctx mb =
        | MoreFunctor _, _ -> No_body
        | NoFunctor _, (Algebraic _ | Struct _ | FullStruct | Abstract) -> Module target)
   | NoFunctor _, Algebraic (MENoFunctor (MEapply _ as me)) ->
-    let r = applied (Resolution resolved) w mp ctx ctx [] None me [] in
+    let r = applied (Resolution resolved) w mp mb ctx ctx [] None me [] in
     (match r with
      | Module f -> Option.iter (fun (mb, ctx) -> read_reached resolved w f ctx mb) (module_at w f)
      | Functor_body _ | No_body -> ());
@@ -1378,6 +1417,24 @@ let declared env mp =
        Alias (Mod_subst.subst_mp ctx.subst target)
      | NoFunctor _, Algebraic _ | MoreFunctor _, _ -> Expression)
   | exception Stop _ -> Absent
+
+type node = Node of module_body * module_body list | Env | Unread
+
+(* The module the walk reads at [mp], in a walk of its own (mod_impl.mli
+   states the answer): [module_at]'s, else the one the type of a declared
+   module gives there ([declared_at]), each with the [frame] of the
+   context it is read in; a stop of the walk finds none. *)
+let node env mp =
+  let w = fresh_walk ~read_declared:true env in
+  let found =
+    try match module_at w mp with
+      | Some _ as found -> found
+      | None -> declared_at w mp
+    with Stop _ -> None
+  in
+  match found with
+  | Some (mb, ctx) -> Node (mb, ctx.frame)
+  | None -> if Option.has_some (lookup_module env mp) then Env else Unread
 
 (* The -o summary's walk, kept for the last environment it asked about. *)
 let summary = ref None

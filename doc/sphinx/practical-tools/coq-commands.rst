@@ -895,9 +895,31 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   that a reading that does not enter functor applications names, except a
   sealed parameter whose implementation this reading resolves, so it never
   names fewer real assumptions than that reading.
+  This union can retain an extra name on an honest library. If an
+  implementation reaches ``C.N.K.c`` through ``C : T := A``, but the
+  earlier reading cannot read ``N`` and its declared type gives
+  ``K : S := A``, that reading can follow the type's alias back to
+  ``A.c`` and name ``A.ax``, although the implementation of ``N.K.c`` is
+  closed and ``Print Assumptions`` lists none. The union keeps ``A.ax``;
+  ``-compare`` fails unless that axiom is permitted. This is a limit of
+  the naming rule, not a refusal by the same-module rule.
   Integer, float and string literals and arrays also reach their registered
-  primitive type. A declaration reached under an alias's name and under its
-  target's is listed once, under the target's.
+  primitive type. A declaration reached under an alias's or identity
+  application's name and under its target's name is listed once, where the
+  link holds for that field. The link does not hold where a module's own
+  type gives the field a body or an inductive block of its own, which is a
+  separate declaration of the kernel. The name listed is the first name, by
+  user name, that the kernel also uses as that object's canonical name, or
+  else the first name. A field that a module's type declares for itself,
+  such as ``B.N.loop`` with ``B : SU := Z`` where ``SU`` declares
+  ``N.loop`` without a body, is its own canonical name, so the name listed
+  can be that module's and not the target's. A field that the type makes
+  another module's, such as ``B.N.loop`` with ``B : T with Module N := Y``,
+  has that module's canonical name, ``Y.loop``, which is listed where the
+  statement reaches ``Y.loop`` too; where it reaches only ``B.N.loop``, no
+  name it reaches is canonical and ``B.N.loop`` is listed. Where the
+  reading that does not enter functor applications names two or more names
+  of one declaration, the report lists each of those names.
   The implementation of a functor application, ``Module R := F A`` or
   ``Module R : T := F A``, is the body of ``F`` with its parameter bound to
   ``A``, so an axiom of that body is listed as ``R.a``, the name ``Print
@@ -976,11 +998,11 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   application or a hidden sibling, which the walk follows to read the body
   and keeps the owner on the path, also through an identity application of
   the owner or of its ``Sub``), wherever the application is written, and a
-  functor in it is a copy, unless
+  functor in it is a copy, whatever its own entry in that text holds (where
+  ``U`` defines ``Sub.FF`` with a body that ``FF``'s own result type seals,
+  the application's fields still have no body in the environment), unless
   the text gives it as an alias with no type that the walk reads as its
-  implementation (below): where ``U`` defines
-  ``Sub.FF`` with a body that ``FF``'s own result type seals, the
-  application's fields still have no body in the environment. A functor
+  implementation (below). A functor
   that a declared module, the result type of such a copy, or the result
   type of a functor whose body the walk does not read declares, directly
   or in a submodule, is a copy too (``R.G A`` or ``R.In.G A`` with
@@ -1072,7 +1094,27 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   more than 100000 steps, stops it, as does a shape that only a crafted
   ``.vo`` holds, such as an alias cycle. Where the walk stops, the statement
   lists the sealed parameter it could not read the implementation of, and
-  the other statements are not affected. Each path is read within these
+  the other statements are not affected. The readings around the walk that
+  stop only at a module path they have already followed (the resolution of
+  an alias's field, of an application's or a type's submodule, and the
+  reading of ``-compare`` that does not enter functor applications) also
+  read no module path that holds one module twice among its prefixes:
+  the module that the walk of ``-o`` reads at each prefix, with the
+  applications it is read inside, and, for the reading that does not enter
+  functor applications, the stored module that each prefix reached in a
+  run of prefixes each read from the fields of the one above it; nor a
+  module whose fields they ask for while they are computing them, which
+  repeats on its own path. An honest library holds neither; only a crafted
+  ``.vo`` does, such as one whose links lead to paths that grow at each
+  link, and such a reading then answers as at an alias cycle, so the
+  statement lists the sealed parameter. With ``-compare``, a theorem whose
+  closures met such a refusal fails where nothing else fails it, with the
+  reason ``the closure refused the module <path>, whose prefix <prefix>
+  holds the same module``, or ``the closure refused the module <path>,
+  whose fields it asked for while computing them``; a resolution asked for
+  again while it runs, and an answer that rests on one, stop the reading
+  too, without failing the theorem. Each
+  path is read within these
   bounds, but a library can still give one closure exponentially many
   distinct applications (each functor of a chain applying the one before it
   twice), and the report then runs until its caller's time or memory limit
@@ -1087,7 +1129,17 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   telling whether that functor, or the first functor on the chain the walk
   followed to it that is a copy, is a copy of a sealed module's type (an
   identity application, an application of a functor with no body and a
-  stop print none). The report is the same with or without the flag.
+  stop print none). A refusal prints
+  ``[statement-report-walk] same module <path>: <prefix>``, or, for fields
+  asked for again while they are being computed,
+  ``[statement-report-walk] fields again <path>: they are being computed``;
+  an answer taken again that rests on a resolution asked for again while
+  it ran prints
+  ``[statement-report-walk] held <path>: an answer that rests on a stop``,
+  and such a resolution's own walk line says
+  ``whose resolution it is already reading``; the refusals that the
+  follow-ups of this flag meet fail no theorem.
+  The report is the same with or without the flag.
   The report is printed between the lines ``STATEMENT REPORT`` and
   ``END STATEMENT REPORT``, one line per statement, axiom and condition:
 

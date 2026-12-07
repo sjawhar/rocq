@@ -226,19 +226,18 @@ let node st view obj =
   match GlobRef.Map_env.find_opt obj nodes with
   | Some n -> n
   | None ->
-    let n = match obj with
-      | GlobRef.ConstRef kn -> constant_node st view kn
-      | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) -> mind_node st view mind
-      | GlobRef.VarRef _ -> { refs = []; axiom = false; flags = [] }
-    in
-    begin match view with
-    | Public -> st.public_nodes <- GlobRef.Map_env.add obj n st.public_nodes
-    | Implementation -> st.implementation_nodes <- GlobRef.Map_env.add obj n st.implementation_nodes
-    | Scope m ->
-      let at_m = Option.default GlobRef.Map_env.empty (ModPath.Map.find_opt m st.scope_nodes) in
-      st.scope_nodes <- ModPath.Map.add m (GlobRef.Map_env.add obj n at_m) st.scope_nodes
-    end;
-    n
+    (* a node that a refusal decided is not kept *)
+    Earlier.keep_unless_refused st
+      (fun () -> match obj with
+         | GlobRef.ConstRef kn -> constant_node st view kn
+         | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) -> mind_node st view mind
+         | GlobRef.VarRef _ -> { refs = []; axiom = false; flags = [] })
+      (fun n -> match view with
+         | Public -> st.public_nodes <- GlobRef.Map_env.add obj n st.public_nodes
+         | Implementation -> st.implementation_nodes <- GlobRef.Map_env.add obj n st.implementation_nodes
+         | Scope m ->
+           let at_m = Option.default GlobRef.Map_env.empty (ModPath.Map.find_opt m st.scope_nodes) in
+           st.scope_nodes <- ModPath.Map.add m (GlobRef.Map_env.add obj n at_m) st.scope_nodes)
 
 (* The objects a walk has seen in each view, those of a view [Scope m]
    under [m]. *)
@@ -336,91 +335,85 @@ let closure ?stop st root =
    walks), and one map or set lookup per label on the field's path below
    the application in the copied type's text, which the walk indexes once
    for each copy. *)
-let union_closure ?stop ?base st root =
+let union_closure ?stop st ~base:(base_axioms, base_flags) root =
   let head_axioms, head_flags = closure ?stop st root in
-  match st.earlier with
-  | None ->
-    CErrors.anomaly
-      (Pp.str "the union closure runs on a state that has no earlier reading")
-  | Some e ->
-    let base_axioms, base_flags = match base with
-      | Some base -> base
-      | None -> closure e root
-    in
-    let kept = function
-      | GlobRef.ConstRef c ->
-        (match Module_reading.lookup_constant st Implementation c with
-         | Some (Implementation, cb) ->
-           not (Declareops.constant_has_body cb) || Module_reading.copied_field st c
-         | Some ((Public | Scope _), _) | None -> true)
-      | GlobRef.IndRef _ | GlobRef.ConstructRef _ | GlobRef.VarRef _ -> true
-    in
-    GlobRef.Set_env.union head_axioms (GlobRef.Set_env.filter kept base_axioms),
-    Printed_names.FlagSet.union head_flags base_flags
+  let kept = function
+    | GlobRef.ConstRef c ->
+      (match Module_reading.lookup_constant st Implementation c with
+       | Some (Implementation, cb) ->
+         not (Declareops.constant_has_body cb) || Module_reading.copied_field st c
+       | Some ((Public | Scope _), _) | None -> true)
+    | GlobRef.IndRef _ | GlobRef.ConstructRef _ | GlobRef.VarRef _ -> true
+  in
+  GlobRef.Set_env.union head_axioms (GlobRef.Set_env.filter kept base_axioms),
+  Printed_names.FlagSet.union head_flags base_flags
 
-(* The axioms and flags of [closure], each declaration named once. Two
-   objects are one declaration where their names, with every alias and
-   identity application on their module paths resolved to the module it names
-   ([Module_reading.resolve_path]), agree: a declaration reached under the
-   name an alias, an identity application, the strengthening of either, or a
-   chain of them of any length gives it, and under its target's, as where a
-   field's type is read under the alias's name and its body leads to the
-   target's. The kernel's canonical name resolves an alias but not an
-   identity application, which gives its own fields a fresh canonical name,
-   so a declaration reached through a second link, an alias or an identity
-   application of a submodule of an identity application, is reached under
-   two canonical names that this resolution, not the kernel's, tells are one.
-   The report names it
-   once, where Print Assumptions can name it under each name. The name kept
-   is the one that is its canonical name, the target's, where one of them is,
-   as on F37, and else the first by user name. -compare's stop asks the
-   earlier closure as [closure] gives it ([axioms_and_flags]). *)
-let named_once st (axioms, flags) =
+(* The axioms and flags of [closure], each declaration named once, by the
+   rule check_closure.mli states ([Module_reading.resolve_path] gives the
+   declaration a name stands for). [base] is what the reading that does not
+   enter functor applications names ([closure] of [st.earlier]); a
+   declaration it names under two or more names keeps each of those, and
+   the others are merged into one name, as [once] below keeps it.
+   -compare's stop asks the earlier closure as [closure] gives it
+   ([axioms_and_flags]). *)
+let named_once st ~base:(base_axioms, base_flags) (axioms, flags) =
   let canonical_named = function
     | GlobRef.ConstRef c -> KerName.equal (Constant.user c) (Constant.canonical c)
     | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) ->
       KerName.equal (MutInd.user mind) (MutInd.canonical mind)
     | GlobRef.VarRef _ -> true
   in
-  (* [obj] keyed by its name with every alias and identity application on its
-     module path resolved ([resolve_path]): the key two names of one
-     declaration share, a [GlobRef] built from the resolved path so that
-     [GlobRef.Map] (its canonical name) keys by it *)
-  let resolved obj =
-    let resolve kn =
+  (* the declaration [obj] stands for, a [GlobRef] built from the resolved
+     path, so that [GlobRef.Map] (its canonical name) keys by it *)
+  let declaration obj =
+    let name ~block kn =
       let mp, lab = KerName.repr kn in
-      KerName.make (Module_reading.resolve_path st mp) lab
+      KerName.make (Module_reading.resolve_path st ~block mp lab) lab
     in
     match obj with
-    | GlobRef.ConstRef c -> GlobRef.ConstRef (Constant.make1 (resolve (Constant.user c)))
-    | GlobRef.IndRef (mind, i) -> GlobRef.IndRef (MutInd.make1 (resolve (MutInd.user mind)), i)
+    | GlobRef.ConstRef c ->
+      GlobRef.ConstRef (Constant.make1 (name ~block:false (Constant.user c)))
+    | GlobRef.IndRef (mind, i) ->
+      GlobRef.IndRef (MutInd.make1 (name ~block:true (MutInd.user mind)), i)
     | GlobRef.ConstructRef ((mind, i), j) ->
-      GlobRef.ConstructRef ((MutInd.make1 (resolve (MutInd.user mind)), i), j)
+      GlobRef.ConstructRef ((MutInd.make1 (name ~block:true (MutInd.user mind)), i), j)
     | GlobRef.VarRef _ as g -> g
   in
-  (* [kept] with [x], whose object is [obj], keyed by [resolved obj]: of the
-     names of one declaration, the first in user order, unless a later one is
-     its canonical name *)
-  let keep obj x kept =
-    GlobRef.Map.update (resolved obj) (function
-        | Some (k, kobj) when not (canonical_named obj) || canonical_named kobj -> Some (k, kobj)
-        | Some _ | None -> Some (x, obj))
-      kept
+  (* the kept names of [xs], in user order, each [x] the name of [obj x],
+     [based x] whether [base] names it: for each declaration, the names
+     [base] gives it where it gives two or more, else the first name that
+     is its canonical name, else the first *)
+  let once obj based xs =
+    let groups =
+      List.fold_left (fun groups x ->
+          GlobRef.Map.update (declaration (obj x))
+            (fun g -> Some (x :: Option.default [] g)) groups)
+        GlobRef.Map.empty xs
+    in
+    GlobRef.Map.fold (fun _ g kept ->
+        let g = List.rev g in
+        match List.filter based g with
+        | _ :: _ :: _ as named -> named @ kept
+        | [] | [_] ->
+          (match List.find_opt (fun x -> canonical_named (obj x)) g with
+           | Some x -> x :: kept
+           | None -> List.hd g :: kept))
+      groups []
   in
-  let kept_values add kept init = GlobRef.Map.fold (fun _ (x, _) acc -> add x acc) kept init in
   let axioms =
-    List.fold_left (fun kept x -> keep x x kept) GlobRef.Map.empty
+    once Fun.id (fun x -> GlobRef.Set_env.mem x base_axioms)
       (List.sort GlobRef.UserOrd.compare (GlobRef.Set_env.elements axioms))
   in
   (* the flags of each kind as the axioms *)
   let flags =
-    List.fold_left (fun kept ((kind, obj) as x) ->
-        CString.Map.update kind
-          (fun m -> Some (keep obj x (Option.default GlobRef.Map.empty m))) kept)
+    List.fold_left (fun kinds ((kind, _) as x) ->
+        CString.Map.update kind (fun l -> Some (x :: Option.default [] l)) kinds)
       CString.Map.empty (Printed_names.FlagSet.elements flags)
   in
-  kept_values GlobRef.Set_env.add axioms GlobRef.Set_env.empty,
-  CString.Map.fold (fun _ m acc -> kept_values Printed_names.FlagSet.add m acc)
+  List.fold_left (fun s x -> GlobRef.Set_env.add x s) GlobRef.Set_env.empty axioms,
+  CString.Map.fold (fun _ l acc ->
+      List.fold_left (fun s x -> Printed_names.FlagSet.add x s) acc
+        (once snd (fun x -> Printed_names.FlagSet.mem x base_flags) (List.rev l)))
     flags Printed_names.FlagSet.empty
 
 (** {6 The type match} *)
@@ -503,10 +496,14 @@ let closure_state env access =
     warned_public = Cset_env.empty; warned_implementation = Cset_env.empty;
     entry_budget = Earlier.entry_budget env;
     entry_left = 0;
+    refusals = 0;
+    refused = None;
   }
   in
   let empty earlier = {
-    env; access; fields = ModPath.Map.empty; resolutions = ModPath.Map.empty;
+    env; access; fields = ModPath.Map.empty; provenance = ModPath.Map.empty;
+    admissions = ModPath.Map.empty; computing = ModPath.Set.empty;
+    resolutions = ModPath.Map.empty;
     resolving = ModPath.Set.empty;
     bodies = ModPath.Map.empty; applications = ModPath.Map.empty; declared = ModPath.Map.empty;
     scopes = ModPath.Map.empty;
@@ -534,7 +531,13 @@ let print env access requests =
       match CString.Map.find_opt req_model index with
       | None -> line "statement %s %s %s model-missing 0 0" req_name req_model trusted
       | Some model ->
-        let axioms, flags = named_once st (union_closure st (GlobRef.ConstRef model)) in
+        let root = GlobRef.ConstRef model in
+        let base = match st.earlier with
+          | Some e -> closure e root
+          | None ->
+            CErrors.anomaly (Pp.str "the report runs on a state that has no earlier reading")
+        in
+        let axioms, flags = named_once st ~base (union_closure st ~base root) in
         let axioms = Printed_names.axiom_names axioms and flags = Printed_names.flag_names flags in
         let verdict = match req_trusted with
           | None -> "not-requested"
@@ -559,7 +562,18 @@ let print env access requests =
 type closure_state = state
 
 (* The stop with [permitted] is the one [Check_closure.axioms_and_flags]
-   states (check_closure.mli). *)
+   states (check_closure.mli). The first refusal the theorem's closures
+   meet, in either reading or in the stop's earlier nodes, is the one
+   [st.shared.refused] holds once they are computed: it is cleared here
+   first; every gate records its refusal where it picks its fallback
+   ([Earlier.refuse]), before the reading's [Not_found] or
+   [Earlier.Guarded] exit and before the union guard filters anything; a
+   refused path is never cached, and no cache keeps an answer computed
+   while a refusal counted ([Earlier.keep_unless_refused]), so a refusal
+   that an answer rests on is met again by every theorem that needs that
+   answer, whatever ran before it. The debug follow-ups of
+   [-d statement-report-walk] restore the record they found
+   ([Module_reading.resolution]). *)
 let axioms_and_flags st ?permitted kn =
   let root = GlobRef.ConstRef kn in
   let e = match st.earlier with
@@ -568,6 +582,7 @@ let axioms_and_flags st ?permitted kn =
       CErrors.anomaly
         (Pp.str "the comparator closure runs on a state that has no earlier reading")
   in
+  st.shared.refused <- None;
   let base = closure e root in
   let stop = Option.map (fun permitted ->
       let earlier_axioms, _ = base in
@@ -637,7 +652,7 @@ let axioms_and_flags st ?permitted kn =
                 | None | exception Earlier.Guarded -> Some (bodyless ())))
       permitted
   in
-  let axioms, flags = named_once st (union_closure st ?stop ~base root) in
+  let axioms, flags = named_once st ~base (union_closure st ?stop ~base root) in
   let axioms =
     List.map (fun obj -> Printed_names.name_of obj, obj) (GlobRef.Set_env.elements axioms) in
   let flags =
@@ -646,4 +661,4 @@ let axioms_and_flags st ?permitted kn =
     |> List.stable_sort (fun (k1, n1, _) (k2, n2, _) ->
         let c = String.compare k1 k2 in if Int.equal c 0 then String.compare n1 n2 else c)
   in
-  List.stable_sort (fun (a, _) (b, _) -> String.compare a b) axioms, flags
+  List.stable_sort (fun (a, _) (b, _) -> String.compare a b) axioms, flags, st.shared.refused

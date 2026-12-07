@@ -35,16 +35,60 @@ type view =
 
 type vref = view * GlobRef.t
 
+(** What [Earlier] keeps beside the fields of a module it read
+    ([Earlier.fields_of_mp]), each a record that a loaded library stores,
+    never one a reading built: [reached], for the module and for each
+    prefix in its run, innermost first, the path and the stored record whose
+    structure that reading reached, at the end of its aliases and identity
+    applications, a run being the stretch of prefixes each read from the
+    fields of the one above it, which a module taken from the environment
+    starts; [origins], the stored record that each module of the fields was
+    read from, by label: the one at that label in the structure of the
+    module's own [reached] record (its implementation for a sealed
+    structure, its type otherwise), or, where the fields are those of a
+    source strengthened into the module, in the type of the source's
+    record. *)
+type provenance = {
+  reached : (ModPath.t * Mod_declarations.module_body) list;
+  origins : Mod_declarations.module_body Id.Map.t;
+}
+
+(** Whether [Module_reading] reads a module path, from the walk node of the
+    path and of each of its prefixes ([Mod_impl.node]): [Admitted nodes],
+    no node twice, [nodes] being those of the path and its prefixes that
+    have one, innermost first, each with its path, as the stored record and
+    the stored records of the applications it is read inside; or
+    [Refused (p, q)], where the prefix [p] (the path or a prefix of it) has
+    the node of its prefix [q]. *)
+type admission =
+  | Admitted of (ModPath.t * Mod_declarations.module_body * Mod_declarations.module_body list) list
+  | Refused of ModPath.t * ModPath.t
+
 type state = {
   env : Environ.env;
   access : Opaqueproof.opaque -> Opaqueproof.opaque_proofterm;
   mutable fields : field_index ModPath.Map.t;
-  (* the indexed fields of the implementation of each module looked up so far *)
+  (* the indexed fields of the implementation of each module looked up so
+     far, each kept only where no refusal counted while it was computed
+     ([Earlier.keep_unless_refused]) *)
+  mutable provenance : provenance ModPath.Map.t;
+  (* for the state [Earlier] reads with, what it keeps beside each entry of
+     [fields] ([Earlier.fields_of_mp]), kept with it *)
+  mutable admissions : admission ModPath.Map.t;
+  (* whether each module path asked so far is read ([Module_reading]'s
+     gates), a function of the environment and the path, which only the
+     state that has an [earlier] state fills *)
+  mutable computing : ModPath.Set.t;
+  (* the module paths whose fields [Module_reading.fields_of_mp] is
+     computing: one asked again while it runs has none there *)
   mutable resolutions : Mod_impl.resolution ModPath.Map.t;
-  (* [Mod_impl.resolve]'s answer for each module path resolved so far, a
-     stop of its walk kept as [No_body] ([resolution]); only the state that
-     has an [earlier] state fills it, since the earlier state reads with
-     [Earlier] alone *)
+  (* [Mod_impl.resolve]'s answer for each module path resolved so far whose
+     answer rests on no stop of [resolving], a stop of its own walk kept as
+     [No_body] ([Module_reading.resolution]; an answer that rests on such a
+     stop is kept only until the outermost resolution returns), and was
+     computed while no refusal counted; only the state that has an
+     [earlier] state fills it, since the earlier state reads with [Earlier]
+     alone *)
   mutable resolving : ModPath.Set.t;
   (* the module paths whose resolution is running ([resolution]): one asked
      again while it runs is answered [No_body] there *)
@@ -55,28 +99,34 @@ type state = {
      indexed ([body_fields]), the modules the terms read there were typed
      inside ([typed_inside]), and each argument bound to a non-functor
      parameter they were typed against ([arguments]), which only the state
-     that has an [earlier] state fills, as [resolutions] *)
+     that has an [earlier] state fills, as [resolutions]; a function of the
+     environment and the path, asked after the gate, so a refused path has
+     no entry *)
   mutable applications : bool ModPath.Map.t;
   (* whether the implementation of each module path asked about so far is
-     read through a functor application ([through_application]), which only
-     the state that has an [earlier] state fills, as [resolutions] *)
+     read through a functor application ([through_application]), kept only
+     where no refusal counted while it was computed, which only the state
+     that has an [earlier] state fills, as [resolutions] *)
   mutable declared : Mod_impl.declared ModPath.Map.t;
   (* [Mod_impl.declared]'s answer for each module path [typed_inside] asked
-     about so far, which only the state that has an [earlier] state fills,
-     as [resolutions] *)
+     about so far, a function of the environment and the path, asked after
+     the gate, which only the state that has an [earlier] state fills, as
+     [resolutions] *)
   mutable scopes : (field_index * bool) option ModPath.Map.t ModPath.Map.t;
   (* for each module [m] and each module path [p] asked about so far, the
      fields of [p] as they were in scope where a term of [m] was typed and
      whether that declaration is [p]'s own implementation (a plain structure
      all the way down), or [None] where they cannot be placed
-     ([Module_reading.scoped]), which only the state that has an [earlier]
-     state fills, as [resolutions] *)
+     ([Module_reading.scoped]), kept only where no refusal counted while
+     they were computed, which only the state that has an [earlier] state
+     fills, as [resolutions] *)
   mutable public_nodes : node GlobRef.Map_env.t;
   mutable implementation_nodes : node GlobRef.Map_env.t;
   mutable scope_nodes : node GlobRef.Map_env.t ModPath.Map.t;
   (* each object reached so far, keyed by its constant or by the first
      inductive of its block, in the declaration view that typed its use;
-     those of a view [Scope m] under [m] *)
+     those of a view [Scope m] under [m]; each kept only where no refusal
+     counted while it was computed ([Earlier.keep_unless_refused]) *)
   earlier : state option;
   (* the state of the reading that does not enter functor applications
      ([Earlier]), whose fields and nodes are those that reading gives; [None]
@@ -126,7 +176,20 @@ and shared = {
      implementation view *)
   entry_budget : int;
   mutable entry_left : int;
-  (* the frames and reads that take no arguments one entry into [Earlier]
-     may make ([Earlier.entry_budget]), and those the current entry has left
-     ([reading_fields]) *)
+  (* the frames and reads that take no arguments one computation of the
+     fields of a module in [Earlier] may make ([Earlier.entry_budget]), and
+     those the current computation has left ([Earlier.reading_fields]) *)
+  mutable refusals : int;
+  (* how many times a reading refused a module path that holds one module
+     twice ([Module_reading]'s gates, [Earlier.fields_of_mp]'s), met a
+     computation of fields or a resolution again while it ran, or took an
+     answer that rests on such a meeting ([Module_reading.resolution]): a
+     cache keeps only an answer computed while this count did not change
+     ([Earlier.keep_unless_refused]) *)
+  mutable refused : (ModPath.t * ModPath.t) option;
+  (* the first path the walk node's rule refused since
+     [Check_closure.axioms_and_flags] last cleared it, with the prefix that
+     holds the same module, or the path itself where its fields were asked
+     for while they were computed ([Earlier.refuse]): -compare fails a
+     theorem whose closure met one *)
 }

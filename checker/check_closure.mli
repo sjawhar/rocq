@@ -256,7 +256,19 @@ END STATEMENT REPORT
     inside [Mod_impl.max_depth] nested applications, past
     [Mod_impl.max_steps] steps, or at a shape that only a crafted library
     holds, the statement names the sealed parameter, and the other
-    statements are not affected. With [-d statement-report-walk],
+    statements are not affected. The readings around the walk that stop
+    only at a module path they have already followed ([Module_reading]'s
+    and [Earlier]'s) also read no module path that holds one module twice
+    among its prefixes: the module the walk reads at each prefix, with the
+    applications it is read inside ([Mod_impl.node]), and, for [Earlier],
+    the stored module each prefix reached in its run; nor a module whose
+    fields they ask for while they are computing them, which repeats on its
+    own path. An honest library holds neither; a crafted one whose links
+    lead to paths that grow at each link does, and the reading then answers
+    as at a cycle, so the statement names the sealed parameter, and
+    [rocqchk -compare] fails a theorem whose closure met such a refusal
+    ([axioms_and_flags]). With
+    [-d statement-report-walk],
     each module path resolved this way prints one debug line,
     [[statement-report-walk] walk <path>: <answer>, <n> steps], and a path
     whose answer is a module implemented by an expression has that module
@@ -265,7 +277,13 @@ END STATEMENT REPORT
     application <path>: <reason>], whether that functor, or the first
     functor on the chain the walk followed to it that is a copy, is a copy of a
     sealed module's type, and why (an identity application, an application
-    of a functor with no body and a stop print none); the report is the
+    of a functor with no body and a stop print none); each refusal prints
+    [[statement-report-walk] same module <path>: <prefix>], fields asked for
+    again while they are computed print [[statement-report-walk] fields
+    again <path>: they are being computed], and an answer taken again that
+    rests on a resolution asked again while it ran prints
+    [[statement-report-walk] held <path>: an answer that rests on a stop];
+    the report is the
     same with or without the flag. Literal and array terms also
     reach their registered
     primitive type. The flags are the relaxed typing conditions of what
@@ -278,9 +296,17 @@ END STATEMENT REPORT
     except a sealed parameter whose implementation the head's reading
     resolves, where the head names what its implementation reaches in its
     place. That reading is the earlier closure [rocqchk -compare] walks, with
-    only the cycle guard and the step bound; a constant it names is dropped
+    its guards ([Earlier]: cycles, the reads that take arguments, the budget
+    of one computation of fields, and its same-module gate); a constant it names is dropped
     only when the head does not name it and its implementation reading gives
     it a body, and a flag, never a sealed parameter, is always kept.
+    This union can keep an extra axiom on an honest library: in
+    [C.N.K.c] with [C : T := A], where [Earlier] cannot read [N] and its
+    type gives [K : S := A], the environment fallback can follow [K] back
+    to [A.c] and name [A.ax], even where [N.K.c]'s implementation is
+    closed and [Print Assumptions] names none. The union keeps [A.ax], so
+    [-compare] fails unless it is permitted. This naming limit meets no
+    refusal of the same-module rule.
     A field that a copy of a sealed module's type leaves without a body is
     an assumption wherever the closure reads it in an application of the
     copy, though the walk reads a body for it there.
@@ -370,18 +396,39 @@ END STATEMENT REPORT
     not enter functor applications gives up through [Not_found] it keeps the
     public declaration and names the sealed parameter, which the
     union keeps (fail closed); where it gives up through [Earlier.Guarded] it
-    names nothing there, and the union keeps nothing from it. A declaration
-    that the
-    closure reaches under two names that name it once the aliases and
-    identity applications on their module paths are resolved to the module
-    each names, of any number of links, is named once, under the target's
-    name where one of them is it, else the first by user name, while [Print
-    Assumptions] can name it under each name. The kernel's canonical name
-    resolves an alias but not an identity application, which gives its own
-    fields a fresh canonical name, so a declaration reached through a second
-    link, an alias or an identity application of a submodule of an identity
-    application, is reached under two canonical names that this resolution,
-    not the kernel's, tells are one.
+    names nothing there, and the union keeps nothing from it. A name
+    stands for the declaration at the path its module's aliases and
+    identity applications lead to, of any number of links, each followed
+    only where it holds for that field: where the kernel links the module
+    or field to its target, or the module's own type leaves the field out
+    or without a body. A Const body alone gives no such kernel link. A
+    module whose own type gives the field a body of its
+    own, or holds its inductive block, keeps it as a declaration of its
+    own, which the kernel checked against that type ([B.loop] with
+    [B : S := A], where [S] defines [loop], at top level as in a functor's
+    body, and [B.N.loop] where [S] defines [N.loop]: the path is read from
+    its outermost module down). Names that stand for one declaration are
+    named once, where [Print Assumptions] can name the declaration under
+    each name. The name kept is the first name, by user name, whose user
+    name is its canonical name, or else the first name by user name. So the
+    name kept can be an ascribed module's and not the target's: with
+    [B : SU := Z] in a functor's body, where [SU] declares [N.loop] without
+    a body, [R.B.N.loop] and [R.Z.N.loop] are each their own canonical
+    name, and the report keeps [R.B.N.loop], which comes first. Where the
+    type makes the field another module's, the field's canonical name is
+    that module's: with [B : T with Module N := Y], [R.B.N.loop]'s canonical
+    name is [R.Y.loop], and the report keeps [R.Y.loop] where the statement
+    reaches it too, and [R.B.N.loop] where it reaches only that name. Where the reading
+    that does not enter functor applications names the declaration under
+    two or more of the names ([A.loop] and [B2.loop] with [B2 := A]), the
+    report keeps each of those names. So where no functor application is
+    read, the report's lines are that reading's. The
+    kernel's canonical name resolves an alias but not an identity
+    application, which gives its own fields a fresh canonical name, so a
+    declaration reached through a second link, an alias or an identity
+    application of a submodule of an identity application, is reached
+    under two canonical names that this resolution, not the kernel's,
+    tells are one.
 
     Off copy routes the closure keeps, on purpose, two omissions of the
     reading that does not enter functor applications. In each, the
@@ -428,16 +475,30 @@ val closure_state :
 val axioms_and_flags :
   closure_state -> ?permitted:(Names.GlobRef.t -> bool) -> Names.Constant.t ->
   (string * Names.GlobRef.t) list * (string * string * Names.GlobRef.t) list
+  * (Names.ModPath.t * Names.ModPath.t) option
 (** The axioms the constant's proof reaches, each with the name it prints,
-    sorted by that name, and the relaxed typing flags [(kind, printed
-    object, object)] it rests on, sorted by kind and printed name. An axiom
+    sorted by that name, the relaxed typing flags [(kind, printed
+    object, object)] it rests on, sorted by kind and printed name, and the
+    first module path that a reading of its closures refused for holding
+    one module twice, with the prefix that holds the same module (the path
+    itself where the reading asked for that module's fields while computing
+    them), if one did: in the head's walk, in the reading that does not
+    enter functor applications, or in that reading's node at the stop. No
+    cache keeps an answer computed while a refusal counted, so the refusal
+    is met by every theorem that needs the answer, in any order; the debug
+    follow-ups of [-d statement-report-walk] record none.
+    [rocqchk -compare] fails a theorem that would pass where one is met. A
+    stop of a resolution met again while it runs, and an answer that rests
+    on one, are no such refusal.
+    An axiom
     or a flag's object is the object itself: two objects that print the
     same name are two entries ([R.P.Q.g] can be the constant [g] of the
     library [R.P.Q] or the constant [g] of a module [Q] of the library
-    [R.P]). Each declaration is named once, as the report names it: two
-    objects whose names agree once the aliases and identity applications
-    on their module paths are resolved, of any number of links, are one
-    entry, under the target's name where one of them is it. A flag of an
+    [R.P]). Each declaration is named once, as the report names it (the
+    rule above). Two objects that stand for one declaration are one entry,
+    under the name that rule keeps. Where the reading that does not enter
+    functor applications names two or more of them, each of those stays an
+    entry of its own. A flag of an
     inductive block names its first inductive. The closure is the one the
     statement report walks: through a sealed module's implementation, with
     a bodyless constant, a primitive and a symbol each counting as an

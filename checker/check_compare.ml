@@ -1952,7 +1952,7 @@ let run t env access senv0 ~answer_deps =
           match KerName.Map.find_opt (Constant.user (ch_theorem th)) an_kernel with
           | None -> "fail", "missing", [], []
           | Some kn ->
-            let axioms, flags =
+            let axioms, flags, refused =
               Check_closure.axioms_and_flags st
                 ?permitted:(if List.is_empty permitted then None else Some permitted_parameter) kn
             in
@@ -2045,7 +2045,20 @@ let run t env access senv0 ~answer_deps =
                                   " is not the task's declaration of that name: " ^
                                   why_not_task ~challenge_env ~answer_env:env obj
                                 | _ -> "")
-                        | [] -> None
+                        | [] ->
+                          (* A theorem whose closure met a refusal of a path
+                             that holds one module twice, or of a module
+                             whose fields it asked for while computing them,
+                             fails where it would pass
+                             ([Check_closure.axioms_and_flags]). *)
+                          Option.map (fun (p, q) ->
+                              if ModPath.equal p q then
+                                "the closure refused the module " ^ ModPath.to_string p
+                                ^ ", whose fields it asked for while computing them"
+                              else
+                                "the closure refused the module " ^ ModPath.to_string p ^ ", whose prefix "
+                                ^ ModPath.to_string q ^ " holds the same module")
+                            refused
             in
             (match reason with
              | Some r -> "fail", r, axioms, flags

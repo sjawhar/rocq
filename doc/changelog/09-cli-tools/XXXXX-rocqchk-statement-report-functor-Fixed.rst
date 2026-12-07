@@ -9,11 +9,26 @@
   started anew for each module path, with its two bounds (64 nested
   applications, 100000 steps) and its stops; where it stops, the
   statement lists the sealed parameter, as before, and the other
-  statements are unchanged. The report, and ``rocqchk -compare`` for every
+  statements are unchanged. The readings around the walk that stop only
+  at a module path they have already followed also read no module path
+  that holds one module twice among its prefixes (the module the walk
+  reads at each prefix, with the applications it is read inside), nor a
+  module whose fields they ask for while computing them, which repeats on
+  its own path; an honest library holds neither, and a crafted ``.vo``
+  whose links lead to paths that grow at each link is refused there, the
+  statement listing the sealed parameter. ``rocqchk -compare`` fails a
+  theorem whose closures met such a refusal, where nothing else fails it,
+  with a reason that names the refused path and its prefix that holds the
+  same module. The report, and ``rocqchk -compare`` for every
   theorem, also names every axiom, assumption and relaxed typing flag that
   the reading that does not enter functor applications names, except a
   sealed parameter whose implementation the new reading resolves, so it
-  never names fewer real assumptions than that reading. A theorem that
+  never names fewer real assumptions than that reading. This union can
+  retain an extra axiom on an honest library: where a prefix cannot be
+  read and its declared type gives a sealed alias ``K : S := A``, the
+  earlier reading can reach ``A.ax`` through that alias even where the
+  implementation is closed. The report keeps that name, and ``-compare``
+  fails unless it is permitted. A theorem that
   permits an axiom also uses that reading for a stop: with each functor
   argument bound where its application writes it, so that a functor entered
   again with its arguments in another order no longer captures one; at a
@@ -136,9 +151,20 @@
   ``x`` rests on an axiom, ``Rc.p`` lists both what ``TM`` gives ``x`` and
   that axiom, and a match on a constructor
   of an application lists what the application's type gives the
-  constructor. A declaration reached
-  under an alias's name and under its target's is listed once, under the
-  target's.
+  constructor. A declaration reached under an alias's or identity
+  application's name and under its target's name is listed once, where the
+  link holds for that field. The link does not hold where a module's own
+  type gives the field a body or an inductive block of its own. The name
+  listed is the first name, by user name, that the kernel also uses as
+  that object's canonical name, or else the first name. So a module
+  ascribed a type can give the name listed where its type declares the
+  field for itself (``B : SU := Z``: ``B.N.loop`` and ``Z.N.loop`` are each
+  their own canonical name, and the first by user name is listed), and the
+  target can where the type makes the field the target's
+  (``B : T with Module N := Y``: ``Y.loop`` is listed where the statement
+  reaches it, ``B.N.loop`` where it reaches only that). Where the reading that does
+  not enter functor applications names two or more names of one
+  declaration, each of those names is listed.
   Where the functor an application reaches is a copy of a sealed module's
   type, ``Module N := O.Sub``, with ``O : U`` sealed and ``U`` declaring the
   submodule ``Sub`` in any form (a type of its own, a structure,
@@ -177,10 +203,10 @@
   application or a hidden sibling, which the walk follows to read the body
   and keeps the owner on the path, also through an identity application of
   the owner or of its ``Sub``), wherever the application is written, and a
-  functor in it is a copy, unless
-  the text gives it as an alias with no type that the walk reads as its
-  implementation (below), as where ``U`` defines
-  ``Sub.FF`` with a body that ``FF``'s own result type seals. A functor
+  functor in it is a copy, whatever its own entry in that text holds, as
+  where ``U`` defines ``Sub.FF`` with a body that ``FF``'s own result type
+  seals, unless the text gives it as an alias with no type that the walk
+  reads as its implementation (below). A functor
   that a declared module, the result type of such a copy, or the result
   type of a functor whose body the walk does not read declares, directly
   or in a submodule, is a copy too (``R.G A`` or ``R.In.G A`` with
@@ -251,6 +277,10 @@
   implemented by an expression has that module read too, with a line of its
   own, and each application whose functor body the walk reads prints
   whether that functor, or the first functor on the chain the walk followed
-  to it that is a copy, is a copy by this rule, and why
+  to it that is a copy, is a copy by this rule, and why; each refusal of a
+  path that holds one module twice prints a ``same module`` line that names
+  the path and its prefix, and fields asked for again while they are
+  computed, and an answer taken again that rests on a resolution asked for
+  again while it ran, each print a line of their own
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).
