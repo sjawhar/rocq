@@ -826,6 +826,17 @@
 #       and is refused. [s; t] and [t; s] at -j 1 and -j 2 give the same
 #       lines, s naming R.q and t closed, and R's resolution, which that
 #       refusal decided, is not kept (probe_runs).
+#   V8  ChainStop.v, forged by misc/rocqchk-walk-stop/forge.ml (shape
+#       alias-two-cycle): Ping := Pong and Pong := Ping, with the chain of
+#       aliases W2 := W1 := Ping that leads into that cycle and the honest
+#       chain H2 := H1 := Defines beside it. [s_ping; s_chain; s_honest]
+#       and [s_chain; s_ping; s_honest] at -j 1 and -j 2 under
+#       -d statement-report-walk give the same lines, s_ping naming Ping.p,
+#       s_chain W1.p and W2.p, and s_honest closed; every walk line of
+#       Ping, W1 and W2 stops at the cycle, and every walk line of H1 and H2
+#       answers Defines: the chain resolved after a stop on it meets the
+#       stop again in a walk of its own, and no walk answers it from a chain
+#       end that a walk which stopped kept (Mod_impl.resolve keeps none).
 #   K1, K2  rocqchk -compare on Growth's and Back's s_ok, s_ax, s_ax2 :=
 #       s_ax, s_y (Back) and s_flag, with the library's sealed parameters
 #       permitted and with nothing permitted, each alone, in table order
@@ -1107,7 +1118,7 @@ F567 F568 F569 F570 F571 F572 F573 F574 F575 F576 F577 F578 F579 F580 F581 F582 
 F590 F591 F592 F593 F594 F595
 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19
 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 B1 B2 B3 B4 B5 B6
-E1 E2 E3 X1 L2 L3 D1 Q1 Q2 Q3 W1 W2 W2b W5 V1 V3 V7 H1 H2 H3 H4 H5 H6 H7 K1 K2 K3 K4 K5 K6 K7
+E1 E2 E3 X1 L2 L3 D1 Q1 Q2 Q3 W1 W2 W2b W5 V1 V3 V7 V8 H1 H2 H3 H4 H5 H6 H7 K1 K2 K3 K4 K5 K6 K7
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
 C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42 C43 C44 C45 C46 C47
 C48 C49 C50 C51 C52 C53 C54 C55 C56 C57 C58 C59 C60 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96
@@ -1120,7 +1131,7 @@ paths='not-algebraic: U3 F162 F190 F566
 outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 F147 F148 F148b F150 F154 F155 F156 F157 F163 F164 F165 F166 F169 F175 F176 F191 F196 F197 F198 F201 F202 F203 F204 F205 F206 F207 F208 F209 F210 F211 F212 F213 F238 F239 F240 F241 F242 F243 F244 F245 F247 F248 F249 F250 F252 F254 F256 F258 F267 F268 F376 F555 F556 F557 F558 F564 U4 U5 U6 U7 U8 U9
 outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 F101 F104 F111 F112 F115 F118 F122 F123 F130 F131 F132 F139 F149 F151 F152 F153 F158 F159 F160 F161 F167 F168 F170 F171 F172 F173 F174 F177 F178 F179 F180 F181 F182 F183 F184 F185 F186 F187 F188 F189 F192 F193 F194 F195 F199 F214 F215 F216 F217 F218 F219 F220 F221 F222 F223 F224 F225 F226 F227 F228 F229 F230 F231 F232 F233 F234 F235 F236 F237 F246 F251 F253 F255 F257 F259 F260 F261 F262 F263 F264 F265 F266 F563 F565 F567 F568 F569 F570 F571 F572 F573 F577 F578 F579 F580 F581 F582 F583 F584 F585 F586 F587 F588 F589 F590 F591 F592 F593 F594 F595 B1 B2 B4 B5 E1 E2 X1
 no-body: F17 F34 F35 F79 F80 F86 F87 F88 F89 F90 F91 F92 F93 F94 F95 F96 F97 F98 F99 F100 F102 F103 F105 F106 F113 F114 F119 F120 F124 F125 F133 F137 F138 F140 F142 F143 F144 F145 F146 F200
-stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 Q1 W2 W2b V3 V7 L2 L3 B3 B6
+stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 Q1 W2 W2b V3 V7 V8 L2 L3 B3 B6
 no-refusal: V1 Q2 Q3 W1 W5 H1 H2 H3 H4 H5 H6 H7
 compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45 C48 C49 C55 C56 C60 P59 P59b K1 K2 K4 K5 K6 K7
 compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 E3 K3
@@ -1830,6 +1841,7 @@ row W2 W2 s_ax,s_x,s_z stop T.W2.B.A.ax;T.W2.X.ax;T.W2.Z.ax -;-;-
 row W2b W2 s_z,s_x,s_ax stop T.W2.Z.ax;T.W2.X.ax;T.W2.B.A.ax -;-;-
 row V3 S14 T.Forged.s stop T.Forged.R.q -
 row V7 C7 s,t stop T.C7.R.q;- -;-
+row V8 ChainStop s_ping,s_chain,s_honest stop T.ChainStop.Ping.p;T.ChainStop.W1.p,T.ChainStop.W2.p;- -;-;-
 row K1 Growth s_ok,s_ax,s_ax2,s_flag compare-stop - -
 row K2 Back s_ok,s_ax,s_ax2,s_y,s_flag compare-stop - -
 row K3 Outer s compare-walk - -
@@ -2725,6 +2737,21 @@ for c in Decl6 Decl6w Decl6wk; do
     cycle_why[$c]="$F/forge.ml ${c,,} failed"; show "$w/$c/forge.out"
   fi
 done
+
+# The library of row V8: ChainStop.v compiled with -noinit as T.ChainStop,
+# then forged by misc/rocqchk-walk-stop/forge.ml (shape alias-two-cycle).
+c=ChainStop
+mkdir "$w/$c"
+if ! [ -s "$F/$c.v" ]; then
+  cycle_why[$c]="the fixture $F/$c.v is missing or empty"
+else
+  cp "$F/$c.v" "$w/$c/"
+  if ! $coqc -noinit -Q "$w/$c" T "$w/$c/$c.v" > "$w/$c/coqc.out" 2>&1; then
+    cycle_why[$c]="coqc refused $F/$c.v"; show "$w/$c/coqc.out"
+  elif ! ocaml misc/rocqchk-walk-stop/forge.ml alias-two-cycle "$w/$c/$c.vo" > "$w/$c/forge.out" 2>&1; then
+    cycle_why[$c]="misc/rocqchk-walk-stop/forge.ml alias-two-cycle failed"; show "$w/$c/forge.out"
+  fi
+fi
 
 # The B rows' libraries, which coqc writes with -noinit. B1 to B3: the
 # chain generator of rocqchk_application_bound_summary.sh, F0 to F<n> each
@@ -4520,6 +4547,64 @@ v7_row() {
   if [ -z "$why" ]; then pass_row V7; else fail_row V7 "$why"; fi
 }
 
+# v8_row: T.ChainStop (ChainStop.v, forged by misc/rocqchk-walk-stop/forge.ml,
+# shape alias-two-cycle), whose W2 := W1 := Ping leads into the forged cycle
+# Ping := Pong, Pong := Ping, and whose H2 := H1 := Defines is honest. The
+# requests [s_ping; s_chain; s_honest] and [s_chain; s_ping; s_honest] at
+# -j 1 and -j 2 under -d statement-report-walk each exit 0 with the table's
+# sets, each statement's lines are the same in every run, every walk line of
+# Ping, W1 and W2 is the stop at that cycle, with no step, and every walk
+# line of H1 and H2 answers T.ChainStop.Defines, with no step. In the first
+# order Ping's resolution stops before W2's and W1's walks follow the chain
+# into the cycle; in the second, W2's and W1's stop first. Each of those
+# walks meets the stop itself: Mod_impl.resolve keeps the end of a chain only
+# from a walk that met no stop, so the chain resolved after a stop on it
+# gives the stop's answer again, not a kept one.
+v8_row() {
+  local id=V8 c=ChainStop why= r order j out k s p a n
+  local stop='stop: the alias T.ChainStop.Pong := T.ChainStop.Ping, whose target it is already reading: the aliases form a cycle|0'
+  local -A lines=()
+  if [ -n "${cycle_why[$c]:-}" ]; then fail_row V8 "${cycle_why[$c]}"; return; fi
+  local -a stmts eax efl
+  IFS=',' read -r -a stmts <<< "${t_stmt[V8]}"
+  IFS=';' read -r -a eax <<< "${t_ax[V8]}"
+  IFS=';' read -r -a efl <<< "${t_fl[V8]}"
+  for order in pch cph; do
+    case $order in
+      pch) printf 's_ping T.ChainStop.s_ping -\ns_chain T.ChainStop.s_chain -\ns_honest T.ChainStop.s_honest -\n' > "$w/req/V8.$order" ;;
+      cph) printf 's_chain T.ChainStop.s_chain -\ns_ping T.ChainStop.s_ping -\ns_honest T.ChainStop.s_honest -\n' > "$w/req/V8.$order" ;;
+    esac
+    for j in 1 2; do
+      out=$w/out/V8.$order.j$j; r=
+      chk "$out" 60 -j "$j" -d statement-report-walk -statement-report "$w/req/V8.$order" -Q "$w/$c" T -admit T.ChainStop
+      [ "$rc" = 0 ] || r="rocqchk exited with $rc"
+      if block_of "$out"; then
+        for k in 0 1 2; do
+          s=${stmts[$k]}
+          check_stmt "$out.block" "$s" "$(norm "${eax[$k]}")" "$(norm "${efl[$k]}")"; r=${r:-$cs_why}
+          lines[$order.$j.$s]=$(stmt_lines "$out.block" "$s")
+        done
+      else
+        r=${r:-$blk_why}
+      fi
+      for p in Ping W1 W2 H1 H2; do
+        case $p in H*) a='module T.ChainStop.Defines|0' ;; *) a=$stop ;; esac
+        [ "$(walk_count "$out" "T.ChainStop.$p")" -gt 0 ] || r=${r:-"no walk line of T.ChainStop.$p"}
+        n=$(walk_answers "$out" "T.ChainStop.$p" | grep -cvxF -- "$a")
+        [ "$n" = 0 ] || r=${r:-"$n walk lines of T.ChainStop.$p do not answer ${a%|0}, 0 steps"}
+      done
+      echo "names V8 $order -j$j: ${r:+fail; }exit $rc; walk W2 $(walk_answers "$out" T.ChainStop.W2 | paste -sd ';' -); walk H2 $(walk_answers "$out" T.ChainStop.H2 | paste -sd ';' -)"
+      [ -z "$r" ] || { why="${why:+$why; }$order -j $j: $r"; show "$out"; }
+    done
+  done
+  for s in "${stmts[@]}"; do
+    for k in pch.2 cph.1 cph.2; do
+      [ "${lines[pch.1.$s]:-}" = "${lines[$k.$s]:-}" ] || { why="${why:+$why; }$s has other lines in $k"; break; }
+    done
+  done
+  if [ -z "$why" ]; then pass_row V8; else fail_row V8 "$why"; fi
+}
+
 # kp_want <library> <mode> <statement>: "<verdict>|<reason>" that
 # rocqchk -compare gives the statement of T.Growth or T.Back, with the
 # library's sealed parameters permitted (mode permitted) or with nothing
@@ -4719,6 +4804,7 @@ for id in "${order[@]}"; do
     H5|H6) h56_row "$id" ;;
     V3) v3_row ;;
     V7) v7_row ;;
+    V8) v8_row ;;
     K1|K2) kp_row "$id" ;;
     K3) kc_run K3 Outer s "" \
           $'fail\tthe closure refused the module T.Outer.B.R.X.R, whose prefix T.Outer.B.R holds the same module' \
