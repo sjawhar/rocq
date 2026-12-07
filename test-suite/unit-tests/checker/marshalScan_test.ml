@@ -1089,14 +1089,13 @@ let ut9_rows () =
     (let pair ?(big = false) size32 size64 =
        mk ~nobj:2 ~words:size64 ~size32 ("\xA0\x41" ^ (if big then "\x0B" else "\x0C") ^ double ~big 1.5) in
      List.concat [
-       rows2 ~runtime:r32 "word size at bytes 12-15 one below, 32 bits" (pair 5 0) (Refuse (t_words 5 6)) (acc 2 6);
-       rows ~runtime:r32 "word size at bytes 12-15 equal, 32 bits" (pair 6 0) (acc 2 6);
-       rows2 ~runtime:r32 "word size at bytes 12-15 one above, 32 bits" (pair 7 0) (Refuse (t_words 7 6)) (acc 2 6);
-       rows2 ~runtime:r32 "CODE_DOUBLE_BIG, word size at bytes 12-15 one below, 32 bits" (pair ~big:true 5 0)
-         (Refuse (t_words 5 6)) (acc 2 6);
-       rows ~runtime:r32 "CODE_DOUBLE_BIG, word size at bytes 12-15 equal, 32 bits" (pair ~big:true 6 0) (acc 2 6);
-       rows2 ~runtime:r32 "CODE_DOUBLE_BIG, word size at bytes 12-15 one above, 32 bits" (pair ~big:true 7 0)
-         (Refuse (t_words 7 6)) (acc 2 6);
+       List.concat_map (fun (big, p) -> List.concat [
+           rows2 ~runtime:r32 (p ^ "word size at bytes 12-15 one below, 32 bits") (pair ~big 5 0)
+             (Refuse (t_words 5 6)) (acc 2 6);
+           rows ~runtime:r32 (p ^ "word size at bytes 12-15 equal, 32 bits") (pair ~big 6 0) (acc 2 6);
+           rows2 ~runtime:r32 (p ^ "word size at bytes 12-15 one above, 32 bits") (pair ~big 7 0)
+             (Refuse (t_words 7 6)) (acc 2 6) ])
+         [false, ""; true, "CODE_DOUBLE_BIG, "];
        rows2 ~runtime:r64 "word size at bytes 16-19 one below, 64 bits" (pair 0 4) (Refuse (t_words 4 5)) (acc 2 5);
        rows ~runtime:r64 "word size at bytes 16-19 equal, 64 bits" (pair 0 5) (acc 2 5);
        rows2 ~runtime:r64 "word size at bytes 16-19 one above, 64 bits" (pair 0 6) (Refuse (t_words 6 5)) (acc 2 5) ]);

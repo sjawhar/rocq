@@ -788,9 +788,10 @@ counts heap sizes in 4-byte words against the header's 32-bit heap size on
 a library read without validation, and refuses a big header, a marshal code
 that only a 64-bit runtime reads, a header field that it reads (on a
 validated library, only the object count) or an item's length or offset
-above its ``max_int``, and a segment of more than 16,777,211 bytes.
-Each of these refusals ends the run with exit code 1. All but two give the
-error
+above its ``max_int``, and a marshalled value of more than 16,777,211 bytes
+(on a validated library, counting the 16-byte digest after it). Each of
+these refusals ends the run with exit code 1. All but the two 32-bit cases
+below give the error
 
 .. code-block:: text
 
@@ -941,11 +942,11 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
      flag <name> <condition> <object>
      END STATEMENT REPORT
 
-  It does not change the exit status, except as the next sentence says. If
-  the report stops after its start line, it has no ``END STATEMENT REPORT``
-  line and the checker emits a warning, except when it stops on a refusal
-  of a ``.vo`` file of the form described above, which ends the run with
-  exit code 1. A program that reads the report must treat such a stream as
+  Apart from a refusal of a ``.vo`` file of the form described above, which
+  ends the run with exit code 1, it does not change the exit status. If the
+  report stops after its start line, it has no ``END STATEMENT REPORT``
+  line, and the checker emits a warning unless it stopped on such a refusal.
+  A program that reads the report must treat such a stream as
   no report, not as partial evidence. The report stops this way at a name it
   would print that is not made of identifiers, for instance the name of a
   constant that a term of an admitted library names but no library declares.

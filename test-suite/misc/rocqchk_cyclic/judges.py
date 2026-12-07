@@ -345,22 +345,20 @@ def library_value_length(vo):
     return h["hlen"] + h["data_len"] if "hlen" in h else None
 
 
-def c6_lib(n):
-    return "T.C6_%d" % n
+def c6_bytes_rule(lib, c, length):
+    """C6-linear's rule for one run (see c6_linear), which c6_linear checks on each run as soon as it has read it:
+    the bytes of the run's scan line (`c`, that line's counters) equal `length`, the library value's length of
+    `lib`. None when they do."""
+    if c["bytes"] != length:
+        return "bytes is not the library value's length for %s" % lib
+    return None
 
 
-def c6_linear_rule(runs, counts, lengths, unread=None):
-    """The arithmetic of C6-linear's rule (see c6_linear): `runs` the (label, n) of each run, in order; `counts` the
-    counters (bytes, objects, edges, lookups) of the scan line of each run read and `lengths` each such run's
-    library value length, for the runs read, a prefix of `runs`; `unread` the reason the next run could not be
-    read, None when every run was read. The first check that fails gives the reason, in this order: each read run's
-    bytes against its length, in run order; `unread`; the growth of objects, then edges, then lookups, each from N
-    to 2N then from 2N to 4N; lookups <= edges, in run order. None when every check passes."""
-    for (_, n), c, length in zip(runs, counts, lengths):
-        if c["bytes"] != length:
-            return "bytes is not the library value's length for %s" % c6_lib(n)
-    if unread is not None:
-        return unread
+def c6_growth_rule(runs, counts):
+    """C6-linear's rule across the runs (see c6_linear), which c6_linear checks once it has read every run: `runs`
+    the (label, n) of each run, in order; `counts` the counters (bytes, objects, edges, lookups) of each run's scan
+    line. The first check that fails gives the reason, in this order: the growth of objects, then edges, then
+    lookups, each from N to 2N then from 2N to 4N; lookups <= edges, in run order. None when every check passes."""
     for k in ("objects", "edges", "lookups"):
         for (la, _), (lb, _), a, b in zip(runs, runs[1:], counts, counts[1:]):
             if 4 * b[k] > 9 * a[k]:
@@ -376,21 +374,25 @@ def c6_linear(results, runs):
     of N, 2N and 4N (`runs`, cases.C6_RUNS: (label, n) of each, in that order) the `bytes` of the
     `scan T.C6_<n> ... library` line equals the library value's own length, read from that run's .vo (the segment
     grows faster than 2.25 times once shared offsets need CODE_SHARED32); each of objects, edges and lookups grows
-    by at most 2.25 times from each run to the next; and lookups <= edges. This function reads the runs;
-    c6_linear_rule, which test_judges.py tests, decides."""
-    counts, lengths = [], []
+    by at most 2.25 times from each run to the next; and lookups <= edges. This function reads the runs in order and
+    gives the reason a run cannot be read; it checks each run's bytes with c6_bytes_rule as soon as it has read the
+    run, then, once every run is read, the growth and lookups with c6_growth_rule. The first failure gives the
+    reason. test_judges.py tests the two rules."""
+    counts = []
     for label, n in runs:
         rs = results.get("C6-" + label)
         if not rs or rs[0] is None:
-            return c6_linear_rule(runs, counts, lengths, "not run")
-        lib = c6_lib(n)
+            return "not run"
+        lib = "T.C6_%d" % n
         lines = [m for m in map(SCAN.match, rs[0].lines) if m and m.group("lib") == lib and m.group("seg") == "library"]
         if len(lines) != 1:
-            return c6_linear_rule(runs, counts, lengths, "not one scan line for %s's library segment" % lib)
+            return "not one scan line for %s's library segment" % lib
         c = {k: int(lines[0].group(k)) for k in ("bytes", "objects", "edges", "lookups")}
         length = library_value_length(lib_file(rs[0], lib, "answer"))
         if length is None:
-            return c6_linear_rule(runs, counts, lengths, "the library value's length of %s cannot be read" % lib)
+            return "the library value's length of %s cannot be read" % lib
+        r = c6_bytes_rule(lib, c, length)
+        if r:
+            return r
         counts.append(c)
-        lengths.append(length)
-    return c6_linear_rule(runs, counts, lengths)
+    return c6_growth_rule(runs, counts)

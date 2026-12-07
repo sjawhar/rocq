@@ -18,14 +18,15 @@
   validation, and refuses a big header, a code that only a 64-bit runtime
   reads, a header field that it reads (on a validated library, only the
   object count) or an item's length or offset above its ``max_int``, and a
-  segment of more than 16,777,211 bytes. ``rocqchk`` scans each segment it
+  marshalled value of more than 16,777,211 bytes (on a validated library,
+  counting the 16-byte digest after it). ``rocqchk`` scans each segment it
   reads (summary, library, opaque proofs) for these before it rebuilds the
   segment's value, for every library and at every ``-j``, and the run then
   ends with exit code 1 on a line that starts with
   ``Fatal Error: User error: Corrupted file`` and names the file, the
-  library, the segment and what is wrong (see :ref:`rocqchk`), except a big
-  header and a code that only a 64-bit runtime reads on a 32-bit runtime,
-  which keep OCaml's own texts. Such a file could make ``rocqchk`` loop
+  library, the segment and what is wrong (see :ref:`rocqchk`), except that
+  on a 32-bit runtime a big header and a code that only a 64-bit runtime
+  reads keep OCaml's own texts. Such a file could make ``rocqchk`` loop
   until it was killed, overflow its stack, run out of memory, fail with an
   anomaly or a segmentation fault, or accept it. With ``-j``, the main
   process now scans each table of opaque proofs when it reads the library,
