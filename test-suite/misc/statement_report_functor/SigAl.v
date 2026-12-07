@@ -1,7 +1,7 @@
 (* Rows F586 to F593 of misc/statement_report_functor.sh, library T.SigAl:
    a module ascribed a type that makes a field another module's than its
    implementation's, inside a sealed functor body whose type hides them all
-   (Module_reading.resolve_path, check_closure.mli states the rule).
+   (Field_owner.resolve_path, check_closure.mli states the rule).
    - F586: B : T with Module N := Y := A, where A.N is not Y: R1.B.N.loop is
      the kernel's R1.Y.loop, not R1.A.N.loop; two flags.
    - F587: the same, the term also naming Y.loop: R1.B.N.loop and

@@ -1,7 +1,7 @@
 (* Rows F577 to F585, F594 and F595 of misc/statement_report_functor.sh, library
    T.NestedId: nested submodules inside the body of a sealed functor
    whose type hides them, testing top-down declaration identity in
-   Module_reading.resolve_path (check_closure.mli states the rule).
+   Field_owner.resolve_path (check_closure.mli states the rule).
    - F577: B : S := A where S declares Module N with its own flagged loop:
      R1.A.N.loop and R1.B.N.loop are two declarations.
    - F578: sealed structure B : S writing Module N := A.N inside its body:

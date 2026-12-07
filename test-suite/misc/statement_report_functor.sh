@@ -755,7 +755,7 @@
 #       W : HasC := Up, two names whose links both lead into the
 #       forged cycle. The report names both, since the resolution of a name
 #       that meets a link it already followed gives the name's own path
-#       (Module_reading.resolve_path), not the path reached in the cycle.
+#       (Field_owner.resolve_path), not the path reached in the cycle.
 #   S44 to S47, Q1  Growth.v, forged by this test's forge.ml (shape
 #       growth): B.K := B and B.A := B.K.K.A, so that each read of B.K...K
 #       strengthens B into a path two labels longer, admitted beside T.Ok.
@@ -763,7 +763,8 @@
 #       and [s_ax; s_ax]. -o alone refuses at the alias cycle with exit 1,
 #       under refusal's limit of 120 s; every other run ends within 60 s:
 #       the four runs of S15 to S42 each give one block in which s_flag's
-#       lines are a checker's without this change, the flag on B.A.loop,
+#       lines are those of the reading that does not enter functor
+#       applications, the flag on B.A.loop,
 #       and s_ax's name the sealed parameter B.A.ax; under
 #       -d statement-report-walk, s_flag's reading refuses B.K.K, whose
 #       prefix B.K holds the same module ("same module T.Growth.B.K.K:
@@ -785,7 +786,7 @@
 #   S52 to S55  Resolve.v, forged by this test's forge.ml (shape resolve):
 #       S48 to S51's library and statements, with B.K no kernel alias of B.
 #       The report names what the statements reach once by the declaration
-#       each name stands for (Module_reading.resolve_path), which follows
+#       each name stands for (Field_owner.resolve_path), which follows
 #       R.B.A's link to R.B.K.K.A and the strengthened aliases of R.B.K...K.
 #       The runs are S48 to S51's, with "same module T.Resolve.R.B.K.K:
 #       T.Resolve.R.B.K".
@@ -839,25 +840,24 @@
 #   K3  rocqchk -compare on Outer's s, nothing permitted, at -j 1 and -j 2,
 #       with and without -d statement-report-walk: the same fail in all
 #       four, with the reason that names B.R.X.R, so the refusals that the
-#       debug follow-ups meet change no verdict (kd_row).
+#       debug follow-ups meet change no verdict (kc_run).
 #   K4  rocqchk -compare on Follow's sc alone, a cold read, with
 #       T.Follow.Tm.Sub.c permitted, at -j 1 and -j 2, with and without
 #       -d statement-report-walk: a pass in all four, and each -d run prints
 #       "fields again T.Follow.P", so the refusal that a debug follow-up
-#       meets changes no verdict (kf_row).
+#       meets changes no verdict (kc_run).
 #   K5 to K7  rocqchk -compare on s2 of Decl6.v, compiled as T.Decl6 (K5),
 #       T.Decl6w (K6) and T.Decl6wk (K7), the latter two forged by this
 #       test's forge.ml (shapes decl6w and decl6wk: the alias X := W0 in
 #       the type of the declared module D made X := W or X := W.K, where
 #       W := D.X), with T.<library>.R2.K.c permitted, at -j 1 and -j 2
-#       (dk_row): K5 fails on T.Decl6.W0.K.c; K6 and K7 pass, naming the
+#       (kc_run): K5 fails on T.Decl6.W0.K.c; K6 and K7 pass, naming the
 #       permitted R2.K.c. There the stop at R2.K.c takes the earlier
 #       reading, which gives up on the cycle of names at its second round
 #       ([Earlier.Guarded]), and the closure keeps R2.K.c's declaration:
 #       row C40's class, a bound in front of a permitted, task-declared
-#       parameter. The base gives no verdict there: rocqchk of 07e45e36
-#       ran past a 60 s timeout on T.Decl6w's s2 and ended with a stack
-#       overflow on T.Decl6wk's (Job bet1404-c16-decl6b-kr9sg).
+#       parameter. The base rocqchk gives no verdict here: it does not end
+#       on T.Decl6w's s2 and overflows its stack on T.Decl6wk's.
 #   V1, H1 to H7  honest libraries that this test writes (the functions
 #       between "honest families" and "end of the honest families" say what
 #       each holds): V1, an honest input to the walk node's rule; H1, a
@@ -874,11 +874,9 @@
 #       H7, a functor read inside its own application. At -j 1 and -j 2
 #       under -d statement-report-walk and at -j 1 without it, every run
 #       ends with exit 0 and the same block, no reading refuses a path, and
-#       each statement names the axiom that the tree this change starts
-#       from names (fb7120b0); Print Assumptions' names are printed beside
-#       them. Where 07e45e36 differs, it names the sealed parameter (H1 to
-#       H3 in the hidden and sealed forms, H6p and H6m, H7) or nothing
-#       (H5m). H5 and H6 also run rocqchk -compare on each statement with
+#       each statement names the axiom that its definition reaches through
+#       the implementation; Print Assumptions' names are printed beside
+#       them. H5 and H6 also run rocqchk -compare on each statement with
 #       nothing permitted and with the constant its definition names
 #       permitted: a plain statement passes; one of H5m passes with that
 #       constant permitted; every other fails naming the axiom the report
@@ -3244,8 +3242,8 @@ outer_stop_head='the walk of the module implementations stopped at the applicati
 back_stop_head='the walk of the module implementations stopped at the application T.Back.B.R.X.R.C := T.Back.B.R.X.R.X.R.'
 outer_stop_tail='.R.C, which would take it past 100000 steps, the most it takes for one summary.'
 # growth_lines <request> <statement>: its lines in the report. Those of
-# s_flag are the lines that a checker without this change gives, since
-# s_flag reads no functor application.
+# s_flag are those of the reading that does not enter functor
+# applications, since s_flag reads no functor application.
 growth_lines() {
   case $2 in
     s_flag) printf 'statement %s T.Growth.s_flag - not-requested 0 1\nflag %s unsafe-fixpoint T.Growth.B.A.loop\n' "$1" "$1" ;;
@@ -3641,7 +3639,8 @@ d1_row() {
     # -compare with the parameter permitted reads B4-B6 to their end first
     # (about 30 s), so their runs get 300 s and a slower machine does not cut
     # them. The others keep 60 s: a forged S library that a checker without
-    # this change never ends on grows its memory until the limit stops it.
+    # the same-module rule never ends on grows its memory until the limit
+    # stops it.
     local ct=60
     case $l in B4|B5|B6) ct=300 ;; esac
     chk "$w/out/D1.$l.c" "$ct" -j 2 -o -compare "$w/cfg/$l.perm.json" -challenge "$w/$l" \
@@ -3800,6 +3799,29 @@ same_lines() {
 # same_count <out>: how many "same module" lines -d statement-report-walk
 # printed.
 same_count() { grep -c '^Debug: \[statement-report-walk\] same module ' "$1"; }
+
+# stop_counts <out>: the stops that -d statement-report-walk printed, by
+# kind, "same <n> fields <n> cycle <n> held <n>": same, the refusals of a
+# path that holds one module twice ("same module <path>: <prefix>");
+# fields, the fields asked for again while they are computed ("fields
+# again <path>: ..."); cycle, the walk lines of a resolution asked for again
+# while it runs ("..., whose resolution it is already reading: the
+# resolutions form a cycle, 0 steps"); held, the answers taken again that
+# rest on such a stop ("held <path>: ..."). No reading of an honest library
+# prints any of them (no_stops).
+stop_counts() {
+  awk '
+    { p = index($0, "[statement-report-walk] ") }
+    p && substr($0, p + 24, 12) == "same module " { c["same"]++; next }
+    p && substr($0, p + 24, 13) == "fields again " { c["fields"]++; next }
+    p && substr($0, p + 24, 5) == "held " { c["held"]++; next }
+    p && substr($0, p + 24, 5) == "walk " \
+      && index($0, ", whose resolution it is already reading: the resolutions form a cycle, 0 steps") {
+      c["cycle"]++; next
+    }
+    END { printf "same %d fields %d cycle %d held %d\n", c["same"], c["fields"], c["cycle"], c["held"] }' "$1"
+}
+no_stops='same 0 fields 0 cycle 0 held 0'
 
 # nest <prefix> <n>: n_open, n_close and n_path for the modules <prefix>1 to
 # <prefix><n>, each in the one before: " Module P1. Module P2.",
@@ -4104,12 +4126,12 @@ fam_lib() {
 # fam_runs <id> <library>: the request file of [fam_lib] at -j 1 and -j 2
 # under -d statement-report-walk and at -j 1 without it, each under timeout
 # 60: each run exits 0 with one report block, the blocks are the same, no
-# -d run prints a "same module" line, and each statement's lines in the
-# -j1 block name the axiom fam_ax gives it and no flag. Prints each
-# statement's names beside those of Print Assumptions. Sets fam_why to the
-# first check that fails, or to nothing.
+# -d run prints a stop of any kind ([stop_counts]), and each statement's
+# lines in the -j1 block name the axiom fam_ax gives it and no flag. Prints
+# each statement's names beside those of Print Assumptions. Sets fam_why to
+# the first check that fails, or to nothing.
 fam_runs() {
-  local id=$1 L=$2 run out r sames i s
+  local id=$1 L=$2 run out r stops i s
   fam_why=
   for run in j1 j2 n1; do
     out=$w/out/$L.$run; r=
@@ -4119,10 +4141,12 @@ fam_runs() {
     elif [ "$run" != j1 ] && ! cmp -s "$w/out/$L.j1.block" "$out.block"; then
       r=${r:-"the blocks at -j1 and $label differ"}
     fi
-    sames=
-    case $run in j1|j2) sames=$(same_lines "$out") ;; esac
-    [ -z "$sames" ] || r=${r:-"a reading refuses a path of this honest library: $sames"}
-    echo "names $id $L $label: ${r:+fail; }exit $rc; refusals $(same_count "$out")"
+    stops=$(stop_counts "$out")
+    case $run in
+      j1|j2) [ "$stops" = "$no_stops" ] \
+               || r=${r:-"a reading of this honest library meets a stop: $stops; $(same_lines "$out")"} ;;
+    esac
+    echo "names $id $L $label: ${r:+fail; }exit $rc; $stops"
     [ -z "$r" ] || { fam_why="${fam_why:+$fam_why; }$L $label: $r"; show "$out"; }
   done
   [ -f "$w/out/$L.j1.block" ] || return 0
@@ -4144,19 +4168,6 @@ h_row() {
   if [ -z "$fam_why" ]; then pass_row "$id"; else fail_row "$id" "$fam_why"; fi
 }
 
-# fam_cmp <library> <permitted, JSON> <out>: rocqchk -compare at -j 1 on
-# every statement of the library, its own challenge and pre-checked, with
-# the permitted axioms given. Sets rc.
-fam_cmp() {
-  local L=$1 th= s sha
-  for s in "${fam_stmts[@]}"; do th="${th:+$th, }{\"name\": \"T.$L.$s\"}"; done
-  sha=$(sha_of "$w/$L/$L.vo") || { rc=sha; return; }
-  config "$th" "$2" "{\"library\": \"T.$L\", \"sha256\": \"$sha\"}" \
-    "{\"path\": \"$L.vo\", \"sha256\": \"$sha\"}" > "$w/cfg/$L.$(basename "$3").json"
-  chk "$3" 60 -j 1 -compare "$w/cfg/$L.$(basename "$3").json" -challenge "$w/$L" -compare-out "$3.json" \
-    -Q "$w/$L" T -admit "T.$L"
-}
-
 # h56_row <id>: H5 or H6, each of its variants p, x and m a library
 # (fam_H5p ... fam_H6m): [fam_runs], and rocqchk -compare with nothing
 # permitted and with each statement's target, the constant its definition
@@ -4165,7 +4176,8 @@ fam_cmp() {
 # the targets permitted, a statement of p passes, one of H5m passes, and
 # one of the other variants fails naming that axiom as not permitted.
 h56_row() {
-  local id=$1 why= v L s i line verdict reason cax cfl perm run t want
+  local id=$1 why= v L s i line verdict reason cax cfl perm run t want tag
+  local -A kp_rec=()
   for v in p x m; do
     L=$id$v
     if ! fam_lib "$L"; then why="${why:+$why; }$fam_why"; continue; fi
@@ -4176,12 +4188,14 @@ h56_row() {
       perm="${perm:+$perm, }\"T.$L.$t\""
     done
     for run in nothing targets; do
-      if [ "$run" = nothing ]; then fam_cmp "$L" "" "$w/out/$L.cn"; else fam_cmp "$L" "$perm" "$w/out/$L.ct"; fi
-      [ "$rc" = 0 ] || why="${why:+$why; }$L $run: rocqchk -compare exited with $rc"
+      kp_why=
+      if [ "$run" = nothing ]; then tag=cn; kp_run "$L" "$w/$L" "$L" cn "" -j 1 -- "${fam_stmts[@]}"
+      else tag=ct; kp_run "$L" "$w/$L" "$L" ct "$perm" -j 1 -- "${fam_stmts[@]}"; fi
+      [ -z "$kp_why" ] || why="${why:+$why; }$L $run: $kp_why"
       for i in "${!fam_stmts[@]}"; do
         s=${fam_stmts[$i]}
-        if [ "$run" = nothing ]; then line=$(verdict_line "$w/out/$L.cn.json" "T.$L.$s") || line=
-        else line=$(verdict_line "$w/out/$L.ct.json" "T.$L.$s") || line=; fi
+        line=${kp_rec[$s.$tag]:-missing}
+        [ "$line" != missing ] || line=
         verdict=; reason=; cax=; cfl=
         IFS=$'\t' read -r verdict reason cax cfl <<< "$line"
         want="fail|the axiom ${fam_ax[$i]} is not permitted"
@@ -4255,8 +4269,8 @@ lib_Q3A() {
 # W5: T.W5, the sealed aliases Q1 : ST := Q0 ... Q2000 : ST := Q1999 of
 # Q0, whose c rests on the axiom ax, read from the first to the last: s<k>
 # names Q(100k - 99).c to Q(100k).c and s names s1 to s20, each through
-# add, which keeps its first argument. With 10000 aliases the report took
-# more than 60 s, before this change as after it, so the row reads 2000.
+# add, which keeps its first argument. With 10000 aliases the report takes
+# more than 60 s, so the row reads 2000.
 lib_W5() {
   printf 'Inductive nat : Set := zero | succ (n : nat).\nDefinition add (a b : nat) : nat := a.\n'
   printf 'Module Type ST. Parameter c : nat. End ST.\n'
@@ -4274,8 +4288,8 @@ lib_W5() {
 # -noinit in that order; the report on the statement T.<last>.<statement>
 # at -j 1 and -j 2 under -d statement-report-walk, each under timeout 60,
 # the last library checked with -norec: each run exits 0, the statement's
-# sets are the table's, and no reading refuses a path ("same module"). The
-# time of each run is printed.
+# sets are the table's, and no reading meets a stop of any kind
+# ([stop_counts]). The time of each run is printed.
 hr_row() {
   local id=$1 d=$2 s=$3 l last j r why= out eax efl t0 t1
   shift 3
@@ -4301,7 +4315,8 @@ hr_row() {
     else
       r=${r:-$blk_why}
     fi
-    [ "$(same_count "$out")" = 0 ] || r=${r:-"a reading refuses a path of this honest library: $(same_lines "$out")"}
+    [ "$(stop_counts "$out")" = "$no_stops" ] \
+      || r=${r:-"a reading of this honest library meets a stop: $(stop_counts "$out"); $(same_lines "$out")"}
     echo "names $id -j$j: ${r:+fail; }exit $rc; report $got_ax | $got_fl; $(( (t1 - t0) / 1000000 )) ms"
     [ -z "$r" ] || { why="${why:+$why; }-j $j: $r"; show "$out"; }
   done
@@ -4351,31 +4366,30 @@ ord_lib_W1() {
 # reading of O.M's implementation reaches it, and each theorem has the same
 # record in both orders. And the report on [thmA; thmB] and [thmB; thmA]
 # under -d statement-report-walk: each statement's lines are the same in
-# both orders, thmA's name <axiom>, and no reading refuses a path.
+# both orders, thmA's name <axiom>, and no reading meets a stop of any kind
+# ([stop_counts]).
 ord_row() {
-  local id=$1 L=$2 ax=$3 d=$w/$1 order s r why= out sha line v reason cax th req
-  local -A recs=() lines=()
+  local id=$1 L=$2 ax=$3 d=$w/$1 order s r why= out line v reason cax req
+  local -a stmts
+  local -A recs=() lines=() kp_rec=()
   mkdir -p "$d"
   "ord_lib_$id" > "$d/$L.v"
   if ! $coqc -noinit -Q "$d" T "$d/$L.v" > "$d/coqc.out" 2>&1; then
     show "$d/coqc.out"; fail_row "$id" "coqc refused the generated $L.v"; return
   fi
   command -v python3 > /dev/null || { fail_row "$id" "no python3 to read the -compare verdict file"; return; }
-  sha=$(sha_of "$d/$L.vo") || { fail_row "$id" "rocqchk -sha256 gave no digest"; return; }
   for order in AB BA; do
     case $order in
-      AB) th="{\"name\": \"T.$L.thmA\"}, {\"name\": \"T.$L.thmB\"}"; req="thmA T.$L.thmA -"$'\n'"thmB T.$L.thmB -" ;;
-      BA) th="{\"name\": \"T.$L.thmB\"}, {\"name\": \"T.$L.thmA\"}"; req="thmB T.$L.thmB -"$'\n'"thmA T.$L.thmA -" ;;
+      AB) stmts=(thmA thmB); req="thmA T.$L.thmA -"$'\n'"thmB T.$L.thmB -" ;;
+      BA) stmts=(thmB thmA); req="thmB T.$L.thmB -"$'\n'"thmA T.$L.thmA -" ;;
     esac
-    config "$th" "\"T.$L.O.M.c\"" "{\"library\": \"T.$L\", \"sha256\": \"$sha\"}" \
-      "{\"path\": \"$L.vo\", \"sha256\": \"$sha\"}" > "$w/cfg/$id.$order.json"
-    out=$w/out/$id.c$order; r=
-    chk "$out" 60 -j 1 -compare "$w/cfg/$id.$order.json" -challenge "$d" -compare-out "$out.json" \
-      -Q "$d" T -admit "T.$L"
-    [ "$rc" = 0 ] || r="rocqchk -compare exited with $rc"
+    kp_why=
+    kp_run "$id" "$d" "$L" "c$order" "\"T.$L.O.M.c\"" -j 1 -- "${stmts[@]}"
+    r=$kp_why
     for s in thmA thmB; do
       v=; reason=; cax=
-      if line=$(verdict_line "$out.json" "T.$L.$s"); then
+      line=${kp_rec[$s.c$order]:-missing}
+      if [ "$line" != missing ]; then
         IFS=$'\t' read -r v reason cax _ <<< "$line"
         recs[$order.$s]=$line
       else
@@ -4397,7 +4411,8 @@ ord_row() {
     else
       r=${r:-$blk_why}
     fi
-    [ "$(same_count "$out")" = 0 ] || r=${r:-"a reading refuses a path of this honest library: $(same_lines "$out")"}
+    [ "$(stop_counts "$out")" = "$no_stops" ] \
+      || r=${r:-"a reading of this honest library meets a stop: $(stop_counts "$out"); $(same_lines "$out")"}
     echo "names $id -j1 report $order: $(printf '%s\n' "${lines[$order.thmA]:-}" "${lines[$order.thmB]:-}" | paste -sd ';' -)"
     [ -z "$r" ] || { why="${why:+$why; }$order: $r"; show "$w/out/$id.c$order"; show "$out"; }
   done
@@ -4525,24 +4540,25 @@ kp_want() {
   esac
 }
 
-# kp_run <id> <library> <tag> <permitted, JSON> <rocqchk arguments...> --
-# <statements...>: one rocqchk -compare run on the statements, in that
-# order, the library its own challenge and pre-checked. Records each
-# statement's verdict line in kp_rec[<statement>.<tag>] and the run's
-# failure in kp_why.
+# kp_run <id> <dir> <library> <tag> <permitted, JSON> <rocqchk arguments...>
+# -- <statements...>: one rocqchk -compare run on the statements, in that
+# order, the library <dir>/<library>.vo its own challenge and pre-checked,
+# the run's output $w/out/<id>.<tag>. Records each statement's verdict line
+# in kp_rec[<statement>.<tag>] ("missing" where the verdict file has no
+# single record of it) and the run's failure in kp_why.
 kp_run() {
-  local id=$1 c=$2 tag=$3 perm=$4 th= s sha out line
+  local id=$1 d=$2 c=$3 tag=$4 perm=$5 th= s sha out line
   local -a args=()
-  shift 4
+  shift 5
   while [ "$1" != -- ]; do args+=("$1"); shift; done
   shift
   for s in "$@"; do th="${th:+$th, }{\"name\": \"T.$c.$s\"}"; done
-  sha=$(sha_of "$w/$c/$c.vo") || { kp_why=${kp_why:-"rocqchk -sha256 gave no digest"}; return; }
+  sha=$(sha_of "$d/$c.vo") || { kp_why=${kp_why:-"rocqchk -sha256 gave no digest"}; return; }
   config "$th" "$perm" "{\"library\": \"T.$c\", \"sha256\": \"$sha\"}" \
     "{\"path\": \"$c.vo\", \"sha256\": \"$sha\"}" > "$w/cfg/$id.$tag.json"
   out=$w/out/$id.$tag
-  chk "$out" 60 "${args[@]}" -compare "$w/cfg/$id.$tag.json" -challenge "$w/$c" -compare-out "$out.json" \
-    -Q "$w/$c" T -admit "T.$c"
+  chk "$out" 60 "${args[@]}" -compare "$w/cfg/$id.$tag.json" -challenge "$d" -compare-out "$out.json" \
+    -Q "$d" T -admit "T.$c"
   [ "$rc" = 0 ] || { kp_why=${kp_why:-"$tag: rocqchk -compare exited with $rc"}; show "$out"; }
   for s in "$@"; do
     line=$(verdict_line "$out.json" "T.$c.$s") || line=missing
@@ -4571,14 +4587,14 @@ kp_row() {
       Back.permitted) perm='"T.Back.B.R.A.ax", "T.Back.Placeholder.ax", "T.Back.Y.ax"' ;;
       *) perm= ;;
     esac
-    for s in "${stmts[@]}"; do kp_run "$id" "$c" "$mode.alone" "$perm" -j 1 -- "$s"; done
-    kp_run "$id" "$c" "$mode.fwd1" "$perm" -j 1 -- "${stmts[@]}"
-    kp_run "$id" "$c" "$mode.fwd1b" "$perm" -j 1 -- "${stmts[@]}"
-    kp_run "$id" "$c" "$mode.fwd2" "$perm" -j 2 -- "${stmts[@]}"
-    kp_run "$id" "$c" "$mode.rev1" "$perm" -j 1 -- "${rev[@]}"
-    kp_run "$id" "$c" "$mode.rev2" "$perm" -j 2 -- "${rev[@]}"
-    kp_run "$id" "$c" "$mode.fwdd" "$perm" -j 1 -d statement-report-walk -- "${stmts[@]}"
-    kp_run "$id" "$c" "$mode.revd" "$perm" -j 1 -d statement-report-walk -- "${rev[@]}"
+    for s in "${stmts[@]}"; do kp_run "$id" "$w/$c" "$c" "$mode.alone" "$perm" -j 1 -- "$s"; done
+    kp_run "$id" "$w/$c" "$c" "$mode.fwd1" "$perm" -j 1 -- "${stmts[@]}"
+    kp_run "$id" "$w/$c" "$c" "$mode.fwd1b" "$perm" -j 1 -- "${stmts[@]}"
+    kp_run "$id" "$w/$c" "$c" "$mode.fwd2" "$perm" -j 2 -- "${stmts[@]}"
+    kp_run "$id" "$w/$c" "$c" "$mode.rev1" "$perm" -j 1 -- "${rev[@]}"
+    kp_run "$id" "$w/$c" "$c" "$mode.rev2" "$perm" -j 2 -- "${rev[@]}"
+    kp_run "$id" "$w/$c" "$c" "$mode.fwdd" "$perm" -j 1 -d statement-report-walk -- "${stmts[@]}"
+    kp_run "$id" "$w/$c" "$c" "$mode.revd" "$perm" -j 1 -d statement-report-walk -- "${rev[@]}"
     for s in "${stmts[@]}"; do
       IFS=$'\t' read -r v reason _ <<< "${kp_rec[$s.$mode.alone]}"
       echo "names $id -j1 compare $mode: $s: ${v:-missing} (${reason:-missing})"
@@ -4594,79 +4610,45 @@ kp_row() {
   if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
 }
 
-# kd_row: rocqchk -compare on T.Outer's s (Outer.v, forged by this test's
-# forge.ml, shape outer), nothing permitted, at -j 1 and -j 2, with and
-# without -d statement-report-walk: the same record in all four runs, a
-# fail with the reason that names the path its closure refuses, so the
-# refusals that the debug follow-ups meet change no verdict.
-kd_row() {
-  local c=Outer tag v reason why= want
+# kc_run <id> <library> <statement> <permitted, JSON> <wanted> <line>
+# <tags...>: rocqchk -compare on the statement of the library, compiled in
+# $w/<library> above, with the permitted axioms given, once for each tag:
+# j1 and j2 at -j 1 and -j 2, d1 and d2 the same under
+# -d statement-report-walk. Each run gives the record of the first run, a
+# record that begins with <wanted> (verdict and reason, and, where given,
+# axioms and flags, separated by tabs), and, where <line> is not empty,
+# each -d run prints a debug line that begins with <line>.
+kc_run() {
+  local id=$1 c=$2 s=$3 perm=$4 want=$5 need=$6 tag v reason ax n first= why=
+  local -a args=()
   local -A kp_rec=()
-  want='fail|the closure refused the module T.Outer.B.R.X.R, whose prefix T.Outer.B.R holds the same module'
-  if [ -n "${cycle_why[$c]:-}" ]; then fail_row K3 "${cycle_why[$c]}"; return; fi
-  kp_why=
-  kp_run K3 "$c" j1 "" -j 1 -- s
-  kp_run K3 "$c" j2 "" -j 2 -- s
-  kp_run K3 "$c" d1 "" -j 1 -d statement-report-walk -- s
-  kp_run K3 "$c" d2 "" -j 2 -d statement-report-walk -- s
-  for tag in j1 j2 d1 d2; do
-    IFS=$'\t' read -r v reason _ <<< "${kp_rec[s.$tag]}"
-    echo "names K3 compare $tag: s: ${v:-missing} (${reason:-missing}); same module $(same_count "$w/out/K3.$tag")"
-    [ "${v:-}|${reason:-}" = "$want" ] || why=${why:-"$tag: ${v:-missing} (${reason:-missing}), not ${want/|/ (})"}
-    [ "${kp_rec[s.$tag]}" = "${kp_rec[s.j1]}" ] || why=${why:-"$tag: another record than at -j 1 without -d"}
-  done
-  why=${kp_why:-$why}
-  if [ -z "$why" ]; then pass_row K3; else fail_row K3 "$why"; fi
-}
-
-# kf_row: rocqchk -compare on T.Follow's sc alone (Follow.v, forged by this
-# test's forge.ml, shape follow), with T.Follow.Tm.Sub.c permitted, at -j 1
-# and -j 2, with and without -d statement-report-walk: the same pass in all
-# four runs, and each -d run prints the line of the fields of T.Follow.P
-# asked for again while they are computed, a refusal that only the debug
-# follow-ups meet and that the verdict does not keep.
-kf_row() {
-  local c=Follow tag v reason why= n
-  local -A kp_rec=()
-  if [ -n "${cycle_why[$c]:-}" ]; then fail_row K4 "${cycle_why[$c]}"; return; fi
-  kp_why=
-  kp_run K4 "$c" j1 '"T.Follow.Tm.Sub.c"' -j 1 -- sc
-  kp_run K4 "$c" j2 '"T.Follow.Tm.Sub.c"' -j 2 -- sc
-  kp_run K4 "$c" d1 '"T.Follow.Tm.Sub.c"' -j 1 -d statement-report-walk -- sc
-  kp_run K4 "$c" d2 '"T.Follow.Tm.Sub.c"' -j 2 -d statement-report-walk -- sc
-  for tag in j1 j2 d1 d2; do
-    IFS=$'\t' read -r v reason _ <<< "${kp_rec[sc.$tag]}"
-    n=$(grep -c '^Debug: \[statement-report-walk\] fields again T\.Follow\.P: ' "$w/out/K4.$tag" 2> /dev/null)
-    echo "names K4 compare $tag: sc: ${v:-missing} (${reason:-missing}); fields again T.Follow.P ${n:-0}"
-    [ "${v:-}|${reason:-}" = 'pass|-' ] || why=${why:-"$tag: ${v:-missing} (${reason:-missing}), not a pass"}
-    [ "${kp_rec[sc.$tag]}" = "${kp_rec[sc.j1]}" ] || why=${why:-"$tag: another record than at -j 1 without -d"}
-    case $tag in
-      d*) [ "${n:-0}" -gt 0 ] || why=${why:-"$tag: no line of the fields of T.Follow.P asked for again"} ;;
-    esac
-  done
-  why=${kp_why:-$why}
-  if [ -z "$why" ]; then pass_row K4; else fail_row K4 "$why"; fi
-}
-
-# dk_row <id>: rocqchk -compare on s2 of the row's library (Decl6.v as
-# T.Decl6, or forged as T.Decl6w or T.Decl6wk), with T.<library>.R2.K.c
-# permitted, at -j 1 and -j 2: the same record in both runs, K5's a fail on
-# the axiom T.Decl6.W0.K.c, K6's and K7's a pass that names R2.K.c.
-dk_row() {
-  local id=$1 c=${t_lib[$1]} tag v reason ax fl why= want
-  local -A kp_rec=()
+  shift 6
   if [ -n "${cycle_why[$c]:-}" ]; then fail_row "$id" "${cycle_why[$c]}"; return; fi
-  case $c in
-    Decl6) want=$'fail\tthe axiom T.Decl6.W0.K.c is not permitted\tT.Decl6.W0.K.c\t-' ;;
-    *) want=$'pass\t-\tT.'"$c"$'.R2.K.c\t-' ;;
-  esac
   kp_why=
-  kp_run "$id" "$c" j1 "\"T.$c.R2.K.c\"" -j 1 -- s2
-  kp_run "$id" "$c" j2 "\"T.$c.R2.K.c\"" -j 2 -- s2
-  for tag in j1 j2; do
-    IFS=$'\t' read -r v reason ax fl <<< "${kp_rec[s2.$tag]}"
-    echo "names $id compare $tag: $c.s2: ${v:-missing} (${reason:-missing}); axioms ${ax:-missing}"
-    [ "${kp_rec[s2.$tag]}" = "$want" ] || why=${why:-"$tag: ${v:-missing} (${reason:-missing}) naming ${ax:-missing}, not ${want//$'\t'/ | }"}
+  for tag in "$@"; do
+    case $tag in
+      j1) args=(-j 1) ;;
+      j2) args=(-j 2) ;;
+      d1) args=(-j 1 -d statement-report-walk) ;;
+      d2) args=(-j 2 -d statement-report-walk) ;;
+    esac
+    kp_run "$id" "$w/$c" "$c" "$tag" "$perm" "${args[@]}" -- "$s"
+    IFS=$'\t' read -r v reason ax _ <<< "${kp_rec[$s.$tag]}"
+    echo "names $id compare $tag: $c.$s: ${v:-missing} (${reason:-missing}); axioms ${ax:-missing}; $(stop_counts "$w/out/$id.$tag")"
+    case ${kp_rec[$s.$tag]} in
+      "$want" | "$want"$'\t'*) ;;
+      *) why=${why:-"$tag: ${kp_rec[$s.$tag]//$'\t'/ | }, not ${want//$'\t'/ | }"} ;;
+    esac
+    first=${first:-$tag}
+    [ "${kp_rec[$s.$tag]}" = "${kp_rec[$s.$first]}" ] || why=${why:-"$tag: another record than at $first"}
+    case $tag in
+      d*)
+        if [ -n "$need" ]; then
+          n=$(awk -v p="Debug: [statement-report-walk] $need" 'index($0, p) == 1 { n++ } END { print n + 0 }' \
+                "$w/out/$id.$tag" 2> /dev/null)
+          [ "${n:-0}" -gt 0 ] || why=${why:-"$tag: no debug line that begins with $need"}
+        fi ;;
+    esac
   done
   why=${kp_why:-$why}
   if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
@@ -4738,9 +4720,14 @@ for id in "${order[@]}"; do
     V3) v3_row ;;
     V7) v7_row ;;
     K1|K2) kp_row "$id" ;;
-    K3) kd_row ;;
-    K4) kf_row ;;
-    K5|K6|K7) dk_row "$id" ;;
+    K3) kc_run K3 Outer s "" \
+          $'fail\tthe closure refused the module T.Outer.B.R.X.R, whose prefix T.Outer.B.R holds the same module' \
+          "" j1 j2 d1 d2 ;;
+    K4) kc_run K4 Follow sc '"T.Follow.Tm.Sub.c"' $'pass\t-' 'fields again T.Follow.P: ' j1 j2 d1 d2 ;;
+    K5) kc_run K5 Decl6 s2 '"T.Decl6.R2.K.c"' \
+          $'fail\tthe axiom T.Decl6.W0.K.c is not permitted\tT.Decl6.W0.K.c\t-' "" j1 j2 ;;
+    K6|K7) kc_run "$id" "${t_lib[$id]}" s2 "\"T.${t_lib[$id]}.R2.K.c\"" \
+             $'pass\t-\tT.'"${t_lib[$id]}"$'.R2.K.c\t-' "" j1 j2 ;;
     D1) d1_row ;;
     C31|C32|C35|C37|C38|C39) cb_row "$id" ;;
     C*|P*) c_row "$id" ;;

@@ -7,7 +7,7 @@
    The statements read R.y and R.y_ax, which OUT leaves without a body, so
    the report reads them in R's implementation, F's body, and names what
    they reach once by the declaration each name stands for
-   ([Module_reading.resolve_path]). Resolving R.B.A.loop's path follows
+   ([Field_owner.resolve_path]). Resolving R.B.A.loop's path follows
    R.B.A to R.B.K.K.A, and each read of R.B.K...K strengthens R.B into that
    path, where A names a path two labels longer than the last. The walk of
    -o reads none of B's aliases and prints its summary. *)

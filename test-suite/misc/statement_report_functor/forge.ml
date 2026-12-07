@@ -112,18 +112,33 @@ let identity_of root name target =
   expect ~size:1 "the library's path (MPfile)" 0 file;
   set_expression root name (me_no_functor (me_apply head (dot file target)))
 
-(* The alias E := X in the type of the declared module D made E := D.E,
-   which names itself: D's type is field 1 of its module_body, NoFunctor of
-   the structure. *)
-let declared_alias_cycle root =
+(* The alias [name] := [was] in the type of the declared module D made the
+   alias of the path [target] below the library: D's type is field 1 of its
+   module_body, NoFunctor of the structure. *)
+let declared_alias root ~name ~was ~target =
   let dsig = sig_struc root "D" in
-  let what = "D.E's expression" in
-  let x = ident what (no_functor what (expression "D.E" (module_of dsig "E"))) in
-  if not (mp_is_dot "X" x) then fail "%s is not the alias of X" what;
+  let what = "D." ^ name ^ "'s expression" in
+  let x = ident what (no_functor what (expression ("D." ^ name) (module_of dsig name))) in
+  if not (mp_is_dot was x) then fail "%s is not the alias of %s" what was;
   let file = field x 0 in
   expect ~size:1 "the library's path (MPfile)" 0 file;
-  let dsig = set_expression dsig "E" (me_no_functor (me_ident (dot (dot file "D") "E"))) in
+  let dsig = set_expression dsig name (me_no_functor (me_ident (List.fold_left dot file target))) in
   struc_update root "D" (upd 0 (upd 1 (set 0 dsig)))
+
+(* The module [mb], named [what], whose implementation must be FullStruct. *)
+let expect_fullstruct what mb =
+  let i = impl_of mb in
+  if not (Obj.is_int i && to_int i = 1) then fail "%s's implementation is %s, not FullStruct" what (impl_kind i)
+
+(* The modules [names] of the structure [struc], each the alias of [target];
+   [prefix] names [struc] in the messages. *)
+let expect_alias_of ~prefix struc names target =
+  List.iter (fun name ->
+      let what = prefix ^ name ^ "'s expression" in
+      let t = ident what (no_functor what (expression what (module_of struc name))) in
+      if mp_compare t target <> 0 then
+        fail "%s is the alias of %s, not of %s" what (mp_to_string t) (mp_to_string target))
+    names
 
 (* The expression of the module [name] of [root], which must apply the
    functor at [lib].[head] to the module at [lib].[arg]. *)
@@ -223,64 +238,50 @@ let follow disk root =
   check_application root lib "X" ~head:"Id3" ~arg:"P.Sub.Y";
   alias_delta lib_mp root ~name:"M" ~functor_label:"Id2" ~target:"X"
 
-(* The structure B of [root], whose modules K and A are aliases of
-   Placeholder, made K := B and A := B.K.K.A, with A's resolver also
-   mapping B.A to B.K.K.A. *)
-let growth disk root =
-  let lib_mp = lib_path disk in
-  let b_mp = dot lib_mp "B" and placeholder = dot lib_mp "Placeholder" in
-  let a_mp = dot b_mp "A" and kka_mp = dot (dot (dot b_mp "K") "K") "A" in
-  let b = module_of root "B" in
-  let bi = impl_of b in
-  if not (Obj.is_int bi && to_int bi = 1) then fail "B's implementation is %s, not FullStruct" (impl_kind bi);
-  let b_struc = nofunctor "module B" (field b 1) in
-  List.iter (fun name ->
-      let what = "B." ^ name ^ "'s expression" in
-      let target = ident what (no_functor what (expression what (module_of b_struc name))) in
-      if mp_compare target placeholder <> 0 then
-        fail "%s is the alias of %s, not of %s" what (mp_to_string target) (mp_to_string placeholder))
-    [ "K"; "A" ];
-  let b_struc = set_expression b_struc "K" (me_no_functor (me_ident b_mp)) in
-  let b_struc = set_expression b_struc "A" (me_no_functor (me_ident kka_mp)) in
-  let reso = map_in_resolver ~what:"B.A" (field (module_of b_struc "A") 3) ~from:a_mp ~to_:kka_mp in
-  say "forge: B.K := %s and B.A := %s" (mp_to_string b_mp) (mp_to_string kka_mp);
-  let b_struc = struc_update b_struc "A" (upd 0 (set 3 reso)) in
-  struc_update root "B" (upd 0 (upd 1 (set 0 b_struc)))
-
-(* The sealed functor F of [root], whose body holds the structure B with
-   the aliases K and A of Placeholder, with B.K := F.B and B.A := F.B.K.K.A,
-   and the resolver of B.A also mapping F.B.A to F.B.K.K.A; with
-   [~k_alias], B.K's resolver also maps F.B.K to F.B. F's implementation is
-   Struct, whose structure is its body. *)
-let growth_in_body ~k_alias disk root =
-  let lib_mp = lib_path disk in
-  let placeholder = dot lib_mp "Placeholder" in
-  let b_mp = dot (dot lib_mp "F") "B" in
+(* The structure [b_struc] of the module at [b_mp], named [what], whose
+   modules K and A are aliases of [placeholder], made K := B and
+   A := B.K.K.A, with A's resolver also mapping B.A to B.K.K.A and, with
+   [~k_alias], K's resolver also mapping B.K to B. *)
+let growth_struc ~what ~b_mp ~placeholder ~k_alias b_struc =
   let k_mp = dot b_mp "K" and a_mp = dot b_mp "A" in
   let kka_mp = dot (dot k_mp "K") "A" in
-  let impl = impl_of (module_of root "F") in
-  expect ~size:2 "F's implementation (Struct)" 1 impl;
-  let body = field impl 1 in
-  let bi = impl_of (module_of body "B") in
-  if not (Obj.is_int bi && to_int bi = 1) then fail "F.B's implementation is %s, not FullStruct" (impl_kind bi);
-  let b_struc = sig_struc body "B" in
-  List.iter (fun name ->
-      let what = "F.B." ^ name ^ "'s expression" in
-      let target = ident what (no_functor what (expression what (module_of b_struc name))) in
-      if mp_compare target placeholder <> 0 then
-        fail "%s is the alias of %s, not of %s" what (mp_to_string target) (mp_to_string placeholder))
-    [ "K"; "A" ];
+  expect_alias_of ~prefix:(what ^ ".") b_struc [ "K"; "A" ] placeholder;
   let b_struc = set_expression b_struc "K" (me_no_functor (me_ident b_mp)) in
   let b_struc = set_expression b_struc "A" (me_no_functor (me_ident kka_mp)) in
   let delta name ~from ~to_ =
-    map_in_resolver ~what:("F.B." ^ name) (field (module_of b_struc name) 3) ~from ~to_ in
+    map_in_resolver ~what:(what ^ "." ^ name) (field (module_of b_struc name) 3) ~from ~to_ in
   let a_reso = delta "A" ~from:a_mp ~to_:kka_mp in
-  say "forge: F.B.K := %s and F.B.A := %s" (mp_to_string b_mp) (mp_to_string kka_mp);
+  say "forge: %s.K := %s and %s.A := %s" what (mp_to_string b_mp) what (mp_to_string kka_mp);
   let b_struc =
     if k_alias then struc_update b_struc "K" (upd 0 (set 3 (delta "K" ~from:k_mp ~to_:b_mp)))
     else b_struc
   in
-  let b_struc = struc_update b_struc "A" (upd 0 (set 3 a_reso)) in
+  struc_update b_struc "A" (upd 0 (set 3 a_reso))
+
+(* The structure B of [root]: [growth_struc]. *)
+let growth disk root =
+  let lib_mp = lib_path disk in
+  let b = module_of root "B" in
+  expect_fullstruct "B" b;
+  let b_struc =
+    growth_struc ~what:"B" ~b_mp:(dot lib_mp "B") ~placeholder:(dot lib_mp "Placeholder")
+      ~k_alias:false (nofunctor "module B" (field b 1))
+  in
+  struc_update root "B" (upd 0 (upd 1 (set 0 b_struc)))
+
+(* The structure B in the body of the sealed functor F of [root]:
+   [growth_struc] at F.B. F's implementation is Struct, whose structure is
+   its body. *)
+let growth_in_body ~k_alias disk root =
+  let lib_mp = lib_path disk in
+  let impl = impl_of (module_of root "F") in
+  expect ~size:2 "F's implementation (Struct)" 1 impl;
+  let body = field impl 1 in
+  expect_fullstruct "F.B" (module_of body "B");
+  let b_struc =
+    growth_struc ~what:"F.B" ~b_mp:(dot (dot lib_mp "F") "B") ~placeholder:(dot lib_mp "Placeholder")
+      ~k_alias (sig_struc body "B")
+  in
   let body = struc_update body "B" (upd 0 (upd 1 (set 0 b_struc))) in
   (* The fields 0 of SFBmodule, of module_body and of the implementation
      wrapper, then the structure, field 1 of Struct. *)
@@ -295,17 +296,11 @@ let outer disk root =
   let b_mp = dot lib_mp "B" in
   let fxrc = dot (dot (dot (dot lib_mp "F") "X") "R") "C" in
   let f = module_of root "F" in
-  let fi = impl_of f in
-  if not (Obj.is_int fi && to_int fi = 1) then fail "F's implementation is %s, not FullStruct" (impl_kind fi);
+  expect_fullstruct "F" f;
   let sign = field f 1 in
   expect ~size:3 "F's signature (MoreFunctor)" 1 sign;
   let body = nofunctor "F's result" (field sign 2) in
-  List.iter (fun name ->
-      let what = "F." ^ name ^ "'s expression" in
-      let target = ident what (no_functor what (expression what (module_of body name))) in
-      if mp_compare target placeholder <> 0 then
-        fail "%s is the alias of %s, not of %s" what (mp_to_string target) (mp_to_string placeholder))
-    [ "X"; "A" ];
+  expect_alias_of ~prefix:"F." body [ "X"; "A" ] placeholder;
   let body = set_expression body "X" (me_no_functor (me_ident b_mp)) in
   let body = set_expression body "A" (me_no_functor (me_ident fxrc)) in
   say "forge: F.X := %s and F.A := %s" (mp_to_string b_mp) (mp_to_string fxrc);
@@ -322,32 +317,15 @@ let c7 disk root =
   let b_mp = dot lib_mp "B" in
   let kkff = dot (dot (dot b_mp "K") "K") "FF" in
   let b = module_of root "B" in
-  let bi = impl_of b in
-  if not (Obj.is_int bi && to_int bi = 1) then fail "B's implementation is %s, not FullStruct" (impl_kind bi);
+  expect_fullstruct "B" b;
   let b_struc = nofunctor "module B" (field b 1) in
-  let what = "B.K's expression" in
-  let target = ident what (no_functor what (expression what (module_of b_struc "K"))) in
-  if mp_compare target (dot lib_mp "P") <> 0 then
-    fail "%s is the alias of %s, not of %s.P" what (mp_to_string target) lib;
+  expect_alias_of ~prefix:"B." b_struc [ "K" ] (dot lib_mp "P");
   check_application root lib "R" ~head:"B.FF" ~arg:"Z";
   let b_struc = set_expression b_struc "K" (me_no_functor (me_ident b_mp)) in
   let _, z = apply "R's expression" (no_functor "R's expression" (expression "R" (module_of root "R"))) in
   say "forge: B.K := %s and R := %s Z" (mp_to_string b_mp) (mp_to_string kkff);
   let root = struc_update root "B" (upd 0 (upd 1 (set 0 b_struc))) in
   set_expression root "R" (me_no_functor (me_apply (me_ident kkff) z))
-
-(* The alias X := W0 in the type of the declared module D made the alias of
-   the path [target] below the library: D's type is field 1 of its
-   module_body, NoFunctor of the structure. *)
-let declared_alias_to root target =
-  let dsig = sig_struc root "D" in
-  let what = "D.X's expression" in
-  let x = ident what (no_functor what (expression "D.X" (module_of dsig "X"))) in
-  if not (mp_is_dot "W0" x) then fail "%s is not the alias of W0" what;
-  let file = field x 0 in
-  expect ~size:1 "the library's path (MPfile)" 0 file;
-  let dsig = set_expression dsig "X" (me_no_functor (me_ident (List.fold_left dot file target))) in
-  struc_update root "D" (upd 0 (upd 1 (set 0 dsig)))
 
 let forge shape disk =
   let root = root_struc disk in
@@ -356,7 +334,8 @@ let forge shape disk =
     | "empty-body" -> say "forge: the body of FTh has no field q"; empty_body root
     | "self-identity" -> say "forge: R := Id R"; identity_of root "R" "R"
     | "identity-cycle" -> say "forge: Ping := Id Pong"; identity_of root "Ping" "Pong"
-    | "declared-alias-cycle" -> say "forge: D.E := D.E"; declared_alias_cycle root
+    | "declared-alias-cycle" ->
+      say "forge: D.E := D.E"; declared_alias root ~name:"E" ~was:"X" ~target:[ "D"; "E" ]
     | "module-alias-delta" -> say "forge: X's resolver maps X to R"; module_alias_delta disk root
     | "two" -> say "forge: M's resolver maps M to Q, N's maps N to P"; two disk root
     | "three" ->
@@ -370,8 +349,8 @@ let forge shape disk =
     | "resolve" -> growth_in_body ~k_alias:false disk root
     | "outer" | "back" -> outer disk root
     | "c7" -> c7 disk root
-    | "decl6w" -> say "forge: D.X := W"; declared_alias_to root [ "W" ]
-    | "decl6wk" -> say "forge: D.X := W.K"; declared_alias_to root [ "W"; "K" ]
+    | "decl6w" -> say "forge: D.X := W"; declared_alias root ~name:"X" ~was:"W0" ~target:[ "W" ]
+    | "decl6wk" -> say "forge: D.X := W.K"; declared_alias root ~name:"X" ~was:"W0" ~target:[ "W"; "K" ]
     | _ -> fail "unknown shape %s" shape
   in
   set_root_struc disk root;
