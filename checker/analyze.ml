@@ -139,24 +139,42 @@ let parse ctx ~remaining chan : _ * _ =
     (fun () -> parse ctx ~remaining chan)
     ()
 
-end
+end [@@inline]
 
+(* The channel's bytes from the value's first, read ahead into one buffer
+   from [ScanPool.chunk_pool]: at each refill, what one [input] gives, at
+   most what the channel holds at that moment. [parse_channel] puts the
+   channel back at the byte after the value. *)
 module IChannel =
 struct
-  type t = in_channel
-  let input_byte = input_byte
-  let skip ic n = for _ = 1 to n do ignore (input_byte ic) done
+  type t = { ic : in_channel; win : MarshalScan.window }
+
+  let window r = r.win
+
+  let refill r =
+    let w = r.win in
+    let n = input r.ic w.MarshalScan.buf 0 (Bytes.length w.MarshalScan.buf) in
+    if Int.equal n 0 then raise End_of_file;
+    w.MarshalScan.lo <- 0;
+    w.MarshalScan.hi <- n
 end
 
 module PChannel = Make(IChannel)
 module PBytes = Make(MarshalScan.Bytes_input)
 
 (* The bytes of the file from the channel's position, which the value read
-   there may use: what bounds the header's object count and each item. *)
+   there may use: what bounds the header's object count and each item. The
+   value read, the channel is at its last byte's successor, where a read of
+   one byte at a time leaves it. *)
 let parse_channel ctx ch =
-  let remaining =
-    MarshalScan.bytes_left ~pos:(LargeFile.pos_in ch) ~size:(LargeFile.in_channel_length ch) in
-  PChannel.parse ctx ~remaining ch
+  let start = LargeFile.pos_in ch in
+  let remaining = MarshalScan.bytes_left ~pos:start ~size:(LargeFile.in_channel_length ch) in
+  let buf = ScanPool.take ScanPool.chunk_pool 65536 in
+  let src = { IChannel.ic = ch; win = { MarshalScan.buf; lo = 0; hi = 0 } } in
+  let (_, counts) as r = PChannel.parse ctx ~remaining src in
+  ScanPool.give ScanPool.chunk_pool buf;
+  LargeFile.seek_in ch (Int64.add start (Int64.of_int counts.MarshalScan.bytes));
+  r
 
 let parse_bytes ctx b ~len =
   PBytes.parse ctx ~remaining:len (MarshalScan.Bytes_input.make b ~pos:0 ~len)

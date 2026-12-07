@@ -37,7 +37,8 @@ val state_pool : Bytes.t pool
 (** The colour state of a scan. *)
 
 val chunk_pool : Bytes.t pool
-(** The chunk of the channel reader of [MarshalScan.scan_channel]. *)
+(** The chunk of the channel readers: [MarshalScan.scan_channel]'s, and the
+    read-ahead buffer of [Analyze.parse_channel]. *)
 
 val snapshot_pool : Bytes.t pool
 (** The snapshot of [MarshalScan.with_snapshot_buffer]. *)

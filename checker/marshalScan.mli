@@ -198,21 +198,33 @@ val scan_range : context -> Bytes.t -> len:int -> counts
     [finish], before the caller allocates anything a refused count sizes.
     The scans above are this interface with nothing built. *)
 
+(** The bytes of an input that the scan reads in place: [buf]'s bytes from
+    [lo] to [hi] are the input's next bytes, and [0 <= lo <= hi <=
+    Bytes.length buf]. The scan takes bytes by moving [lo] towards [hi],
+    and reads no byte of [buf] outside that range. *)
+type window = {
+  mutable buf : Bytes.t;
+  mutable lo : int;
+  mutable hi : int;
+}
+
 module type Input =
 sig
   type t
-  val input_byte : t -> int
-  (** The next byte, [0 .. 255]; [End_of_file] at the end of the input. *)
-  val skip : t -> int -> unit
-  (** [skip i n] consumes the next [n] bytes as [n] calls of [input_byte]
-      would, without returning them; [End_of_file] when fewer are left. *)
+  val window : t -> window
+  (** The input's window, the same record for the whole scan. *)
+  val refill : t -> unit
+  (** Called when the scan needs a byte and [lo = hi]: puts the input's
+      next bytes in the window ([lo < hi] after it), or raises
+      [End_of_file] at the end of the input. *)
 end
 
 module Bytes_input :
 sig
   include Input
   val make : Bytes.t -> pos:int -> len:int -> t
-  (** The [len] bytes of the buffer from [pos]; [End_of_file] after them. *)
+  (** The [len] bytes of the buffer from [pos], read in place; [End_of_file]
+      after them. *)
 end
 
 (** One item of the stream. An object index is the number of objects
