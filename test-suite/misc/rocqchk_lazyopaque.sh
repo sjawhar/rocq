@@ -922,16 +922,15 @@ done
 rm -rf "$t"
 
 # (w) A damaged table together with something else that is wrong. Stock
-# parses every table when it interns the library, after the library's
-# other segments and before the checks of its OCaml version and its name,
-# and it interns every library before it checks any. So the first table
-# it cannot read, in the order it interns them, is its error, unless what
-# else is wrong
-# comes earlier in that order. This build scans each table when it
+# parses every table when it interns the library, after the library's other
+# segments and before the checks of its OCaml version and its name, and it
+# interns every library before it checks any. So the first table it cannot
+# read, in the order it interns them, is its error, unless what else is
+# wrong comes earlier in that order. This build scans each table when it
 # interns the library, and decodes it later when it has workers, and must
-# still report stock's error: ocmp compares the exit code and the output
-# at every -j. Each case must also be the one meant: the reference
-# reports the damaged table.
+# still report stock's error: ocmp compares the exit code and the output at
+# every -j. Each case must also be the one meant: the reference reports the
+# damaged table.
 #   name: NoOp.vo, its table damaged, found as Z.vo, so that it is also
 #     not the library it is named for;
 #   missing: Use.vo, its table damaged, without its dependency Dep;
