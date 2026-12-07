@@ -9,8 +9,8 @@
 # items need. Every honest .vo keeps its verdict.
 #
 # The inventory below is the list of the ids this test judges, each with its
-# path tags. A tag names a decision path whose rule the id tests: a category
-# of the change, not a call path that each run of the id takes.
+# path tags. A tag names the rule category that the id tests, not a call
+# path that each run of the id takes.
 #
 #   W1: the validated scan of Analyze.Make's parse, reached through
 #       Analyze.parse_channel_with_counts and parse_bytes_with_counts.
@@ -23,7 +23,7 @@
 #   W6: the header and length rules.
 #   W7: the kept stock texts and the debug lines.
 #   W8: the counters and stack safety.
-#   W9: the honest verdicts and the stock outcomes the change keeps.
+#   W9: the honest verdicts and the stock outcomes that rocqchk keeps.
 #   W10: the U items: the item rules (tags, pointers, custom blocks, float
 #        arrays) and the Marshal header counts of U4.
 #

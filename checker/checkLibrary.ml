@@ -359,9 +359,8 @@ let decode_snapshot (type a) ~mode (ctx : MarshalScan.context) ~value ~hash snap
    runtime/intern.c). They differ where that decoder reads past the data
    length the header declares, as on the damaged table of lazyopaque (u):
    [Marshal.from_channel] then reads past its own [data_len]-byte block,
-   which ends in a marshal error or a crash, varying from run to run, and
-   a reader that decoded the same bytes from a string accepted them every
-   time. The scan refuses such bytes before either decoder runs. Reading
+   which ends in a marshal error or a crash, varying from run to run. The
+   scan refuses such bytes before either decoder runs. Reading
    the range once into one snapshot rather than once to hash and once to
    parse leaves no TOCTOU gap between checking the digest and decoding.
    The snapshot is the scanned range, never the length the table of
