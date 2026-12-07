@@ -161,16 +161,20 @@ and node = {
 }
 
 and reading = {
-  fields_computed : ModPath.Set.t;
+  mutable fields_computed : ModPath.Set.t;
   (* the modules whose fields [Earlier.fields_of_mp] is computing *)
-  expressions_read : ModPath.t list ModPath.Map.t;
+  mutable expressions_read : ModPath.t list Hashtbl.Make(ModPath).t;
   (* the modules whose expression [Earlier.fields_of_mb] is reading, each
      with the arguments of its innermost read, resolved where their
-     application writes them *)
-  run_steps : int;
+     application writes them; a table changed in place, each read added on
+     entry and removed on exit, so that a lookup sees exactly the reads
+     under way, and one table for each computation of fields *)
+  mutable run_steps : int;
   (* the steps ([Mod_impl.step_cost]) of those reads that take arguments,
      one inside the other, since the innermost read that takes none *)
 }
+(* A reading is changed in place by [Earlier]'s guards, each of which gives
+   back what it changed on every exit, an exception included. *)
 
 and shared = {
   mutable gen : int;

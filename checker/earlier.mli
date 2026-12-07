@@ -33,8 +33,9 @@ val entry_budget : Environ.env -> int
     for each module the environment holds, and one more (earlier.ml's
     [reading_fields] says why the reading ends). *)
 
-val no_reading : Closure_types.reading
-(** The reading before any entry: nothing read. *)
+val fresh_reading : unit -> Closure_types.reading
+(** A reading before any entry: nothing read. A reading is changed in
+    place, so each state has its own. *)
 
 val lookup_constant :
   Closure_types.state -> Closure_types.view -> Names.Constant.t ->

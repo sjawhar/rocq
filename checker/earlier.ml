@@ -52,11 +52,8 @@ open Mod_declarations
 open Field_index
 open Closure_types
 
-(* [f ()] while [st.reading] is [reading]. *)
-let while_reading st reading f =
-  let saved = st.reading in
-  st.reading <- reading;
-  Fun.protect ~finally:(fun () -> st.reading <- saved) f
+(* The reads under way of a [Closure_types.reading]'s [expressions_read]. *)
+module Expressions = Hashtbl.Make (ModPath)
 
 (* [Earlier]'s guards end its reading with [Guarded], which no handler of
    [Earlier] catches and no cache keeps; the earlier closure then reads as
@@ -76,9 +73,10 @@ let entry_budget env =
   let modules = (Environ.Internal.View.view env).Environ.Internal.View.env_modules in
   Mod_impl.max_steps * (1 + ModPath.Map.cardinal modules)
 
-(* The reading before any entry: no fields computed, no expression read. *)
-let no_reading =
-  { fields_computed = ModPath.Set.empty; expressions_read = ModPath.Map.empty; run_steps = 0 }
+(* The reading before any entry, a fresh one for each state, since a
+   reading is changed in place: no fields computed, no expression read. *)
+let fresh_reading () =
+  { fields_computed = ModPath.Set.empty; expressions_read = Expressions.create 17; run_steps = 0 }
 
 (* [f ()] while the fields of the module at [mp] are being computed, and
    [Guarded] where they already are, a cycle of modules, which only a
@@ -105,23 +103,34 @@ let no_reading =
    frames and reads that take no arguments, through distinct modules,
    deeper than the stack holds ends with [Stack_overflow], and rocqchk with
    no verdict. Each nested read here adds this guard's frames
-   ([reading_expression], [while_reading], [Fun.protect]) to those of the
+   ([reading_expression] and its handler) to those of the
    reading that does not enter functor applications, which [Earlier] keeps:
    a flat chain of aliases deep enough to exhaust the stack here but not
    there gets no verdict where that reading gave one, in
-   [rocqchk -statement-report] or [rocqchk -compare]. *)
+   [rocqchk -statement-report] or [rocqchk -compare]. The reading is
+   changed in place, and its handler gives it back, with the budget, on
+   every exit, an exception included, before the exception goes on: a
+   level the exception passes through finds the reading as it was when the
+   level began, as the copies of the reading did. *)
 let reading_fields st mp f =
   let r = st.reading in
   if ModPath.Set.mem mp r.fields_computed then raise Guarded;
   let s = st.shared in
-  let left = s.entry_left in
+  let left = s.entry_left and computed = r.fields_computed and read = r.expressions_read in
   s.entry_left <- s.entry_budget;
-  Fun.protect ~finally:(fun () -> s.entry_left <- left) @@ fun () ->
-  spend st;
-  while_reading st
-    { r with fields_computed = ModPath.Set.add mp r.fields_computed;
-             expressions_read = ModPath.Map.empty }
-    f
+  match
+    spend st;
+    r.fields_computed <- ModPath.Set.add mp computed;
+    r.expressions_read <- Expressions.create 17;
+    f ()
+  with
+  | x ->
+    r.fields_computed <- computed; r.expressions_read <- read; s.entry_left <- left;
+    x
+  | exception e ->
+    let bt = Printexc.get_raw_backtrace () in
+    r.fields_computed <- computed; r.expressions_read <- read; s.entry_left <- left;
+    Printexc.raise_with_backtrace e bt
 
 (* Whether an expression binds no more parameters than the module type
    [mty] declares: where it binds more, [Modops.annotate_module_expression]
@@ -153,19 +162,35 @@ let rec binders_fit me mty = match me, mty with
 let reading_expression st mp me mty args f =
   if not (binders_fit me mty) then raise Guarded;
   let r = st.reading in
+  let steps = r.run_steps in
   let run_steps =
-    if List.is_empty args then (spend st; 0) else r.run_steps + Mod_impl.step_cost mp
+    match args with
+    | [] -> spend st; 0
+    | _ :: _ -> steps + Mod_impl.step_cost mp
   in
   if run_steps > Mod_impl.max_steps then raise Guarded;
-  let is_tail read =
-    let k = List.length read in
-    k <= List.length args && List.equal (==) read (List.lastn k args)
-  in
-  (match ModPath.Map.find_opt mp r.expressions_read with
-   | Some read when is_tail read -> raise Guarded
-   | Some _ | None -> ());
-  let expressions_read = ModPath.Map.add mp args r.expressions_read in
-  while_reading st { r with expressions_read; run_steps } f
+  let read = r.expressions_read in
+  (match Expressions.find_opt read mp with
+   | Some found ->
+     (* whether [found] is a tail of [args]; with no arguments, only none is *)
+     let tail = match args with
+       | [] -> List.is_empty found
+       | _ :: _ ->
+         let k = List.length found in
+         k <= List.length args && List.equal (==) found (List.lastn k args)
+     in
+     if tail then raise Guarded
+   | None -> ());
+  (* The read is [mp]'s innermost one while [f] runs: [Expressions.add]
+     hides an outer read of [mp], and [Expressions.remove] shows it again. *)
+  Expressions.add read mp args;
+  r.run_steps <- run_steps;
+  match f () with
+  | x -> Expressions.remove read mp; r.run_steps <- steps; x
+  | exception e ->
+    let bt = Printexc.get_raw_backtrace () in
+    Expressions.remove read mp; r.run_steps <- steps;
+    Printexc.raise_with_backtrace e bt
 
 let rec fields_of_functor f subs mp0 args = function
   | NoFunctor a -> f subs mp0 args a

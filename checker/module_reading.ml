@@ -441,15 +441,35 @@ let link st p = try link_of st p (lookup_module_in_impl st p) with Not_found -> 
    followed to their end, reach [A] and [A.x]. A link that leads back to a
    module the chain has already followed, a cycle that only a crafted library
    holds, counts as an application there, as [Mod_impl.resolve] stops on it.
-   The answer is kept for the state where no taint decided it
-   ([Module_gate.keep_unless_tainted]): [reference_views] asks it of the
-   module of each reference it reads. *)
+   The answer is kept for [p] and for each module the chain reaches on the
+   way: [reference_views] asks it of the module of each reference it reads,
+   and a chain of n aliases asked link by link would otherwise be followed
+   again from each link, n^2/2 links in all. Each of those answers is kept
+   by the rule of every other writer here ([Module_gate.keep_unless_tainted]):
+   only where the state's [taints] did not change while that module's own
+   answer was computed. That count is the one the resolution cache tests
+   ([resolution]): every refusal of the same-module rule taints the state
+   ([Module_gate.refuse], the gate [Module_gate.refused] included), and so
+   does every stop of a resolution that meets a path whose resolution is
+   running and every answer taken from [held] ([Module_gate.taint]), so an
+   answer computed while a resolution that [link] asks met one of those, in
+   a pass of its own, is not kept either. The answer at a module [q]
+   reached with [seen] is the answer of [q] asked alone: each module of
+   [seen] links to a module that leads to [q], so a module of [seen] met
+   again from [q] closes a cycle that [q] asked alone meets too, and
+   answers [true] there as well. *)
 let through_application st p =
   let rec through seen p =
-    own seen p
-    || (match p with
-        | MPdot (enclosing, _) -> through seen enclosing
-        | MPfile _ | MPbound _ -> false)
+    match ModPath.Map.find_opt p st.applications with
+    | Some found -> found
+    | None ->
+      Module_gate.keep_unless_tainted st
+        (fun () ->
+           own seen p
+           || (match p with
+               | MPdot (enclosing, _) -> through seen enclosing
+               | MPfile _ | MPbound _ -> false))
+        (fun found -> st.applications <- ModPath.Map.add p found st.applications)
   and own seen p =
     if ModPath.Set.mem p seen then true
     else match link st p with
@@ -457,11 +477,7 @@ let through_application st p =
       | Application -> true
       | No_link -> false
   in
-  match ModPath.Map.find_opt p st.applications with
-  | Some found -> found
-  | None ->
-    Module_gate.keep_unless_tainted st (fun () -> through ModPath.Set.empty p)
-      (fun found -> st.applications <- ModPath.Map.add p found st.applications)
+  through ModPath.Set.empty p
 
 (* Whether the constant [kn] is a field that a copy of a sealed module's type
    leaves without a body, read in an application of that copy or a module

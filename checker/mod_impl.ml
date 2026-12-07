@@ -270,11 +270,17 @@ type walk = {
   mutable reached : fields ModPath.Map.t;
   mutable steps : int;
   mutable reading : ModPath.Set.t;
+  mutable links : ModPath.t list;
+  (* the aliases at the root of a library that [resolve]'s walk followed
+     while it was [pristine], whose chain ends where it ends ([alias_ends]) *)
+  mutable unkept : bool;
+  (* whether the walk asked [resolve]'s caller for an answer or met a stop
+     ([refuse]): then it keeps no chain end ([alias_ends]) *)
 }
 
 let fresh_walk ?(read_declared = false) env =
   { env; read_declared; read = ModPath.Map.empty; reached = ModPath.Map.empty; steps = 0;
-    reading = ModPath.Set.empty }
+    reading = ModPath.Set.empty; links = []; unkept = false }
 
 let start_reading w mp = w.reading <- ModPath.Set.add mp w.reading
 
@@ -377,7 +383,7 @@ let max_steps = 100_000
    S11), as it does the alias of a declared module's type (row S13). *)
 exception Stop of { at : Pp.t; why : Pp.t; steps : int }
 
-let refuse w at why = raise (Stop { at; why; steps = w.steps })
+let refuse w at why = w.unkept <- true; raise (Stop { at; why; steps = w.steps })
 
 (* The -o summary is never printed where its walk stopped: a summary that
    could leave out an axiom of the implementation not read ends with this
@@ -1295,6 +1301,56 @@ and fields_in_implementation w mp =
     in
     snd (List.fold_left descend (root, root_fields) labs)
 
+(* The end of the alias chain that [resolve]'s walk follows from an alias
+   at the root of a library, such as [Module Q2 : ST := Q1] with
+   [Module Q1 : ST := Q0], kept once for the environment, compared by
+   identity, as [library_fields] keeps the fields of a library: without
+   this, n aliases each resolved in a walk of their own would follow the
+   chain again from each one, n^2/2 links in all. An answer is kept only
+   from a walk that is still [pristine] when it returns: it took no step
+   and kept no fields of its own, so every module it read came from a
+   library's fields ([library_fields], a function of the environment), and
+   it followed only aliases at the roots of libraries; it asked the caller
+   for no answer and met no stop ([unkept]: no alias cycle, no
+   implementation read again while it is read, no bound). Nothing of the
+   caller's, of the walk's reading set or of its step count then enters
+   the answer, so it depends on the environment alone: every walk that
+   follows the chain from one of its links, as long as that walk is
+   pristine there, follows the same links to the same end. A walk that
+   asked the caller or met a stop keeps nothing, so the chain resolved
+   again after a stop on it meets that stop again. [resolve] keeps the
+   answer for each alias its walk followed so ([links]); a pristine walk
+   that reaches an alias kept here answers with what is kept. No stop is
+   skipped: a path of the walk's [reading] that the kept chain would meet
+   again leads to that alias through aliases, so the walk that kept it
+   would have met a cycle there, stopped, and kept nothing. *)
+let alias_ends : (Environ.env * resolution ModPath.Map.t ref) option ref = ref None
+
+let alias_ends_kept env =
+  match !alias_ends with
+  | Some (env', kept) when env' == env -> kept
+  | Some _ | None ->
+    let kept = ref ModPath.Map.empty in
+    alias_ends := Some (env, kept);
+    kept
+
+let pristine w =
+  not w.unkept && Int.equal w.steps 0
+  && ModPath.Map.is_empty w.read && ModPath.Map.is_empty w.reached
+
+let at_library_root = function
+  | MPdot (MPfile _, _) -> true
+  | MPdot _ | MPfile _ | MPbound _ -> false
+
+(* The kept end of the chain of the alias [mp], where the walk can take it. *)
+let kept_end w mp =
+  if pristine w && at_library_root mp then ModPath.Map.find_opt mp !(alias_ends_kept w.env)
+  else None
+
+(* [mp], an alias whose module the walk has just found, is a link to keep. *)
+let follow_link w mp =
+  if pristine w && at_library_root mp then w.links <- mp :: w.links
+
 (* [resolve]'s reading of the module [mb] at [mp], declared where [ctx]
    says: what its own expression reaches. An alias is followed, link by
    link, to the first module that is not an alias, whose implementation is
@@ -1320,14 +1376,17 @@ let rec reached resolved w mp ctx mb =
   | MoreFunctor _, _ -> No_body
   | NoFunctor _, Algebraic (MENoFunctor (MEident target)) ->
     let target = alias_target w w.reading mp ctx target in
-    (match module_at w target with
-     | None -> Module target
-     | Some (mb, ctx) ->
-       match mod_type mb, mod_expr mb with
-       | NoFunctor _, Algebraic (MENoFunctor (MEident _)) ->
-         start_reading w target; reached resolved w target ctx mb
-       | MoreFunctor _, _ -> No_body
-       | NoFunctor _, (Algebraic _ | Struct _ | FullStruct | Abstract) -> Module target)
+    (match kept_end w target with
+     | Some r -> r
+     | None ->
+       match module_at w target with
+       | None -> Module target
+       | Some (mb, ctx) ->
+         match mod_type mb, mod_expr mb with
+         | NoFunctor _, Algebraic (MENoFunctor (MEident _)) ->
+           follow_link w target; start_reading w target; reached resolved w target ctx mb
+         | MoreFunctor _, _ -> No_body
+         | NoFunctor _, (Algebraic _ | Struct _ | FullStruct | Abstract) -> Module target)
   | NoFunctor _, Algebraic (MENoFunctor (MEapply _ as me)) ->
     let r = applied (Resolution resolved) w mp mb ctx ctx [] None me [] in
     (match r with
@@ -1367,11 +1426,26 @@ and read_reached resolved w f ctx mb =
 
 let resolve resolved env mp =
   let w = fresh_walk ~read_declared:true env in
+  let resolved p = w.unkept <- true; resolved p in
   let answer =
     match module_at w mp with
     | None -> No_body
-    | Some (mb, ctx) -> start_reading w mp; reached resolved w mp ctx mb
+    | Some (mb, ctx) ->
+      match mod_type mb, mod_expr mb with
+      | NoFunctor _, Algebraic (MENoFunctor (MEident _)) ->
+        (match kept_end w mp with
+         | Some r -> r
+         | None -> follow_link w mp; start_reading w mp; reached resolved w mp ctx mb)
+      | (NoFunctor _ | MoreFunctor _), (Algebraic _ | Struct _ | FullStruct | Abstract) ->
+        start_reading w mp; reached resolved w mp ctx mb
   in
+  (* a walk that followed only aliases at the roots of libraries, asked the
+     caller nothing and met no stop keeps where their chain ends
+     ([alias_ends]) *)
+  if pristine w then begin
+    let kept = alias_ends_kept env in
+    List.iter (fun q -> kept := ModPath.Map.add q answer !kept) w.links
+  end;
   answer, w.steps
 
 type 'a implementation = {

@@ -510,7 +510,7 @@ let closure_state env access =
     public_nodes = GlobRef.Map_env.empty; implementation_nodes = GlobRef.Map_env.empty;
     scope_nodes = ModPath.Map.empty;
     earlier;
-    reading = Earlier.no_reading;
+    reading = Earlier.fresh_reading ();
     shared;
   }
   in
