@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# The main process never reads the opaque proofs of a library when a
-# worker will. When it interns one it reads the bytes of the "opaques"
-# segment and the digest stored after it once, without parsing them, and
-# keeps their MD5. The table is read on first use, in the process that
-# needs it: a worker, or the main process when it could not fork. That
-# process reads the same range again and compares its MD5 with the one
-# the main process recorded, then reads the table with stock's own code.
+# The main process never decodes the opaque proofs of a library when a
+# worker will. When it interns one it scans the "opaques" segment once,
+# without building anything, with the grammar of the decoder that will
+# read it (and reads the digest stored after it where the library is
+# validated), and keeps the length of the range it read and a digest of
+# those bytes. The table is read on first use, in the process that needs
+# it: a worker, or the main process when it could not fork. That process
+# reads the same range once, compares its length and digest with the ones
+# the main process recorded, and decodes the bytes it read.
 # At -j 1 no other process can read it, so the table is parsed where
 # stock parses it, when the library is interned.
 #
@@ -31,7 +33,7 @@
 #      the output of -j 1;
 #  (i) two workers that read one segment at the same time;
 #  (j) the bytes of a table changed, after the main process read them, to
-#      another table that is just as long and just as correct: the MD5
+#      another table that is just as long and just as correct: the digest
 #      comparison fails and coqchk fails;
 #  (l) only the opaques length in the table of segments is wrong (past the
 #      end of the file, zero, negative), the payload and its digests
@@ -393,8 +395,8 @@ expect "(b) tables parsed in the main process" \
   "$(field "$d/b.flat" 'deferred, \([0-9]*\) parsed in the main process')" -eq 0
 
 # (c) A corrupted table in a checked library that has no opaque constant.
-# Stock fails on it when it interns it; here the worker that reads every
-# table before the walk fails (validate_tables).
+# Stock fails on it when it interns it, and so does this build at every
+# -j: its parse at -j 1, and with workers its scan of the table.
 for case in NoOp:c Dep:d; do
   lib=${case%%:*}; tag=${case##*:}
   rm -rf "$d/$tag"; cp -a "$d/good" "$d/$tag"
@@ -411,7 +413,8 @@ for case in NoOp:c Dep:d; do
 done
 
 # (e) The same in an admitted dependency. Stock reads its table with
-# Marshal.from_channel and fails; so does the deferred task.
+# Marshal.from_channel and fails; this build refuses its header first, in
+# stock's words, when it interns it.
 rm -rf "$d/e"; cp -a "$d/good" "$d/e"
 vo corrupt "$d/e/Dep.vo" opaques
 for j in 1 2 16; do
@@ -579,8 +582,9 @@ same i1 i "(i) two workers on one segment"
 
 # (j) The bytes of a table changed after the main process read them. They
 # are the table of the other Swap: as long, well formed, and correct, so
-# only the MD5 the worker computes, which differs from the one the main
-# process recorded, tells them apart, and coqchk fails.
+# only the digest the worker computes of the bytes it reads, which differs
+# from the one the main process's scan recorded, tells them apart, and
+# coqchk fails.
 rm -rf "$d/j"; cp -a "$d/good" "$d/j"
 run j0 -j 2 -worker-budget 60 -R "$d/j" "" -norec Swap
 expect "(j) exit code before the change" "$R" -eq 0
@@ -598,7 +602,8 @@ expect "(j) exit code of the changed file" "$R" -eq 0
 # (o) Every file above, against stock (ROCQCHK_STOCK), at every -j: the
 # exit code must be stock's, and the output too wherever nothing failed,
 # and always at -j 1, where this build parses the table where stock
-# parses it. Without ROCQCHK_STOCK the reference is this build.
+# parses it, but for the one difference pinned below (truncated). Without
+# ROCQCHK_STOCK the reference is this build.
 REF=${STOCK:-coqchk}
 
 # srun NAME BIN ARGS...: a -silent -o run, pids replaced, exit code in $R.
@@ -619,6 +624,22 @@ noworker() {
        { skip = 0; print }' "$d/$1.out" > "$d/$1.nw"
 }
 
+# The difference from stock that (o) and (p) pin (BET-2469): where stock
+# refuses a file with its 'Corrupted file "<f>"' and this build's scan of
+# the value refuses it first, this build's line goes on with the library,
+# the segment and the reason: 'Corrupted file "<f>": library <l>, segment
+# <s>: <reason>. Try to rebuild it.'
+# loader_refused FILE LIB WHAT: FILE holds that line for LIB's opaques.
+loader_refused() {
+  grep -q "^Fatal Error: User error: Corrupted file \"[^\"]*/$2\\.vo\": library $2, segment opaques: .*\\. Try to rebuild it\\.\$" "$d/$1" \
+    || { cat "$d/$1" >&2; fail "$3: not the loader's refusal of $2's opaques"; }
+}
+# stock_cut IN OUT: IN with every such line cut back to stock's.
+stock_cut() {
+  sed -E 's/^(Fatal Error: User error: Corrupted file "[^"]*"): library [^ ]+, segment [a-z]+: .*\. Try to rebuild it\.$/\1/' \
+    "$d/$1" > "$d/$2"
+}
+
 # ocmp TAG ARGS...: this build against the reference, at every -j: the
 # exit code, and the output but for the batch line.
 ocmp() {
@@ -633,13 +654,38 @@ ocmp() {
       || { cat "$d/o-$tag-j$j.diff" >&2; fail "(o) $tag -j $j: the output differs from the reference's"; }
   done
 }
+
+# ocmp_cut TAG LIB ARGS...: ocmp for a file whose opaques table of LIB this
+# build's scan refuses where stock says "Corrupted file": the exit code is
+# the reference's, this build's output holds the loader's refusal, and the
+# two outputs are the same once it is cut back to stock's line.
+ocmp_cut() {
+  local tag=$1 lib=$2 j rc; shift 2
+  for j in 1 2 4 16; do
+    srun "o-$tag-j$j" coqchk -j "$j" "$@"
+    rc=$R
+    srun "o-$tag-j$j-ref" "$REF" -j "$j" "$@"
+    expect "(o) $tag -j $j: exit code (the reference's is $R)" "$rc" -eq "$R"
+    loader_refused "o-$tag-j$j.out" "$lib" "(o) $tag -j $j"
+    noworker "o-$tag-j$j"; noworker "o-$tag-j$j-ref"
+    stock_cut "o-$tag-j$j.nw" "o-$tag-j$j-cut.nw"; stock_cut "o-$tag-j$j-ref.nw" "o-$tag-j$j-ref-cut.nw"
+    diff -u "$d/o-$tag-j$j-ref-cut.nw" "$d/o-$tag-j$j-cut.nw" > "$d/o-$tag-j$j.diff" \
+      || { cat "$d/o-$tag-j$j.diff" >&2; fail "(o) $tag -j $j: the output differs from the reference's but for the loader's refusal"; }
+  done
+}
 ocmp intact -R "$d/good" "" -norec Op -norec NoOp -norec Use
 ocmp admitted -R "$d/good" "" -admit Dep -norec Use
 ocmp wide -R "$d/good" "" -norec Wide
 ocmp corrupt-checked -R "$d/c" "" -norec NoOp -norec Op
 ocmp corrupt-dep -R "$d/d" "" -norec Use
 ocmp corrupt-admitted -R "$d/e" "" -admit Dep -norec Use
-ocmp truncated -R "$d/f" "" -norec Op
+# (f)'s file: Op's table, its data 8 bytes shorter than its header
+# declares, which the validated read reads past, into the digest stored
+# after it and the next segment. Stock's parse or digest compare fails
+# ("Corrupted file"); this build's scan refuses the value first, with a
+# reason that depends on those bytes (at the time of writing: the header
+# declares 22 objects and the data holds 19).
+ocmp_cut truncated Op -R "$d/f" "" -norec Op
 ocmp illtyped -R "$d/g" "" -norec Op
 ocmp wrongtype-checked -R "$d/m" "" -norec NoOp
 ocmp wrongtype-dep -R "$d/m" "" -norec UseNoOp
@@ -656,21 +702,20 @@ for sel in checked dep admitted; do
   done
 done
 
-# (p) A marshalled value that runs past its segment on the path that does
-# not validate: Dep's table, read with Marshal, whose header claims 8
-# bytes more than its segment holds. (f) covers the path that validates,
-# and (l) and (o) the reads that run past the segment and succeed.
+# (p) A marshalled value that runs past its segment: Dep's table, whose
+# header claims 8 bytes more than its segment holds. (f) covers Op's, and
+# (l) and (o) the reads that run past the segment and succeed.
 #
-# What the runtime does with the value it builds from those bytes is not
-# defined, when nothing validates it. Stock never accepts the file: on the
-# release base it died by SIGSEGV or stopped on a demarshalling error
-# ("input_value: ill-formed message") in every one of 95 runs, over five
-# heap sizes and two builds of the fixture; this build reads the table with stock's own
-# call (System.marshal_in; at -j 1 where stock reads it, with workers in
-# Dep's table task), and whether the process then dies depends on the heap
-# the binary happens to have: on the release base it ended 0 there, five
-# times of five, at -j 1 and -j 2 (dispatch://INFRA-211, the port's
-# compatibility review). No verdict depends on those bytes in either
+# Where Dep is not validated, stock reads the table with Marshal, and what
+# the runtime does with the value it builds from those bytes is not
+# defined: stock never accepts the file, and on the release base it died by
+# SIGSEGV or stopped on a demarshalling error ("input_value: ill-formed
+# message") in every one of 95 runs, over five heap sizes and two builds
+# of the fixture; the fork's release before BET-2469, which read the table
+# with stock's own call (System.marshal_in), ended 0 there, five times of
+# five, at -j 1 and -j 2 (dispatch://INFRA-211, the port's compatibility
+# review). This build scans the header and its data before anything is
+# decoded from them (BET-2469). No verdict depends on those bytes in either
 # checker: Dep is an unchecked dependency here, so neither checks its
 # opaque bodies, and the kernel never unfolds an opaque body in
 # conversion. Stock never completes the run, so this is a call decided
@@ -678,7 +723,12 @@ done
 # (dispatch://INFRA-213/ask/0dfa81b0), ledger L8. Nothing is asserted
 # about -norec Use. What is asserted is the bound: where the damaged table
 # belongs to a library that is checked, Dep itself, it is validated, and
-# both refuse it, with the same exit code and output at every -j.
+# both refuse it at every -j, with the same exit code. Their outputs
+# differ in the one way pinned above: stock's parse or digest compare
+# fails ("Corrupted file"), and this build's scan refuses the value first,
+# with a reason that depends on the bytes after the segment (at the time
+# of writing: the header declares 16 objects and the data holds 17); the
+# outputs are the same once that refusal is cut back to stock's line.
 rm -rf "$d/p"; cp -a "$d/good" "$d/p"
 vo truncate "$d/p/Dep.vo" opaques 8
 for j in 1 2 4 16; do
@@ -689,15 +739,17 @@ for j in 1 2 4 16; do
     srun "p-$tag-j$j-ref" "$REF" -j "$j" -R "$d/p" "" $sel
     expect "(p) $sel -j $j: exit code (the reference's is $R)" "$rc" -eq "$R"
     expect "(p) $sel -j $j: the file is refused" "$rc" -ne 0
-    same "p-$tag-j$j-ref" "p-$tag-j$j" "(p) $sel -j $j"
+    loader_refused "p-$tag-j$j.out" Dep "(p) $sel -j $j"
+    stock_cut "p-$tag-j$j.out" "p-$tag-j$j-cut.out"; stock_cut "p-$tag-j$j-ref.out" "p-$tag-j$j-ref-cut.out"
+    same "p-$tag-j$j-ref-cut" "p-$tag-j$j-cut" "(p) $sel -j $j"
   done
 done
 
 # (q) The segment starts in the last bytes of the file, so a reader finds
 # fewer there than one marshal header. Stock's demarshalling tells an
 # absent header ("premature end of file") from one cut short
-# ("input_value: truncated object"), and so must this build, which runs
-# the same demarshalling on the same bytes.
+# ("input_value: truncated object"), and so must this build, whose scan
+# of the header reports each in stock's words.
 for k in 0 1 7 19; do
   for sel in checked dep; do
     case $sel in
@@ -724,7 +776,7 @@ done
 
 # (r) The segment does not start in the file at all. A read cannot seek
 # there, so stock reads whatever its channel holds and refuses the file.
-# This build hashes nothing of such a segment and parses it where stock
+# This build records no range of such a segment and parses it where stock
 # parses it, when the library is interned, at every -j; in particular it
 # does not report a file that never changed as one that changed.
 for sel in checked dep; do
@@ -754,12 +806,11 @@ done
 # checked in the order the interning left them, which is the reverse of
 # the command line here). Stock interns both before it checks anything,
 # so it refuses the file it cannot read, exit code 1, and never reaches
-# the proof. At -j 1 this build does the same, because it too parses
-# every table when it interns the library. With workers the proof can be
-# checked, and fail, before the worker that reads the tables reaches that
-# table; the main
-# process then reads the tables in stock's order, and reports the table,
-# with stock's words and exit code, and not the worker's error.
+# the proof. This build refuses NoOp's table when it interns NoOp, at
+# every -j: at -j 1 its parse, and with workers its scan. With workers
+# the proof can be checked, and fail, before NoOp is interned; the
+# refusal of the table, which comes first in stock's order, is still the
+# error, with stock's words and exit code, and not the worker's error.
 rm -rf "$d/s"; cp -a "$d/g" "$d/s"
 vo corrupt "$d/s/NoOp.vo" opaques
 for j in 1 2 4 16; do
@@ -774,24 +825,47 @@ for j in 1 2 4 16; do
          fail "(s) -j $j: the unreadable table was not what refused the run"; }
 done
 
-# (t) A marshal header that claims more data than an [int] holds. Stock
-# hands the number to its runtime, which fails to allocate; this build
-# hands the same bytes to the same read instead of allocating from the
-# number itself, and reports what it raises where stock does.
+# (t) A marshal header that claims more data than an [int] holds, and 256
+# objects. Stock hands the bytes to its runtime: where it does not
+# validate, the demarshalling first tries to allocate that many bytes and
+# ends with "Out of memory" (exit code 129); where it validates, it reads
+# no data length, and the parse and the digest after it fail ("Corrupted
+# file"). This build scans the header before it allocates anything from it
+# (BET-2469) and refuses the file with exit code 1 and the loader's
+# refusal, which names the library and the segment: where it does not
+# validate, a data length longer than the rest of the file; where it
+# validates, which reads no data length, the value there is the small int
+# that the first byte of the digest stored after the header makes, which
+# holds none of the 256 objects the header declares. Both texts differ
+# from stock's, and so does the exit code where stock does not validate:
+# with ROCQCHK_STOCK, stock's outcome is checked to be the one this
+# comment gives.
 for sel in checked dep; do
   case $sel in
-    checked) tlib=NoOp; targs=(-norec NoOp) ;;
-    dep) tlib=Dep; targs=(-norec Use) ;;
+    checked) tlib=NoOp; targs=(-norec NoOp)
+      treason='its marshal header declares 256 objects and its data holds 0' ;;
+    dep) tlib=Dep; targs=(-norec Use)
+      treason='its marshal header declares 9223372036854775552 data bytes, more than the [0-9]* bytes left in the file' ;;
   esac
   t=$d/t-$sel; rm -rf "$t"; cp -a "$d/good" "$t"
   vo hugehdr "$t/$tlib.vo" opaques
   for j in 1 2 16; do
     srun "t-$sel-j$j" coqchk -j "$j" -R "$t" "" "${targs[@]}"
-    rc=$R
-    srun "t-$sel-j$j-ref" "$REF" -j "$j" -R "$t" "" "${targs[@]}"
-    expect "(t) $sel -j $j: exit code (the reference's is $R)" "$rc" -eq "$R"
-    expect "(t) $sel -j $j: the file is refused" "$rc" -ne 0
-    same "t-$sel-j$j-ref" "t-$sel-j$j" "(t) $sel -j $j"
+    expect "(t) $sel -j $j: exit code" "$R" -eq 1
+    grep -q "^Fatal Error: User error: Corrupted file \"[^\"]*/$tlib\\.vo\": library $tlib, segment opaques: $treason\\. Try to rebuild it\\.\$" \
+      "$d/t-$sel-j$j.out" \
+      || { cat "$d/t-$sel-j$j.out" >&2; fail "(t) $sel -j $j: not the loader's refusal of $tlib's opaques"; }
+    if [ -n "$STOCK" ]; then
+      srun "t-$sel-j$j-stock" "$STOCK" -j "$j" -R "$t" "" "${targs[@]}"
+      case $sel in
+        checked) expect "(t) $sel -j $j: stock's exit code" "$R" -eq 1
+          tstock="^Fatal Error: User error: Corrupted file \"[^\"]*/$tlib\\.vo\"\$" ;;
+        dep) expect "(t) $sel -j $j: stock's exit code" "$R" -eq 129
+          tstock='^Fatal Error: Out of memory$' ;;
+      esac
+      grep -q "$tstock" "$d/t-$sel-j$j-stock.out" \
+        || { cat "$d/t-$sel-j$j-stock.out" >&2; fail "(t) $sel -j $j: not stock's refusal"; }
+    fi
   done
 done
 
@@ -799,9 +873,10 @@ done
 # not validated (the second review's D1). The file is well framed and
 # every stored hash matches. Stock demarshals the table from the channel
 # and never accepts it: it reports "input_value: ill-formed message" or
-# another marshal error, or dies, from one run to the next. So must this
-# build, which demarshals it the same way: a reader that rebuilt the value
-# from a string instead accepted this file every time.
+# another marshal error, or dies, from one run to the next. This build
+# never accepts it either: its scan refuses the value before anything
+# decodes it. A reader that rebuilt the value from a string with no such
+# scan accepted this file every time.
 for sel in dep admitted; do
   case $sel in
     dep) uargs=(-norec Use) ;;
@@ -821,7 +896,8 @@ done
 # its payload and digests intact, read under an address-space limit (the
 # second review's D5). Stock never reads the tail and accepts the file; a
 # reader that held the declared range in memory ran out of it. The main
-# process and the worker only hash that range, in a fixed buffer, so the
+# process scans the table in a fixed buffer and never reads that declared
+# range, and the worker holds only the range the scan read, so the
 # output and the exit code must be stock's at every -j.
 # The limit is what this build needs for the intact files at that -j, in
 # whole GiB, plus 1 GiB: a reader that held the 2 GiB range would need
@@ -867,10 +943,11 @@ rm -rf "$t"
 # and before the checks of its OCaml version and its name, and it interns
 # every library before it checks any. So the first table it cannot read,
 # in the order it interns them, is its error, unless what else is wrong
-# comes earlier in that order. This build reads the tables later when it
-# has workers, and must still report stock's error: ocmp compares the
-# exit code and the output at every -j. Each case must also be the one
-# meant: the reference reports the damaged table.
+# comes earlier in that order. This build scans each table when it
+# interns the library, and decodes it later when it has workers, and must
+# still report stock's error: ocmp compares the exit code and the output
+# at every -j. Each case must also be the one meant: the reference
+# reports the damaged table.
 #   name: NoOp.vo, its table damaged, found as Z.vo, so that it is also
 #     not the library it is named for;
 #   missing: Use.vo, its table damaged, without its dependency Dep;
