@@ -178,12 +178,22 @@ let rule_item_int ctx rt ~at v =
    must fit; no limit on 64 bits. *)
 let value_limit rt = if wide rt then None else Some 16_777_211
 
-let value_limit_text = "16,777,211"
+(* [m >= 0] in decimal, its digits in groups of three separated by commas:
+   the limit as the refusals print it. *)
+let with_commas m =
+  let s = string_of_int m in
+  let b = Buffer.create 16 in
+  String.iteri (fun i c ->
+      if i > 0 && Int.equal ((String.length s - i) mod 3) 0 then Buffer.add_char b ',';
+      Buffer.add_char b c) s;
+  Buffer.contents b
 
-let rule_value_size ctx rt n = match value_limit rt with
+(* [n] is the value's size, or with [~at_least] a lower bound of it, as the
+   refusal then says. *)
+let rule_value_size ctx rt ~at_least n = match value_limit rt with
 | Some m when n > m ->
-  refuse ctx (Printf.sprintf "its marshal value is %d bytes, more than a 32-bit rocqchk can hold (%s)"
-                n value_limit_text)
+  refuse ctx (Printf.sprintf "its marshal value is %s%d bytes, more than a 32-bit rocqchk can hold (%s)"
+                (if at_least then "at least " else "") n (with_commas m))
 | Some _ | None -> ()
 
 (* On the [Analyze] grammar, whose value's size is known only at its end:
@@ -193,17 +203,17 @@ let rule_value_size ctx rt n = match value_limit rt with
 let rule_object_limit ctx rt objects = match value_limit rt with
 | Some m when Int64.compare objects (Int64.of_int m) > 0 ->
   refuse ctx (Printf.sprintf "its marshal header declares %Lu objects, more than a 32-bit rocqchk can hold (%s)"
-                objects value_limit_text)
+                objects (with_commas m))
 | Some _ | None -> ()
 
 (* The size on the [Analyze] grammar: the bytes of the value up to [upto]
-   and the 16 of the digest after it, checked at the end of the value and,
-   before its bytes are read, at the end of each string, whose bytes the
-   validated decode keeps with one [String.init] that cannot hold more (the
-   value then takes at least that many bytes). [Marshal] checked the
-   value's size at its header. *)
-let rule_analyze_size ctx g rt ~upto = match g with
-| Analyze -> rule_value_size ctx rt (if upto > max_int - 16 then max_int else upto + 16)
+   and the 16 of the digest after it. Checked at the end of the value, where
+   that is the value's size, and, before its bytes are read, at the end of
+   each string ([~at_least]), whose bytes the validated decode keeps with
+   one [String.init] that cannot hold more: the value then takes at least
+   that many bytes. [Marshal] checked the value's size at its header. *)
+let rule_analyze_size ctx g rt ~at_least ~upto = match g with
+| Analyze -> rule_value_size ctx rt ~at_least (if upto > max_int - 16 then max_int else upto + 16)
 | Marshal -> ()
 
 (* Counts *)
@@ -237,64 +247,6 @@ let binding_digest b ~pos ~len =
     off := !off + chunk_size
   done;
   chunks_digest acc
-
-(* Buffers reused from one scan to the next (decision D13's memory rule):
-   a buffer made for each scan or snapshot would be garbage in the major
-   heap, which a worker's lazy GC ([CheckWorkers.tune_gc]) keeps until the
-   worker ends, and the worker of [CheckWorkers.validate_tables] reads
-   every table of the run. [take pool n] hands out the pool's buffer, or a
-   new one when it is shorter than [n], and leaves the pool empty, so that
-   no two users ever hold the same buffer; [give pool b] puts [b] back when
-   it is the longer.
-
-   One rule for every pool (the colour state, the stack, the channel's
-   chunk, the snapshot): a buffer goes back when its use returns, and a use
-   that ends with an exception gives nothing back; the next use takes a new
-   buffer, and the old one is garbage. Not back on an exception too,
-   because that needs a handler around each use, and a user of [Make]
-   ([Analyze.parse]) holds the state and the stack across its calls of
-   [Make.next]: a refusal there would have to give them back from that
-   user. *)
-type 'a pool = {
-  mutable kept : 'a;     (* the longest buffer given back, or [empty] *)
-  empty : 'a;
-  length : 'a -> int;
-  create : int -> 'a;
-}
-
-let take pool n =
-  let b = pool.kept in
-  pool.kept <- pool.empty;
-  if pool.length b >= n then b else pool.create n
-
-let give pool b = if pool.length b > pool.length pool.kept then pool.kept <- b
-
-let bytes_pool () =
-  { kept = Bytes.empty; empty = Bytes.empty; length = Bytes.length; create = Bytes.create }
-
-let state_pool = bytes_pool ()
-let chunk_pool = bytes_pool ()
-let snapshot_pool = bytes_pool ()
-
-(* The scan's stack: the object index and the fields left of each frame,
-   in two [Bigarray]s of the same length. Not in [array]s: the stack of a
-   value nested 2^21 deep, 2 MiB of blocks of one field, doubles past
-   [Sys.max_array_length] (2^22 - 1 on 32 bits), the most an [array] can
-   hold; a [Bigarray]'s length has no such limit. *)
-type frames = (int, Bigarray.int_elt, Bigarray.c_layout) Bigarray.Array1.t
-
-let make_frames n : frames = Bigarray.Array1.create Bigarray.int Bigarray.c_layout n
-
-let stack_pool =
-  let empty = (make_frames 0, make_frames 0) in
-  { kept = empty; empty; length = (fun (index, _) -> Bigarray.Array1.dim index);
-    create = (fun n -> (make_frames n, make_frames n)) }
-
-(* [frames] of twice [n] entries whose first [n] are those of [a]. *)
-let grow_frames (a : frames) n =
-  let b = make_frames (2 * n) in
-  Bigarray.Array1.blit (Bigarray.Array1.sub a 0 n) (Bigarray.Array1.sub b 0 n);
-  b
 
 (* The header (table T2, rows 1-5) *)
 
@@ -352,7 +304,7 @@ let read_header ctx g rt ~remaining ~fill b =
       refuse ctx (Printf.sprintf
                     "its marshal header declares %Lu data bytes, more than the %d bytes left in the file"
                     data_len after);
-    rule_value_size ctx rt (hlen + Int64.to_int data_len);
+    rule_value_size ctx rt ~at_least:false (hlen + Int64.to_int data_len);
     (* row 5 *)
     if Int64.compare objects 0L < 0 || Int64.compare objects data_len > 0 then
       refuse ctx (Printf.sprintf
@@ -431,16 +383,16 @@ struct
     header : header;
     limit : int;  (* the byte, from the header's first, that no item may read *)
     mutable pos : int;  (* bytes read, from the header's first *)
-    state : Bytes.t;  (* from [state_pool]; its first [h_objects] bytes are the colours *)
+    state : Bytes.t;  (* from [ScanPool.state_pool]; its first [h_objects] bytes are the colours *)
     mutable count : int;
     mutable words : int;
     mutable edges : int;
     mutable lookups : int;
-    (* The stack, from [stack_pool]: object index (-1 for the frame of the
-       root) and fields left. [pending] is the sum of the fields left, each
-       of which needs at least one more byte. *)
-    mutable s_index : frames;
-    mutable s_left : frames;
+    (* The stack, from [ScanPool.stack_pool]: object index (-1 for the
+       frame of the root) and fields left. [pending] is the sum of the
+       fields left, each of which needs at least one more byte. *)
+    mutable s_index : ScanPool.frames;
+    mutable s_left : ScanPool.frames;
     mutable sp : int;
     mutable pending : int;
     (* The forward block whose field the next item is, and its byte, or -1;
@@ -470,9 +422,9 @@ struct
     | Analyze -> remaining
     in
     (* sized by [h_objects] only now that row 5 has bounded it *)
-    let state = take state_pool header.h_objects in
+    let state = ScanPool.take ScanPool.state_pool header.h_objects in
     Bytes.fill state 0 header.h_objects white;
-    let s_index, s_left = take stack_pool 64 in
+    let s_index, s_left = ScanPool.take ScanPool.stack_pool 64 in
     s_index.{0} <- -1;
     s_left.{0} <- 1;
     { ctx; grammar; rt; keep; src; header; limit; pos = header.hlen; state;
@@ -695,7 +647,7 @@ struct
   let string st ~at len =
     bound_bytes st ~at len;
     let i = alloc st ~words:(string_words st.rt len) black in
-    rule_analyze_size st.ctx st.grammar st.rt ~upto:(st.pos + len);
+    rule_analyze_size st.ctx st.grammar st.rt ~at_least:true ~upto:(st.pos + len);
     let s =
       if st.keep then String.init len (fun _ -> Char.chr (byte st))
       else (skip st len; "")
@@ -823,8 +775,8 @@ struct
 
   let push st i size =
     if Int.equal st.sp (Bigarray.Array1.dim st.s_index) then begin
-      st.s_index <- grow_frames st.s_index st.sp;
-      st.s_left <- grow_frames st.s_left st.sp
+      st.s_index <- ScanPool.grow_frames st.s_index st.sp;
+      st.s_left <- ScanPool.grow_frames st.s_left st.sp
     end;
     st.s_index.{st.sp} <- i;
     st.s_left.{st.sp} <- size;
@@ -867,9 +819,9 @@ struct
   let finish st =
     if not (finished st) then invalid_arg "MarshalScan.Make.finish";
     rule_counts st ~final:true;
-    rule_analyze_size st.ctx st.grammar st.rt ~upto:st.pos;
-    give state_pool st.state;
-    give stack_pool (st.s_index, st.s_left);
+    rule_analyze_size st.ctx st.grammar st.rt ~at_least:false ~upto:st.pos;
+    ScanPool.give ScanPool.state_pool st.state;
+    ScanPool.give ScanPool.stack_pool (st.s_index, st.s_left);
     { bytes = st.pos; objects = st.count; edges = st.edges; lookups = st.lookups;
       words = st.words }
 
@@ -922,9 +874,9 @@ let input_upto ic b off len =
   go 0
 
 (* The channel's bytes from the value's first, in consecutive chunks of
-   [chunk_size] bytes read into one buffer, from [chunk_pool]; each chunk
-   the scan has wholly consumed is added to the binding digest before the
-   buffer is refilled. *)
+   [chunk_size] bytes read into one buffer, from [ScanPool.chunk_pool];
+   each chunk the scan has wholly consumed is added to the binding digest
+   before the buffer is refilled. *)
 module Channel_input =
 struct
   type t = {
@@ -938,7 +890,7 @@ struct
   }
 
   let make ic ~left =
-    { ic; buf = take chunk_pool chunk_size; lo = 0; hi = 0; left; base = 0;
+    { ic; buf = ScanPool.take ScanPool.chunk_pool chunk_size; lo = 0; hi = 0; left; base = 0;
       chunks = Buffer.create 64 }
 
   let refill r =
@@ -976,7 +928,7 @@ struct
     if r.lo > 0 then add_chunk r.chunks r.buf 0 r.lo;
     chunks_digest r.chunks
 
-  let release r = give chunk_pool r.buf
+  let release r = ScanPool.give ScanPool.chunk_pool r.buf
 end
 
 module Channel_scan = Make (Channel_input)
@@ -1017,9 +969,9 @@ let scan_channel ctx g ic ~pos ~size =
   (c, len, digest)
 
 let with_snapshot_buffer n f =
-  let b = take snapshot_pool n in
+  let b = ScanPool.take ScanPool.snapshot_pool n in
   let r = f b in
-  give snapshot_pool b;
+  ScanPool.give ScanPool.snapshot_pool b;
   r
 
 let read_snapshot ctx ic ~pos ~size f =
@@ -1035,10 +987,11 @@ let read_snapshot ctx ic ~pos ~size f =
       truncated ctx Marshal (fun () -> really_input ic snap h.hlen h.h_data_len);
       f snap ~len)
 
+let scan_range ctx b ~len =
+  Bytes_scan.run running ctx Marshal (Bytes_input.make b ~pos:0 ~len) ~remaining:len
+
 let scan_snapshot ctx snap ~len =
-  let c = Bytes_scan.run running ctx Marshal (Bytes_input.make snap ~pos:0 ~len) ~remaining:len in
-  (* each caller passes the length of the value: [read_snapshot]'s, or the
-     range that the scan at intern read and whose binding digest the
-     snapshot has *)
+  let c = scan_range ctx snap ~len in
+  (* [read_snapshot]'s [len] is the length of the value it read *)
   if not (Int.equal c.bytes len) then invalid_arg "MarshalScan.scan_snapshot";
   c

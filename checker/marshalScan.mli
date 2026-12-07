@@ -172,11 +172,16 @@ val read_snapshot :
 
 val scan_snapshot : context -> Bytes.t -> len:int -> counts
 (** [scan_string] with [Marshal] on the first [len] bytes of a buffer, a
-    snapshot that [read_snapshot] made (or a range [read_opaque_table]
-    read, which the scan at intern admitted). [len] is the length of the
-    value: [Invalid_argument] when the value takes fewer bytes. After it
-    returns, [Marshal.from_bytes snapshot 0] reads exactly the bytes the
-    scan admitted. *)
+    snapshot that [read_snapshot] made. [len] is the length of the value:
+    [Invalid_argument] when the value takes fewer bytes. After it returns,
+    [Marshal.from_bytes snapshot 0] reads exactly the bytes the scan
+    admitted. *)
+
+val scan_range : context -> Bytes.t -> len:int -> counts
+(** [scan_snapshot] without its check of [len], for a range that
+    [CheckLibrary.read_opaque_table] read, whose length that reader
+    compares with [counts.bytes]: the value at the start of the first [len]
+    bytes of the buffer takes [counts.bytes] of them, at most [len]. *)
 
 (** {6 The item-level interface}
 

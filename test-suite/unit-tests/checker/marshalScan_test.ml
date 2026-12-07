@@ -950,7 +950,11 @@ let item_codes s =
 
 let t_int b n = sprintf "an item at byte %d declares %d, more than this runtime's int holds" b n
 let t_int_header n what = sprintf "its marshal header declares %d %s, more than this runtime's int holds" n what
+(* The size of the value, from its end; [t_size_at_least]: a lower bound of
+   it, from the end of a string on Analyze (table T1-32). *)
 let t_size n = sprintf "its marshal value is %d bytes, more than a 32-bit rocqchk can hold (16,777,211)" n
+let t_size_at_least n =
+  sprintf "its marshal value is at least %d bytes, more than a 32-bit rocqchk can hold (16,777,211)" n
 let t_objects_32 n = sprintf "its marshal header declares %d objects, more than a 32-bit rocqchk can hold (16,777,211)" n
 
 (* A CODE_STRING32 value of [total] bytes, header included, and its words
@@ -1043,7 +1047,9 @@ let ut9_rows () =
       rows ~runtime:r32 (sprintf "CODE_BLOCK32 of %d fields, 32 bits" n)
         (mk ~nobj:1 ~words:(1 + n) (blk32 0 n ^ String.make n '\x41')) (acc 1 (1 + n)))
     [1 lsl 20; 1 lsl 22 - 1]
-  (* the size of the value: Sys.max_string_length on 32 bits, no limit on 64 *)
+  (* the size of the value: Sys.max_string_length on 32 bits, no limit on
+     64; on Analyze the value's one string ends where the value does, so
+     the size is refused at that string's end, as a lower bound *)
   @ List.concat [
     [ row ~runtime:r32 "value of 16,777,211 bytes, 32 bits" S.Marshal fits (acc 1 fits32);
       row ~runtime:r32 "value of 16,777,212 bytes, 32 bits" S.Marshal over (Refuse (t_size (limit + 1)));
@@ -1051,32 +1057,38 @@ let ut9_rows () =
       row ~runtime:r32 "value of 16,777,195 bytes and its digest, 32 bits" S.Analyze fits_a
         (acc ~len:(limit - 16) 1 fits_a32);
       row ~runtime:r32 "value of 16,777,196 bytes and its digest, 32 bits" S.Analyze over_a
-        (Refuse (t_size (limit + 1)));
+        (Refuse (t_size_at_least (limit + 1)));
       row ~runtime:r64 "value of 16,777,196 bytes and its digest, 64 bits" S.Analyze over_a
         (acc ~len:(limit - 15) 1 over_a64) ] ]
   (* on Analyze, the size checked at a string, before its bytes: a block of
      a CODE_STRING32 string of [len] bytes and an int, then the 16 bytes of
      the digest. The string's bytes end at byte 26 + len, the value at
      27 + len. With 26 + len + 16 = 16,777,211 the string passes and the
-     value's end is refused; with one byte more the string is refused, with
-     the size at its own end (the value's end would give 16,777,213). *)
+     value's end is refused, with the value's size; with one byte more the
+     string is refused, with the size at its own end as a lower bound (the
+     value's end would give 16,777,213). *)
   @ (let block len =
        mk ~nobj:2 ~words:(4 + (len + 8) / 8) ~size32:(4 + (len + 4) / 4)
          ("\xA0\x0A" ^ be 4 len ^ String.make len 's' ^ "\x40") ^ trailer in
      let len = limit - 42 in
      let past = block (len + 1) in
-     [ row ~runtime:r32 "a string ending 16 bytes before 16,777,211, then an int, 32 bits" S.Analyze
-         (block len) (Refuse (t_size (limit + 1)));
-       row ~runtime:r32 "a string ending 15 bytes before 16,777,211, then an int, 32 bits" S.Analyze
-         past (Refuse (t_size (limit + 1)));
+     [ row ~runtime:r32 "a string ending 16 bytes before 16,777,211, then an int: the value's end refused, 32 bits"
+         S.Analyze (block len) (Refuse (t_size (limit + 1)));
+       row ~runtime:r32 "a string ending 15 bytes before 16,777,211, then an int: the string refused, 32 bits"
+         S.Analyze past (Refuse (t_size_at_least (limit + 1)));
        row ~runtime:r64 "a string ending 15 bytes before 16,777,211, then an int, 64 bits" S.Analyze
          past (acc ~len:(28 + len) 2 (4 + (len + 9) / 8)) ])
   (* the stack: a chain of 2^22 + 1 blocks of one field, whose frames (the
-     root's, and one for each block) pass 2^22 entries, more than
-     Sys.max_array_length on 32 bits (2^22 - 1); 4 MiB, under the 32-bit
-     size of a value *)
+     root's, and one for each block) pass 2^22 entries, accepted with exact
+     counts under the 32-bit rules (4 MiB, under the 32-bit size of a
+     value). That depth is all this row shows: [~runtime] changes the rules
+     of T1-32, not the type of the stack, and Sys.max_array_length is
+     2^54 - 1 on the 64-bit runs of this test, so an [array] stack passes
+     it too. That a 32-bit rocqchk holds more frames than its
+     Sys.max_array_length (2^22 - 1) rests on the type of the stack alone,
+     a Bigarray (ScanPool.frames). *)
   @ (let n = 1 lsl 22 + 1 in
-     rows ~runtime:r32 "a chain of 2^22 + 1 blocks of one field, 32 bits"
+     rows ~runtime:r32 "a chain of 2^22 + 1 blocks of one field, its frames past 2^22, exact counts, 32 bits"
        (mk ~nobj:n ~words:(2 * n) (String.make n '\x90' ^ "\x40")) (acc n (2 * n)))
   (* the codes only a 64-bit runtime reads: on 32 bits refused at their
      code byte; on 64 bits as T1 says *)

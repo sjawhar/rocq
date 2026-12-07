@@ -179,11 +179,11 @@ let parse_string ctx s = parse_bytes ctx (Bytes.unsafe_of_string s) ~len:(String
 let instantiate (p, mem) =
   let len = LargeArray.length mem in
   let ans = LargeArray.make len (Obj.repr 0) in
+  let is_forward tag blk = Int.equal tag Obj.forward_tag && Int.equal (Array.length blk) 1 in
   let forward_field i = match LargeArray.get mem i with
-  | Struct (tag, [| field |]) when Int.equal tag Obj.forward_tag -> Some field
+  | Struct (tag, blk) when is_forward tag blk -> Some blk.(0)
   | Struct _ | Int64 _ | Float64 _ | String _ -> None
   in
-  let is_forward tag blk = Int.equal tag Obj.forward_tag && Int.equal (Array.length blk) 1 in
   (* First pass: initialize the subobjects, but the forward blocks *)
   let has_forward = ref false in
   for i = 0 to len - 1 do

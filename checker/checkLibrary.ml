@@ -227,29 +227,30 @@ let validated_decode (type a) ~file ~value ~hash parse : a =
   Obj.obj (Analyze.instantiate v)
 
 (* The decode without validation of the snapshot, one marshalled value,
-   header first, in the first [len] bytes of [snapshot]: the [Marshal] scan
-   of the snapshot, then [Marshal.from_bytes] of exactly the bytes that
-   scan admitted, whose failures are reported as [System.marshal_in]
+   header first, at the start of [snapshot], once its [Marshal] scan has
+   admitted it with [counts]: [Marshal.from_bytes] of exactly the bytes
+   that scan admitted, whose failures are reported as [System.marshal_in]
    reports them. *)
-let unvalidated_decode (type a) ~mode ~at ctx snapshot ~len : a =
-  let counts = MarshalScan.scan_snapshot ctx snapshot ~len in
+let unvalidated_decode (type a) ~mode ~at ctx snapshot counts : a =
   let () = print_scan ~mode ~at ctx counts in
   try Marshal.from_bytes snapshot 0
   with Failure s -> System.error_corrupted ctx.MarshalScan.file s
 
-(* What is read for one segment, from the channel, after the scan of
-   [MarshalScan] (BET-2469), whose context [ctx] names the file, the
-   library, the segment and the route, for a library interned in [mode].
-   On a route the library is validated on
-   ([MarshalScan.grammar_of_route]), the [Analyze] parse of the value at
-   [pos] and a comparison of the digest stored after it with [hash]
-   ([validated_decode]). On the others, the marshal header at [pos] and
-   its data read once into a snapshot ([MarshalScan.read_snapshot], whose
+(* What is read for the segment [segment] of the table of segments, from
+   the channel, after the scan of [MarshalScan] (BET-2469), for a library
+   interned in [mode]; [ctx] gives the scan's context of a segment (the
+   file, the library, the segment and the route) from its name. On a route
+   the library is validated on ([MarshalScan.grammar_of_route]), the
+   [Analyze] parse of the value at the segment's position and a comparison
+   of the digest stored after it with the segment's hash
+   ([validated_decode]). On the others, the marshal header there and its
+   data read once into a snapshot ([MarshalScan.read_snapshot], whose
    framing failures keep stock's texts), then the scan and the
    demarshalling of that same snapshot ([unvalidated_decode]); no digest
-   is read after it, as stock reads none. [marshal_in_segment] is this on
-   a segment of the table of segments. *)
-let marshal_in_at (type a) ~(ctx : MarshalScan.context) ~mode ~value ~pos ~hash ch : a =
+   is read after it, as stock reads none. *)
+let marshal_in_at (type a) ~ctx ~mode ~value ~(segment : a ObjFile.segment) ch : a =
+  let ctx : MarshalScan.context = ctx segment.ObjFile.name in
+  let pos = segment.ObjFile.pos and hash = segment.ObjFile.hash in
   NewProfile.profile "marshal_in_segment" (fun () ->
   match MarshalScan.grammar_of_route ctx.MarshalScan.route with
   | MarshalScan.Analyze ->
@@ -260,7 +261,7 @@ let marshal_in_at (type a) ~(ctx : MarshalScan.context) ~mode ~value ~pos ~hash 
         v, Digest.input ch)
   | MarshalScan.Marshal ->
     MarshalScan.read_snapshot ctx ch ~pos ~size:(LargeFile.in_channel_length ch) (fun snapshot ~len ->
-        unvalidated_decode ~mode ~at:At_intern ctx snapshot ~len))
+        unvalidated_decode ~mode ~at:At_intern ctx snapshot (MarshalScan.scan_snapshot ctx snapshot ~len)))
     ()
 
 (* Under -d checker-scan only, the line [opaques <library> <file>: <what>
@@ -314,7 +315,11 @@ let opaque_test_at point dp = test_at "ROCQCHK_OPAQUE_AT" point dp
    value starts the snapshot and the 16 bytes stored after it end it: the
    snapshot's bytes are the ones whose binding digest the scan at intern
    computed while it read that value and then those 16 bytes, and
-   [Analyze] reads the same value from the same bytes. *)
+   [Analyze] reads the same value from the same bytes. Not validated, the
+   value is the whole range, and a scan that finds a shorter one there is
+   refused as a changed table: the same bytes scan to the same length, so
+   these are other bytes with the range's binding digest (an MD5
+   collision). *)
 let decode_snapshot (type a) ~mode (ctx : MarshalScan.context) ~value ~hash snapshot ~len : a =
   match MarshalScan.grammar_of_route ctx.MarshalScan.route with
   | MarshalScan.Analyze ->
@@ -322,24 +327,28 @@ let decode_snapshot (type a) ~mode (ctx : MarshalScan.context) ~value ~hash snap
         let v, counts = Analyze.parse_bytes ctx snapshot ~len in
         let () = print_scan ~mode ~at:At_read ctx counts in
         v, Bytes.sub_string snapshot (len - 16) 16)
-  | MarshalScan.Marshal -> unvalidated_decode ~mode ~at:At_read ctx snapshot ~len
+  | MarshalScan.Marshal ->
+    let counts = MarshalScan.scan_range ctx snapshot ~len in
+    let () = if not (Int.equal counts.MarshalScan.bytes len) then error_changed ctx in
+    unvalidated_decode ~mode ~at:At_read ctx snapshot counts
 
 (* Reads one library's table from the range the scan at intern read (see
    [opaque_source]), with one read of the file. At the [before] point it
    opens the file as it is now and reads those [src_len] bytes from
    [src_pos] once, into one snapshot that nothing writes after that, and
    closes the file. A file that holds fewer bytes there, or whose bytes
-   have another binding digest than the scan computed, changed since the
-   library was interned, and is refused (lazyopaque (j)). The digest is
-   what binds the bytes to the ones the main process scanned: another
-   table that is well formed and acyclic passes every scan, and fails the
-   digest compare. Everything after the compare decodes the snapshot and
-   nothing else, so a change to the file after the compare cannot reach the
-   decode: where the library is validated, [Analyze] over the snapshot,
-   which scans it again, the 16 bytes after the value against the table of
-   segments' hash, [Validate.validate] and [Analyze.instantiate]; where it
-   is not, the [Marshal] scan of the snapshot and [Marshal.from_bytes]
-   ([decode_snapshot]).
+   have another binding digest than the scan computed, or, not validated,
+   whose value there takes fewer bytes than the range ([decode_snapshot]),
+   changed since the library was interned, and is refused (lazyopaque
+   (j)). The digest is what binds the bytes to the ones the main process
+   scanned: another table that is well formed and acyclic passes every
+   scan, and fails the digest compare. Everything after the compare
+   decodes the snapshot and nothing else, so a change to the file after
+   the compare cannot reach the decode: where the library is validated,
+   [Analyze] over the snapshot, which scans it again, the 16 bytes after
+   the value against the table of segments' hash, [Validate.validate] and
+   [Analyze.instantiate]; where it is not, the [Marshal] scan of the
+   snapshot and [Marshal.from_bytes] ([decode_snapshot]).
 
    [Marshal.from_bytes] on the scanned snapshot builds what
    [Marshal.from_channel] would build from the same bytes in the file: on
@@ -685,12 +694,6 @@ let load_route ~challenge ~intern_mode ~validated dir =
 (* Dependency graph *)
 let depgraph = ref LibraryMap.empty
 
-(* [ctx] gives the scan's context of a segment from its name, for a
-   library interned in [mode]. *)
-let marshal_in_segment (type a) ~ctx ~mode ~value ~(segment : a ObjFile.segment) ch : a =
-  marshal_in_at ~ctx:(ctx segment.ObjFile.name) ~mode ~value
-    ~pos:segment.ObjFile.pos ~hash:segment.ObjFile.hash ch
-
 (* What the main process does with the table of opaque proofs of a
    library it interns.
 
@@ -713,9 +716,9 @@ let marshal_in_segment (type a) ~ctx ~mode ~value ~(segment : a ObjFile.segment)
    segment does not start in the file, where a read of it must do what
    stock's seek and parse do, on this channel, which is where stock's is.
    In both cases this process is the only reader, and it reads the table
-   here, with [marshal_in_segment], where stock reads it: the run then
-   rejects what stock rejects, where stock rejects it, in stock's words,
-   but for what the scan of [marshal_in_at] refuses first, in its own. *)
+   here, with [marshal_in_at], where stock reads it: the run then rejects
+   what stock rejects, where stock rejects it, in stock's words, but for
+   what its scan refuses first, in its own. *)
 let intern_opaques ~ctx ~mode ~(segment : seg_proofs ObjFile.segment) ch =
   NewProfile.profile "intern_opaques" (fun () ->
   let pos = segment.ObjFile.pos in
@@ -723,7 +726,7 @@ let intern_opaques ~ctx ~mode ~(segment : seg_proofs ObjFile.segment) ch =
   let seg_ctx = ctx segment.ObjFile.name in
   if not (CheckWorkers.parallel ())
      || Int64.compare pos 0L < 0 || Int64.compare pos size > 0 then begin
-    let t = marshal_in_segment ~ctx ~mode ~value:Values.v_opaquetable ~segment ch in
+    let t = marshal_in_at ~ctx ~mode ~value:Values.v_opaquetable ~segment ch in
     let () = CheckWorkers.note_table_read ~bytes:(bytes_from ch pos) in
     let () = trace_opaques seg_ctx "parsed at intern" in
     Parsed t
@@ -846,8 +849,8 @@ let intern_from_file ~challenge ~intern_mode ~validated (dir, f) =
       (* Actually read the data *)
       let ch = open_in_bin f in
 
-      let sd = marshal_in_segment ~ctx ~mode ~value:Values.v_libsum ~segment:seg_sd ch in
-      let md = marshal_in_segment ~ctx ~mode ~value:Values.v_lib ~segment:seg_md ch in
+      let sd = marshal_in_at ~ctx ~mode ~value:Values.v_libsum ~segment:seg_sd ch in
+      let md = marshal_in_at ~ctx ~mode ~value:Values.v_lib ~segment:seg_md ch in
       (* The opaque proofs are not decoded here when another process will
          read them: their bytes are scanned, and the table is read, by
          whichever process first needs it, from the range the scan read.
