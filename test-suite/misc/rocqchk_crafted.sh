@@ -203,6 +203,9 @@ for s in summary library opaques; do
   forged "s6b-$s" c5 python3 "$V" position @D@/X.vo "$s" -2
   forged "s6c-$s" c5 python3 "$V" position @D@/X.vo "$s" -9223372036854775808
   forged "s7-$s" c5 python3 "$V" position @D@/X.vo "$s" end+1000
+  # a position past the end of the file and past the largest offset lseek takes (Linux: EINVAL), as a crafted
+  # file can hold it: the seek must not end in Sys_error (BET-2483 tester)
+  forged "s7max-$s" c5 python3 "$V" position @D@/X.vo "$s" 9223372036854775807
   forged "s9z-$s" c5 python3 "$V" position @D@/X.vo "$s" 0
   forged "s9l-$s" c5 python3 "$V" position @D@/X.vo "$s" end-1
 done
