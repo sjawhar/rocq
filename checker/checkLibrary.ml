@@ -242,7 +242,7 @@ let opaque_test_at point dp = test_at "ROCQCHK_OPAQUE_AT" point dp
 (* Reads one library's table, in two passes over one channel. The first
    reads the range the main process hashed, sequentially, in a fixed
    buffer, and compares its MD5 with the one the main process recorded:
-   a short or refused read, or a different MD5, reports a changed file. The
+   a short or refused seek or read, or a different MD5, reports a changed file. The
    second is stock's own read of the table, [marshal_in_at] at the
    segment's position, so every verdict of the parse, its message and its
    exit code are those of the read at -j 1: stock's, but for the refusals
@@ -263,9 +263,10 @@ let read_opaque_table dp src =
   let () = opaque_test_at "before" dp in
   let ch = try open_in_bin f with Sys_error _ -> error_changed f in
   Fun.protect ~finally:(fun () -> close_in_noerr ch) (fun () ->
-      let () = LargeFile.seek_in ch src.src_pos in
       let md5 =
-        try Digest.channel ch src.src_snap
+        try
+          let () = LargeFile.seek_in ch src.src_pos in
+          Digest.channel ch src.src_snap
         with End_of_file | Sys_error _ -> error_changed f
       in
       let () = if not (String.equal md5 src.src_md5) then error_changed f in

@@ -13,9 +13,6 @@ open System
 
 let magic_number = 0x436F7121l (* "Coq!" *)
 
-let error_corrupted file s =
-  CErrors.user_err (str file ++ str ": " ++ str s ++ str ". Try to rebuild it.")
-
 exception Bad_vo of { bad_file : string; bad_segment : string; bad_reason : string }
 
 let () = CErrors.register_handler (function
