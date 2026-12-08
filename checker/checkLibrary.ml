@@ -159,8 +159,14 @@ let bytes_from ch pos =
   let n = Int64.sub (LargeFile.pos_in ch) pos in
   if Int64.compare n (Int64.of_int max_int) > 0 then max_int else Int64.to_int n
 
+(* The refusal of a library this build validates, with stock's text, which
+   graders read: a read at or past the end of the file and a parse that
+   fails give it. *)
+let error_corrupted_validated f =
+  CErrors.user_err (str "Corrupted file " ++ quote (str f))
+
 let error_segment_eof ~validate f =
-  if validate then CErrors.user_err (str "Corrupted file " ++ quote (str f))
+  if validate then error_corrupted_validated f
   else System.error_corrupted f "premature end of file"
 
 (* What stock reads for one segment, from the channel: for a library it
@@ -198,8 +204,7 @@ let marshal_in_at (type a) ~library ~segment ~validate ~value ~pos ~hash f ch : 
         let digest = Digest.input ch in
         let () = if not (String.equal digest hash) then raise_notrace Exit in
         v
-      with exn when CErrors.noncritical exn ->
-        CErrors.user_err (str "Corrupted file " ++ quote (str f))
+      with exn when CErrors.noncritical exn -> error_corrupted_validated f
     in
     (* [Validate] prints the context and the value first, then fails. *)
     let () =

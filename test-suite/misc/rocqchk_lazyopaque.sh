@@ -63,11 +63,6 @@
 # (i) and (j) open their window with ROCQCHK_OPAQUE_AT=before:lib:dir,
 # which stops a process before it reads the table of [lib] until the test
 # lets it go, so that they need no timing.
-#
-# With ROCQCHK_STOCK, three cases depart from stock: a validated table of
-# the wrong type, (m) and (o), and a negative opaques position, (r), end
-# in this build's refusal of the file, with exit 1, where stock fails
-# otherwise.
 set -eu
 : "${BIN:=$(dirname "$(command -v rocq)")/}"
 export PATH="$BIN:$PATH"
@@ -507,15 +502,6 @@ for sel in checked dep admitted; do
   done
 done
 
-# Where stock ends a run on the Validate failure of a table it validates
-# ("Failure: Validation failed: <msg> (in <frame>)", exit 129), or on an
-# opaques segment whose position is negative (exit 129 or 1), this build
-# refuses the file, with exit 1 and the line
-#   Fatal Error: User error: Corrupted file "<file>": library <lib>,
-#   segment opaques: <reason>. Try to rebuild it.
-# With ROCQCHK_STOCK, (m), (o) and (r) require that line there; without
-# it the reference is this build, compared with itself.
-#
 # validation_text OUT: stock's "Failure: Validation failed: ..." line in
 # OUT, from "Validation failed:" to the ")" that closes its frame.
 validation_text() {
@@ -815,8 +801,6 @@ for sel in checked dep; do
     rc=$R
     srun "r-$sel-j$j-ref" "$REF" -j "$j" -R "$t" "" "${rargs[@]}"
     if [ -n "$STOCK" ]; then
-      # Stock ends with exit 129 or 1, and this build refuses the negative
-      # position with exit 1; the rest of the output is stock's.
       [ "$R" = 1 ] || [ "$R" = 129 ] \
         || { cat "$d/r-$sel-j$j-ref.out" >&2; fail "(r) $sel, -j $j: stock's exit code is $R, expected 1 or 129"; }
       refused "(r) $sel, -j $j" "$rc" "r-$sel-j$j" "$t" "$rlib" \

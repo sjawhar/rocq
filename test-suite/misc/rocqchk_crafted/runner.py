@@ -84,7 +84,7 @@ STRING = re.compile(r'"(?:[^"\\]|\\(?:[0-9]{3}|.))*"')
 TOKEN = re.compile(r"@(TREE:[A-Za-z0-9_.+-]+|CHAL|CASE|REPRO|OCAMLV|MAXINT|MININT)@")
 
 
-# --- text helpers (genrepocases.py, which writes cases.tsv, uses the same ones)
+# --- text helpers
 
 def normalize(s):
     """s with every run of spaces and newlines one space, and none at either end."""

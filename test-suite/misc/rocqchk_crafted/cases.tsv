@@ -1,8 +1,6 @@
 # The case table of misc/rocqchk_crafted.sh, one row per case.
-# Written by genrepocases.py of the kit bet2483-kit-tar from the kit's cases.tsv (id, paths, template,
-# what), the expected outcome of each case (expect) and, where this build keeps the base's outcome, the
-# base's records (bet2483-baseline-<Base Job>/cases/<id>). Fields: id<TAB>paths<TAB>template<TAB>expect<TAB>what;
-# runner.py's docstring says what the template's tokens and expect's keys mean.
+# Fields: id<TAB>paths<TAB>template<TAB>expect<TAB>what; runner.py's docstring says what the template's tokens and
+# expect's keys mean.
 O1-empty-j1	W1	@RC@ -o -bytecode-compiler yes -j 1 -Q @TREE:rep-r1-emptytable@ T -norec T.X	{"exit":1,"last":"Fatal Error: User error: Corrupted file \"@TREE:rep-r1-emptytable@/X.vo\": library T.X, segment opaques: opaque proof index 0 is outside the table of length 0. Try to rebuild it.","scan":{"drop":["@TREE:rep-r1-emptytable@/X.vo"],"on":"ref"}}	reproducer row 1: an empty table, index 0
 O1c-empty-j1	W1	@RC@ -o -bytecode-compiler yes -j 1 -Q @TREE:o7@ T -norec T.X	{"exit":1,"last":"Fatal Error: User error: Corrupted file \"@TREE:o7@/X.vo\": library T.X, segment opaques: opaque proof index 0 is outside the table of length 0. Try to rebuild it.","scan":{"drop":["@TREE:o7@/X.vo"],"on":"ref"}}	c5's table cut to 0 entries, q's index 0
 O1c-rec-j1	W1	@RC@ -o -bytecode-compiler yes -j 1 -Q @TREE:o7@ T T.Client	{"exit":1,"last":"Fatal Error: User error: Corrupted file \"@TREE:o7@/X.vo\": library T.X, segment opaques: opaque proof index 0 is outside the table of length 0. Try to rebuild it.","scan":{"drop":["@TREE:o7@/X.vo"],"on":"ref"}}	the same, the client checked with its closure
