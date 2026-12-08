@@ -24,31 +24,59 @@ end
     limitation on 32-bit architecture. *)
 
 val parse_channel : in_channel -> (data * obj LargeArray.t)
+(** [parse_channel ch], for a seekable [ch], is
+    [fst (parse_channel_with_counts ctx ch)], where [ctx] names the file
+    ["<channel>"] and the library and the segment ["<unknown>"], and
+    refuses cycles. *)
+
 val parse_string : string -> (data * obj LargeArray.t)
+(** [parse_string s] is [fst (parse_string_with_counts ctx s)], where [ctx]
+    names the file ["<string>"] and the library and the segment
+    ["<unknown>"], and refuses cycles. *)
+
+val parse_channel_with_counts :
+  MarshalScan.context -> in_channel -> (data * obj LargeArray.t) * MarshalScan.counts
+(** [parse_channel_with_counts ctx ch] reads the marshalled value at the
+    position of [ch] with [MarshalScan]'s [Analyze] grammar and the context
+    [ctx], the bytes left in the file after that position bounding it, and
+    returns the entry point and the reification of the memory, and the
+    scan's counts, leaving [ch] at the byte after the value. [ch] must be
+    seekable: this reads its length ([LargeFile.in_channel_length]) and
+    seeks it to the value's end, which raise [Sys_error] on a pipe. A
+    refused stream raises [MarshalScan.Load_refused], or, for stock framing
+    failures ([MarshalScan.scan_string]), [Failure] or [End_of_file], each
+    before anything is allocated from the count or the item it refuses. *)
+
+val parse_bytes_with_counts :
+  MarshalScan.context -> Bytes.t -> len:int -> (data * obj LargeArray.t) * MarshalScan.counts
+(** [parse_channel_with_counts] on the value at the start of the first
+    [len] bytes of a buffer, those bytes bounding it. *)
+
+val parse_string_with_counts :
+  MarshalScan.context -> string -> (data * obj LargeArray.t) * MarshalScan.counts
+(** [parse_bytes_with_counts] on a whole string. *)
 
 (** {6 Functorized version} *)
 
-module type Input =
-sig
-  type t
-  val input_byte : t -> int
-  (** Input a single byte *)
-
-  val input_binary_int : t -> int
-  (** Input a big-endian 31-bits signed integer *)
-end
+module type Input = MarshalScan.Input
 (** Type of inputs *)
 
 module type S =
 sig
   type input
-  val parse : input -> (data * obj LargeArray.t)
-  (** Return the entry point and the reification of the memory out of a
-      marshalled structure. *)
+  val parse : MarshalScan.context -> remaining:int -> input -> (data * obj LargeArray.t) * MarshalScan.counts
+  (** [parse ctx ~remaining i] returns the entry point and the reification
+      of the memory out of a marshalled structure, read from [i] by
+      [MarshalScan.Make]'s item decoder with the [Analyze] grammar, which
+      checks every item before this builds anything from it, and the scan's
+      counts; [remaining] is the number of bytes [i] holds from the value's
+      first. *)
 end
 
 module Make (M : Input) : S with type input = M.t
 (** Functorized version of the previous code. *)
 
 val instantiate : data * obj LargeArray.t -> Obj.t
-(** Create the OCaml object out of the reified representation. *)
+(** Create the OCaml object out of the reified representation. A forward
+    block of size 1 is created only once its field is, so that no
+    collection can meet it before its field is set. *)
