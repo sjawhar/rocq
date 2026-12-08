@@ -17,6 +17,8 @@
 #   W10       a summary that is not a record of 5 fields (P1-P3)
 #   W11       escaped and bounded texts (P4-P6, N2, N3, WK-*, the long chains and names)
 #   W12       Validate's refusal, its `Context:` dump kept as in stock (V1-V5)
+#   W14       a worker's read of a table that the main process hashed: its seek or its read fails (W14-*, two
+#             cases this script runs itself, before the rows)
 #   H         controls: honest files and the refusals stock already makes with exit 1, as in stock
 #
 # routes rec (the client with its closure), norec, dep (the forged library a dependency), depval, admit, and chal
@@ -33,12 +35,14 @@
 # forged tree, a copy of an honest one whose .vo files rocqchk_crafted/edit.ml (values, through
 # misc/rocqchk_forge_lib.ml) or rocqchk_crafted/vot.py (header and table of segments) rewrites. A tree that
 # cannot be made fails each row that reads it, except optional near-maximum sparse files on an unavailable
-# tmpfs or a filesystem that refuses their size. Then runner.py runs the rows: `ok <id>`, `FAIL <id> (path <W>):
-# <what differs>` or `skipped <id>` (optional sparse files, or C6-C8, C10 without the native compiler), and the last
-# line `cases: <run> run, <ok> ok, <seconds> s`. Each row's output is misc/rocqchk_crafted.out/<id>.out, its exit
-# status <id>.exit (the number, the signal's name or `timeout`), the verdict file of a -compare run that wrote one
-# <id>.verdict, and the trees' log misc/rocqchk_crafted.out/trees.log. Run from test-suite/, as the misc rule of
-# test-suite/Makefile runs it.
+# tmpfs or a filesystem that refuses their size. Then the two W14 cases print their `ok <id>` or `FAIL <id> (path
+# W14): <what differs>` lines, and runner.py runs the rows: `ok <id>`, `FAIL <id> (path <W>): <what differs>` or
+# `skipped <id>` (optional sparse files, or C6-C8, C10 without the native compiler), and the last line `cases: <run>
+# run, <ok> ok, <seconds> s`, which counts the rows only. Each case's output is misc/rocqchk_crafted.out/<id>.out,
+# its exit status <id>.exit (for a row the number, the signal's name or `timeout`; for a W14 case the status that
+# wait gives), the verdict file of a -compare run that wrote one <id>.verdict, the processes that stopped at a W14
+# case's window <id>.window, and the trees' log misc/rocqchk_crafted.out/trees.log. Run from test-suite/, as the
+# misc rule of test-suite/Makefile runs it.
 
 : "${BIN:=$(dirname "$(command -v rocq)")/}"
 [ -f misc/rocqchk_forge_lib.ml ] || { echo "misc/rocqchk_crafted.sh: run it from test-suite/"; exit 1; }
@@ -315,6 +319,103 @@ forged v4 c5 python3 "$V" wrongtype @D@/X.vo summary library
 # the coqc client, beside each tree a coqc row reads
 for t in s2 s2c s5 rep-r3-noopq rep-r3-nosum t2 c5 o7; do cp "$H/src/use/Use.v" "$TR/$t/"; done
 
+# W14: a worker's read of a table that the main process hashed (CheckLibrary.read_opaque_table). At -j 2 the main
+# process hashes c5's X table when it interns X, and a worker reads it again. Each process that reads it stops
+# first (ROCQCHK_OPAQUE_AT, the window of misc/rocqchk_lazyopaque.sh) until the window's `go` is there, for at most
+# a minute. While a worker waits there, X.vo is replaced:
+#   seek  by a FIFO with a writer held open: the worker's open succeeds and its seek fails (ESPIPE);
+#   read  by a directory: the worker's open and seek succeed and its read fails (EISDIR).
+# No `go` is made, so the worker goes on after its minute, fails, and must print the changed-file refusal and exit
+# with code 1. The main process then reads the table itself, to find the first table that does not parse
+# (CheckLibrary.raise_first_table_error); it stops at the window too, X.vo is put back, and `go` is made, so its
+# read succeeds and the outcome is the worker's alone: exit status 1, `Worker process <pid> exited with code 1`
+# for a process that stopped at the window and is not the main process, and no anomaly. With the handler's
+# Sys_error removed the worker ends in the OS error's anomaly, which the FAIL line quotes. The two cases run side by
+# side, so the minute is spent once.
+w14() {
+  local id=$1 kind=$2 t="$W/w14-$2" win="$W/w14-$2.win" out="$O/$1.out"
+  local rc pid deadline m workers=() main="" why=() flat x r=""
+  mkdir "$win"
+  if ! made c5 || ! cp -a "$TR/c5" "$t" 2>> "$LOG" || ! cp "$t/X.vo" "$t/X.intact" 2>> "$LOG"; then
+    echo "FAIL $id (path W14): its tree c5 was not made"
+    return
+  fi
+  env -u OCAMLRUNPARAM -u ROCQCHK_INTERN_AT -u ROCQCHK_CHECK_AT -u ROCQCHK_COOK_CROSS_CHECK \
+    -u ROCQCHK_INDMERGE_CROSS_CHECK ROCQCHK_OPAQUE_AT="before:T.X:$win" \
+    "$RC" -o -bytecode-compiler yes -j 2 -Q "$t" T -norec T.X > "$out" 2>&1 &
+  pid=$!
+  # marks: the processes that stopped at the window, workers (not $pid) and the main process ($pid)
+  marks() {
+    workers=()
+    for m in "$win"/before-*; do
+      [ -e "$m" ] || continue
+      if [ "${m##*/before-}" = "$pid" ]; then main=$pid; else workers+=("${m##*/before-}"); fi
+    done
+  }
+  # replace: X.vo becomes the FIFO, its writer held on fd 7, or the directory
+  replace() {
+    rm -f "$t/X.vo" || return 1
+    if [ "$kind" = seek ]; then mkfifo "$t/X.vo" && exec 7<> "$t/X.vo"; else mkdir "$t/X.vo"; fi
+  }
+  deadline=$(($(date +%s) + 60))
+  while marks; [ ${#workers[@]} = 0 ] && [ -z "$main" ] && [ "$(date +%s)" -lt "$deadline" ] \
+    && kill -0 "$pid" 2> /dev/null; do sleep 0.05; done
+  # X.vo is replaced only while a worker, and no other process, waits at the window.
+  if [ ${#workers[@]} = 0 ]; then
+    why+=("no worker stopped before its read of X's table")
+  elif [ -n "$main" ]; then
+    why+=("the main process read X's table before the worker did")
+  elif replace; then
+    deadline=$(($(date +%s) + 60 + 90)) # the worker's minute at the window (CheckLibrary.test_at), and a margin
+    while marks; [ -z "$main" ] && [ "$(date +%s)" -lt "$deadline" ] && kill -0 "$pid" 2> /dev/null; do
+      sleep 0.05
+    done
+  else
+    why+=("X.vo could not be replaced")
+  fi
+  # X.vo is put back before `go`, so the main process's read succeeds. The FIFO's writer is closed before the wait,
+  # so a read that reached the FIFO meets its end instead of waiting for bytes.
+  rm -rf "$t/X.vo" && mv "$t/X.intact" "$t/X.vo" || why+=("X.vo could not be put back")
+  touch "$win/go"
+  exec 7>&-
+  wait "$pid"
+  rc=$?
+  marks
+  echo "$rc" > "$O/$id.exit"
+  echo "main process $pid; stopped at the window: main ${main:-no}, workers ${workers[*]:-none}" > "$O/$id.window"
+  [ "$rc" = 1 ] || why+=("its exit status is not 1")
+  flat=$(tr -s ' \n' ' ' < "$out")
+  case $flat in
+    *"$t/X.vo: its opaque proofs changed while it was being checked. Try to rebuild it."*) ;;
+    *) why+=("no line is the worker's changed-file refusal") ;;
+  esac
+  x=""
+  for m in "${workers[@]}"; do
+    case $flat in *"Worker process $m exited with code 1 "*) x=$m ;; esac
+  done
+  [ -n "$x" ] || why+=("no worker that stopped at the window is reported as a worker that exited with code 1")
+  if grep -q Anomaly "$out"; then
+    x=$(grep -o 'Sys_error "[^"]*"' "$out" | head -n 1)
+    why+=("its output holds an anomaly${x:+ ($x)}")
+  fi
+  if [ ${#why[@]} = 0 ]; then
+    echo "ok $id"
+  else
+    for x in "${why[@]}"; do r="${r:+$r; }$x"; done
+    echo "FAIL $id (path W14): $r"
+  fi
+}
+w14 W14-worker-seek-error-j2 seek > "$W/w14-seek.line" &
+w14seek=$!
+w14 W14-worker-read-error-j2 read > "$W/w14-read.line" &
+w14read=$!
+wait "$w14seek" "$w14read"
+w14_rc=0
+for x in seek read; do
+  cat "$W/w14-$x.line"
+  grep -q '^ok ' "$W/w14-$x.line" || w14_rc=1
+done
+
 # The rows. The build's OCaml version is in the version-mismatch message; rocq native-precompile needs OCaml's
 # native compiler, with which a build has native dynlink.
 ocamlv=$("$RQ" --print-version 2> /dev/null | cut -d' ' -f2)
@@ -325,4 +426,5 @@ python3 "$H/runner.py" --cases "$H/cases.tsv" --trees "$TR" --work "$W/cases" --
   --rc "$RC" --rq "$RQ" --coqlib "$coqlib" --ocaml-version "$ocamlv" --native "$native" --start "$start" \
   --max-int "$maxint"
 rc=$?
+[ "$w14_rc" = 0 ] || rc=1
 exit "$rc"
