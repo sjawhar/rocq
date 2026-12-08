@@ -46,8 +46,8 @@ the OCaml that runs edit.ml: --max-int N, and -N - 1)):
               "ref" scans the last fatal block when no block is the expected refusal, and nothing when the run
               prints no fatal line
   context     the lines from `Context:` to the one before the next `Fatal Error:` are these, digests masked
-              and spaces and newlines left out (Validate's dump, which stays as at the base; where its Format
-              boxes break lines follows the width of the paths it prints)
+              and spaces and newlines left out (Validate's dump; where its Format boxes break lines follows
+              the width of the paths it prints)
   native      the row needs the native compiler: `skipped <id>` on a build without it
   large_file  only near-maximum sparse-file rows: `skipped <id>` if all unmade trees have `skipped: <reason>`
               status (tmpfs unavailable or the filesystem refused extension); missing/FAILED trees still FAIL
@@ -419,14 +419,14 @@ def judge(e, data, rc, ctx):
     if e.get("nofatal") and blocks:
         why.append("it prints a fatal line (%s)" % kind(blocks[-1][0]))
     if "notices" in e and notices(lines) != [x(n) for n in e["notices"]]:
-        why.append("its progress notices and context summary are not the base's")
+        why.append("its progress notices and context summary are not the expected ones")
     if "output" in e and text != x(e["output"]):
-        why.append("its output is not the base's")
+        why.append("its output is not the expected text")
     if "verdict" in e:
         if not os.path.isfile(ctx.verdict):
             why.append("it writes no verdict file")
         elif open(ctx.verdict, "rb").read().decode("latin-1").rstrip("\n") != e["verdict"].rstrip("\n"):
-            why.append("its verdict file is not the base's")
+            why.append("its verdict file is not the expected one")
     if e.get("noverdict") and os.path.exists(ctx.verdict):
         why.append("it writes a verdict file")
     if e.get("noreport"):
@@ -455,7 +455,7 @@ def judge(e, data, rc, ctx):
             why.append("it prints no `Context:` line")
         elif (WHITE.sub("", "".join(mask_digests(ln) for ln in got))
               != WHITE.sub("", "".join(x(ln) for ln in e["context"]))):
-            why.append("the `Context:` line and the dump before its fatal line are not the base's")
+            why.append("the `Context:` line and the dump before its fatal line are not the expected ones")
     return why
 
 

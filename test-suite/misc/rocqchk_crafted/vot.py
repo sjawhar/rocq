@@ -87,7 +87,7 @@ def segments(b):
 def headsim(b):
     """What ObjFile.open_in does with the bytes b, as one line: the reads of lib/objFile.ml in order, with the
     name-length rule checked before each name (signed int32 < 0: Negative; more than the bytes left: Past_end, the
-    base's premature-end text). The version is not checked."""
+    premature-end text). The version is not checked."""
     size = len(b)
 
     def i32(o):
