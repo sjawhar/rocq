@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BET-2483: byte edits of a .vo file's header and table of segments (lib/objFile.ml's layout, every integer
+"""Byte edits of a .vo file's header and table of segments (lib/objFile.ml's layout, every integer
 big-endian: int32 magic, int32 version, int64 position of the table; the segments, each its data then its 16-byte
 MD5; the table: int32 count, then per entry int32 name length, the name, int64 position, int64 length, 16-byte MD5).
 
@@ -14,7 +14,7 @@ MD5; the table: int32 count, then per entry int32 name length, the name, int64 p
   vot.py cut FILE SEG FIELD                 the file cut one byte into the entry SEG's FIELD (pos, len or digest);
                                             SEG must be the last entry
   vot.py truncate FILE N                    keep the first N bytes
-  vot.py headsim FILE                       print what the head's ObjFile.open_in does with the file (plan D4, D11)
+  vot.py headsim FILE                       print what ObjFile.open_in does with the file
   vot.py magic FILE N / version FILE N      the header's magic number or version := N (unsigned 32 bits)
   vot.py point FILE SEG OTHER               the entry SEG := OTHER's position, length and MD5 (in place)
   vot.py wrongtype FILE SEG OTHER           the segment SEG's data := OTHER's data, the file rewritten with fresh
@@ -23,8 +23,12 @@ MD5; the table: int32 count, then per entry int32 name length, the name, int64 p
 Each edit prints one `verified ...` line: the edit read back from the written file.
 """
 import hashlib
+import os
 import struct
 import sys
+
+sys.path.insert(0, os.path.join(os.getcwd(), "misc"))
+import vo_segments  # noqa: E402
 
 MAGIC = 0x436F7121
 
@@ -78,30 +82,10 @@ def segments(b):
     return out
 
 
-def write_segments(p, ver, segs):
-    """test-suite/misc/vo_segments.py's write: the segments in name order, fresh MD5s and table."""
-    out = bytearray(struct.pack(">II", MAGIC, ver)) + struct.pack(">Q", 0)
-    summ = []
-    for name in sorted(segs):
-        data = segs[name]
-        pos = len(out)
-        out += data
-        h = hashlib.md5(data).digest()
-        out += h
-        summ.append((name, pos, len(data), h))
-    sp = len(out)
-    out += struct.pack(">I", len(summ))
-    for name, pos, ln, h in summ:
-        nb = name.encode()
-        out += struct.pack(">I", len(nb)) + nb + struct.pack(">QQ", pos, ln) + h
-    struct.pack_into(">Q", out, 8, sp)
-    wr(p, bytes(out))
-
-
 def headsim(b):
-    """What the head's ObjFile.open_in (plan decisions D4 and D11, table T1) does with the bytes b, as one line:
-    the reads of lib/objFile.ml in order, with the name-length rule checked before each name (signed int32 < 0:
-    Negative; more than the bytes left: Past_end, the base's premature-end text). The version is not checked."""
+    """What ObjFile.open_in does with the bytes b, as one line: the reads of lib/objFile.ml in order, with the
+    name-length rule checked before each name (signed int32 < 0: Negative; more than the bytes left: Past_end, the
+    base's premature-end text). The version is not checked."""
     size = len(b)
 
     def i32(o):
@@ -217,7 +201,7 @@ def main(argv):
         (ver,) = struct.unpack_from(">I", b, 4)
         segs = segments(bytes(b))
         segs[seg] = segs[other]
-        write_segments(p, ver, segs)
+        vo_segments.write(p, ver, segs)
         print("verified wrongtype: %s: segment %s holds %s's data (%d bytes)" % (p, seg, other, len(segments(rd(p))[seg])))
     else:
         raise SystemExit("unknown command " + cmd)

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""The case runner and judge of misc/rocqchk_crafted.sh (BET-2483): run each row of cases.tsv and print
+"""The case runner and judge of misc/rocqchk_crafted.sh: run each row of cases.tsv and print
 `ok <id>`, `FAIL <id> (path <paths>): <what differs>` or `skipped <id>`, then
 `cases: <run> run, <ok> ok, <seconds> s`. Exit 1 when a row FAILs, else 0.
 
   runner.py --cases FILE --trees DIR --work DIR --out DIR --repro DIR --rc ROCQCHK --rq ROCQ --coqlib DIR
-            --ocaml-version V --native yes|no --start EPOCH
+            --ocaml-version V --native yes|no --start EPOCH --max-int N
 
 cases.tsv: one row per line, `#` lines are comments; tab-separated fields
   id  paths  template  expect  what
-paths are the decision paths of the plan's inventory (W1-W13, H). The template is the command, split on spaces:
+paths are the decision paths (W1-W13, H). The template is the command, split on spaces:
   @RC@ @RQ@                   rocqchk and rocq
   @TREE:<t>@                  the directory of tree <t> (misc/rocqchk_crafted.sh makes the trees)
   @TFILE:<t>:<file>@          a file of tree <t>
@@ -23,7 +23,8 @@ searches it), @CWD:<t>@ (run in tree <t>; default the case's own directory).
 
 expect is a JSON object; every key it holds is a check (texts may hold @TREE:<t>@, @CHAL@ (the case's challenge
 directory), @CASE@, @REPRO@ (where repro/make_inputs.py built the reproducer's inputs, whose source paths
-Validate's dump prints) and @OCAMLV@ (the build's OCaml version)):
+Validate's dump prints), @OCAMLV@ (the build's OCaml version), and @MAXINT@ and @MININT@ (max_int and min_int of
+the OCaml that runs edit.ml: --max-int N, and -N - 1)):
   exit        the exit status
   last        the last `Fatal Error:` line, exactly
   worker      a `Fatal Error:` line that is exactly this (the worker's refusal at -j 2), and the last one is the
@@ -41,9 +42,9 @@ Validate's dump prints) and @OCAMLV@ (the build's OCaml version)):
   contains    the output (spaces and newlines read as above) holds this; noanomaly: no `Anomaly` in it;
               noerror: no line that begins `Error`
   scan        {"on": "ref"|"last"|"output", "drop": [paths]}: the message (the block of the refusal line, the
-              last fatal block, or the whole output) holds only 0x0A and 0x20-0x7E once the paths are removed
-              (decision D10 of the plan); "ref" scans the last fatal block when no block is the expected
-              refusal, and nothing when the run prints no fatal line
+              last fatal block, or the whole output) holds only 0x0A and 0x20-0x7E once the paths are removed;
+              "ref" scans the last fatal block when no block is the expected refusal, and nothing when the run
+              prints no fatal line
   context     the lines from `Context:` to the one before the next `Fatal Error:` are these, digests masked
               and spaces and newlines left out (Validate's dump, which stays as at the base; where its Format
               boxes break lines follows the width of the paths it prints)
@@ -54,8 +55,7 @@ A FAIL reason names what differs in words: no exit code, signal, time, pid or ad
 Every run: timeout --foreground 60 (seconds), stack 8 MiB, stdin /dev/null, stdout and stderr together into
 <out>/<id>.out, none of OCAMLRUNPARAM and the ROCQCHK_* debug variables (the graders' form). Beside the output,
 <out>/<id>.exit holds its exit status (the number, the signal's name or `timeout`) and <out>/<id>.verdict the
--compare-out file when the run wrote one (the grading trace reads them). Nothing here kills,
-reaps or signals a process, nor makes a process group or a session.
+-compare-out file when the run wrote one (the grading trace reads them).
 """
 import argparse
 import hashlib
@@ -79,10 +79,10 @@ WORKER_PID = re.compile(r"Worker process [0-9]+")
 WORKER_LAST = re.compile(r"^Fatal Error: Worker process PID exited with code 1( |$)")
 WHITE = re.compile(r"[ \n]+")
 STRING = re.compile(r'"(?:[^"\\]|\\(?:[0-9]{3}|.))*"')
-TOKEN = re.compile(r"@(TREE:[A-Za-z0-9_.+-]+|CHAL|CASE|REPRO|OCAMLV)@")
+TOKEN = re.compile(r"@(TREE:[A-Za-z0-9_.+-]+|CHAL|CASE|REPRO|OCAMLV|MAXINT|MININT)@")
 
 
-# --- text helpers (genrepocases.py of the BET-2483 kit, which writes cases.tsv, uses the same ones)
+# --- text helpers (genrepocases.py, which writes cases.tsv, uses the same ones)
 
 def normalize(s):
     """s with every run of spaces and newlines one space, and none at either end."""
@@ -184,7 +184,8 @@ class Ctx:
             if k.startswith("TREE:"):
                 return lat(self.tree(k[5:]))
             return {"CHAL": lat(self.chal), "CASE": lat(self.cdir), "REPRO": lat(self.a.repro),
-                    "OCAMLV": self.a.ocaml_version}[k]
+                    "OCAMLV": self.a.ocaml_version, "MAXINT": str(self.a.max_int),
+                    "MININT": str(-self.a.max_int - 1)}[k]
         return TOKEN.sub(one, s)
 
 
@@ -473,6 +474,7 @@ def main():
     ap = argparse.ArgumentParser()
     for k in ("cases", "trees", "work", "out", "repro", "rc", "rq", "coqlib", "ocaml-version", "native", "start"):
         ap.add_argument("--" + k, required=True)
+    ap.add_argument("--max-int", type=int, required=True)
     a = ap.parse_args()
     a.trees, a.work, a.out, a.repro = (os.path.abspath(p) for p in (a.trees, a.work, a.out, a.repro))
     pre = prelude(a.coqlib)

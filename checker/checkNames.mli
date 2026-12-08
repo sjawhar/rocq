@@ -36,8 +36,8 @@ val valid_kername : KerName.t -> bool
 
 val text_bound : int
 (** 1,024: the number of bytes of a text read from a [.vo] file that an error
-    message prints, past which it is cut (spec R6's bound for a name, a chain
-    or a piece of a reason). *)
+    message prints, past which it is cut (the bound for a name, a chain or a
+    piece of a reason). *)
 
 val quote : string -> string
 (** A refused name in an error message: between double quotes, with

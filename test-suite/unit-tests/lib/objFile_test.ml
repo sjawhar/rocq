@@ -1,5 +1,5 @@
 (* The rules by which rocqchk refuses a crafted .vo file with a clean
-   error (BET-2483). Each list below is one unit test, labelled with its
+   error. Each list below is one unit test, labelled with its
    id; each of its tests is one row of the rule's table, labelled with the
    row's name, so the log reads "TEST SUCCEEDED: <id>:<index>:<row>":
 
@@ -30,10 +30,8 @@ let assert_string ?(msg = "") expected actual =
 
 let a n = String.make n 'a'
 
-(* The outcome of [f ()]: its value, or the exception it raised. *)
 let outcome f = match f () with v -> Ok v | exception e -> Error e
 
-(* The text the standard exception printer gives. *)
 let printed e = Pp.string_of_ppcmds (CErrors.print e)
 
 (* The exception [CErrors.anomaly] raises: cErrors.mli does not export
@@ -61,17 +59,15 @@ let dual ~user ~canonical =
 let assert_dirpath expected actual =
   assert_equal ~cmp:Names.DirPath.equal ~printer:Names.DirPath.to_string expected actual
 
-(* UT-namelen: plan table T1. The first rule that holds decides:
-   negative, past the bytes left, longer than the runtime's longest
-   string, else the length converted with [to_int]. *)
+(* UT-namelen. The first rule that holds decides: negative, past the
+   bytes left, longer than the runtime's longest string, else the length
+   converted with [to_int]. *)
 
 (* The conversion of a 32-bit runtime: the low 31 bits, the sign from
    bit 30. *)
-let to_int32 x =
-  let n = Int32.to_int x land 0x7FFFFFFF in
-  if n land 0x40000000 <> 0 then n - 0x80000000 else n
+let to_int32 x = Int64.to_int (Int64.shift_right (Int64.shift_left (Int64.of_int32 x) 33) 33)
 
-let bits64 = (max_int, Int32.to_int)
+let native = (max_int, Int32.to_int)
 let bits32 = (16_777_211, to_int32)
 let gib4 = 0x1_0000_0000L
 
@@ -87,14 +83,14 @@ let namelen (name, nlen, left, (max_len, to_int), expected) =
       (ObjFile.check_name_length ~left ~max_len ~to_int nlen)
 
 let ut_namelen = "UT-namelen" >::: List.map namelen [
-    "zero", 0l, 4096L, bits64, `Name 0;
-    "left-1", 4095l, 4096L, bits64, `Name 4095;
-    "left", 4096l, 4096L, bits64, `Name 4096;
-    "left+1", 4097l, 4096L, bits64, `Past_end;
-    "max-past", 0x7FFFFFFFl, 4096L, bits64, `Past_end;
-    "bit30-past", 0x40000000l, 4096L, bits64, `Past_end;
-    "neg1", 0xFFFFFFFFl, 4096L, bits64, `Negative;
-    "min", 0x80000000l, 4096L, bits64, `Negative;
+    "zero", 0l, 4096L, native, `Name 0;
+    "left-1", 4095l, 4096L, native, `Name 4095;
+    "left", 4096l, 4096L, native, `Name 4096;
+    "left+1", 4097l, 4096L, native, `Past_end;
+    "max-past", 0x7FFFFFFFl, 4096L, native, `Past_end;
+    "bit30-past", 0x40000000l, 4096L, native, `Past_end;
+    "neg1", 0xFFFFFFFFl, 4096L, native, `Negative;
+    "min", 0x80000000l, 4096L, native, `Negative;
     "below-max32", 16_777_210l, gib4, bits32, `Name 16777210;
     "at-max32", 16_777_211l, gib4, bits32, `Name 16777211;
     "over-max32", 16_777_212l, gib4, bits32, `Too_long;
@@ -103,7 +99,7 @@ let ut_namelen = "UT-namelen" >::: List.map namelen [
     "min-32", 0x80000000l, gib4, bits32, `Negative;
     (* A reader that converts first reads 16. *)
     "bit31-small-32", 0x80000010l, gib4, bits32, `Negative;
-    "left-0", 1l, 0L, bits64, `Past_end;
+    "left-0", 1l, 0L, native, `Past_end;
   ] @ [
     "negative-text" >:: (fun () ->
         assert_string "entry 0 declares a name of -1 bytes"
@@ -114,14 +110,13 @@ let ut_namelen = "UT-namelen" >::: List.map namelen [
           (ObjFile.name_length_reason ~entry:2 ~max_len:16777211 16777212l));
   ]
 
-(* UT-handler: plan table T2. The reader of the table of segments of
-   "F.vo" raises the row's exception. *)
+(* UT-handler. The reader of the table of segments of "F.vo" raises the
+   row's exception. *)
 
 let file = "F.vo"
 
 let read_table e = outcome (fun () -> ObjFile.with_table_reader ~file (fun () -> raise e))
 
-(* A UserError that prints [text]. *)
 let handler_user_error name e text =
   name >:: fun () ->
     match read_table e with
@@ -130,7 +125,6 @@ let handler_user_error name e text =
     | Error u -> assert_failure ("raised " ^ Printexc.to_string u ^ ", expected a UserError")
     | Ok () -> assert_failure "returned, expected a UserError"
 
-(* The same exception. *)
 let handler_same name e =
   name >:: fun () ->
     match read_table e with
@@ -139,7 +133,6 @@ let handler_same name e =
       assert_failure ("raised " ^ Printexc.to_string e' ^ ", expected " ^ Printexc.to_string e)
     | Ok () -> assert_failure ("returned, expected " ^ Printexc.to_string e)
 
-(* [Bad_vo] of the segment "table of segments" with the reason [reason]. *)
 let handler_bad_vo name e reason =
   name >:: fun () ->
     match read_table e with
@@ -180,9 +173,9 @@ let ut_handler = "UT-handler" >::: [
         assert_equal ~printer:string_of_int 42 (ObjFile.with_table_reader ~file (fun () -> 42)));
   ]
 
-(* UT-catch: plan table T4, its first line. A refusal passes the catch of
-   the statement report's walk, as every critical exception does; a
-   non-critical exception becomes a warning and an axiom. *)
+(* UT-catch. A refusal passes the catch of the statement report's walk,
+   as every critical exception does; a non-critical exception becomes a
+   warning and an axiom. *)
 
 let refusal = { LoadRefusal.r_file = file; r_library = "T.X"; r_segment = "opaques"; r_reason = "r" }
 
@@ -204,8 +197,8 @@ let ut_catch = "UT-catch" >::: List.map catch [
     "stack-overflow", Stack_overflow, false;
   ]
 
-(* UT-cut: plan table T3. A text longer than the bound is cut, escaped
-   and followed by its length; a quoted one is cut inside the quotes. *)
+(* UT-cut. A text longer than the bound is cut, escaped and followed by
+   its length; a quoted one is cut inside the quotes. *)
 
 let cut (name, f, expected) = name >:: fun () -> assert_string expected (f ())
 let text ~escape n s () = System.bounded_text ~escape n s
@@ -232,8 +225,8 @@ let ut_cut = "UT-cut" >::: List.map cut [
     "bad8", text ~escape:true 4 "\255\254\255\254\255", "\\255\\254\\255\\254 [... 5 bytes]";
   ]
 
-(* UT-refusal: plan table T9, the rows that do not begin "w2-". Each
-   reason goes through [LoadRefusal.refuse], which keeps it as given. *)
+(* UT-refusal. Each reason goes through [LoadRefusal.refuse], which keeps
+   it as given. *)
 
 let refused ~library ~segment reason =
   match LoadRefusal.refuse ~file ~library ~segment reason with
@@ -272,7 +265,6 @@ let chain_row name n =
     assert_string ~msg:"CheckLibrary.cycle_reason" expected reason;
     assert_refusal ~library:(dirpath "T.X") ~shown:"T.X" ~segment:"summary" reason
 
-(* 2,000 bytes each. *)
 let long_table = dirpath ("T." ^ String.make 1998 't')
 let long_constant = same ("T.X." ^ String.make 1996 'c')
 
@@ -337,8 +329,8 @@ let ut_w1 = "UT-w1" >::: [
           (CheckLibrary.outside_table_reason ~index:block_index ~length:1));
   ]
 
-(* UT-w2: plan table T9, the rows "w2-*". The library a refusal names is
-   the root of the constant's user name, never of its canonical name. *)
+(* UT-w2. The library a refusal names is the root of the constant's user
+   name, never of its canonical name. *)
 
 let holder = lazy (dual ~user:"T.Holder.q" ~canonical:"T.Target.q")
 

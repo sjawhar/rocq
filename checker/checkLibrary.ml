@@ -345,17 +345,6 @@ let refusal_file_from ~recorded ~locate dp =
     | Some f -> f
     | None -> "no file of library " ^ LoadRefusal.text (DirPath.to_string dp) ^ " is loaded"
 
-(* The file the load path gives a library, or [None]: set when the module is
-   initialised, after the load-path functions below ([library_file]). *)
-let locate_library_file : (DirPath.t -> string option) ref = ref (fun _ -> None)
-
-(* The file a refusal of the opaque proofs of [dp] names, looked up only when
-   the refusal is built: the file this process read [dp] from, else the one
-   the load path gives it. *)
-let refusal_file dp =
-  refusal_file_from ~recorded:(fun dp -> LibraryMap.find_opt dp !library_files)
-    ~locate:!locate_library_file dp
-
 (* The table of [dp], read on first use and kept for this process, or [None]
    when no library this process interned is [dp]. A [dp] that is not a
    library name ([is_dirpath]) is none, and is never compared. *)
@@ -377,28 +366,6 @@ let opaque_table dp =
   | Some t -> t
   | None -> assert false
 
-(* The entry of the handle [i] of the opaque constant [kn] in the table of
-   [dp]. Every library this process interned has a table: a handle that
-   names any other library, or no library name at all, is refused (path
-   W2), and so is an index that is not an integer or is outside the table
-   (path W1). *)
-let access_opaque_table kn dp i =
-  let i = Opaqueproof.repr_handle i in
-  let t = match find_opaque_table_opt dp with
-    | Some t -> t
-    | None ->
-      let library = refusal_library kn in
-      LoadRefusal.refuse ~file:(refusal_file library) ~library ~segment:opaques_seg.ObjFile.id
-        (missing_table_reason ~constant:kn ~table:dp ~index:i)
-  in
-  let n = Array.length t in
-  let () =
-    if not (Obj.is_int (Obj.repr i)) || i < 0 || i >= n then
-      LoadRefusal.refuse ~file:(refusal_file dp) ~library:dp ~segment:opaques_seg.ObjFile.id
-        (outside_table_reason ~index:i ~length:n)
-  in
-  t.(i)
-
 (* A test-only cross-check, off by default: with ROCQCHK_COOK_CROSS_CHECK
    set to a non-empty value, every opaque body is also cooked by the stock
    [Discharge.cook_opaque_proofterm] (no memo: it keeps unchanged subterms
@@ -417,20 +384,6 @@ let cook_cross_check ci stored cooked =
     if not (Constr.equal cooked tree) then
       CErrors.anomaly
         Pp.(str "cook cross-check: the shared cook differs from the stock cook.")
-
-let indirect_accessor kn o =
-  let (sub, ci, dp, i) = Opaqueproof.repr o in
-  let c = access_opaque_table kn dp i in
-  let c = match c with
-  | None ->  CErrors.user_err Pp.(str "Cannot access opaque delayed proof.")
-  | Some (c, _unchecked) -> c
-  in
-  let (cooked, prv) = Discharge.cook_opaque_proofterm_shared ci c in
-  let () = cook_cross_check ci c cooked in
-  let c = Mod_subst.subst_mps_list sub cooked in
-  (c, prv)
-
-let () = Mod_checking.set_indirect_accessor indirect_accessor
 
 (* The tables of opaque proofs the main process hashed and did not parse,
    newest first, each recorded at the point of the walk where stock parses
@@ -600,10 +553,48 @@ let try_locate_absolute_library dir =
 
 let library_file dir = snd (try_locate_absolute_library dir)
 
-let () =
-  locate_library_file := fun dir ->
-    try Some (library_file dir)
-    with e when CErrors.noncritical e -> None
+(* The file a refusal of the opaque proofs of [dp] names, looked up only when
+   the refusal is built: the file this process read [dp] from, else the one
+   the load path gives it. *)
+let refusal_file dp =
+  let locate dp = try Some (library_file dp) with e when CErrors.noncritical e -> None in
+  refusal_file_from ~recorded:(fun dp -> LibraryMap.find_opt dp !library_files) ~locate dp
+
+(* The entry of the handle [i] of the opaque constant [kn] in the table of
+   [dp]. Every library this process interned has a table: a handle that
+   names any other library, or no library name at all, is refused (path
+   W2), and so is an index that is not an integer or is outside the table
+   (path W1). *)
+let access_opaque_table kn dp i =
+  let i = Opaqueproof.repr_handle i in
+  let t = match find_opaque_table_opt dp with
+    | Some t -> t
+    | None ->
+      let library = refusal_library kn in
+      LoadRefusal.refuse ~file:(refusal_file library) ~library ~segment:opaques_seg.ObjFile.id
+        (missing_table_reason ~constant:kn ~table:dp ~index:i)
+  in
+  let n = Array.length t in
+  let () =
+    if not (Obj.is_int (Obj.repr i)) || i < 0 || i >= n then
+      LoadRefusal.refuse ~file:(refusal_file dp) ~library:dp ~segment:opaques_seg.ObjFile.id
+        (outside_table_reason ~index:i ~length:n)
+  in
+  t.(i)
+
+let indirect_accessor kn o =
+  let (sub, ci, dp, i) = Opaqueproof.repr o in
+  let c = access_opaque_table kn dp i in
+  let c = match c with
+  | None ->  CErrors.user_err Pp.(str "Cannot access opaque delayed proof.")
+  | Some (c, _unchecked) -> c
+  in
+  let (cooked, prv) = Discharge.cook_opaque_proofterm_shared ci c in
+  let () = cook_cross_check ci c cooked in
+  let c = Mod_subst.subst_mps_list sub cooked in
+  (c, prv)
+
+let () = Mod_checking.set_indirect_accessor indirect_accessor
 
 let try_locate_qualified_library lib = match lib with
 | PhysicalFile f ->

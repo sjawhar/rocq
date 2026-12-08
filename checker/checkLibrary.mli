@@ -55,7 +55,7 @@ val refusal_file_from :
   DirPath.t -> string
 (** The file a refusal names for a library: the one [recorded] gives, else
     the one [locate] gives, else [no file of library <l> is loaded], the
-    library's name through [LoadRefusal.text]. It raises nothing. *)
+    library's name through [LoadRefusal.text]. *)
 
 val outside_table_reason : index:int -> length:int -> string
 (** The reason of the refusal of a handle whose [index] is outside its

@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# rocqchk must end a crafted .vo file in a clean refusal (BET-2483): exit 1 and the line
+# rocqchk must end a crafted .vo file in a clean refusal: exit 1 and the line
 #
 #   Fatal Error: User error: Corrupted file "<file>": library <l>, segment <s>: <reason>. Try to rebuild it.
 #
 # where stock ends in an anomaly (exit 129), a Failure, a signal, an out-of-memory or bytes copied raw from the
-# file, and an honest file must check as it does in stock. Each row of misc/rocqchk_crafted/cases.tsv is one id of
-# the plan's case inventory (dispatch://BET-2483/artifact/plan-md, section "The case inventory", 377 rows):
+# file, and an honest file must check as it does in stock. Each row of misc/rocqchk_crafted/cases.tsv is one case:
 #
 #   W1, W2    an opaque proof's index outside its table, a handle that names a table no library holds (O*, WK-*),
 #             at -j 1 and in a worker at -j 2, through -o, -statement-report (W3, W4) and -compare, and through a
@@ -24,11 +23,11 @@
 # (the forged files as the challenge of a -compare run), at -j 1, 2 and 16. For a REF row the judge reads the exit
 # status, the whole refusal line with the tree's absolute path, the row's extras (no `Statement report` warning,
 # no verdict file, the -j 2 worker's line and the main process's `Worker process PID exited with code 1`), and
-# the refusal holds only 0x0A and 0x20-0x7E apart from the path (decision D10); runner.py documents each check.
+# the refusal holds only 0x0A and 0x20-0x7E apart from the path; runner.py documents each check.
 #
-# This script makes the trees as the kit's trees.sh makes them: the honest fixtures of rocqchk_crafted/src/ (in
-# each ORDER), the 120-library ring, the long-named n1 and wk<n> libraries written here, the inputs of BET-2469's
-# reproducer, rebuilt by its own make_inputs.py and recdep.ml (rocqchk_crafted/repro/, from
+# This script makes the trees: the honest fixtures of rocqchk_crafted/src/ (in each ORDER), the 120-library ring,
+# the long-named n1 and wk<n> libraries written here, the inputs of the reproducer, rebuilt by its own
+# make_inputs.py and recdep.ml (rocqchk_crafted/repro/, from
 # bet2469-preexisting-repro.tar.gz, sha256 ab4cc2d3446f25526690a15e67d1e86ad676b8c853c50bbd9e5942dd895eec0c,
 # whose README.md has sha256 b51c6bd922da83e8aa1b1f9aa3659617d3a4a6e855d6f011d87968be5e1c8fdc), then each
 # forged tree, a copy of an honest one whose .vo files rocqchk_crafted/edit.ml (values, through
@@ -79,8 +78,8 @@ compiled() {
   fi
 }
 
-# The honest fixtures. The R5 plants of the kit delete or empty src/c5/X.v: every row that reads c5 or a tree
-# forged from it must then FAIL.
+# The honest fixtures. When src/c5/X.v is missing or empty, every row that reads c5 or a tree forged from it must
+# FAIL.
 for fam in c5 c5s c5a c5as c5u c5d c3 chain diamond; do
   mkdir -p "$TR/$fam"
   cp "$H/src/$fam/"*.v "$TR/$fam/" 2>> "$LOG"
@@ -112,7 +111,7 @@ for n in 1023 1024 1025; do
   printf 'Theorem %s : Type. Proof. exact Prop. Qed.\nDefinition s : Type := %s.\n' "$lab" "$lab" > "$TR/wk$n/X.v"
   compiled "wk$n" X.v
 done
-# The reproducer's inputs, rebuilt at this commit by its own make_inputs.py (which compiles repro/src/ and runs
+# The reproducer's inputs, rebuilt by its own make_inputs.py (which compiles repro/src/ and runs
 # recdep.ml, both from test-suite/)
 REP=$W/repro/out
 reprows=(honest r1-emptytable r2-recdep r3-noopq r3-nosum r4-namelen-neg r5-sum-is-opq r5-sum-is-lib)
@@ -164,8 +163,8 @@ redigested() {
 forged o2 c3 ocaml "$E" table @D@/X.vo @D@/X.vo cut 2
 forged o3 c5 ocaml "$E" handle @D@/X.vo @D@/X.vo q index 1001
 forged o4 c5 ocaml "$E" handle @D@/X.vo @D@/X.vo q index -1
-forged o4max c5 ocaml "$E" handle @D@/X.vo @D@/X.vo q index 4611686018427387903
-forged o4min c5 ocaml "$E" handle @D@/X.vo @D@/X.vo q index -4611686018427387904
+forged o4max c5 ocaml "$E" handle @D@/X.vo @D@/X.vo q index max
+forged o4min c5 ocaml "$E" handle @D@/X.vo @D@/X.vo q index min
 forged o4p c5 ocaml "$E" handle @D@/X.vo @D@/X.vo q index 2
 forged o7 c5 ocaml "$E" table @D@/X.vo @D@/X.vo cut 0
 forged o6 c5s ocaml "$E" table @D@/X.vo @D@/X.vo cut 0
@@ -272,7 +271,9 @@ for t in s2 s2c s5 rep-r3-noopq rep-r3-nosum t2 c5 o7; do cp "$H/src/use/Use.v" 
 ocamlv=$("$RQ" --print-version 2> /dev/null | cut -d' ' -f2)
 coqlib=$("$RQ" -where 2> /dev/null)
 if "$RQ" -config 2> /dev/null | grep -qx 'HASNATDYNLINK=true'; then native=yes; else native=no; fi
+maxint=$(printf 'print_int max_int;;\n' | ocaml -stdin)
 python3 "$H/runner.py" --cases "$H/cases.tsv" --trees "$TR" --work "$W/cases" --out "$O" --repro "$REP" \
-  --rc "$RC" --rq "$RQ" --coqlib "$coqlib" --ocaml-version "$ocamlv" --native "$native" --start "$start"
+  --rc "$RC" --rq "$RQ" --coqlib "$coqlib" --ocaml-version "$ocamlv" --native "$native" --start "$start" \
+  --max-int "$maxint"
 rc=$?
 exit "$rc"

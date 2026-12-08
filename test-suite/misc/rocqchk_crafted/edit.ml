@@ -1,9 +1,10 @@
 #use "./misc/rocqchk_forge_lib.ml";;
 
-(* BET-2483: value edits of a .vo file's segments, through test-suite/misc/rocqchk_forge_lib.ml (the standard library
+(* Value edits of a .vo file's segments, through test-suite/misc/rocqchk_forge_lib.ml (the standard library
    only, copy-on-write Obj edits; checker/values.ml gives the layouts). Run with the switch's ocaml:
 
      ocaml edit.ml handle SRC DST LABEL index N      the opaque handle of the top-level constant LABEL: index := N
+                                                     (max or min: this runtime's max_int or min_int)
      ocaml edit.ml handle SRC DST LABEL dp DIRPATH   ... its library := DIRPATH (dotted, outermost first)
      ocaml edit.ml handle SRC DST LABEL dpraw N      ... its library := a string of N NUL bytes (tag 252, not a
                                                      list at all; its words read as NULL pointers in List.rev)
@@ -64,10 +65,6 @@ let dp_of_string s =
   in
   List.fold_left (fun l c -> block 0 [| Obj.repr c; l |]) (Obj.repr 0) comps
 
-(* A handle's library in words, the components outermost first as dp_to_string orders them, for a library that
-   need not be a list of strings (dpraw): a non-zero immediate prints as <imm N>, a block that is not a cons cell as
-   <block tag T size S>, a string component as itself, an immediate component as <int N>, any other block as
-   <block tag T> *)
 let dp_show dp =
   let comp c =
     if Obj.is_int c then Printf.sprintf "<int %d>" (to_int c)
@@ -120,7 +117,7 @@ let hint_to_string h =
 let short s = if String.length s <= 40 then String.escaped s else Printf.sprintf "%s... (%d bytes)" (String.escaped (String.sub s 0 40)) (String.length s)
 
 let handle_edit cmd what v o = match what with
-  | "index" -> set 3 (Obj.repr (int_of_string v)) o
+  | "index" -> set 3 (Obj.repr (match v with "max" -> max_int | "min" -> min_int | n -> int_of_string n)) o
   | "dp" -> set 2 (dp_of_string v) o
   | "dpraw" -> set 2 (Obj.repr (String.make (int_of_string v) '\000')) o
   | _ -> fail "%s: index, dp or dpraw" cmd
@@ -248,7 +245,7 @@ let () =
     let src = a.(2) and dst = a.(3) in
     let v = match a.(4) with
       | "imm" -> Obj.repr 0
-      | "block" -> block 0 [| Obj.repr 4; Obj.repr 14 |] (* a block of tag 0, not a string *)
+      | "block" -> block 0 [| Obj.repr 4; Obj.repr 14 |]
       | sp -> Obj.repr (spec sp) in
     rewrite_vo ~src ~dst [ ("summary", fun sd -> set 2 v sd) ];
     let f = summary_field dst 2 in
@@ -257,7 +254,6 @@ let () =
        else if tag f <> Obj.string_tag then Printf.sprintf "a block of tag %d and size %d" (tag f) (size f)
        else short (to_str f))
   | "sumimm" when n = 4 ->
-    (* the summary itself := the immediate 0 *)
     let src = a.(2) and dst = a.(3) in
     rewrite_vo ~src ~dst [ ("summary", fun _ -> Obj.repr 0) ];
     let sd = seg_value dst "summary" in
