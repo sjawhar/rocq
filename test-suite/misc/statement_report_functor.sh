@@ -3917,7 +3917,8 @@ summary_of() {
 }
 
 # d1_row: the same statement's lines in every run, and the -o summary with
-# and without the report and the comparator.
+# and without the report and the comparator. A missing table dependency
+# fails D1 without skipping its independent library checks.
 d1_row() {
   local why= l s ref d run lb stmt param sha cfg rc_o rc_r rc_c v
   for l in B4 B5 B6 Rep; do
@@ -4059,7 +4060,12 @@ d1_row() {
       Follow) statements='sp sc sx' ;;
     esac
     param=
-    [ "$l" != Follow ] || param=${t_ax[S35]}
+    if [ "$l" = Follow ]; then
+      if [ -z "${t_ax[S35]+x}" ]; then
+        why="${why:+$why; }$l: no table entry for S35's expected axioms"; continue
+      fi
+      param=${t_ax[S35]}
+    fi
     if ! sha=$(sha_of "$w/$l/$l.vo") || ! oksha=$(sha_of "$w/$l/Ok.vo"); then
       why="${why:+$why; }$l: rocqchk -sha256 gave no digest"; continue
     fi
