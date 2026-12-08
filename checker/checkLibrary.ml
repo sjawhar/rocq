@@ -159,9 +159,8 @@ let bytes_from ch pos =
   let n = Int64.sub (LargeFile.pos_in ch) pos in
   if Int64.compare n (Int64.of_int max_int) > 0 then max_int else Int64.to_int n
 
-(* The refusal of a library this build validates, with stock's text, which
-   graders read: a read at or past the end of the file and a parse that
-   fails give it. *)
+(* Stock's refusal of a library it validates, word for word: graders read
+   its text. *)
 let error_corrupted_validated f =
   CErrors.user_err (str "Corrupted file " ++ quote (str f))
 

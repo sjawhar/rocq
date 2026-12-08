@@ -27,8 +27,9 @@
 # no verdict file, the -j 2 worker's line and the main process's `Worker process PID exited with code 1`), and
 # the refusal holds only 0x0A and 0x20-0x7E apart from the path; runner.py documents each check.
 #
-# This script makes the trees: the honest fixtures of rocqchk_crafted/src/ (in each ORDER), the 120-library ring,
-# the long-named n1 and wk<n> libraries written here, the inputs of the reproducer, rebuilt by its own
+# This script makes the trees: the honest fixtures of rocqchk_crafted/src/ (in each ORDER; their .vo files hold the
+# source positions that V4's Context dump prints, so an edit of a fixture keeps its byte layout), the 120-library
+# ring, the long-named n1 and wk<n> libraries written here, the inputs of the reproducer, rebuilt by its own
 # make_inputs.py and recdep.ml (rocqchk_crafted/repro/, from
 # bet2469-preexisting-repro.tar.gz, sha256 ab4cc2d3446f25526690a15e67d1e86ad676b8c853c50bbd9e5942dd895eec0c,
 # whose README.md has sha256 b51c6bd922da83e8aa1b1f9aa3659617d3a4a6e855d6f011d87968be5e1c8fdc), then each

@@ -42,7 +42,8 @@
 #      the digest stored after it differs: stock refuses both where it
 #      validates and accepts both where it does not;
 #  (o) every file above against stock, at every -j: the exit code and the
-#      output, but for the line that names the batch of a failing worker;
+#      output, but for the line that names the batch of a failing worker
+#      and for (m)'s validated table, which this build refuses;
 #  (p) a value that runs past its segment on the path that does not
 #      validate, which (f) covers only where it validates;
 #  (q) a segment that starts in the last bytes of the file: an absent
