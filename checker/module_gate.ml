@@ -22,7 +22,8 @@
     module back into itself does, and there the reading answers as where the
     implementation cannot be read. Each refusal is recorded ([refuse]):
     [rocqchk -compare] fails a theorem whose closure met one, and no cache
-    keeps an answer computed while one counted ([keep_unless_tainted]). *)
+    keeps an answer computed while a taint counted
+    ([Closure_types.shared]'s [taints]; [keep_unless_tainted]). *)
 
 open Names
 open Closure_types
@@ -30,8 +31,7 @@ open Closure_types
 let taint st = st.shared.taints <- st.shared.taints + 1
 
 (* [compute ()], kept by [keep] unless a taint counted while it ran
-   ([st.shared.taints]): no cache keeps an answer that a refusal or a stop
-   of a resolution met again decided, since an answer computed around one
+   ([Closure_types.shared]'s [taints]), since an answer computed around one
    can rest on it. *)
 let keep_unless_tainted st compute keep =
   let taints = st.shared.taints in

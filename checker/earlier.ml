@@ -52,7 +52,10 @@ open Mod_declarations
 open Field_index
 open Closure_types
 
-(* The reads under way of a [Closure_types.reading]'s [expressions_read]. *)
+(* The reads of a computation of fields ([reading_fields]) begun so far, kept
+   in a [Closure_types.reading]'s [expressions_read]: one entry for each
+   module, with the arguments of its latest read, until a later read of it
+   replaces them or that computation ends. *)
 module Expressions = Hashtbl.Make (ModPath)
 
 (* [Earlier]'s guards end its reading with [Guarded], which no handler of
@@ -83,7 +86,8 @@ let fresh_reading () =
    crafted library holds. The computation has a budget of its own for its
    frames and reads that take no arguments ([spend]), and reads each
    expression anew ([expressions_read]): both are set for it, and given
-   back to the computation around it once it ends, however it ends, so that
+   back to the computation around it once it ends, however it ends, with
+   the step count of the reads that take arguments ([run_steps]), so that
    what it reads does not depend on the computation it lies in. So each
    computation ends: each read lies in a frame, and the reads that take
    arguments since the innermost one that takes none cost at most
@@ -98,39 +102,34 @@ let fresh_reading () =
    it, is no cycle of values: there a guard ends the reading at the cycle's
    second round, with [Guarded] ([reading_fields]'s cycle of modules, or
    [reading_expression]'s cycle of expressions), and [Check_closure] reads
-   what that gives. The budget does not
-   bound the depth of the stack below what the stack holds: a nesting of
-   frames and reads that take no arguments, through distinct modules,
-   deeper than the stack holds ends with [Stack_overflow], and rocqchk with
-   no verdict. Each nested read here adds this guard's frames
-   ([reading_expression] and its handler) to those of the
-   reading that does not enter functor applications, which [Earlier] keeps:
-   a flat chain of aliases deep enough to exhaust the stack here but not
-   there gets no verdict where that reading gave one, in
-   [rocqchk -statement-report] or [rocqchk -compare]. The reading is
-   changed in place, and its handler gives it back, with the budget, on
-   every exit, an exception included, before the exception goes on: a
-   level the exception passes through finds the reading as it was when the
-   level began. *)
+   what that gives. The reads of one computation keep no frame of their
+   own ([fields_of_mb] states why), so a flat chain of aliases or identity
+   applications takes no stack for each link: a read that kept a frame for
+   each link would make a long enough chain of aliases end with
+   [Stack_overflow], and rocqchk with no verdict. The budget does not bound
+   the depth of the computations nested in one another, one for each strict
+   prefix of a path read: a nesting of them through distinct modules,
+   deeper than the stack holds, ends with [Stack_overflow], and rocqchk
+   with no verdict. The reading is changed in place, and this function
+   gives it back, with the budget, on every exit, an exception included
+   ([Fun.protect]): a computation the exception passes through finds the
+   reading as it was when the computation began. *)
 let reading_fields st mp f =
   let r = st.reading in
   if ModPath.Set.mem mp r.fields_computed then raise Guarded;
   let s = st.shared in
-  let left = s.entry_left and computed = r.fields_computed and read = r.expressions_read in
+  let left = s.entry_left and computed = r.fields_computed and read = r.expressions_read
+  and steps = r.run_steps in
   s.entry_left <- s.entry_budget;
-  match
-    spend st;
-    r.fields_computed <- ModPath.Set.add mp computed;
-    r.expressions_read <- Expressions.create 17;
-    f ()
-  with
-  | x ->
-    r.fields_computed <- computed; r.expressions_read <- read; s.entry_left <- left;
-    x
-  | exception e ->
-    let bt = Printexc.get_raw_backtrace () in
-    r.fields_computed <- computed; r.expressions_read <- read; s.entry_left <- left;
-    Printexc.raise_with_backtrace e bt
+  Fun.protect
+    ~finally:(fun () ->
+        r.fields_computed <- computed; r.expressions_read <- read; r.run_steps <- steps;
+        s.entry_left <- left)
+  @@ fun () ->
+  spend st;
+  r.fields_computed <- ModPath.Set.add mp computed;
+  r.expressions_read <- Expressions.create 17;
+  f ()
 
 (* Whether an expression binds no more parameters than the module type
    [mty] declares: where it binds more, [Modops.annotate_module_expression]
@@ -142,8 +141,13 @@ let rec binders_fit me mty = match me, mty with
 
 (* The guard of the expression [me] of the module at [mp], whose type is
    [mty], read with the arguments [args], which arrive resolved where their
-   application writes them ([fields_of_expr]'s MEident arm): [f ()] while
-   it is read, and [Guarded] where [me] binds more parameters than [mty]
+   application writes them ([fields_of_expr]'s MEident arm): it records the
+   read in the computation's table, as [mp]'s innermost one
+   ([Expressions.replace] keeps the latest arguments of [mp], an outer read
+   of [mp] being given up for them), and the count of its
+   steps, both kept until the computation of fields ends ([reading_fields];
+   [fields_of_mb] says why no read needs them given back sooner); and it
+   raises [Guarded] where [me] binds more parameters than [mty]
    declares; where the innermost read of it under way took the very
    modules that [args] or a tail of them stand for (compared by identity:
    this is what ends a cycle of reads that take no arguments, such as a
@@ -159,14 +163,13 @@ let rec binders_fit me mty = match me, mty with
    [Module P := E], which this reading takes from the environment below a
    sealed application and the walk never reads: there, past the bound in a
    type the task wrote, it can give up where the walk does not stop. *)
-let reading_expression st mp me mty args f =
+let reading_expression st mp me mty args =
   if not (binders_fit me mty) then raise Guarded;
   let r = st.reading in
-  let steps = r.run_steps in
   let run_steps =
     match args with
     | [] -> spend st; 0
-    | _ :: _ -> steps + Mod_impl.step_cost mp
+    | _ :: _ -> r.run_steps + Mod_impl.step_cost mp
   in
   if run_steps > Mod_impl.max_steps then raise Guarded;
   let read = r.expressions_read in
@@ -181,16 +184,8 @@ let reading_expression st mp me mty args f =
      in
      if tail then raise Guarded
    | None -> ());
-  (* The read is [mp]'s innermost one while [f] runs: [Expressions.add]
-     hides an outer read of [mp], and [Expressions.remove] shows it again. *)
-  Expressions.add read mp args;
-  r.run_steps <- run_steps;
-  match f () with
-  | x -> Expressions.remove read mp; r.run_steps <- steps; x
-  | exception e ->
-    let bt = Printexc.get_raw_backtrace () in
-    Expressions.remove read mp; r.run_steps <- steps;
-    Printexc.raise_with_backtrace e bt
+  Expressions.replace read mp args;
+  r.run_steps <- run_steps
 
 let rec fields_of_functor f subs mp0 args = function
   | NoFunctor a -> f subs mp0 args a
@@ -294,10 +289,29 @@ and fields_of_mp st mp =
 (* The fields that the module [mb] at [mp], read from the stored module
    [origin], gives with the arguments [args], with the stored module whose
    structure they are, at the end of its aliases and identity applications
-   ([reached]). *)
+   ([reached]).
+   Each read of an expression ([reading_expression]) puts its arguments in
+   the table of its computation of fields, in place of those of an earlier
+   read of the same module, and its count in the computation's; both are
+   kept until a later read replaces them or that computation ends
+   ([reading_fields]), and no read keeps a frame. Two things make that hold,
+   and each edit here must keep them:
+   - every call from a read to the next read of the same computation is a
+     tail call: this function's call of [fields_of_functor] after the guard,
+     [fields_of_functor]'s calls, and [fields_of_expr]'s calls of itself and
+     of this function; the one call of this function that is not, the first
+     one of a computation ([fields_of_mp]), is followed by work that reads
+     neither the table nor the count, and each computation nested in a read
+     ([lookup_module_in_impl]) gets a table of its own, sets the count at
+     its first read, which takes no arguments, and gives both back;
+   - no handler lies between a read and the [reading_fields] of its
+     computation, so that an exception out of a read leaves its entry and
+     count only to a computation that drops them; the handlers of
+     [Not_found] in [lookup_module_in_impl] and [in_impl] catch it only
+     out of a whole [fields_of_mp]. *)
 and fields_of_mb st subs mp mb origin args = match mod_expr mb with
   | Algebraic me ->
-    reading_expression st mp me (mod_type mb) args @@ fun () ->
+    reading_expression st mp me (mod_type mb) args;
     fields_of_functor (fields_of_expr st) subs mp args
       (Modops.annotate_module_expression me (mod_type mb))
   | Struct (_, struc) ->

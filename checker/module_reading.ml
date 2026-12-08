@@ -101,18 +101,21 @@ let labels_below m p =
    that takes such an answer from [held]. Those answers are kept only in
    the [pass] of the outermost resolution, which the next outermost
    resolution does not see; every answer computed while the state's
-   [taints] did not grow is kept for the state ([st.resolutions]). So only
-   an answer computed with no stop is reused across outermost resolutions,
-   and an outermost resolution, which starts with nothing marked, answers
-   as it would in a fresh state, whatever the closure read before. Within
+   [taints] did not grow is kept for the state ([st.resolutions]), with
+   whether its walk took a step and whether it stopped ([walk_of] gives
+   those facts with the answer). So only an answer computed with no
+   taint-producing stop or refusal is reused across outermost
+   resolutions, and an outermost resolution, which starts with nothing
+   marked, answers as it would in a fresh state, whatever the closure read
+   before. Within
    one outermost resolution each path is read at most once, so the cost of
    a cycle of crafted resolvers stays bounded. A path that holds one module
    twice among its prefixes ([Module_gate.refused]) is answered [No_body]
    before any walk: no answer that rests on it is kept for the state, so
-   each read of it meets the refusal again. Every such refusal, every stop
-   of [resolving] and every answer taken from [held] taints the state
-   ([Module_gate.taint]), so no cache, of resolutions, fields, nodes,
-   applications or scopes, keeps an answer that rests on it
+   each read of it meets the refusal again. Any event that taints the
+   state ([Closure_types.shared]'s [taints]; [Module_gate.taint]) stops
+   every cache — of resolutions, fields, nodes, applications or scopes —
+   from keeping an answer computed while it counted
    ([Module_gate.keep_unless_tainted]).
    With [-d statement-report-walk] ([Mod_impl.walk_debug_flag]) it prints one
    line for each module path it resolves, "walk <path>: <answer>, <n> steps",
@@ -135,15 +138,51 @@ let labels_below m p =
    stop of [resolving], and [follow], the modules the flag resolves once it
    returns. *)
 type pass = {
-  mutable held : Mod_impl.resolution ModPath.Map.t;
+  mutable held : walked ModPath.Map.t;
   mutable follow : ModPath.t list;
 }
 
 let fresh_pass () = { held = ModPath.Map.empty; follow = [] }
 
-let rec resolution st mp =
+(* Whether the fields of [p], or of a prefix of it, are being computed
+   ([st.computing]). *)
+let rec being_computed st p =
+  ModPath.Set.mem p st.computing
+  || match p with
+  | MPdot (enclosing, _) -> being_computed st enclosing
+  | MPfile _ | MPbound _ -> false
+
+(* Whether the walk [w] answers a module, or answers no body without
+   stopping, and took no step. A zero-step [No_body] reached without
+   stopping can leave an alias that [held_chain] reads; it is also plain
+   as a prefix of a deeper path, including below a declared module whose
+   type writes an application (rows of misc/statement_report_functor.sh):
+   the walks of DA.Sub and DB.Sub in F626 to F629 answer [No_body] in zero
+   steps, since [Mod_impl.resolve] reads the path it is given through
+   [Mod_impl.module_at] alone, which finds nothing below the declared DA
+   and DB; the walks of XS and XBS in F635 and F636, and of X and XB in
+   F637 and F638, take none either, since on a walk that has taken no step
+   when the lookup starts the declared fallback reads no application
+   that a declared type writes (its rule is stated at
+   [Mod_impl.declared_link_at]). The chain then followed is the alias that
+   the kernel's strengthening or the type holds. A stopped walk
+   supplies no declaration evidence, even at zero steps. No application the
+   walk reads, an identity application included, is plain:
+   [Mod_impl.resolve] takes a step when it applies a functor. *)
+let plain_walk w =
+  match w.answer with
+  | Mod_impl.Module _ -> not w.applied
+  | Mod_impl.No_body -> not w.applied && not w.halted
+  | Mod_impl.Functor_body _ -> false
+
+let rec resolution st mp = (walk_of st mp).answer
+
+(* [resolution]'s walk for [mp], with its facts: taken from [st.resolutions]
+   where it is kept, else from the walk itself, which gives the same facts
+   whether its answer is kept or not. *)
+and walk_of st mp =
   match ModPath.Map.find_opt mp st.resolutions with
-  | Some r -> r
+  | Some w -> w
   | None ->
     if CDebug.get_flag Mod_impl.walk_debug_flag then
       resolve_outermost st (ref (ModPath.Set.singleton mp)) mp
@@ -157,63 +196,65 @@ let rec resolution st mp =
    they do not run. *)
 and resolve_outermost st followed mp =
   let pass = fresh_pass () in
-  let r = resolve_in st pass mp in
+  let w = resolve_in st pass mp in
   let shared = st.shared in
   let first = shared.refused in
   Fun.protect ~finally:(fun () -> shared.refused <- first) (fun () ->
       List.iter (fun s ->
           if not (ModPath.Set.mem s !followed) then begin
             followed := ModPath.Set.add s !followed;
-            if algebraic st s then ignore (resolve_outermost st followed s : Mod_impl.resolution)
+            if algebraic st s then ignore (resolve_outermost st followed s : walked)
           end)
         (List.rev pass.follow));
-  r
+  w
 
 and resolve_in st pass mp =
   let walk_line mp answer steps =
     Mod_impl.debug_line "walk" mp (fun () -> Printf.sprintf "%s, %d steps" (answer ()) steps)
   in
+  let halt = { answer = Mod_impl.No_body; applied = false; halted = true } in
   match ModPath.Map.find_opt mp st.resolutions with
-  | Some r -> r
+  | Some w -> w
   | None ->
   match ModPath.Map.find_opt mp pass.held with
-  | Some r ->
+  | Some w ->
     (* the one line of an answer taken from [held]: "held <mp>: <why>", a
        prefix no other line of the flag starts with *)
     Mod_impl.debug_line "held" mp (fun () -> "an answer that rests on a stop");
-    Module_gate.taint st; r
+    Module_gate.taint st; w
   | None when ModPath.Set.mem mp st.resolving ->
     walk_line mp (fun () ->
         "stop: the module " ^ ModPath.to_string mp
         ^ ", whose resolution it is already reading: the resolutions form a cycle") 0;
     Module_gate.taint st;
-    Mod_impl.No_body
-  | None when Module_gate.refused st mp -> Mod_impl.No_body
+    halt
+  | None when Module_gate.refused st mp -> halt
   | None ->
     let taints = st.shared.taints in
     st.resolving <- ModPath.Set.add mp st.resolving;
-    let r, steps, answer =
+    let r, steps, stopped, answer =
       Fun.protect ~finally:(fun () -> st.resolving <- ModPath.Set.remove mp st.resolving)
         (fun () ->
-           match Mod_impl.resolve (resolve_in st pass) st.env mp with
+           match Mod_impl.resolve (fun p -> (resolve_in st pass p).answer) st.env mp with
            | r, steps ->
-             r, steps, (fun () -> match r with
+             r, steps, false, (fun () -> match r with
                  | Mod_impl.Module source -> "module " ^ ModPath.to_string source
                  | Mod_impl.Functor_body _ -> "functor body"
                  | Mod_impl.No_body -> "no body")
            | exception Mod_impl.Stop { at; why; steps } ->
-             Mod_impl.No_body, steps,
+             Mod_impl.No_body, steps, true,
              (fun () -> "stop: " ^ Pp.string_of_ppcmds at ^ ", " ^ Pp.string_of_ppcmds why))
     in
     walk_line mp answer steps;
+    let w = { answer = r; applied = steps > 0; halted = stopped } in
     if Int.equal taints st.shared.taints then
-      st.resolutions <- ModPath.Map.add mp r st.resolutions
-    else pass.held <- ModPath.Map.add mp r pass.held;
+      st.resolutions <- ModPath.Map.add mp w st.resolutions
+    else pass.held <- ModPath.Map.add mp w pass.held;
     (match r with
      | Mod_impl.Module s when CDebug.get_flag Mod_impl.walk_debug_flag ->
        pass.follow <- s :: pass.follow
      | Mod_impl.Module _ | Mod_impl.Functor_body _ | Mod_impl.No_body -> ());
-    r
+    w
 
 (* As vernac/assumptions.ml does with upstream Rocq's fix of #22533,
    which this tree's Print Assumptions does not carry: a module whose parent's
@@ -263,14 +304,19 @@ and lookup_module_in_impl st mp = match mp with
      no module on the way, the module [lookup_module_in_impl] reads at
      [source]; a field that module leaves without a body is an edge to the
      field at the path it was found at, which the closure reads through
-     [Mod_impl.resolve];
+     [Mod_impl.resolve]. Outside that exception, where no application is
+     read on the way, an alias read at [source] is followed to the end of
+     its chain ([chain_source]);
    - one that applies a functor with a body gives that body, with each
      parameter bound to its argument and the functor's path renamed to
      [mp], as vernac/assumptions.ml reads it; the resolvers of the body's
      modules are renamed too, so that a module of the body can be the
      [source] of an alias in it;
    - one that reads no body, or a walk that stops, gives no fields
-     ([Not_found]): the caller then keeps the public declaration.
+     ([Not_found]): the caller then keeps the public declaration; except
+     where the walk answers no body in no step and this reading holds [mp]
+     as an alias read under no application, whose chain gives the fields
+     ([held_chain]).
    Fields asked again while they are computed ([st.computing]), which only
    a crafted library leads to, are none there ([Not_found]): [mp] repeats
    on its own path, a refusal of the same-module rule
@@ -291,20 +337,21 @@ and fields_of_mp st mp =
     let fields =
       match mod_expr mb with
       | Algebraic _ ->
-        (match resolution st mp with
+        (let w = walk_of st mp in
+         match w.answer with
          | Mod_impl.Module source ->
            let declared =
              if under_application st mp then None else declared_under_application st source
            in
            let source, source_mb = match declared with
              | Some declared -> declared
-             | None -> source, lookup_module_in_impl st source
+             | None -> chain_source st mp w source
            in
            let alias = Modops.strengthen_and_subst_module_body source source_mb mp false in
            fields_of_signature (mod_type alias)
          | Mod_impl.Functor_body { structure; subst; _ } ->
            Mod_declarations.subst_structure Mod_declarations.subst_dom_codom subst mp structure
-         | Mod_impl.No_body -> raise Not_found)
+         | Mod_impl.No_body -> held_chain st mp w mb)
       | Struct (_, struc) -> fields_of_signature (Modops.annotate_struct_body struc (mod_type mb))
       | Abstract | FullStruct -> fields_of_signature (mod_type mb)
     in
@@ -318,6 +365,108 @@ and algebraic st mp =
   | Algebraic _ -> true
   | Struct _ | FullStruct | Abstract -> false
   | exception Not_found -> false
+
+(* Whether the walk of the module at [p] is plain ([plain_walk]). A path
+   that no walk has resolved yet is resolved here first ([walk_of]), so no
+   missing entry is read as evidence; the facts come from the walk, whether
+   or not its answer was kept. *)
+and walked_plain st p = plain_walk (walk_of st p)
+
+(* Whether each strict prefix of [p], from the root down, as
+   [lookup_module_in_impl] gives it, is a library, a structure or a declared
+   module, or is implemented by an expression whose own walk is plain
+   ([walked_plain]); a functor parameter at the root is not. A prefix [A]
+   whose walk answers, in no step, a module that an application implements
+   ([A := App] with [App := F X]) passes here: the link that reads below it
+   then leads into that module, whose walk took steps. *)
+and plain_prefixes st = function
+  | MPdot (enclosing, _) ->
+    plain_prefixes st enclosing
+    && (match mod_expr (lookup_module_in_impl st enclosing) with
+        | Algebraic _ -> walked_plain st enclosing
+        | Struct _ | FullStruct | Abstract -> true
+        | exception Not_found -> false)
+  | MPfile _ -> true
+  | MPbound _ -> false
+
+(* The module that [fields_of_mp] strengthens into [mp], whose walk [w]
+   answers [source], with its module, where [declared_under_application] gives
+   none: [source] as [lookup_module_in_impl] reads it, except where nothing
+   on the way to [mp] or to [source] is read through a functor application,
+   an identity application included (the walk of [mp] and of every prefix
+   of the two paths that an expression implements is plain: [plain_walk],
+   [plain_prefixes]), and the module read at [source] is an
+   alias: there it is the module at the end of that alias's chain
+   ([alias_end]), as [Earlier] reads it. [under_application] does not serve
+   for the test: it follows an identity application as an alias
+   ([ends_at_application]). [Mod_impl.resolve] can stop at a module the
+   environment declares, such as [M2.Sub1.Sub0] below a sealed alias
+   [M2 : MT1 := M1], where this reading holds the alias that strengthening
+   [M1.Sub1] into [M2.Sub1] made of [M1.Sub1.Sub0]: strengthening that alias
+   names the end's objects under the alias's path ([M2.Sub1.f0], a second
+   declaration of [M1.Sub1.f0]), and strengthening the end names them as
+   [Earlier] does ([M1.Sub1.f0]; rows F596 and F597 of
+   misc/statement_report_functor.sh). Where an application is read on the
+   way, [source] is strengthened as this reading holds it (row F598); the
+   rule is decided for each alias, so one closure can read both ways (row
+   F599). *)
+and chain_source st mp w source =
+  let source_mb = lookup_module_in_impl st source in
+  if plain_walk w && plain_prefixes st mp && plain_prefixes st source then
+    Option.default (source, source_mb) (alias_end st (ModPath.Set.singleton source) source_mb)
+  else source, source_mb
+
+(* The fields of [mp], implemented by the expression of [mb], whose walk [w]
+   answers no body: where that walk is plain ([plain_walk]), [mp]'s
+   prefixes read no application ([plain_prefixes]) and this reading holds
+   [mp] as an alias, the fields of the end of that alias's chain
+   ([alias_end]) strengthened into [mp], as [Earlier] reads them; else none
+   ([Not_found]), and the caller keeps the public declaration. *)
+and held_chain st mp w mb =
+  let found =
+    if plain_walk w && plain_prefixes st mp then
+      alias_end st (ModPath.Set.singleton mp) mb
+    else None
+  in
+  match found with
+  | Some (source, source_mb) ->
+    let alias = Modops.strengthen_and_subst_module_body source source_mb mp false in
+    fields_of_signature (mod_type alias)
+  | None -> raise Not_found
+
+(* The end of the chain of aliases that implements [mb], with its module, as
+   [lookup_module_in_impl] gives each module of the chain, and as [Earlier]
+   follows it: the first module that no expression implements. Each link
+   leads to a path met nowhere before on the chain ([seen]), whose prefixes
+   read no application ([plain_prefixes]) and where a module that is not a
+   functor is found. A link to a path that is, or lies below, a module
+   whose fields are being computed ([being_computed]) is not followed: it
+   leads back into a module being read, which only a crafted library
+   holds, and its lookup would refuse that module. Leaving that link
+   depends on the computation stack, so it taints the enclosing computation:
+   neither the fallback fields nor anything resting on them may be cached.
+   It records no refusal, since the link is left before the lookup (K7).
+   [None] where [mb] is no alias, or the chain leaves those links, or ends
+   at an application:
+   [chain_source] then strengthens the source as it holds it; [held_chain]
+   raises [Not_found]. The next link is a tail call: the handler of the
+   lookup covers the lookup alone. *)
+and alias_end st seen mb =
+  match mod_expr mb with
+  | Algebraic (MENoFunctor (MEident target)) when not (ModPath.Set.mem target seen) ->
+    if being_computed st target then begin
+      Module_gate.taint st; None
+    end
+    else if not (plain_prefixes st target) then None
+    else
+    (match lookup_module_in_impl st target with
+     | exception Not_found -> None
+     | mb ->
+       match mod_type mb, mod_expr mb with
+       | NoFunctor _, Algebraic _ -> alias_end st (ModPath.Set.add target seen) mb
+       | NoFunctor _, (Struct _ | FullStruct | Abstract) -> Some (target, mb)
+       | MoreFunctor _, _ -> None)
+  | Algebraic _ | Struct _ | FullStruct | Abstract -> None
 
 (* Whether the module at [mp], followed through its aliases and identity
    applications, ends at a functor application, with or without a body, or
@@ -427,6 +576,15 @@ let link_of st p mb =
 
 let link st p = try link_of st p (lookup_module_in_impl st p) with Not_found -> No_link
 
+(* What [through_application] still has to do with the answer of the module
+   it is reading: [After_own (seen, p)], decide [p] from the answer of its own
+   link, reading its enclosing module with [seen] where that answer is no;
+   [Record p], record the answer for [p]. A heap list of these stands for
+   the OCaml stack of a recursion that follows one link after another. *)
+type through_frame =
+  | After_own of ModPath.Set.t * ModPath.t
+  | Record of ModPath.t
+
 (* Whether the implementation of the module at [p] is read through a functor
    application: [p] is at or under one, or is an alias, an identity
    application or a chain of them whose source lies at or under one, or lies
@@ -444,33 +602,41 @@ let link st p = try link_of st p (lookup_module_in_impl st p) with Not_found -> 
    computation for [p] that met no taint ([Module_gate.keep_unless_tainted]
    around the whole of it) and no link back to a module of [seen]
    ([cycled]): each answer of such a computation rests on links alone, the
-   ones its module asked alone follows too. *)
+   ones its module asked alone follows too. The reading of a module is its
+   own link first ([own]), then, where that link is no application, its
+   enclosing module, which is read with the same [seen]; a link's source is
+   read with [seen] and the module itself. [eval], [own] and [apply] call
+   one another only in tail position and keep what is left to do in a list
+   of [through_frame]s: heap continuation storage is linear in the modules
+   read, with no OCaml-stack growth from these mutual traversal calls. *)
 let through_application st p =
   let passed = ref [] in
   let cycled = ref false in
-  let rec through seen p =
+  let record p found = passed := (p, found) :: !passed in
+  let rec eval seen p k =
     match ModPath.Map.find_opt p st.applications with
-    | Some found -> found
-    | None ->
-      let found =
-        own seen p
-        || (match p with
-            | MPdot (enclosing, _) -> through seen enclosing
-            | MPfile _ | MPbound _ -> false)
-      in
-      passed := (p, found) :: !passed;
-      found
-  and own seen p =
-    if ModPath.Set.mem p seen then begin cycled := true; true end
+    | Some found -> apply found k
+    | None -> own seen p (After_own (seen, p) :: k)
+  and own seen p k =
+    if ModPath.Set.mem p seen then begin cycled := true; apply true k end
     else match link st p with
-      | Source target -> through (ModPath.Set.add p seen) target
-      | Application -> true
-      | No_link -> false
+      | Source target -> eval (ModPath.Set.add p seen) target k
+      | Application -> apply true k
+      | No_link -> apply false k
+  and apply found = function
+    | [] -> found
+    | After_own (seen, p) :: k ->
+      if found then begin record p true; apply true k end
+      else
+        (match p with
+         | MPdot (enclosing, _) -> eval seen enclosing (Record p :: k)
+         | MPfile _ | MPbound _ -> record p false; apply false k)
+    | Record p :: k -> record p found; apply found k
   in
   match ModPath.Map.find_opt p st.applications with
   | Some found -> found
   | None ->
-    Module_gate.keep_unless_tainted st (fun () -> through ModPath.Set.empty p)
+    Module_gate.keep_unless_tainted st (fun () -> eval ModPath.Set.empty p [])
       (fun _ ->
          if not !cycled then
            List.iter (fun (q, found) -> st.applications <- ModPath.Map.add q found st.applications)

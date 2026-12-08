@@ -69,11 +69,14 @@ type resolution =
   (** A module that is not a functor, whose fields the answer does not
       give: the target of an alias, followed through a chain of aliases to
       the first module that is not an alias or to the first target that no
-      implementation leads to; the first module that is not a functor that
-      an application reaches with no argument left for it, such as the
-      argument of an identity functor, whether an implementation leads to it
-      or not (the walk reads that module's own expression too, an alias or
-      an application, so that a cycle through it is a stop); or, for a
+      implementation leads to (where a declared module's type holds a
+      linked alias at that target, the walk reads that alias too, so that a
+      cycle through it is a stop, and still answers the target); the first
+      module that is not a functor that an application reaches with no
+      argument left for it, such as the argument of an identity functor,
+      whether an implementation leads to it or not (the walk reads that
+      module's own expression too, an alias or an application, so that a
+      cycle through it is a stop); or, for a
       module that is not implemented by an expression and that the walk
       finds declared at another path than the one [resolve] was given, such
       as a submodule of an alias's target or of the module an identity

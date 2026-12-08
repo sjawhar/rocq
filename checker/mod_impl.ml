@@ -262,10 +262,13 @@ let rec functor_result = function
    the roots of libraries ([alias_ends]). *)
 type walk = {
   env : Environ.env;
-  (* whether [applied] reads a module the walk does not find from a declared
-     module's type or the environment: the statement report's and
-     [-compare]'s walk does; [-o]'s summary walk does not, so [-o] answers
-     [unread] there and refuses as an unread application refuses *)
+  (* whether the walk reads what it does not find in an implementation from
+     a declared module's type: [applied] reads a functor there or in the
+     environment, and [declared_link_at] a linked alias there, for
+     [read_module], [applied] and [reached]. The statement report's and
+     [-compare]'s walk does; in [-o]'s summary walk [applied] answers
+     [unread], and refuses as an unread application refuses, and
+     [declared_link_at] finds none *)
   read_declared : bool;
   mutable read : fields ModPath.Map.t;
   mutable reached : fields ModPath.Map.t;
@@ -579,6 +582,13 @@ let functor_link mb = match mod_type mb, mod_expr mb with
 let linked raw mb = match mod_type mb with
   | NoFunctor _ -> Mod_subst.mp_is_alias (mod_delta mb) raw
   | MoreFunctor _ -> Option.has_some (functor_link mb)
+
+(* Whether [mb], declared where [ctx] says, is an alias that is not a
+   functor and that the kernel links to its target ([linked]), such as
+   [Sub := Q2.Sub0] in a declared module's type ([declared_link_at]). *)
+let linked_alias ctx mb = match mod_type mb, mod_expr mb with
+  | NoFunctor _, Algebraic (MENoFunctor (MEident _)) -> linked ctx.raw mb
+  | (NoFunctor _ | MoreFunctor _), (Algebraic _ | Struct _ | FullStruct | Abstract) -> false
 
 (* Whether the module [mb], declared at [raw], is a sealed owner whose own
    expression the walk follows: an ascribed module or functor whose
@@ -1027,7 +1037,7 @@ let rec read_module w read pending ctx mb =
     (match ModPath.Map.find_opt target w.read with
      | Some fields -> finish w read pending fields
      | None ->
-       match module_at w target with
+       match alias_target_at w target with
        | None -> finish w read pending no_fields
        | Some (mb, ctx) ->
          start_reading w target; read_module w (target :: read) pending ctx mb)
@@ -1169,6 +1179,18 @@ and applied : type a. a reading -> walk -> ModPath.t -> module_body -> context -
           applied reading w app app_mb site { ctx with subst } (functor_result sign :: outer)
             found me args
     in
+    (* [f], a module that is not a functor and that the application reaches
+       with no argument left, such as [Na] in [Id Na], [Na.Sub] in
+       [IdS Na.Sub] or [Hid] in [Mk Z] with [Mk (X : FT) := Hid], declared
+       where [ctx] says as [mb] gives it, and [fields] what its expression
+       reaches: sealed where [seals_reached] holds, as [read_module] seals
+       it, and, in the statement report's walk ([read_declared]), kept for
+       [f] in [reached] for the copy decision. *)
+    let reached_fields ctx mb fields =
+      let fields = sealed_by f ctx mb fields in
+      if w.read_declared then w.reached <- ModPath.Map.add f fields w.reached;
+      fields
+    in
     match module_at w f with
     | None ->
       (match reading, args with
@@ -1179,6 +1201,16 @@ and applied : type a. a reading -> walk -> ModPath.t -> module_body -> context -
             environment ([read_declared]); [-o]'s summary walk does not, and
             answers [unread] *)
          unread reading no_fields.ctx [] outer
+       | Fields, [] ->
+         (* a linked alias that a declared module's type holds, such as
+            [R.D.Sub] in [Id R.D.Sub] ([declared_link_at]), whose lookup
+            reads the applications that declared types write, since this
+            application has charged its step above; [Resolution _] answered
+            [Module f] above, and [reached] then reads [f] through
+            [alias_target_at] *)
+         (match declared_link_at w f with
+          | Some (mb, ctx) -> reached_fields ctx mb (functor_at ctx mb)
+          | None -> unread reading no_fields.ctx [] outer)
        | _, _ ->
          let declared = match declared_at w f with
            | Some _ as found -> found
@@ -1195,16 +1227,7 @@ and applied : type a. a reading -> walk -> ModPath.t -> module_body -> context -
     | Some (mb, ctx) ->
       match reading, mod_type mb, args with
       | Resolution _, NoFunctor _, [] -> Module f
-      | Fields, NoFunctor _, [] ->
-        (* A module that the application reaches with no argument left, such
-           as [Na] in [Id Na], [Na.Sub] in [IdS Na.Sub] or [Hid] in [Mk Z]
-           with [Mk (X : FT) := Hid]: what its expression reaches is sealed
-           where [seals_reached] holds, as [read_module] seals it, and, in
-           the statement report's walk ([read_declared]), kept for [f] in
-           [reached] for the copy decision. *)
-        let fields = sealed_by f ctx mb (functor_at ctx mb) in
-        if w.read_declared then w.reached <- ModPath.Map.add f fields w.reached;
-        fields
+      | Fields, NoFunctor _, [] -> reached_fields ctx mb (functor_at ctx mb)
       | _, _, _ -> functor_at ctx mb
 
 (* A path's own root is the only module read from the environment. Under it,
@@ -1243,15 +1266,15 @@ and module_at w mp =
    the declared module ([owned]), as [Declare Module D : DT] in
    [Nd : UD. ... End Nd.] with [DT] writing [Module Sub := Ou.Sub]. The
    module below it is then read through [E]'s path. *)
-and declared_at w mp = declared_below w ModPath.Set.empty mp
+and declared_at w mp = declared_below ~applications:true w ModPath.Set.empty mp
 
-and declared_below w followed mp =
+and declared_below ~applications w followed mp =
   match mp with
   | MPfile _ | MPbound _ -> None
   | MPdot (enclosing, lab) ->
     let at followed mp = match module_at w mp with
       | Some _ as found -> found
-      | None -> declared_below w followed mp
+      | None -> declared_below ~applications w followed mp
     in
     Option.bind (at followed enclosing) (fun (mb, ctx) -> match mod_type mb, mod_expr mb with
         | NoFunctor struc, (Abstract | FullStruct) -> member (fields_of_structure ctx struc) lab
@@ -1264,10 +1287,57 @@ and declared_below w followed mp =
               | MPdot (raw, _) when seals_reached ctx mb -> m, seal enclosing raw c
               | MPdot _ | MPfile _ | MPbound _ -> m, c)
             found
-        | NoFunctor _, Algebraic (MENoFunctor (MEapply _ as me)) ->
+        | NoFunctor _, Algebraic (MENoFunctor (MEapply _ as me)) when applications ->
           let fields = applied Fields w enclosing mb ctx ctx [] None me [] in
           member (sealed_by enclosing ctx mb fields) lab
         | NoFunctor _, (Algebraic _ | Struct _) | MoreFunctor _, _ -> None)
+
+(* [module_at w mp], or, where it finds none, [declared_link_at w mp]: the
+   target of an alias that [read_module] follows, and so, through it, each
+   strict prefix of a path that [module_at] reads, those of [resolve]'s
+   entry included; and the module that [reached]'s application arm reads on
+   after [applied] answers [Module f] ([read_reached]). The path [resolve]
+   is given is itself read through [module_at] alone. *)
+and alias_target_at w mp =
+  match module_at w mp with
+  | Some _ as found -> found
+  | None -> declared_link_at w mp
+
+(* The declared fallback, asked where [module_at w mp] finds none, by
+   [alias_target_at], by [applied] for a module it reaches with no argument
+   left and by [reached]'s alias arm. In the statement report's and
+   [-compare]'s walk ([w.read_declared]) it finds the linked alias
+   ([linked_alias]) that a declared module's type holds at [mp], such as
+   [Sub := Q2.Sub0] inside [Declare Module D : DT], through
+   [declared_below]; in [-o]'s walk it finds none. A non-linked alias is a
+   sealed owner of its type's text and stays unread; a functor or a
+   non-alias is not found, so no copy route opens. The rule, stated here
+   alone:
+   - the lookup skips no application but one that a declared module's type
+     writes, and that one only when the walk has taken no step when the
+     lookup starts, so a module below it is not found there:
+     [Module_reading] reads any step as an application read on the path;
+   - once the walk has taken a step when the lookup starts, it reads
+     applications in [declared_below] too (including an implementation
+     application that [at] finds through [module_at]), each charged as
+     [applied] charges it, so that an alias below one is found, as in
+     [Sub := H A] with [H]'s body holding [In := Q];
+   - an application that an implementation writes on the way to the
+     alias's target, such as [Q := Id P0] below [Module E := Q] in a type,
+     is read and charged as on any path ([module_at]), and so is the alias
+     the lookup finds;
+   - the answer is unchanged only at the path the lookup is asked about:
+     [reached] keeps the target as its answer, but [read_module] and
+     [applied] read the fields the alias leads to, and the paths below are
+     then read in those fields, which changes their answers (the functor
+     body rows F610 to F625 of misc/statement_report_functor.sh). *)
+and declared_link_at w mp =
+  if not w.read_declared then None
+  else
+    let applications = not (Int.equal w.steps 0) in
+    match declared_below ~applications w ModPath.Set.empty mp with
+    | Some (mb, ctx) as found when linked_alias ctx mb -> found
+    | Some _ | None -> None
 
 (* The path is walked from its root down, so that its own depth costs no
    stack. *)
@@ -1318,7 +1388,10 @@ and fields_in_implementation w mp =
    and kept no fields of its own, so every module it read came from a
    library's fields ([library_fields], a function of the environment), and
    it followed only aliases at the roots of libraries; it asked the caller
-   for no answer and met no stop ([unkept]). Nothing of the
+   for no answer and met no stop ([unkept]). A walk that follows a linked
+   alias that a declared module's type holds ([declared_link_at]) has kept
+   the fields of that declared module first, so it is never pristine, and
+   no such answer is kept. Nothing of the
    caller's, of the walk's reading set or of its step count then enters
    the answer, so it depends on the environment alone: every walk that
    follows the chain from one of its links, as long as that walk is
@@ -1368,51 +1441,74 @@ let follow_link w mp =
    renaming of a module that is not a functor to an application that
    reaches it ([context]): the walk read [mp]'s enclosing module through an
    alias or an application, and found, say, the submodule of that alias's
-   target, or of the module an identity functor is applied to. *)
-let rec reached resolved w mp ctx mb =
+   target, or of the module an identity functor is applied to. Where no
+   implementation leads to an alias's target but a declared module's type
+   holds a linked alias there ([declared_link_at]), that alias is read on
+   by [read_reached], answering nothing more but stopping where it stops
+   (row V12); the answer stays the target, as for [Id target]. A reading
+   that reads on passes its own answer down as [keep], which every reading
+   it reads on answers in place of its own, so that each read-on is a tail
+   call: a chain of declared links, [D1.X := D2.X], [D2.X := D3.X] and so
+   on, is read in constant stack by [reached] and [read_reached] (not end
+   to end across the whole checker). *)
+let rec reached ?keep resolved w mp ctx mb =
+  let answer r = Option.default r keep in
   match mod_type mb, mod_expr mb with
-  | MoreFunctor _, _ -> No_body
+  | MoreFunctor _, _ -> answer No_body
   | NoFunctor _, Algebraic (MENoFunctor (MEident target)) ->
     (match kept_end w mp with
-     | Some r -> r
+     | Some r -> answer r
      | None ->
        follow_link w mp;
        let target = alias_target w w.reading mp ctx target in
        match module_at w target with
-       | None -> Module target
+       | None ->
+         (* answering where the declared link leads would make
+            [Module_reading] read the module it leads to as its reading
+            holds it, under a sealed alias's name: [P.f0] for [P0.f0] below
+            [P : OT0S := P0] *)
+         let r = answer (Module target) in
+         (match declared_link_at w target with
+          | Some (mb, ctx) -> read_reached ~keep:r resolved w target ctx mb
+          | None -> r)
        | Some (mb, ctx) ->
          match mod_type mb, mod_expr mb with
          | NoFunctor _, Algebraic (MENoFunctor (MEident _)) ->
-           start_reading w target; reached resolved w target ctx mb
-         | MoreFunctor _, _ -> No_body
-         | NoFunctor _, (Algebraic _ | Struct _ | FullStruct | Abstract) -> Module target)
+           start_reading w target; reached ?keep resolved w target ctx mb
+         | MoreFunctor _, _ -> answer No_body
+         | NoFunctor _, (Algebraic _ | Struct _ | FullStruct | Abstract) -> answer (Module target))
   | NoFunctor _, Algebraic (MENoFunctor (MEapply _ as me)) ->
     let r = applied (Resolution resolved) w mp mb ctx ctx [] None me [] in
     (match r with
-     | Module f -> Option.iter (fun (mb, ctx) -> read_reached resolved w f ctx mb) (module_at w f)
-     | Functor_body _ | No_body -> ());
-    r
+     | Module f ->
+       (match alias_target_at w f with
+        | Some (mb, ctx) -> read_reached ~keep:(answer r) resolved w f ctx mb
+        | None -> answer r)
+     | Functor_body _ | No_body -> answer r)
   | NoFunctor _, Algebraic (MENoFunctor (MEwith _) | MEMoreFunctor _) ->
     not_a_functor w mp
   | NoFunctor struc, (Struct _ | FullStruct | Abstract as impl) ->
     let at = Mod_subst.subst_mp ctx.declared ctx.raw in
-    if not (ModPath.equal at mp) then Module at
+    if not (ModPath.equal at mp) then answer (Module at)
     else
       match impl with
       | Struct (_, impl) when ctx.depth > 0 ->
-        Functor_body { structure = impl; subst = ctx.subst; copy = None }
+        answer (Functor_body { structure = impl; subst = ctx.subst; copy = None })
       | FullStruct when ctx.depth > 0 ->
-        Functor_body { structure = struc; subst = ctx.subst; copy = None }
-      | Struct _ | FullStruct | Abstract | Algebraic _ -> No_body
+        answer (Functor_body { structure = struc; subst = ctx.subst; copy = None })
+      | Struct _ | FullStruct | Abstract | Algebraic _ -> answer No_body
 
-(* After [applied] answers [Module f], [f] being the first module that is
-   not a functor that an application reaches with no argument left for it,
-   and [mb] the module the walk finds at [f], [f]'s own expression, an alias
-   or an application, is read in the same walk, which answers nothing more
-   but stops where it stops: a module that the walk is already reading,
-   such as [R] in [R := Id R] or in [R := Id S] with [S := Id R], closes a
-   cycle, a stop. *)
-and read_reached resolved w f ctx mb =
+(* [f]'s own expression, an alias or an application, read in the same walk,
+   which answers [keep], the answer of the reading that reads on, but stops
+   where it stops: after [applied] answers [Module f], [f] being the first
+   module that is not a functor that an application reaches with no
+   argument left for it, and after [reached] finds no implementation at an
+   alias's target [f] but a linked alias that a declared module's type
+   holds there ([declared_link_at]); [mb] is the module the walk finds at
+   [f]. A module that the walk is already reading, such as [R] in
+   [R := Id R] or in [R := Id S] with [S := Id R], closes a cycle, a
+   stop. *)
+and read_reached ~keep resolved w f ctx mb =
   if ModPath.Set.mem f w.reading then
     refuse w Pp.(str "the module " ++ ModPath.print f)
       (Pp.str "which an application reaches while it reads it: the \
@@ -1420,8 +1516,9 @@ and read_reached resolved w f ctx mb =
   else
     match mod_expr mb with
     | Algebraic (MENoFunctor (MEident _ | MEapply _)) ->
-      start_reading w f; ignore (reached resolved w f ctx mb : resolution)
-    | Algebraic (MENoFunctor (MEwith _) | MEMoreFunctor _) | Struct _ | FullStruct | Abstract -> ()
+      start_reading w f; reached ~keep resolved w f ctx mb
+    | Algebraic (MENoFunctor (MEwith _) | MEMoreFunctor _) | Struct _ | FullStruct | Abstract ->
+      keep
 
 let resolve resolved env mp =
   let w = fresh_walk ~read_declared:true env in

@@ -10,8 +10,8 @@
 
 (** The same-module rule of the statement report's readings (module_gate.ml
     states it): its gate on walk nodes, the record of each refusal, and the
-    count that keeps out of the caches every answer that a refusal, or a
-    stop of a resolution met again, decided. *)
+    taint count ([Closure_types.shared]'s [taints]) that keeps context-
+    dependent answers out of the caches. *)
 
 val taint : Closure_types.state -> unit
 (** One more answer that no cache may keep: the state's [taints] count goes
@@ -20,7 +20,7 @@ val taint : Closure_types.state -> unit
 val keep_unless_tainted : Closure_types.state -> (unit -> 'a) -> ('a -> unit) -> 'a
 (** [keep_unless_tainted st compute keep]: [compute ()], given to [keep]
     unless the state's [taints] count grew while it ran, so that no cache
-    keeps an answer a refusal, or a stop of a resolution met again, decided. *)
+    keeps an answer that [Closure_types.shared]'s [taints] excludes. *)
 
 val refuse : Closure_types.state -> Closure_types.refusal -> unit
 (** A reading does not read a module path: the refusal taints the state

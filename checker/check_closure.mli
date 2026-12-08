@@ -259,7 +259,11 @@ END STATEMENT REPORT
     applications, past
     [Mod_impl.max_steps] steps, or at a shape that only a crafted library
     holds, the statement names the sealed parameter, and the other
-    statements are not affected. The readings around the walk that stop
+    statements are not affected. Where no implementation leads to a module,
+    that walk also reads a linked alias that a declared module's type holds
+    there; mod_impl.ml's [declared_link_at] states that rule, with what the
+    read may cost and change. The
+    readings around the walk that stop
     only at a module path they have already followed ([Module_reading]'s
     and [Earlier]'s) also read no module path that holds one module twice
     among its prefixes: the module the walk reads at each prefix, with the
@@ -424,14 +428,24 @@ END STATEMENT REPORT
     reaches it too, and [R.B.N.loop] where it reaches only that name. Where the reading
     that does not enter functor applications names the declaration under
     two or more of the names ([A.loop] and [B2.loop] with [B2 := A]), the
-    report keeps each of those names. So where no functor application is
-    read, the report's lines are that reading's. The
+    report keeps each of those names. The
     kernel's canonical name resolves an alias but not an identity
     application, which gives its own fields a fresh canonical name, so a
     declaration reached through a second link, an alias or an identity
     application of a submodule of an identity application, is reached
     under two canonical names that this resolution, not the kernel's,
-    tells are one.
+    tells are one. Where no functor application, an identity application
+    included, is read on the way to an alias, the closure reads there the
+    module at the end of the alias's chain, as that reading does
+    ([Module_reading.fields_of_mp]; rows F596, F597, V10 and V11). So
+    where no functor application is read, the report's lines are that
+    reading's,
+    except where the chain leads back to a module met before on it, to a
+    module that is not found, or into a module being read, which only a
+    crafted library holds: there the closure reads the alias as it holds
+    it. Where an application is read on the way, the closure reads the
+    alias as it holds it (row F598); the rule is decided for each alias,
+    so one closure can read both ways (row F599).
 
     Off copy routes the closure keeps, on purpose, two omissions of the
     reading that does not enter functor applications. In each, the
@@ -538,9 +552,11 @@ val axioms_and_flags :
     and C41). From that node's references
     on, as everywhere else, the verdict follows what this closure names.
     Where it reads differently from the earlier reading (an application, an
-    alias whose source lies under one, or the declaration the rule above
-    gives a constant or an inductive block of a module outside those a
-    term was typed inside: the one in scope where the term was typed, or
+    alias whose source lies under one, an alias read as it is held where an
+    application is read on the way to it (row F598), or the declaration
+    the rule above gives a constant or an inductive block of a module
+    outside those a term was typed inside: the one in scope where the term
+    was typed, or
     the public one, as [Print Assumptions] reads it), a
     verdict can go either way: from pass to fail where this closure names
     an axiom or a flag that the earlier reading did not reach, in a term or

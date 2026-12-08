@@ -72,6 +72,12 @@ type admission =
   | Admitted of (ModPath.t * Mod_impl.stored * Mod_impl.stored list) list
   | Refused of refusal
 
+(* A walk's answer, with whether it took a step ([applied]), which it does
+   only where it applies a functor, an identity functor included, and
+   whether it stopped ([halted]): a stop of the walk ([Mod_impl.Stop]), of
+   [resolving] or of a refusal, each answered [No_body]. *)
+type walked = { answer : Mod_impl.resolution; applied : bool; halted : bool }
+
 type state = {
   env : Environ.env;
   access : Opaqueproof.opaque -> Opaqueproof.opaque_proofterm;
@@ -90,12 +96,13 @@ type state = {
   mutable computing : ModPath.Set.t;
   (* the module paths whose fields [Module_reading.fields_of_mp] is
      computing: one asked again while it runs has none there *)
-  mutable resolutions : Mod_impl.resolution ModPath.Map.t;
-  (* [Mod_impl.resolve]'s answer for each module path resolved so far whose
-     answer rests on no stop of [resolving], a stop of its own walk kept as
-     [No_body] ([Module_reading.resolution]; an answer that rests on such a
-     stop is kept only until the outermost resolution returns), and was
-     computed while no taint counted; only the state that has an
+  mutable resolutions : walked ModPath.Map.t;
+  (* [Mod_impl.resolve]'s answer for each module path resolved so far, with
+     whether its walk applied a functor or stopped; the answer rests on no
+     stop of [resolving], a stop of its own walk kept as [No_body]
+     ([Module_reading.resolution]; an answer that rests on a stop of
+     [resolving] is kept only until the outermost resolution returns), and
+     was computed while no taint counted; only the state that has an
      [earlier] state fills it, since the earlier state reads with [Earlier]
      alone *)
   mutable resolving : ModPath.Set.t;
@@ -165,17 +172,20 @@ and reading = {
   mutable fields_computed : ModPath.Set.t;
   (* the modules whose fields [Earlier.fields_of_mp] is computing *)
   mutable expressions_read : ModPath.t list Hashtbl.Make(ModPath).t;
-  (* the modules whose expression [Earlier.fields_of_mb] is reading, each
-     with the arguments of its innermost read, resolved where their
-     application writes them; a table changed in place, each read added on
-     entry and removed on exit, so that a lookup sees exactly the reads
-     under way, and one table for each computation of fields *)
+  (* the modules whose expression [Earlier.fields_of_mb] has read in the
+     current computation of fields, each with the arguments of its latest
+     read, resolved where their application writes them; a table changed in
+     place, one for each computation, in which each module keeps the arguments
+     of its latest read until a later read of it replaces them or the
+     computation ends: the reads of one computation are one chain of tail
+     calls, each begun inside the one before ([Earlier.fields_of_mb]) *)
   mutable run_steps : int;
   (* the steps ([Mod_impl.step_cost]) of those reads that take arguments,
      one inside the other, since the innermost read that takes none *)
 }
-(* A reading is changed in place by [Earlier]'s guards, each of which gives
-   back what it changed on every exit, an exception included. *)
+(* A reading is changed in place by [Earlier]'s guards, and
+   [Earlier.reading_fields] gives back the whole of it on every exit of a
+   computation of fields, an exception included. *)
 
 and shared = {
   mutable gen : int;
@@ -195,9 +205,12 @@ and shared = {
      those the current computation has left ([Earlier.reading_fields]) *)
   mutable taints : int;
   (* the answers no cache may keep: how many refusals of the same-module
-     rule a reading met, stops of a resolution met again while it ran, and
-     answers taken that rest on such a stop ([Module_reading.resolution]); a
-     cache keeps only an answer computed while this count did not change
+     rule a reading met, stops of a resolution met again while it ran,
+     answers taken that rest on such a stop ([Module_reading.resolution]),
+     and links left because they lead into a module whose fields are being
+     computed ([Module_reading.alias_end]); leaving such a link taints
+     the reading without recording a refusal. A cache keeps only an answer
+     computed while this count did not change
      ([Module_gate.keep_unless_tainted]) *)
   mutable refused : refusal option;
   (* the first refusal of the same-module rule since

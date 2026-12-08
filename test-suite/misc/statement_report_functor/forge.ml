@@ -70,6 +70,13 @@
                      CacheSeenA.vo (CacheSeen.v compiled as T.CacheSeenA),
                      row K8b: cacheseen's K := B alone, Q left the alias
                      of Z.
+     active          Active.vo (row V12) and ActiveSealed.vo (row V13): in
+                     D's type, the expressions X0 of X and Y0 of Y become
+                     P.K and C.K, leaving their types and resolvers
+                     unchanged.
+     idcycle         IdCycle.vo, row V14: the alias X := X0 in the type of
+                     the declared module D becomes X := R, where
+                     R : S := Id D.X.
 
    The helpers, and the value layouts they rely on, module expressions
    included, are those of misc/rocqchk_forge_lib.ml; FTh's implementation
@@ -382,6 +389,11 @@ let forge shape disk =
     | "decl6wk" -> say "forge: D.X := W.K"; declared_alias root ~name:"X" ~was:"W0" ~target:[ "W"; "K" ]
     | "cacheseen" -> cacheseen ~cyclic:true disk root
     | "cacheseen_acyclic" -> cacheseen ~cyclic:false disk root
+    | "active" ->
+      say "forge: D.X := P.K and D.Y := C.K";
+      let root = declared_alias root ~name:"X" ~was:"X0" ~target:[ "P"; "K" ] in
+      declared_alias root ~name:"Y" ~was:"Y0" ~target:[ "C"; "K" ]
+    | "idcycle" -> say "forge: D.X := R"; declared_alias root ~name:"X" ~was:"X0" ~target:[ "R" ]
     | _ -> fail "unknown shape %s" shape
   in
   set_root_struc disk root;
