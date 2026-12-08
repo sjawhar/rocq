@@ -11,8 +11,8 @@
 #             forged delta-resolver equivalence (O5-dual: the refusal names the user name and the canonical one)
 #   W5, W6    a dependency cycle (D1-D3, D9) and a dependency named by the empty path (D7)
 #   W7, W13   a missing segment (S1-S3, S8), with coqc's and rocq native-precompile's refusal (C1-C10)
-#   W8        a negative segment position (S6), and one past the end that the system cannot seek to or read at
-#             (S7-maxpos)
+#   W8        a negative segment position (S6), an unreadable position at or past EOF (S7-maxpos, S7-maxeof,
+#             S7-atend), and a sparse hole whose read overflows the file offset (S7-hole)
 #   W9        the table of segments: name lengths, the reader's errors (T1-T13)
 #   W10       a summary that is not a record of 5 fields (P1-P3)
 #   W11       escaped and bounded texts (P4-P6, N2, N3, WK-*, the long chains and names)
@@ -32,9 +32,10 @@
 # whose README.md has sha256 b51c6bd922da83e8aa1b1f9aa3659617d3a4a6e855d6f011d87968be5e1c8fdc), then each
 # forged tree, a copy of an honest one whose .vo files rocqchk_crafted/edit.ml (values, through
 # misc/rocqchk_forge_lib.ml) or rocqchk_crafted/vot.py (header and table of segments) rewrites. A tree that
-# cannot be made fails each row that reads it. Then runner.py runs the rows: `ok <id>`, `FAIL <id> (path <W>):
-# <what differs>` or, without the native compiler, `skipped <id>` (C6-C8, C10), and the last line
-# `cases: <run> run, <ok> ok, <seconds> s`. Each row's output is misc/rocqchk_crafted.out/<id>.out, its exit
+# cannot be made fails each row that reads it, except optional near-maximum sparse files on an unavailable
+# tmpfs or a filesystem that refuses their size. Then runner.py runs the rows: `ok <id>`, `FAIL <id> (path <W>):
+# <what differs>` or `skipped <id>` (optional sparse files, or C6-C8, C10 without the native compiler), and the last
+# line `cases: <run> run, <ok> ok, <seconds> s`. Each row's output is misc/rocqchk_crafted.out/<id>.out, its exit
 # status <id>.exit (the number, the signal's name or `timeout`), the verdict file of a -compare run that wrote one
 # <id>.verdict, and the trees' log misc/rocqchk_crafted.out/trees.log. Run from test-suite/, as the misc rule of
 # test-suite/Makefile runs it.
@@ -52,13 +53,21 @@ RC=$BINDIR/rocqchk
 rm -rf "$O"
 mkdir -p "$O"
 W=$(mktemp -d) && W=$(cd "$W" && pwd -P) || { echo "misc/rocqchk_crafted.sh: mktemp -d failed"; exit 1; }
-trap 'rm -rf "$W"' EXIT
+SPARSE=
+trap 'rm -rf "$W"; if [ -n "$SPARSE" ]; then rm -rf "$SPARSE"; fi' EXIT
 TR=$W/trees
 mkdir -p "$TR"
 LOG=$O/trees.log
 : > "$LOG"
+# Huge sparse files must be on tmpfs, not the ordinary trees' overlay filesystem.
+sparse_why=
+if [ "$(stat -f -c %T /dev/shm 2>> "$LOG")" != tmpfs ]; then
+  sparse_why="/dev/shm is not an available tmpfs"
+elif ! SPARSE=$(mktemp -d /dev/shm/rocqchk-crafted.XXXXXX 2>> "$LOG"); then
+  sparse_why="cannot create a private directory on /dev/shm"
+fi
 
-# status <tree> <text>: "honest", "ok: <the forger's verified lines>" or "FAILED: <why>"
+# status <tree> <text>: "honest", "ok: <verified lines>", "FAILED: <why>" or "skipped: <filesystem reason>"
 status() {
   echo "$2" > "$TR/$1/forge.status"
   case $2 in FAILED*) echo "note: tree $1 was not made (misc/rocqchk_crafted.out/trees.log)" ;; esac
@@ -159,6 +168,39 @@ redigested() {
   shift 2
   forged "$t" "$b" sh -c "ocaml '$E' $* && ocaml '$E' redigest @D@/Client.vo @D@/X.vo T.X"
 }
+# sparse <tree> <segment> <position>: copy only the small honest c5 tree, edit its position, then extend X.vo.
+# Position and file length change no library payload, so Client.vo needs no new digest.
+sparse() {
+  local t=$1 s=$2 pos=$3 rc out=$W/forge.out
+  mkdir -p "$TR/$t"
+  if ! made c5 || [ ! -f "$TR/c5/X.vo" ] || [ ! -f "$TR/c5/Client.vo" ]; then
+    status "$t" "FAILED: its base tree c5 was not made"
+    return
+  fi
+  if [ -n "$sparse_why" ]; then
+    status "$t" "skipped: $sparse_why"
+    return
+  fi
+  if ! mkdir "$SPARSE/$t" || ! cp -a "$TR/c5/." "$SPARSE/$t/"; then
+    status "$t" "FAILED: cannot copy its base tree c5"
+    return
+  fi
+  rmdir "$TR/$t" && ln -s "$SPARSE/$t" "$TR/$t" || {
+    mkdir -p "$TR/$t"
+    status "$t" "FAILED: cannot link its sparse tree"
+    return
+  }
+  python3 "$V" sparse "$TR/$t/X.vo" "$s" "$pos" 9223372036854775806 > "$out" 2>&1
+  rc=$?
+  { printf '=== %s: sparse %s %s\n' "$t" "$s" "$pos"; cat "$out"; printf '=== exit %s\n' "$rc"; } >> "$LOG"
+  if [ "$rc" = 0 ] && grep -q -a '^verified sparse:' "$out"; then
+    status "$t" "ok: $(cat "$out")"
+  elif [ "$rc" = 3 ]; then
+    status "$t" "skipped: filesystem refused sparse extension"
+  else
+    status "$t" "FAILED: the forger failed"
+  fi
+}
 # W1: an opaque index outside its table (c3: three proofs, its table cut to 2, q2's index 2 = the length)
 forged o2 c3 ocaml "$E" table @D@/X.vo @D@/X.vo cut 2
 forged o3 c5 ocaml "$E" handle @D@/X.vo @D@/X.vo q index 1001
@@ -212,6 +254,13 @@ for s in summary library opaques; do
   forged "s7max-$s" c5 python3 "$V" position @D@/X.vo "$s" 9223372036854775807
   forged "s9z-$s" c5 python3 "$V" position @D@/X.vo "$s" 0
   forged "s9l-$s" c5 python3 "$V" position @D@/X.vo "$s" end-1
+done
+# One private tmpfs directory holds all sparse trees; never copy or inspect X.vo in full after extension.
+for s in summary library opaques; do
+  sparse "s7eof-$s" "$s" 9223372036854775807
+  sparse "s7end-$s" "$s" 9223372036854775806
+  sparse "s7hole-$s" "$s" end-100
+  for offset in 65535 65536 65537 200000; do sparse "s7hole$offset-$s" "$s" "end-$offset"; done
 done
 forged t7neg2 rep-honest python3 "$V" sumpos @D@/X.vo -2
 # W9: the table of segments (the reproducer's honest X.vo and ClX.vo)

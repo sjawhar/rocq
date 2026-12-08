@@ -159,6 +159,10 @@ let bytes_from ch pos =
   let n = Int64.sub (LargeFile.pos_in ch) pos in
   if Int64.compare n (Int64.of_int max_int) > 0 then max_int else Int64.to_int n
 
+let error_segment_eof ~validate f =
+  if validate then CErrors.user_err (str "Corrupted file " ++ quote (str f))
+  else System.error_corrupted f "premature end of file"
+
 (* What stock reads for one segment, from the channel: for a library it
    validates, the [Analyze] parse of the value at [pos] and a comparison
    of the digest stored after it with [hash]; for one it interns as a
@@ -166,19 +170,11 @@ let bytes_from ch pos =
    [marshal_in_segment] is this on a segment of the table of segments.
    [library] and [segment] name what is read in a refusal: a negative
    position, which no seek can reach, and a value [Validate] rejects.
-   A position past the end of the file is read at the end of the file,
-   which gives stock's past-end refusal. Sought as is, a position past
-   the largest offset that [lseek] takes raises [Sys_error] in the seek
-   (ext4), and where [lseek] takes an offset near the largest one (tmpfs,
-   xfs, btrfs, 9p) the read that follows overflows the file offset and
-   raises [Sys_error] too. The length is read as an [int] and compared
-   without boxing, so the normal path allocates nothing (ocamlopt 4.14, 0
-   minor words a call): a clamp that boxed one [Int64] there made test (u)
-   of test-suite/misc/rocqchk_lazyopaque.sh, whose unvalidated read of
-   damaged bytes depends on the heap, accept the file in 25 of 25 runs. A
-   length past [max_int] (over 1 GiB on a 32-bit build, over 4 EiB on a
-   64-bit one, which a sparse file on tmpfs, xfs or btrfs can have) is
-   read as an [Int64]. *)
+   A position at or past the end of the file is refused without seeking
+   or reading: near [Int64.max_int], a channel-buffer read can overflow
+   the file offset even at EOF. The length probe uses an [int] to avoid
+   allocating on the ordinary inside-file path; a length past [max_int]
+   on either word size is read as an [Int64]. *)
 let marshal_in_at (type a) ~library ~segment ~validate ~value ~pos ~hash f ch : a =
   NewProfile.profile "marshal_in_segment" (fun () ->
   let () =
@@ -188,12 +184,13 @@ let marshal_in_at (type a) ~library ~segment ~validate ~value ~pos ~hash f ch : 
   in
   let () =
     match in_channel_length ch with
-    | size when Int64.compare pos (Int64.of_int size) > 0 -> LargeFile.seek_in ch (Int64.of_int size)
-    | _ -> LargeFile.seek_in ch pos
+    | size when Int64.compare pos (Int64.of_int size) >= 0 -> error_segment_eof ~validate f
+    | _ -> ()
     | exception Sys_error _ ->
       let size = LargeFile.in_channel_length ch in
-      LargeFile.seek_in ch (if Int64.compare pos size > 0 then size else pos)
+      if Int64.compare pos size >= 0 then error_segment_eof ~validate f
   in
+  let () = LargeFile.seek_in ch pos in
   if validate then
     let v =
       try
@@ -212,7 +209,8 @@ let marshal_in_at (type a) ~library ~segment ~validate ~value ~pos ~hash f ch : 
     let v = Analyze.instantiate v in
     Obj.obj v
   else
-    System.marshal_in f ch)
+    try System.marshal_in f ch
+    with Sys_error s -> System.error_corrupted f s)
     ()
 
 (* Test only. ROCQCHK_OPAQUE_AT=before:lib:dir stops the process that reads
@@ -244,7 +242,7 @@ let opaque_test_at point dp = test_at "ROCQCHK_OPAQUE_AT" point dp
 (* Reads one library's table, in two passes over one channel. The first
    reads the range the main process hashed, sequentially, in a fixed
    buffer, and compares its MD5 with the one the main process recorded:
-   a file that changed between the two processes' reads is refused. The
+   a short or refused read, or a different MD5, reports a changed file. The
    second is stock's own read of the table, [marshal_in_at] at the
    segment's position, so every verdict of the parse, its message and its
    exit code are those of the read at -j 1: stock's, but for the refusals
@@ -266,7 +264,10 @@ let read_opaque_table dp src =
   let ch = try open_in_bin f with Sys_error _ -> error_changed f in
   Fun.protect ~finally:(fun () -> close_in_noerr ch) (fun () ->
       let () = LargeFile.seek_in ch src.src_pos in
-      let md5 = try Digest.channel ch src.src_snap with End_of_file -> error_changed f in
+      let md5 =
+        try Digest.channel ch src.src_snap
+        with End_of_file | Sys_error _ -> error_changed f
+      in
       let () = if not (String.equal md5 src.src_md5) then error_changed f in
       let t : seg_proofs =
         marshal_in_at ~library:dp ~segment:opaques_seg.ObjFile.id ~validate:src.src_validate
@@ -696,44 +697,49 @@ let marshal_in_segment (type a) ~library ~validate ~value ~(segment : a ObjFile.
 
    [Hashed]: the MD5 of the bytes of the segment and of the digest stored
    after it, read once, sequentially, in a fixed buffer, and not parsed.
-   Hashing the 846 MB of opaque proofs of the whole r160 tree takes
-   seconds and allocates nothing. The range is [pos, min (pos + max len 0
-   + 16, size of the file, pos + max_int)): it never runs past the file,
-   so it raises nothing, and its length fits in an [int] on every build,
-   whatever [len] the table of segments declares (see [opaque_source]).
+   The range is [pos, min (pos + max len 0
+   + 16, size of the file, pos + max_int)): its length fits in an [int]
+   on every build, whatever [len] the table of segments declares (see
+   [opaque_source]).
 
    [Parsed]: nothing is hashed when no other process will read the table
    ([-j 1], and [-j N] where workers are unavailable), nor when the
-   segment does not start in the file, where a read of it must go through
-   [marshal_in_segment] on this channel (at end of file when [pos > size],
-   so stock's parse sees end of file). In both cases this process is the
-   only reader, and the run rejects what stock rejects, where stock rejects
-   it, down to the message, except where [marshal_in_at] departs from stock
-   (see its comment). *)
+   segment does not start inside the file. A hash read can also overflow
+   the file offset near [Int64.max_int]; on [Sys_error], the table is
+   parsed on this same channel, seeking to its position again. These
+   routes get the same refusal as [-j 1], through [marshal_in_at]. *)
 let intern_opaques ~library ~validate ~(segment : seg_proofs ObjFile.segment) f ch =
   NewProfile.profile "intern_opaques" (fun () ->
   let pos = segment.ObjFile.pos and len = segment.ObjFile.len in
   let size = LargeFile.in_channel_length ch in
-  if not (CheckWorkers.parallel ())
-     || Int64.compare pos 0L < 0 || Int64.compare pos size > 0 then begin
+  let hashed =
+    if not (CheckWorkers.parallel ())
+       || Int64.compare pos 0L < 0 || Int64.compare pos size >= 0 then None
+    else begin
+      let () = LargeFile.seek_in ch pos in
+      let want =
+        if Int64.compare len 0L < 0 then 16L
+        else if Int64.compare len (Int64.sub Int64.max_int 16L) > 0 then Int64.max_int
+        else Int64.add len 16L
+      in
+      let left = Int64.sub size pos in
+      let n = Int64.to_int (min want (min left (Int64.of_int max_int))) in
+      (* Shorter only if the file shrank since its length was read. *)
+      match Digest.channel ch n with
+      | md5 ->
+        Some (Hashed { src_file = f; src_pos = pos; src_snap = n;
+                       src_hash = segment.ObjFile.hash; src_md5 = md5;
+                       src_validate = validate })
+      | exception End_of_file -> error_changed f
+      | exception Sys_error _ -> None
+    end
+  in
+  match hashed with
+  | Some h -> h
+  | None ->
     let t = marshal_in_segment ~library ~validate ~value:Values.v_opaquetable ~segment f ch in
     let () = CheckWorkers.note_table_read ~bytes:(bytes_from ch pos) in
-    Parsed t
-  end else begin
-    let () = LargeFile.seek_in ch pos in
-    let want =
-      if Int64.compare len 0L < 0 then 16L
-      else if Int64.compare len (Int64.sub Int64.max_int 16L) > 0 then Int64.max_int
-      else Int64.add len 16L
-    in
-    let left = Int64.sub size pos in
-    let n = Int64.to_int (min want (min left (Int64.of_int max_int))) in
-    (* Shorter only if the file shrank since its length was read. *)
-    let md5 = try Digest.channel ch n with End_of_file -> error_changed f in
-    Hashed { src_file = f; src_pos = pos; src_snap = n;
-             src_hash = segment.ObjFile.hash; src_md5 = md5;
-             src_validate = validate }
-  end)
+    Parsed t)
     ()
 
 (* Place 1 of the name check (checkNames.mli): every name of the library that

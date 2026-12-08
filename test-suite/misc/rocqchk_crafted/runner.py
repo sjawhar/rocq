@@ -49,6 +49,8 @@ the OCaml that runs edit.ml: --max-int N, and -N - 1)):
               and spaces and newlines left out (Validate's dump, which stays as at the base; where its Format
               boxes break lines follows the width of the paths it prints)
   native      the row needs the native compiler: `skipped <id>` on a build without it
+  large_file  only near-maximum sparse-file rows: `skipped <id>` if all unmade trees have `skipped: <reason>`
+              status (tmpfs unavailable or the filesystem refused extension); missing/FAILED trees still FAIL
   control     the honest control of an @AS:fit+1@ row
 
 A FAIL reason names what differs in words: no exit code, signal, time, pid or address, so a run repeats it.
@@ -176,7 +178,7 @@ class Ctx:
         self.verdict = os.path.join(self.cdir, "out.json")
 
     def tree(self, t):
-        return os.path.join(self.a.trees, t)
+        return os.path.realpath(os.path.join(self.a.trees, t))
 
     def expand(self, s):
         def one(m):
@@ -208,9 +210,9 @@ def trees_of(template):
     return re.findall(r"@(?:TREE|TFILE|CMP):([A-Za-z0-9_.+-]+)[:@]", template)
 
 
-def tree_problem(a, template):
-    """The first tree the template reads that was not made, or None. A tree is made when the forge.status that
-    misc/rocqchk_crafted.sh wrote for it reads "honest" or "ok: ..."."""
+def tree_problems(a, template):
+    """[(tree, status)] for every unmade tree the template reads; missing status is a failure, not a skip."""
+    problems = []
     for t in dict.fromkeys(trees_of(template)):
         try:
             with open(os.path.join(a.trees, t, "forge.status")) as f:
@@ -218,8 +220,8 @@ def tree_problem(a, template):
         except OSError:
             st = ""
         if not (st == "honest" or st.startswith("ok:")):
-            return t
-    return None
+            problems.append((t, st))
+    return problems
 
 
 def expand_template(template, ctx):
@@ -486,15 +488,18 @@ def main():
         if e.get("native") and a.native != "yes":
             print("skipped %s" % cid, flush=True)
             continue
+        bad = tree_problems(a, c["template"] + " " + e.get("control", ""))
+        if bad and e.get("large_file") and all(st.startswith("skipped: ") for _, st in bad):
+            print("skipped %s" % cid, flush=True)
+            continue
         ran += 1
         ctx = Ctx(a, cid)
         shutil.rmtree(ctx.cdir, ignore_errors=True)
         os.makedirs(ctx.cdir)
         out_path = os.path.join(a.out, cid + ".out")
         why = []
-        bad = tree_problem(a, c["template"] + " " + e.get("control", ""))
         if bad:
-            why.append("its tree %s was not made" % bad)
+            why.append("its tree %s was not made" % bad[0][0])
             open(out_path, "wb").close()
         else:
             argv, fit1, cwd = expand_template(c["template"], ctx)

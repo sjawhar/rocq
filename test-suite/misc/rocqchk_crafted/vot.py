@@ -6,6 +6,8 @@ MD5; the table: int32 count, then per entry int32 name length, the name, int64 p
   vot.py table FILE                         print the table: index, name, position, length, MD5 ok
   vot.py rename FILE OLD NEW                rename an entry in place (NEW has OLD's length)
   vot.py position FILE SEG N                the entry SEG's position := N (signed; "end+K" is the file size + K)
+  vot.py sparse FILE SEG POS SIZE           set the position in a small honest file, then extend it sparsely;
+                                            "end+K" uses SIZE; exit 3 only when the filesystem refuses the extension
   vot.py namelen FILE I N                   entry I's (from 0) name length := N (unsigned 32 bits, 0x... allowed)
   vot.py namelen-left FILE I D              entry I's name length := the bytes left after that length field + D
   vot.py count FILE N                       the count := N (unsigned 32 bits)
@@ -144,12 +146,32 @@ def main(argv):
         wr(p, bytes(b))
         entry(rd(p), new)
         print("verified rename: %s: entry %s is now %s" % (p, old, new))
-    elif cmd == "position":
-        seg, v = argv[3], num(argv[4], len(b))
+    elif cmd in ("position", "sparse"):
+        size = num(argv[5]) if cmd == "sparse" else len(b)
+        if cmd == "sparse":
+            segments(b)
+            if size < len(b):
+                raise SystemExit("sparse must extend the file")
+        seg, v = argv[3], num(argv[4], size)
         _, name, _, _, _, off = entry(b, seg)
-        struct.pack_into(">q", b, off + 4 + len(name), v)
+        at = off + 4 + len(name)
+        struct.pack_into(">q", b, at, v)
         wr(p, bytes(b))
-        print("verified position: %s: entry %s position %d" % (p, seg, entry(rd(p), seg)[2]))
+        if cmd == "sparse":
+            with open(p, "r+b") as f:
+                try:
+                    f.truncate(size)
+                except OSError as e:
+                    print("cannot extend sparse file: %s" % e, file=sys.stderr)
+                    raise SystemExit(3)
+                f.seek(at)
+                (got,) = struct.unpack(">q", f.read(8))
+            actual = os.stat(p).st_size
+            if got != v or actual != size:
+                raise SystemExit("sparse verification failed")
+            print("verified sparse: %s: entry %s position %d, file %d bytes" % (p, seg, got, actual))
+        else:
+            print("verified position: %s: entry %s position %d" % (p, seg, entry(rd(p), seg)[2]))
     elif cmd in ("namelen", "namelen-left"):
         i = int(argv[3])
         es, _ = table(b)

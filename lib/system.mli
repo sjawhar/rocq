@@ -118,6 +118,10 @@ val output_int64 : out_channel -> int64 -> unit
 val marshal_out : out_channel -> 'a -> unit
 val marshal_in : string -> in_channel -> 'a
 
+(** [error_corrupted file reason] reports a user error with [marshal_in]'s
+    corrupted-file message and asks the user to rebuild [file]. *)
+val error_corrupted : string -> string -> 'a
+
 val check_caml_version : caml:string -> file:string -> unit
 
 (** [bounded_text ~escape n s] is [s] when it has at most [n] bytes, escaped
