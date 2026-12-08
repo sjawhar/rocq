@@ -110,7 +110,8 @@ let find_constant fields label = Id.Map.find_opt label fields.constants
 let find_mind fields label = Id.Map.find_opt label fields.minds
 type state = {
   env : Environ.env;
-  access : Opaqueproof.opaque -> Opaqueproof.opaque_proofterm;
+  access : Constant.t -> Opaqueproof.opaque -> Opaqueproof.opaque_proofterm;
+  (* the body of an opaque constant, given the constant and its handle *)
   mutable fields : field_index ModPath.Map.t;
   (* the indexed fields of the implementation of each module looked up so far *)
   mutable public_nodes : node GlobRef.Map_env.t;
@@ -353,6 +354,8 @@ let test_unreadable_opaque kn =
     CErrors.user_err Pp.(str "test unreadable opaque body")
   | None | Some _ -> ()
 
+let reported_as_axiom e = CErrors.noncritical e && not (LoadRefusal.is_load_refusal e)
+
 let constant_node st view kn =
   match lookup_constant st view kn with
   | None -> unresolved
@@ -367,13 +370,14 @@ let constant_node st view kn =
        The exit status is deliberately unchanged: a stored-nowhere body is an
        ordinary answer, and failing the whole check on it would turn every
        delayed proof into a failed grade. A reader who needs certainty reads the
-       warning, which names the constant. *)
+       warning, which names the constant. A refused object (LoadRefusal) is not
+       reported here: it ends the run, as it does everywhere else. *)
     let body, axiom = match cb.const_body with
       | Def c -> [declaration_view, c], false
       | OpaqueDef o ->
-        (match (test_unreadable_opaque kn; st.access o) with
+        (match (test_unreadable_opaque kn; st.access kn o) with
          | c, _ -> [declaration_view, c], false
-         | exception e when CErrors.noncritical e ->
+         | exception e when reported_as_axiom e ->
            Feedback.msg_warning
              Pp.(str "Statement report: the opaque body of " ++ str (Constant.to_string kn)
                  ++ str " could not be read, so it is reported as an axiom: " ++ CErrors.print e);

@@ -23,7 +23,8 @@ val read_requests : string -> request list
     are skipped. A tab or carriage return on any line is an error.
     @raise CErrors.UserError on any other line. *)
 
-val print : Environ.env -> (Opaqueproof.opaque -> Opaqueproof.opaque_proofterm) ->
+val print : Environ.env ->
+  (Names.Constant.t -> Opaqueproof.opaque -> Opaqueproof.opaque_proofterm) ->
   request list -> unit
 (** Print the report, one line per message on the feedback channel:
 
@@ -77,12 +78,18 @@ END STATEMENT REPORT
     these lines against a permitted list by name; [rocqchk -compare] judges
     each axiom and flag by the object itself ([axioms_and_flags]). *)
 
+val reported_as_axiom : exn -> bool
+(** Whether an opaque body whose read raised this exception is reported as an
+    axiom, with a warning: a non-critical exception ([CErrors.noncritical])
+    that is not a refusal of the object ([LoadRefusal.is_load_refusal]), which
+    ends the run instead. *)
+
 (** {6 The closure, for [rocqchk -compare]} *)
 
 type closure_state
 
-val closure_state :
-  Environ.env -> (Opaqueproof.opaque -> Opaqueproof.opaque_proofterm) -> closure_state
+val closure_state : Environ.env ->
+  (Names.Constant.t -> Opaqueproof.opaque -> Opaqueproof.opaque_proofterm) -> closure_state
 (** A state the walk's caches live in; share one across the constants of a
     run. *)
 

@@ -375,6 +375,8 @@ let rec explain_exn = function
       hov 0 (anomaly_string () ++ str "uncaught exception Sys_error " ++ guill msg ++ report() )
   | UserError pps ->
       hov 1 (str "User error: " ++ pps)
+  | LoadRefusal.Load_refused r ->
+      hov 1 (str "User error: " ++ str (LoadRefusal.refusal_text r))
   | Out_of_memory ->
       hov 0 (str "Out of memory")
   | Stack_overflow ->
@@ -476,8 +478,16 @@ let rec explain_exn = function
     hov 0 (Constant.print cst ++ spc() ++ why)
 
   | CheckWorkers.CheckError (job, e) ->
-    explain_exn e ++ fnl () ++
-    hov 0 (str "while " ++ CheckWorkers.pr_doing job ++ str ".")
+    (* A refusal's block holds the constant's name as the refusal holds a
+       piece of a file: through [LoadRefusal.text], and on one line, with no
+       break hint before it. *)
+    let doing = match job with
+      | CheckWorkers.Proof c when LoadRefusal.is_load_refusal e ->
+        str ("while checking the opaque proof of " ^ LoadRefusal.text (Constant.to_string c) ^ ".")
+      | CheckWorkers.Proof _ | CheckWorkers.Table _ ->
+        hov 0 (str "while " ++ CheckWorkers.pr_doing job ++ str ".")
+    in
+    explain_exn e ++ fnl () ++ doing
 
   | CheckWorkers.WorkerFailed (pid, status, batch) ->
     let status = match status with
@@ -706,10 +716,14 @@ let run senv =
    context summary. The run goes on to exit 0, so the warning escapes the text
    of the exception, which can quote a name read from a library (checkNames.mli).
    The text is the one [explain_exn] returns: it prints the terms of a
-   [CantApplyBadType] type error itself, but nothing in the report raises one. *)
+   [CantApplyBadType] type error itself, but nothing in the report raises one.
+   A refused object (LoadRefusal) does not just stop the report: it ends the
+   run with exit code 1, as it does without the report. *)
 let print_statement_report env requests =
   try Check_closure.print env CheckLibrary.indirect_accessor requests
-  with e when (match e with Sys.Break | Out_of_memory -> false | _ -> true) ->
+  with
+  | e when LoadRefusal.is_load_refusal e -> fatal_exn e
+  | e when (match e with Sys.Break | Out_of_memory -> false | _ -> true) ->
     Feedback.msg_warning
       (str "Statement report stopped: " ++
        str (String.escaped (Pp.string_of_ppcmds (explain_exn e))))

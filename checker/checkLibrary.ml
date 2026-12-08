@@ -15,6 +15,11 @@ open Names
 let chk_pp = Feedback.msg_notice
 
 let pr_dirpath dp = str (DirPath.to_string dp)
+(* A name that a .vo file gives, in an error message: as it is up to
+   [CheckNames.text_bound] bytes, else escaped and cut ([System.bounded_text]).
+   The progress notices print each name whole, with [pr_dirpath]. *)
+let pr_vo_name s = str (System.bounded_text ~escape:false CheckNames.text_bound s)
+let pr_vo_dirpath dp = pr_vo_name (DirPath.to_string dp)
 let default_root_prefix = DirPath.empty
 let split_dirpath d =
   let l = DirPath.repr d in (DirPath.make (List.tl l), List.hd l)
@@ -35,12 +40,8 @@ let path_of_dirpath dir =
       [] -> failwith "path_of_dirpath"
     | l::dir ->
         {dirpath=List.map Id.to_string dir;basename=Id.to_string l}
-let pr_dirlist dp =
-  prlist_with_sep (fun _ -> str".") str (List.rev dp)
-let pr_path sp =
-  match sp.dirpath with
-      [] -> str sp.basename
-    | sl -> pr_dirlist sl ++ str"." ++ str sp.basename
+let string_of_dirlist dp = String.concat "." (List.rev dp)
+let string_of_path sp = string_of_dirlist (sp.basename :: sp.dirpath)
 
 (************************************************************************)
 
@@ -52,6 +53,7 @@ type compilation_unit_name = DirPath.t
 (* The boolean beside each proof records that coqc did not type it. The
    checker types every proof regardless, so it never reads the boolean. *)
 type seg_proofs = (Opaqueproof.opaque_proofterm * bool) option array
+let opaques_seg : seg_proofs ObjFile.id = ObjFile.make_id "opaques"
 
 type library_t = {
   library_name : compilation_unit_name;
@@ -140,6 +142,10 @@ let opaque_sources : opaque_source LibraryMap.t ref = ref LibraryMap.empty
    libraries its batch needs, and keeps them until it exits. *)
 let opaque_cache : seg_proofs LibraryMap.t ref = ref LibraryMap.empty
 
+(* The file each library this process interned was read from, for the
+   refusal of a handle into its table of opaque proofs. *)
+let library_files : string LibraryMap.t ref = ref LibraryMap.empty
+
 (* The bytes hashed when the library was interned are no longer there, or
    differ: the file changed during the run, which stock, reading it once,
    cannot see. The message has the form of [System.marshal_in]'s. *)
@@ -153,13 +159,42 @@ let bytes_from ch pos =
   let n = Int64.sub (LargeFile.pos_in ch) pos in
   if Int64.compare n (Int64.of_int max_int) > 0 then max_int else Int64.to_int n
 
+(* Stock's refusal of a library it validates, word for word: graders read
+   its text. *)
+let error_corrupted_validated f =
+  CErrors.user_err (str "Corrupted file " ++ quote (str f))
+
+let error_segment_eof ~validate f =
+  if validate then error_corrupted_validated f
+  else System.error_corrupted f "premature end of file"
+
 (* What stock reads for one segment, from the channel: for a library it
    validates, the [Analyze] parse of the value at [pos] and a comparison
    of the digest stored after it with [hash]; for one it interns as a
    dependency, the demarshalling of [System.marshal_in].
-   [marshal_in_segment] is this on a segment of the table of segments. *)
-let marshal_in_at (type a) ~validate ~value ~pos ~hash f ch : a =
+   [marshal_in_segment] is this on a segment of the table of segments.
+   [library] and [segment] name what is read in a refusal: a negative
+   position, which no seek can reach, and a value [Validate] rejects.
+   A position at or past the end of the file is refused without seeking
+   or reading: near [Int64.max_int], a channel-buffer read can overflow
+   the file offset even at EOF. The length probe uses an [int] to avoid
+   allocating on the ordinary inside-file path; a length past [max_int]
+   on either word size is read as an [Int64]. *)
+let marshal_in_at (type a) ~library ~segment ~validate ~value ~pos ~hash f ch : a =
   NewProfile.profile "marshal_in_segment" (fun () ->
+  let () =
+    if Int64.compare pos 0L < 0 then
+      LoadRefusal.refuse ~file:f ~library ~segment
+        (Printf.sprintf "its position %Ld is before the start of the file" pos)
+  in
+  let () =
+    match in_channel_length ch with
+    | size when Int64.compare pos (Int64.of_int size) >= 0 -> error_segment_eof ~validate f
+    | _ -> ()
+    | exception Sys_error _ ->
+      let size = LargeFile.in_channel_length ch in
+      if Int64.compare pos size >= 0 then error_segment_eof ~validate f
+  in
   let () = LargeFile.seek_in ch pos in
   if validate then
     let v =
@@ -168,14 +203,18 @@ let marshal_in_at (type a) ~validate ~value ~pos ~hash f ch : a =
         let digest = Digest.input ch in
         let () = if not (String.equal digest hash) then raise_notrace Exit in
         v
-      with exn when CErrors.noncritical exn ->
-        CErrors.user_err (str "Corrupted file " ++ quote (str f))
+      with exn when CErrors.noncritical exn -> error_corrupted_validated f
     in
-    let () = Validate.validate value v in
+    (* [Validate] prints the context and the value first, then fails. *)
+    let () =
+      try Validate.validate value v
+      with Failure msg -> LoadRefusal.refuse ~file:f ~library ~segment (LoadRefusal.text msg)
+    in
     let v = Analyze.instantiate v in
     Obj.obj v
   else
-    System.marshal_in f ch)
+    try System.marshal_in f ch
+    with Sys_error s -> System.error_corrupted f s)
     ()
 
 (* Test only. ROCQCHK_OPAQUE_AT=before:lib:dir stops the process that reads
@@ -207,10 +246,11 @@ let opaque_test_at point dp = test_at "ROCQCHK_OPAQUE_AT" point dp
 (* Reads one library's table, in two passes over one channel. The first
    reads the range the main process hashed, sequentially, in a fixed
    buffer, and compares its MD5 with the one the main process recorded:
-   a file that changed between the two processes' reads is refused. The
+   a short or refused seek or read, or a different MD5, reports a changed file. The
    second is stock's own read of the table, [marshal_in_at] at the
    segment's position, so every verdict of the parse, its message and its
-   exit code are stock's, and no string of the table's size is ever held.
+   exit code are those of the read at -j 1: stock's, but for the refusals
+   of [marshal_in_at]. No string of the table's size is ever held.
    The comparison does not see a file that changes between the two passes
    of this process; nothing of stock's sees a change at all.
 
@@ -227,34 +267,110 @@ let read_opaque_table dp src =
   let () = opaque_test_at "before" dp in
   let ch = try open_in_bin f with Sys_error _ -> error_changed f in
   Fun.protect ~finally:(fun () -> close_in_noerr ch) (fun () ->
-      let () = LargeFile.seek_in ch src.src_pos in
-      let md5 = try Digest.channel ch src.src_snap with End_of_file -> error_changed f in
+      let md5 =
+        try
+          let () = LargeFile.seek_in ch src.src_pos in
+          Digest.channel ch src.src_snap
+        with End_of_file | Sys_error _ -> error_changed f
+      in
       let () = if not (String.equal md5 src.src_md5) then error_changed f in
       let t : seg_proofs =
-        marshal_in_at ~validate:src.src_validate ~value:Values.v_opaquetable
-          ~pos:src.src_pos ~hash:src.src_hash f ch
+        marshal_in_at ~library:dp ~segment:opaques_seg.ObjFile.id ~validate:src.src_validate
+          ~value:Values.v_opaquetable ~pos:src.src_pos ~hash:src.src_hash f ch
       in
       let () = CheckWorkers.note_table_read ~bytes:src.src_snap in
       t)
 
-(* The table of [dp], read on first use and kept for this process. *)
-let opaque_table dp =
-  match LibraryMap.find_opt dp !opaque_cache with
-  | Some t -> t
-  | None ->
-    let src = match LibraryMap.find_opt dp !opaque_sources with
-      | Some src -> src
-      | None -> assert false
-    in
-    let t = read_opaque_table dp src in
-    opaque_cache := LibraryMap.add dp t !opaque_cache;
-    t
+(* A handle that names a library with no table (path W2) is refused in the
+   name of the library through which the checker reached its constant: the
+   root of the constant's user name, whose file holds the declaration, on
+   every route. A forged delta resolver moves the canonical name, never the
+   user name; the reason names the canonical one when the two differ. *)
+let refusal_library kn = ModPath.dp (Constant.modpath kn)
 
-let access_opaque_table dp i =
-  let t = opaque_table dp in
-  let i = Opaqueproof.repr_handle i in
-  let () = assert (0 <= i && i < Array.length t) in
-  t.(i)
+(* An opaque proof's index as a reason prints it. On an unvalidated route
+   the index of a handle is whatever the file holds, and
+   [Opaqueproof.repr_handle] is the identity, so a crafted index can be a
+   block: [%d] would print its address, halved. *)
+let index_text i =
+  if Obj.is_int (Obj.repr i) then string_of_int i else "(not an integer)"
+
+(* Whether [dp] is a list of strings, as a library name is. On an
+   unvalidated route the library a handle names is whatever the file holds,
+   and [Opaqueproof.repr] does not look at it: a non-list block (a string,
+   a short block, a custom block) makes [LibraryOrdered.compare]'s
+   [List.rev] read raw or out-of-bounds words as list pointers (a segfault),
+   a cyclic list makes it loop, and an integer element makes
+   [DirPath.to_string] segfault while a non-string block has its words
+   copied into the refusal. The walk checks a cell before it reads the next
+   one, and [slow] moves one cell for each two of [fast], so a cyclic list
+   ends the walk where they meet, and no honest name is cut at a length. *)
+let is_dirpath dp =
+  let is_cell r =
+    Obj.is_block r && Obj.tag r = 0 && Obj.size r = 2
+    && Obj.is_block (Obj.field r 0) && Obj.tag (Obj.field r 0) = Obj.string_tag
+  in
+  let is_nil r = Obj.is_int r && Int.equal (Obj.obj r) 0 in
+  let rec walk slow fast =
+    if Obj.is_int fast then is_nil fast
+    else if not (is_cell fast) then false
+    else
+      let next = Obj.field fast 1 in
+      if Obj.is_int next then is_nil next
+      else if not (is_cell next) then false
+      else
+        let slow = Obj.field slow 1 and fast = Obj.field next 1 in
+        slow != fast && walk slow fast
+  in
+  let r = Obj.repr dp in
+  walk r r
+
+(* A library name as a reason prints it, [(not a library name)] when it is
+   not one ([is_dirpath]). *)
+let dirpath_text dp =
+  if is_dirpath dp then LoadRefusal.text (DirPath.to_string dp) else "(not a library name)"
+
+let missing_table_reason ~constant ~table ~index =
+  let user = Constant.user constant and canonical = Constant.canonical constant in
+  let suffix =
+    if KerName.equal user canonical then ""
+    else " (canonical " ^ LoadRefusal.text (KerName.to_string canonical) ^ ")"
+  in
+  Printf.sprintf
+    "the opaque proof of %s%s names index %s of the table of library %s, which no loaded library holds"
+    (LoadRefusal.text (Constant.to_string constant)) suffix (index_text index) (dirpath_text table)
+
+let outside_table_reason ~index ~length =
+  "opaque proof index " ^ index_text index ^ " is outside the table of length " ^ string_of_int length
+
+let refusal_file_from ~recorded ~locate dp =
+  match recorded dp with
+  | Some f -> f
+  | None ->
+    match locate dp with
+    | Some f -> f
+    | None -> "no file of library " ^ LoadRefusal.text (DirPath.to_string dp) ^ " is loaded"
+
+(* The table of [dp], read on first use and kept for this process, or [None]
+   when no library this process interned is [dp]. A [dp] that is not a
+   library name ([is_dirpath]) is none, and is never compared. *)
+let find_opaque_table_opt dp =
+  if not (is_dirpath dp) then None
+  else match LibraryMap.find_opt dp !opaque_cache with
+  | Some _ as t -> t
+  | None ->
+    match LibraryMap.find_opt dp !opaque_sources with
+    | None -> None
+    | Some src ->
+      let t = read_opaque_table dp src in
+      opaque_cache := LibraryMap.add dp t !opaque_cache;
+      Some t
+
+(* The table of [dp], a library this process interned. *)
+let opaque_table dp =
+  match find_opaque_table_opt dp with
+  | Some t -> t
+  | None -> assert false
 
 (* A test-only cross-check, off by default: with ROCQCHK_COOK_CROSS_CHECK
    set to a non-empty value, every opaque body is also cooked by the stock
@@ -274,20 +390,6 @@ let cook_cross_check ci stored cooked =
     if not (Constr.equal cooked tree) then
       CErrors.anomaly
         Pp.(str "cook cross-check: the shared cook differs from the stock cook.")
-
-let indirect_accessor o =
-  let (sub, ci, dp, i) = Opaqueproof.repr o in
-  let c = access_opaque_table dp i in
-  let c = match c with
-  | None ->  CErrors.user_err Pp.(str "Cannot access opaque delayed proof.")
-  | Some (c, _unchecked) -> c
-  in
-  let (cooked, prv) = Discharge.cook_opaque_proofterm_shared ci c in
-  let () = cook_cross_check ci c cooked in
-  let c = Mod_subst.subst_mps_list sub cooked in
-  (c, prv)
-
-let () = Mod_checking.set_indirect_accessor indirect_accessor
 
 (* The tables of opaque proofs the main process hashed and did not parse,
    newest first, each recorded at the point of the walk where stock parses
@@ -440,13 +542,13 @@ let locate_qualified_library qid =
 let error_unmapped_dir qid =
   let prefix = qid.dirpath in
   CErrors.user_err
-    (str "Cannot load " ++ pr_path qid ++ str ":" ++ spc () ++
-     str "no physical path bound to" ++ spc () ++ pr_dirlist prefix
+    (str "Cannot load " ++ pr_vo_name (string_of_path qid) ++ str ":" ++ spc () ++
+     str "no physical path bound to" ++ spc () ++ pr_vo_name (string_of_dirlist prefix)
      ++ str "." ++ fnl ())
 
 let error_lib_not_found qid =
   CErrors.user_err
-    (str "Cannot find library " ++ pr_path qid ++ str " in loadpath.")
+    (str "Cannot find library " ++ pr_vo_name (string_of_path qid) ++ str " in loadpath.")
 
 let try_locate_absolute_library dir =
   try
@@ -454,6 +556,51 @@ let try_locate_absolute_library dir =
   with
     | LibUnmappedDir -> error_unmapped_dir (path_of_dirpath dir)
     | LibNotFound -> error_lib_not_found (path_of_dirpath dir)
+
+let library_file dir = snd (try_locate_absolute_library dir)
+
+(* The file a refusal of the opaque proofs of [dp] names, looked up only when
+   the refusal is built: the file this process read [dp] from, else the one
+   the load path gives it. *)
+let refusal_file dp =
+  let locate dp = try Some (library_file dp) with e when CErrors.noncritical e -> None in
+  refusal_file_from ~recorded:(fun dp -> LibraryMap.find_opt dp !library_files) ~locate dp
+
+(* The entry of the handle [i] of the opaque constant [kn] in the table of
+   [dp]. Every library this process interned has a table: a handle that
+   names any other library, or no library name at all, is refused (path
+   W2), and so is an index that is not an integer or is outside the table
+   (path W1). *)
+let access_opaque_table kn dp i =
+  let i = Opaqueproof.repr_handle i in
+  let t = match find_opaque_table_opt dp with
+    | Some t -> t
+    | None ->
+      let library = refusal_library kn in
+      LoadRefusal.refuse ~file:(refusal_file library) ~library ~segment:opaques_seg.ObjFile.id
+        (missing_table_reason ~constant:kn ~table:dp ~index:i)
+  in
+  let n = Array.length t in
+  let () =
+    if not (Obj.is_int (Obj.repr i)) || i < 0 || i >= n then
+      LoadRefusal.refuse ~file:(refusal_file dp) ~library:dp ~segment:opaques_seg.ObjFile.id
+        (outside_table_reason ~index:i ~length:n)
+  in
+  t.(i)
+
+let indirect_accessor kn o =
+  let (sub, ci, dp, i) = Opaqueproof.repr o in
+  let c = access_opaque_table kn dp i in
+  let c = match c with
+  | None ->  CErrors.user_err Pp.(str "Cannot access opaque delayed proof.")
+  | Some (c, _unchecked) -> c
+  in
+  let (cooked, prv) = Discharge.cook_opaque_proofterm_shared ci c in
+  let () = cook_cross_check ci c cooked in
+  let c = Mod_subst.subst_mps_list sub cooked in
+  (c, prv)
+
+let () = Mod_checking.set_indirect_accessor indirect_accessor
 
 let try_locate_qualified_library lib = match lib with
 | PhysicalFile f ->
@@ -474,7 +621,7 @@ let try_locate_qualified_library lib = match lib with
 
 let lib_to_string = function
   | PhysicalFile f -> f
-  | LogicalFile qid -> String.concat "." (List.rev (qid.basename :: qid.dirpath))
+  | LogicalFile qid -> string_of_path qid
 
 let try_locate_qualified_library lib : _ * _ =
   NewProfile.profile "try_locate_qualified_library"
@@ -501,6 +648,23 @@ type summary_disk = {
   md_safe_deps : DirPath.Set.t;
 }
 
+let summary_seg : summary_disk ObjFile.id = ObjFile.make_id "summary"
+
+(* Before its [md_ocaml], field 3 of 5, is read as a string, a summary must
+   be a record of 5 fields whose third is a string. The check runs on every
+   route, validated or not. A summary read unvalidated ([Dep] mode) is
+   whatever the file holds, and a validated one can reach the check too:
+   [Values.v_libsum] is a tuple, and [Validate] checks that a tuple is a
+   block of its size with a scan tag, not that its tag is 0
+   ([Validate.val_block], [Validate.val_tuple]). *)
+let check_summary_shape ~file ~library sd =
+  let r = Obj.repr sd in
+  if not (Obj.is_block r && Obj.tag r = 0 && Obj.size r = 5
+          && Obj.is_block (Obj.field r 2) && Obj.tag (Obj.field r 2) = Obj.string_tag)
+  then
+    LoadRefusal.refuse ~file ~library ~segment:summary_seg.ObjFile.id
+      "the summary is not a record of 5 fields whose third is a string"
+
 type library_objects
 
 type library_disk = {
@@ -508,6 +672,8 @@ type library_disk = {
   md_syntax_objects : library_objects;
   md_objects : library_objects;
 }
+
+let library_seg : library_disk ObjFile.id = ObjFile.make_id "library"
 
 let mk_library sd md f digest = {
   library_name = sd.md_name;
@@ -519,16 +685,16 @@ let mk_library sd md f digest = {
 
 let name_clash_message dir mdir f =
   str ("The file " ^ f ^ " contains library") ++ spc () ++
-  pr_dirpath mdir ++ spc () ++ str "and not library" ++ spc() ++
-  pr_dirpath dir
+  pr_vo_dirpath mdir ++ spc () ++ str "and not library" ++ spc() ++
+  pr_vo_dirpath dir
 
 type intern_mode = Rec | Root | Dep (* Rec = standard, Root = -norec, Dep = dependency of norec *)
 
 (* Dependency graph *)
 let depgraph = ref LibraryMap.empty
 
-let marshal_in_segment (type a) ~validate ~value ~(segment : a ObjFile.segment) f ch : a =
-  marshal_in_at ~validate ~value
+let marshal_in_segment (type a) ~library ~validate ~value ~(segment : a ObjFile.segment) f ch : a =
+  marshal_in_at ~library ~segment:segment.ObjFile.name ~validate ~value
     ~pos:segment.ObjFile.pos ~hash:segment.ObjFile.hash f ch
 
 (* What the main process does with the table of opaque proofs of a
@@ -536,48 +702,50 @@ let marshal_in_segment (type a) ~validate ~value ~(segment : a ObjFile.segment) 
 
    [Hashed]: the MD5 of the bytes of the segment and of the digest stored
    after it, read once, sequentially, in a fixed buffer, and not parsed.
-   Hashing the 846 MB of opaque proofs of the whole r160 tree takes
-   seconds and allocates nothing. The range is [pos, min (pos + max len 0
-   + 16, size of the file, pos + max_int)): it never runs past the file,
-   so it raises nothing, and its length fits in an [int] on every build,
-   whatever [len] the table of segments declares (see [opaque_source]).
+   The range is [pos, min (pos + max len 0
+   + 16, size of the file, pos + max_int)): its length fits in an [int]
+   on every build, whatever [len] the table of segments declares (see
+   [opaque_source]).
 
    [Parsed]: nothing is hashed when no other process will read the table
    ([-j 1], and [-j N] where workers are unavailable), nor when the
-   segment does not start in the file, where a read of it must do what
-   stock's seek and parse do, on this channel, which is where stock's is.
-   In both cases this process is the only reader, and it reads the table
-   here, with stock's own [marshal_in_segment]: the run then rejects what
-   stock rejects, where stock rejects it, down to the message. *)
-let intern_opaques ~validate ~(segment : seg_proofs ObjFile.segment) f ch =
+   segment does not start inside the file. A hash read can also overflow
+   the file offset near [Int64.max_int]; on [Sys_error], the table is
+   parsed on this same channel, seeking to its position again. These
+   routes get the same refusal as [-j 1], through [marshal_in_at]. *)
+let intern_opaques ~library ~validate ~(segment : seg_proofs ObjFile.segment) f ch =
   NewProfile.profile "intern_opaques" (fun () ->
   let pos = segment.ObjFile.pos and len = segment.ObjFile.len in
   let size = LargeFile.in_channel_length ch in
-  if not (CheckWorkers.parallel ())
-     || Int64.compare pos 0L < 0 || Int64.compare pos size > 0 then begin
-    let t = marshal_in_segment ~validate ~value:Values.v_opaquetable ~segment f ch in
+  let hashed =
+    if not (CheckWorkers.parallel ())
+       || Int64.compare pos 0L < 0 || Int64.compare pos size >= 0 then None
+    else begin
+      let () = LargeFile.seek_in ch pos in
+      let want =
+        if Int64.compare len 0L < 0 then 16L
+        else if Int64.compare len (Int64.sub Int64.max_int 16L) > 0 then Int64.max_int
+        else Int64.add len 16L
+      in
+      let left = Int64.sub size pos in
+      let n = Int64.to_int (min want (min left (Int64.of_int max_int))) in
+      (* Shorter only if the file shrank since its length was read. *)
+      match Digest.channel ch n with
+      | md5 ->
+        Some (Hashed { src_file = f; src_pos = pos; src_snap = n;
+                       src_hash = segment.ObjFile.hash; src_md5 = md5;
+                       src_validate = validate })
+      | exception End_of_file -> error_changed f
+      | exception Sys_error _ -> None
+    end
+  in
+  match hashed with
+  | Some h -> h
+  | None ->
+    let t = marshal_in_segment ~library ~validate ~value:Values.v_opaquetable ~segment f ch in
     let () = CheckWorkers.note_table_read ~bytes:(bytes_from ch pos) in
-    Parsed t
-  end else begin
-    let () = LargeFile.seek_in ch pos in
-    let want =
-      if Int64.compare len 0L < 0 then 16L
-      else if Int64.compare len (Int64.sub Int64.max_int 16L) > 0 then Int64.max_int
-      else Int64.add len 16L
-    in
-    let left = Int64.sub size pos in
-    let n = Int64.to_int (min want (min left (Int64.of_int max_int))) in
-    (* Shorter only if the file shrank since its length was read. *)
-    let md5 = try Digest.channel ch n with End_of_file -> error_changed f in
-    Hashed { src_file = f; src_pos = pos; src_snap = n;
-             src_hash = segment.ObjFile.hash; src_md5 = md5;
-             src_validate = validate }
-  end)
+    Parsed t)
     ()
-
-let summary_seg : summary_disk ObjFile.id = ObjFile.make_id "summary"
-let library_seg : library_disk ObjFile.id = ObjFile.make_id "library"
-let opaques_seg : seg_proofs ObjFile.id = ObjFile.make_id "opaques"
 
 (* Place 1 of the name check (checkNames.mli): every name of the library that
    the checker can print, in every intern mode, since [Dep] mode does not
@@ -590,7 +758,7 @@ let opaques_seg : seg_proofs ObjFile.id = ObjFile.make_id "opaques"
 let check_names ~dir ~file sd md =
   let refuse what name why =
     CErrors.user_err
-      (str "Library " ++ pr_dirpath dir ++
+      (str "Library " ++ pr_vo_dirpath dir ++
        str (" (file " ^ file ^ ") has the " ^ what ^ " " ^ CheckNames.quote name ^
             ", which is not " ^ why ^ "."))
   in
@@ -607,11 +775,21 @@ let check_names ~dir ~file sd md =
     CErrors.user_err
       (str ("The file " ^ file ^ " contains compiled library " ^
             CheckNames.quote (DirPath.to_string comp_name) ^ " and not library ") ++
-       pr_dirpath dir ++ str ".");
+       pr_vo_dirpath dir ++ str ".");
   check_dirpath "library name" sd.md_name;
-  Array.iter (fun (dp, _) -> check_dirpath "dependency" dp) sd.md_deps;
-  Array.iter (fun (dp, _) -> check_dirpath "dependency" dp)
-    (Safe_typing.deps_of_library compiled);
+  (* The empty path names no library: it is refused before anything looks
+     it up, in the segment that holds it. *)
+  let check_deps segment deps =
+    Array.iter (fun (dp, _) ->
+        let () =
+          if DirPath.is_empty dp then
+            LoadRefusal.refuse ~file ~library:dir ~segment "a dependency is named by the empty path"
+        in
+        check_dirpath "dependency" dp)
+      deps
+  in
+  check_deps summary_seg.ObjFile.id sd.md_deps;
+  check_deps library_seg.ObjFile.id (Safe_typing.deps_of_library compiled);
   let open Declarations in
   let open Mod_declarations in
   let check_mind mib =
@@ -667,8 +845,8 @@ let intern_from_file ~intern_mode ~validated (dir, f) =
       (* Actually read the data *)
       let ch = open_in_bin f in
 
-      let sd = marshal_in_segment ~validate ~value:Values.v_libsum ~segment:seg_sd f ch in
-      let md = marshal_in_segment ~validate ~value:Values.v_lib ~segment:seg_md f ch in
+      let sd = marshal_in_segment ~library:dir ~validate ~value:Values.v_libsum ~segment:seg_sd f ch in
+      let md = marshal_in_segment ~library:dir ~validate ~value:Values.v_lib ~segment:seg_md f ch in
       (* The opaque proofs are not parsed here when another process will
          read them: their bytes are hashed, and the table is read, by
          whichever process first needs it, from that same range. Nothing
@@ -677,14 +855,16 @@ let intern_from_file ~intern_mode ~validated (dir, f) =
          [CheckWorkers.validate_tables] keeps the rejections of a table
          nothing reads.
          Without workers there is nothing to gain by waiting, and [-j 1]
-         is stock to the byte: see [intern_opaques]. *)
-      let src = intern_opaques ~validate ~segment:seg_opaque f ch in
+         reads the table directly through [marshal_in_segment]: see
+         [intern_opaques]. *)
+      let src = intern_opaques ~library:dir ~validate ~segment:seg_opaque f ch in
       let () = match src with
         | Hashed s -> hashed_tables := (dir, s) :: !hashed_tables
         | Parsed _ -> ()
       in
       (* Verification of the final checksum *)
       let () = close_in ch in
+      let () = check_summary_shape ~file:f ~library:dir sd in
       let () = System.check_caml_version ~caml:sd.md_ocaml ~file:f in
       let () = check_names ~dir ~file:f sd md in
       if dir <> sd.md_name then
@@ -694,12 +874,21 @@ let intern_from_file ~intern_mode ~validated (dir, f) =
       let digest =
         Safe_typing.Dvo_or_vi seg_md.hash in
       sd,md,src,digest
-    with e -> Flags.if_verbose chk_pp (str" failed!]" ++ fnl ()); raise e in
+    with e ->
+      Flags.if_verbose chk_pp (str" failed!]" ++ fnl ());
+      (* [ObjFile] names the file and the segment; the refusal adds the
+         library the file was looked up by. *)
+      begin match e with
+      | ObjFile.Bad_vo { bad_segment; bad_reason; _ } ->
+        LoadRefusal.refuse ~file:f ~library:dir ~segment:bad_segment bad_reason
+      | _ -> raise e
+      end in
   depgraph := LibraryMap.add sd.md_name sd.md_deps !depgraph;
   let () = match src with
     | Hashed src -> opaque_sources := LibraryMap.add sd.md_name src !opaque_sources
     | Parsed t -> opaque_cache := LibraryMap.add sd.md_name t !opaque_cache
   in
+  library_files := LibraryMap.add sd.md_name f !library_files;
   mk_library sd md f digest
 
 let intern_from_file ~intern_mode ~validated dirf : library_t =
@@ -708,14 +897,36 @@ let intern_from_file ~intern_mode ~validated dirf : library_t =
     (fun () -> intern_from_file ~intern_mode ~validated dirf)
     ()
 
+let cycle_reason chain =
+  "its dependencies form a cycle: "
+  ^ LoadRefusal.text (String.concat " -> " (List.map DirPath.to_string chain))
+
+(* The cycle that a dependency on [dir] closes, [dir] being on [path], the
+   walk from the root, newest first: the names from [dir] to the newest,
+   then [dir] again. *)
+let cycle_from dir path =
+  let rec up chain = function
+    | (d, _) :: path when not (DirPath.equal d dir) -> up (d :: chain) path
+    | _ -> dir :: chain
+  in
+  up [dir] path
+
 (* Read a compiled library and all dependencies, in reverse order.
    Do not include files that are already in the context. [listed] holds the
    names in [needed], so that a library is looked up there in constant
    time. [on_done] is called on each library as soon as its dependencies
    are all read, which is the order of the final list reversed: the order
-   in which the libraries are checked. *)
-let rec intern_library ~intern_mode ~validated ~on_done seen (dir, f) ((_, listed) as acc) =
-  if LibrarySet.mem dir seen then failwith "Recursive dependencies!";
+   in which the libraries are checked. [path] is the walk from the root to
+   the library that depends on [dir], newest first, each library with its
+   file, and [on_path] the set of their names: when [dir] is one of them,
+   the newest one's summary declares a dependency that closes a cycle. *)
+let rec intern_library ~intern_mode ~validated ~on_done (path, on_path) (dir, f) ((_, listed) as acc) =
+  let () = match path with
+    | (parent, file) :: _ when LibrarySet.mem dir on_path ->
+      LoadRefusal.refuse ~file ~library:parent ~segment:summary_seg.ObjFile.id
+        (cycle_reason (cycle_from dir path))
+    | _ -> ()
+  in
   (* Look if in the current logical environment *)
   try let _ = find_library dir in acc
   with Not_found ->
@@ -724,16 +935,20 @@ let rec intern_library ~intern_mode ~validated ~on_done seen (dir, f) ((_, liste
   else
     (* [dir] is an absolute name which matches [f] which must be in loadpath *)
     let m = intern_from_file ~intern_mode ~validated (dir,f) in
-    let seen' = LibrarySet.add dir seen in
+    let below = ((dir, f) :: path, LibrarySet.add dir on_path) in
     let deps =
       Array.map (fun (d,_) -> try_locate_absolute_library d) m.library_deps
     in
     let intern_mode = match intern_mode with Rec -> Rec | Root | Dep -> Dep in
     let needed, listed =
-      Array.fold_right (intern_library ~intern_mode ~validated ~on_done seen') deps acc
+      Array.fold_right (intern_library ~intern_mode ~validated ~on_done below) deps acc
     in
     on_done (dir, m);
     (dir, m) :: needed, LibrarySet.add dir listed
+
+(* From a root: no library is above it. *)
+let intern_library ~intern_mode ~validated ~on_done =
+  intern_library ~intern_mode ~validated ~on_done ([], LibrarySet.empty)
 
 (* Compute the reflexive transitive dependency closure *)
 let rec fold_deps seen ff (dir,f) (s,acc) =
@@ -743,7 +958,7 @@ let rec fold_deps seen ff (dir,f) (s,acc) =
     let deps = match LibraryMap.find_opt dir !depgraph with
       | Some deps -> deps
       | None ->
-        CErrors.anomaly Pp.(str "missing dep when computing closure (" ++ DirPath.print dir ++ str ")")
+        CErrors.anomaly Pp.(str "missing dep when computing closure (" ++ pr_vo_dirpath dir ++ str ")")
     in
     let deps = Array.map (fun (d,_) -> try_locate_absolute_library d) deps in
     let seen' = LibrarySet.add dir seen in
@@ -759,14 +974,20 @@ let fold_deps_list ff modl acc =
 (* Whether every table of opaque proofs that the opaque bodies of [m]
    point into is known, so that whichever process checks them can read it.
    Each body names its table's library, which is normally [m] itself or one
-   of its dependencies, but nothing requires it. *)
+   of its dependencies, but nothing requires it. A body that names no
+   library name at all ([is_dirpath]) is not compared: like a name that no
+   library has, it makes [m] wait for the end of the intern, and the access
+   refuses it there (path W2). *)
 let opaque_sources_ready m =
   let open Declarations in
+  let exception Not_a_name in
   let rec in_struct acc s =
     List.fold_left (fun acc (_, field) -> match field with
         | SFBconst cb ->
           (match cb.const_body with
-           | OpaqueDef o -> let (_, _, dp, _) = Opaqueproof.repr o in LibrarySet.add dp acc
+           | OpaqueDef o ->
+             let (_, _, dp, _) = Opaqueproof.repr o in
+             if is_dirpath dp then LibrarySet.add dp acc else raise Not_a_name
            | _ -> acc)
         | SFBmind _ | SFBrules _ -> acc
         | SFBmodule mb -> in_module acc mb
@@ -782,9 +1003,11 @@ let opaque_sources_ready m =
     | Mod_declarations.Struct (_, s) -> in_struct acc s
     | Mod_declarations.(Abstract | Algebraic _ | FullStruct) -> acc
   in
-  let libs = in_module LibrarySet.empty (Safe_typing.module_of_library m.library_compiled) in
-  LibrarySet.for_all (fun dp ->
-      LibraryMap.mem dp !opaque_sources || LibraryMap.mem dp !opaque_cache) libs
+  match in_module LibrarySet.empty (Safe_typing.module_of_library m.library_compiled) with
+  | libs ->
+    LibrarySet.for_all (fun dp ->
+        LibraryMap.mem dp !opaque_sources || LibraryMap.mem dp !opaque_cache) libs
+  | exception Not_a_name -> false
 
 let recheck_library_in_order ~output_context senv ~norec ~admit ~check =
   let ml = List.map try_locate_qualified_library check in
@@ -873,11 +1096,11 @@ let recheck_library_in_order ~output_context senv ~norec ~admit ~check =
     Fun.protect ~finally:(fun () -> intern_context := None) @@ fun () ->
     try
       let acc =
-        List.fold_right (intern_library ~intern_mode:Rec ~validated ~on_done LibrarySet.empty)
+        List.fold_right (intern_library ~intern_mode:Rec ~validated ~on_done)
           ml ([], LibrarySet.empty)
       in
       let acc =
-        List.fold_right (intern_library ~intern_mode:Root ~validated ~on_done LibrarySet.empty)
+        List.fold_right (intern_library ~intern_mode:Root ~validated ~on_done)
           nrl acc
       in
       (* Intern the admit list too, in Dep mode so it is loaded but not validated
@@ -890,7 +1113,7 @@ let recheck_library_in_order ~output_context senv ~norec ~admit ~check =
          referenced by constant name, not Require'd by the checked statement library.
          A run with -admit never streams, so no library is checked early here. *)
       let needed, _ =
-        List.fold_right (intern_library ~intern_mode:Dep ~validated ~on_done LibrarySet.empty)
+        List.fold_right (intern_library ~intern_mode:Dep ~validated ~on_done)
           al acc
       in
       let needed = List.rev needed in
@@ -906,7 +1129,7 @@ let recheck_library_in_order ~output_context senv ~norec ~admit ~check =
         List.iter (fun (dir, _) ->
             if LibrarySet.mem dir nochk = LibrarySet.mem dir norec_set then
               CErrors.anomaly
-                (str "Library " ++ pr_dirpath dir ++
+                (str "Library " ++ pr_vo_dirpath dir ++
                  str " was admitted differently while the intern ran."))
           needed;
       needed, nochk
@@ -980,6 +1203,7 @@ type tables = {
   tb_opaque_sources : opaque_source LibraryMap.t;
   tb_opaque_cache : seg_proofs LibraryMap.t;
   tb_depgraph : (compilation_unit_name * Safe_typing.vodigest) array LibraryMap.t;
+  tb_library_files : string LibraryMap.t;
   tb_hashed : (DirPath.t * opaque_source) list;
   tb_load_paths : CUnix.physical_path list * logical_path list;
 }
@@ -993,6 +1217,7 @@ let fresh_tables () = {
   tb_opaque_sources = LibraryMap.empty;
   tb_opaque_cache = LibraryMap.empty;
   tb_depgraph = LibraryMap.empty;
+  tb_library_files = LibraryMap.empty;
   tb_hashed = [];
   tb_load_paths = !load_paths;
 }
@@ -1003,6 +1228,7 @@ let swap_tables t =
     tb_opaque_sources = !opaque_sources;
     tb_opaque_cache = !opaque_cache;
     tb_depgraph = !depgraph;
+    tb_library_files = !library_files;
     tb_hashed = !hashed_tables;
     tb_load_paths = !load_paths;
   } in
@@ -1010,6 +1236,7 @@ let swap_tables t =
   opaque_sources := t.tb_opaque_sources;
   opaque_cache := t.tb_opaque_cache;
   depgraph := t.tb_depgraph;
+  library_files := t.tb_library_files;
   hashed_tables := t.tb_hashed;
   load_paths := t.tb_load_paths;
   old
@@ -1033,7 +1260,7 @@ type challenge_library = library_t
    The two results are the files' closure, which is what the comparison
    walks, and every library to import, the files' closure first. *)
 let intern_challenge files shared =
-  let intern = intern_library ~intern_mode:Dep ~validated:LibrarySet.empty ~on_done:ignore LibrarySet.empty in
+  let intern = intern_library ~intern_mode:Dep ~validated:LibrarySet.empty ~on_done:ignore in
   let locs = List.map (fun f -> try_locate_qualified_library (PhysicalFile f)) files in
   let (needed, _) as acc = List.fold_right intern locs ([], LibrarySet.empty) in
   let all, _ = List.fold_right intern (List.map try_locate_absolute_library shared) acc in
@@ -1050,8 +1277,6 @@ let import_challenge senv needed =
     (fun senv (_, m) ->
        Safe_checking.unsafe_import senv m.library_compiled m.library_digest)
     senv needed
-
-let library_file dir = snd (try_locate_absolute_library dir)
 
 (* The dependency digests every library interned so far records. *)
 let interned_deps () = LibraryMap.bindings !depgraph
