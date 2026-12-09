@@ -33,6 +33,10 @@
                      times, M (which holds Id2) mapped to Q := N.FF Z, N
                      (FF) to A := K.G Z, K (G) to P := M.Id2 Tm, and L (H)
                      to Q, where O := L.H Z.
+     three_held      TableHeld.vo, row Y11: three's four forged entries on
+                     TableHeld.v, where L holds the functor alias
+                     H := N.FF, with L mapped to P := M.Id2 Tm instead of
+                     Q.
      held            Held.vo, rows S27 to S34: I (IdU) and K (G) mapped
                      to Q := M.FF Z, and M (FF) to P := U.V.Id2 Tm.
      follow          Follow.vo, rows S35 to S42: M (Id2) mapped to
@@ -77,6 +81,12 @@
      idcycle         IdCycle.vo, row V14: the alias X := X0 in the type of
                      the declared module D becomes X := R, where
                      R : S := Id D.X.
+     copyarity       CopyArity.vo, row V17: in the stored type of the
+                     sealed module O, the functor Sub.FF (X : E) : ST, which
+                     Sub's type declares with no body, gets a second
+                     parameter, Y : E, X's type with X renamed Y; O's
+                     hidden Sub.FF and the applications of Sub.FF keep one
+                     parameter, and each field keeps its body.
 
    The helpers, and the value layouts they rely on, module expressions
    included, are those of misc/rocqchk_forge_lib.ml; FTh's implementation
@@ -223,7 +233,9 @@ let two disk root =
   let root = alias_delta lib_mp root ~name:"M" ~functor_label:"Id2" ~target:"Q" in
   alias_delta lib_mp root ~name:"N" ~functor_label:"FF" ~target:"P"
 
-let three disk root =
+(* The four forged entries of three (Three.v) and three_held (TableHeld.v):
+   M (Id2) mapped to Q, N (FF) to A, K (G) to P, and L (H) to [l_target]. *)
+let three ~l_target disk root =
   let lib_mp = lib_path disk in
   let lib = mp_to_string lib_mp in
   check_application root lib "P" ~head:"M.Id2" ~arg:"Tm";
@@ -233,7 +245,7 @@ let three disk root =
   let root = alias_delta lib_mp root ~name:"M" ~functor_label:"Id2" ~target:"Q" in
   let root = alias_delta lib_mp root ~name:"N" ~functor_label:"FF" ~target:"A" in
   let root = alias_delta lib_mp root ~name:"K" ~functor_label:"G" ~target:"P" in
-  alias_delta lib_mp root ~name:"L" ~functor_label:"H" ~target:"Q"
+  alias_delta lib_mp root ~name:"L" ~functor_label:"H" ~target:l_target
 
 let held disk root =
   let lib_mp = lib_path disk in
@@ -363,6 +375,54 @@ let cacheseen ~cyclic disk root =
     root
   end
 
+(* The type of the sealed module O of [root], whose declared module Sub
+   declares the functor FF (X : E) with no body, with FF given a second
+   parameter: MoreFunctor (X, E, NoFunctor ST) made MoreFunctor (X, E,
+   MoreFunctor (Y, E', NoFunctor ST)). Y is X's bound name with the
+   identifier Y: the same int and dirpath, which MBId.compare tells apart
+   by the identifier. E' is X's type, which declares nothing, with its
+   resolver's root, where it is MPbound X, made MPbound Y. O's
+   implementation, whose Sub.FF must take one parameter, is kept, and so
+   is R2 := N2.FF Z, whose expression must apply a functor FF to one
+   argument. *)
+let copyarity root =
+  let what = "R2's expression" in
+  let head, _ = apply what (no_functor what (expression "R2" (module_of root "R2"))) in
+  let f = ident (what ^ "'s functor") head in
+  if not (mp_is_dot "FF" f) then fail "%s applies %s, not a functor FF" what (mp_to_string f);
+  let oi = impl_of (module_of root "O") in
+  expect ~size:2 "O's implementation (Struct)" 1 oi;
+  let hidden = field (module_of (sig_struc (field oi 1) "Sub") "FF") 1 in
+  expect ~size:3 "the signature of O's hidden Sub.FF (MoreFunctor)" 1 hidden;
+  ignore (nofunctor "the result of O's hidden Sub.FF" (field hidden 2));
+  let o_struc = sig_struc root "O" in
+  let sub_struc = sig_struc o_struc "Sub" in
+  let ff = module_of sub_struc "FF" in
+  let fi = impl_of ff in
+  if not (Obj.is_int fi && to_int fi = 0) then
+    fail "Sub.FF in O's type has a %s implementation, not Abstract" (impl_kind fi);
+  let sign = field ff 1 in
+  expect ~size:3 "the signature of Sub.FF in O's type (MoreFunctor)" 1 sign;
+  let x = field sign 0 and e = field sign 1 and result = field sign 2 in
+  ignore (nofunctor "the result of Sub.FF in O's type" result);
+  expect ~size:3 "Sub.FF's parameter (a bound name)" 0 x;
+  if not (String.equal (to_str (field x 1)) "X") then
+    fail "Sub.FF's parameter in O's type is %s, not X" (to_str (field x 1));
+  expect ~size:4 "X's type (module_type_body)" 0 e;
+  if is_block (nofunctor "X's type" (field e 1)) then fail "X's type declares fields";
+  let reso = field e 3 in
+  expect ~size:3 "the delta resolver of X's type" 0 reso;
+  let y = block 0 [| field x 0; Obj.repr "Y"; field x 2 |] in
+  let x_mp = block 1 [| x |] and y_mp = block 1 [| y |] in
+  let e' = if mp_compare (field reso 0) x_mp = 0 then set 3 (set 0 y_mp reso) e else e in
+  say "forge: Sub.FF in O's type takes %s : E, then %s : E, whose type's resolver has the root %s; \
+       O's hidden Sub.FF takes one parameter"
+    (mp_to_string x_mp) (mp_to_string y_mp) (mp_to_string (field (field e' 3) 0));
+  let sign = block 1 [| x; e; block 1 [| y; e'; result |] |] in
+  (* The fields 0 of SFBmodule and 1 of FF's module_body, its type. *)
+  let sub_struc = struc_update sub_struc "FF" (upd 0 (set 1 sign)) in
+  set_sig_struc root "O" (set_sig_struc o_struc "Sub" sub_struc)
+
 let forge shape disk =
   let root = root_struc disk in
   let root =
@@ -375,7 +435,11 @@ let forge shape disk =
     | "module-alias-delta" -> say "forge: X's resolver maps X to R"; module_alias_delta disk root
     | "two" -> say "forge: M's resolver maps M to Q, N's maps N to P"; two disk root
     | "three" ->
-      say "forge: M's resolver maps M to Q, N's N to A, K's K to P, L's L to Q"; three disk root
+      say "forge: M's resolver maps M to Q, N's N to A, K's K to P, L's L to Q";
+      three ~l_target:"Q" disk root
+    | "three_held" ->
+      say "forge: M's resolver maps M to Q, N's N to A, K's K to P, L's L to P";
+      three ~l_target:"P" disk root
     | "held" ->
       say "forge: I's resolver maps I to Q, K's K to Q, M's M to P"; held disk root
     | "follow" ->
@@ -394,6 +458,7 @@ let forge shape disk =
       let root = declared_alias root ~name:"X" ~was:"X0" ~target:[ "P"; "K" ] in
       declared_alias root ~name:"Y" ~was:"Y0" ~target:[ "C"; "K" ]
     | "idcycle" -> say "forge: D.X := R"; declared_alias root ~name:"X" ~was:"X0" ~target:[ "R" ]
+    | "copyarity" -> copyarity root
     | _ -> fail "unknown shape %s" shape
   in
   set_root_struc disk root;
