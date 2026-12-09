@@ -183,7 +183,9 @@
   through the hidden body of a sealed functor that holds the application, so
   the report lists no fewer names than a reading that compares ``N.FF`` by
   ``U``'s text, or than ``Print Assumptions`` lists, and fails closed
-  whichever reading the term rests on. The
+  whichever reading the term rests on. What such a field's declared type in
+  ``U`` names is listed too, with ``FF``'s parameters bound to the
+  application's arguments. The
   rule is that a copy needs a sealed owner: (a) a module ascribed a type
   and implemented by a structure, ``O : U``; or (b) an ascribed module or
   functor whose expression is an alias or an application, with no
@@ -285,6 +287,9 @@
   path that holds one module twice prints a ``same module`` line that names
   the path and its prefix, and fields asked for again while they are
   computed, and an answer taken again that rests on a resolution asked for
-  again while it ran, each print a line of their own
+  again while it ran, each print a line of their own. On a crafted library
+  whose chains of such answers nest deeply, the report now ends: an answer
+  taken again within one statement is not computed again, and with the flag
+  it prints a ``held`` line instead of its ``walk`` line
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).

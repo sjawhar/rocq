@@ -57,11 +57,15 @@ val application_axioms :
 
 (** The text of a copied type ([Functor_body]'s [copy]), indexed once. *)
 type copied = {
-  bodiless : Names.Id.Set.t;
-  (** the constants the text leaves without a body *)
+  bodiless : Constr.types Names.Id.Map.t;
+  (** the declared type of each constant the text leaves without a body *)
   below : copied Names.Id.Map.t;
   (** the text of each submodule it declares that is not a functor *)
 }
+
+(** A copied type's text ([text]) and the substitution under which the
+    application reads it ([subst]); [Functor_body]'s [copy] says which. *)
+type copy = { text : copied; subst : Mod_subst.substitution }
 
 (** What the expression that implements a module reaches ([resolve]). *)
 type resolution =
@@ -86,7 +90,7 @@ type resolution =
   | Functor_body of {
       structure : Mod_declarations.structure_body;
       subst : Mod_subst.substitution;
-      copy : copied option;
+      copy : copy option;
     }
   (** The body of the functor an application reaches, followed through
       functor aliases, partial applications and functors an expression
@@ -105,11 +109,17 @@ type resolution =
       substitution of that body.
 
       [copy] is, where the functor this body reaches is a copy of a sealed
-      module's type, that type's text: the result type that the text which
-      declares the functor gives it. Each field that text leaves without a
-      body is then named as an assumption wherever the closure reads it in
-      this application or a module below it, beside what the
-      implementation reaches ([Module_reading.copied_field]); a field the
+      module's type, that type's indexed text and its substitution. The
+      substitution binds that text's own parameters to the arguments and
+      maps its functor path to the application's; the implementation can
+      use different parameter identities. Where the arguments do not fit the
+      text's parameters, which only a crafted library writes, it maps the
+      path alone: the copy stands, and a reference through an unbound
+      parameter is read as unresolved. Each field the text leaves without
+      a body is named as an assumption wherever the closure reads it in this
+      application or a module below it. Its declared type is read in the
+      copy's public view, beside what the implementation reaches
+      ([Module_reading.copied_field]); a field the
       text gives a body that stays visible through the functor's result
       type is not named, and the implementation view reads the owner's
       body for it, which subtyping makes convertible with the type's.
@@ -283,9 +293,10 @@ val resolve :
   (Names.ModPath.t -> resolution) -> Environ.env -> Names.ModPath.t -> resolution * int
 (** [resolve resolved env mp]: what the expression that implements the
     module at [mp] reaches, and how many steps the walk took. [resolved]
-    must be the caller's own answers of [resolve] for [env], cached where
-    they rest on no stop of the caller's (below), which
-    the walk asks of an expression on the path of each functor on the
+    must be the caller's own answers of [resolve] for [env]. A nested
+    resolution must not reuse an answer that depends on another call's
+    active resolution marks. The walk asks [resolved] of an expression on
+    the path of each functor on the
     chain it follows to the body it reads ([Functor_body]'s [copy]): at
     each expression above that functor that it reads in the environment or
     in an implementation, hidden ones included, at each module of that
@@ -309,9 +320,9 @@ val resolve :
     an application can lead [copy_verdict] back to [mp] while [mp]'s
     answer is not yet known; the caller then answers [No_body] for [mp]
     there ([Module_reading.resolution]), so the walk fails closed and
-    ends, and it keeps an answer that rests on that stop, directly or
-    through a nested resolution, only until the outermost resolution that
-    met the stop returns. Each call reads with a walk of
+    ends. Nested tainted answers stay in that outermost resolution's pass;
+    [Module_reading] can reuse its outermost answer within the statement,
+    only with no active resolution marks. Each call reads with a walk of
     its own, which starts with no step taken and nothing read but the
     fields of the libraries and the kept ends of alias chains at the roots
     of libraries, which every walk of the environment shares since they
@@ -416,7 +427,7 @@ val declared : Environ.env -> Names.ModPath.t -> declared
     as a stored entry holds it, never one a reading built by substitution or
     strengthening. Only the functions below make one, so the readings that
     compare stored modules by physical equality ([node]'s answers in
-    [Module_gate.admission], [Earlier.fields_of_mp]'s origins) compare
+    [Module_gate.refused], [Earlier.fields_of_mp]'s origins) compare
     values that a library holds. *)
 type stored = private Mod_declarations.module_body
 

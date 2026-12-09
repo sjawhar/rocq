@@ -80,69 +80,88 @@ let labels_below m p =
   in
   below p []
 
-(* [Mod_impl.resolve]'s answer for the module at [mp], kept for the state
-   where it rests on no stop of [resolving] and no refusal (below).
-   [Mod_impl]'s walk has three entry points here, each cached for the state:
-   [Mod_impl.resolve] (this), [Mod_impl.implementation] ([implementation])
-   and [Mod_impl.declared] ([declared]). Every question of where a module
-   path leads asks this one: [link] and [Field_owner.resolve_path] compose it (an
-   application's link is its answer, an alias's the path its expression
-   names), and the walk asks it of an application that holds a functor the
-   walk reaches ([Mod_impl.Functor_body]'s [copy]).
-   Where its walk stops, the answer is [No_body]: nothing is read, and the
-   closure keeps the public declaration. A path is marked while its walk
-   runs ([resolving]); where that walk asks the path again, as a crafted
-   resolver that makes a module another name for an application can lead
-   [Mod_impl.copy_verdict] to do, the answer there is [No_body], so the walk
-   fails closed and ends. That answer rests on which resolutions were
-   running, and so does every answer computed while that stop was met
-   inside it: of the walk that met it and of every resolution that
-   encloses that walk, the outermost one included, and of every resolution
-   that takes such an answer from [held]. Those answers are kept only in
-   the [pass] of the outermost resolution, which the next outermost
-   resolution does not see; every answer computed while the state's
-   [taints] did not grow is kept for the state ([st.resolutions]), with
-   whether its walk took a step and whether it stopped ([walk_of] gives
-   those facts with the answer). So only an answer computed with no
-   taint-producing stop or refusal is reused across outermost
-   resolutions, and an outermost resolution, which starts with nothing
-   marked, answers as it would in a fresh state, whatever the closure read
-   before. Within
-   one outermost resolution each path is read at most once, so the cost of
-   a cycle of crafted resolvers stays bounded. A path that holds one module
-   twice among its prefixes ([Module_gate.refused]) is answered [No_body]
-   before any walk: no answer that rests on it is kept for the state, so
-   each read of it meets the refusal again. Any event that taints the
-   state ([Closure_types.shared]'s [taints]; [Module_gate.taint]) stops
-   every cache — of resolutions, fields, nodes, applications or scopes —
-   from keeping an answer computed while it counted
-   ([Module_gate.keep_unless_tainted]).
-   With [-d statement-report-walk] ([Mod_impl.walk_debug_flag]) it prints one
-   line for each module path it resolves, "walk <path>: <answer>, <n> steps",
-   the answer being "module <path>", "functor body", "no body", or "stop: "
-   and where and why the walk stopped, and <n> the steps the walk took; the
-   whole line is one string, so the printer cannot break it. With the flag, a
-   path whose answer is a module implemented by an expression has that module
-   resolved too, with a line of its own, so that the lines name the
-   application an alias leads to even where the closure needs only the alias;
-   without the flag, the closure resolves only the paths it needs. Those
-   resolutions run after the outermost resolution returns, with nothing
-   marked, each module once ([resolve_outermost]). Neither the answer of
-   such a follow-up nor a field it caches ([fields_of_mp], which
-   [algebraic] reads) is then computed under an outer resolution's mark, and
-   the answers are the same with the flag or without it. The path asked
-   again while its walk runs has a stop line of its own, and a refused path
-   the line of its refusal ([Module_gate.refused]). *)
+(* [Mod_impl.resolve]'s answer for the module at [mp]. Every question of
+   where a module path leads asks this resolution: [link] and
+   [Field_owner.resolve_path] compose it, and the walk calls [resolve_in]
+   for applications on the path of a functor it reaches.
 
-(* What one outermost resolution keeps: [held], the answers that rest on a
-   stop of [resolving], and [follow], the modules the flag resolves once it
-   returns. *)
+   A path is marked while its walk runs ([resolving]). Asking it again
+   answers [No_body] and taints every enclosing computation. Within one
+   outermost resolution, [pass.held] reuses those tainted answers, so each
+   path is walked at most once. The run-wide [st.resolutions] keeps only
+   answers computed without a taint ([Module_gate.keep_unless_tainted]).
+   A refused path ([Module_gate.refused]) also answers [No_body] and taints
+   its readers. A stop of [Mod_impl]'s walk answers [No_body] with its
+   stopped flag, so the closure keeps the public declaration.
+
+   Each [walk_of] starts with no resolution marks. Its tainted answer can
+   therefore be reused by another [walk_of] in the same statement:
+   [st.statement_resolutions] keeps that answer and its first refusal.
+   Nested [resolve_in] calls never consult that table. Field results have
+   their own statement table, whose admission and probes exclude dependence
+   on the fields-computation stack ([fields_of_mp]). Neither table feeds
+   the run-wide caches: every hit taints the reader and replays its first
+   refusal only where no earlier refusal is recorded.
+
+   With [-d statement-report-walk], computations print "walk <path>:
+   <answer>, <n> steps"; a held or statement-table hit prints only
+   "held <path>: an answer that rests on a stop". After an outermost walk
+   returns, [resolve_outermost] resolves each module it answered that an
+   expression implements, once, with no resolution marks. These diagnostic
+   follow-ups restore the refusal record they found. Entries made inside
+   them retain their own refusals for later ordinary readers. *)
+
+(* What one outermost resolution keeps: [held], its tainted answers, and
+   [follow], the modules the flag resolves once it returns. *)
 type pass = {
   mutable held : walked ModPath.Map.t;
   mutable follow : ModPath.t list;
 }
 
 let fresh_pass () = { held = ModPath.Map.empty; follow = [] }
+
+(* Isolate the computation's first refusal without losing an earlier one,
+   including when the computation raises. A diagnostic caller can later
+   restore its own record without changing the refusal stored in an entry. *)
+let capture_refusal st compute =
+  let shared = st.shared in
+  let previous = shared.refused in
+  shared.refused <- None;
+  Fun.protect
+    ~finally:(fun () ->
+        match previous with Some _ -> shared.refused <- previous | None -> ())
+    (fun () -> let value = compute () in value, shared.refused)
+
+(* An answer taken again that rests on a taint, from [held] or from a
+   statement table: its one line under the flag, "held <mp>: <why>", a
+   prefix no other line of the flag starts with; a taint, so that no
+   run-wide cache keeps what rests on it; and [refusal], the answer's own
+   first refusal, recorded where none is recorded yet. *)
+let reuse_statement st mp refusal =
+  Mod_impl.debug_line "held" mp (fun () -> "an answer that rests on a stop");
+  Module_gate.taint st;
+  if Option.is_empty st.shared.refused then st.shared.refused <- refusal
+
+let probe st p =
+  match st.field_probes with
+  | Some probes -> probes := ModPath.Set.add p !probes
+  | None -> ()
+
+let inherit_probes st probes =
+  match st.field_probes with
+  | Some outer -> outer := ModPath.Set.union probes !outer
+  | None -> ()
+
+(* [compute probes] with a probe collector of its own, [probes], which
+   starts with [mp]. On every exit, an exception included, the collector
+   around it is restored and given these probes. *)
+let with_probes st mp compute =
+  let outer = st.field_probes in
+  let probes = ref (ModPath.Set.singleton mp) in
+  st.field_probes <- Some probes;
+  Fun.protect
+    ~finally:(fun () -> st.field_probes <- outer; inherit_probes st !probes)
+    (fun () -> compute probes)
 
 (* Whether the fields of [p], or of a prefix of it, are being computed
    ([st.computing]). *)
@@ -177,23 +196,41 @@ let plain_walk w =
 
 let rec resolution st mp = (walk_of st mp).answer
 
-(* [resolution]'s walk for [mp], with its facts: taken from [st.resolutions]
-   where it is kept, else from the walk itself, which gives the same facts
-   whether its answer is kept or not. *)
+(* [resolution]'s walk for [mp], with its facts (whether it applied a
+   functor or stopped): from [st.resolutions], else from
+   [st.statement_resolutions], replaying the entry's refusal, else computed
+   with nothing marked, in a [pass] of its own; a tainted answer then enters
+   [st.statement_resolutions] with its own first refusal. The precondition
+   module_reading.mli states holds here: no resolution mark is active, and
+   the walk's nested reads go through [resolve_in]. *)
 and walk_of st mp =
+  if not (ModPath.Set.is_empty st.resolving) then
+    CErrors.anomaly (Pp.str "a module walk started with active resolution marks");
   match ModPath.Map.find_opt mp st.resolutions with
   | Some w -> w
   | None ->
-    if CDebug.get_flag Mod_impl.walk_debug_flag then
-      resolve_outermost st (ref (ModPath.Set.singleton mp)) mp
-    else resolve_in st (fresh_pass ()) mp
+    match ModPath.Map.find_opt mp st.statement_resolutions with
+    | Some { walk; walk_refusal } ->
+      reuse_statement st mp walk_refusal;
+      walk
+    | None ->
+      let w, walk_refusal = capture_refusal st (fun () ->
+          if CDebug.get_flag Mod_impl.walk_debug_flag then
+            resolve_outermost st (ref (ModPath.Set.singleton mp)) mp
+          else resolve_in st (fresh_pass ()) mp)
+      in
+      if not (ModPath.Map.mem mp st.resolutions) then
+        st.statement_resolutions <-
+          ModPath.Map.add mp { walk = w; walk_refusal } st.statement_resolutions;
+      w
 
 (* [mp] resolved with nothing marked, in a [pass] of its own; then, with the
    flag, each module that one of its resolutions answered and that an
    expression implements, unless [followed] holds it already. A refusal met
-   by those follow-ups counts, so that no cache keeps what they read, but
-   is not the first refusal of a -compare theorem, since without the flag
-   they do not run. *)
+   by those follow-ups taints what they read, so that no run-wide cache
+   keeps it, and the record is given back as it was, since without the flag
+   they do not run; an entry of a statement table made in them keeps its
+   own refusal and gives it to a later ordinary read ([reuse_statement]). *)
 and resolve_outermost st followed mp =
   let pass = fresh_pass () in
   let w = resolve_in st pass mp in
@@ -217,11 +254,7 @@ and resolve_in st pass mp =
   | Some w -> w
   | None ->
   match ModPath.Map.find_opt mp pass.held with
-  | Some w ->
-    (* the one line of an answer taken from [held]: "held <mp>: <why>", a
-       prefix no other line of the flag starts with *)
-    Mod_impl.debug_line "held" mp (fun () -> "an answer that rests on a stop");
-    Module_gate.taint st; w
+  | Some w -> reuse_statement st mp None; w
   | None when ModPath.Set.mem mp st.resolving ->
     walk_line mp (fun () ->
         "stop: the module " ^ ModPath.to_string mp
@@ -230,31 +263,30 @@ and resolve_in st pass mp =
     halt
   | None when Module_gate.refused st mp -> halt
   | None ->
-    let taints = st.shared.taints in
-    st.resolving <- ModPath.Set.add mp st.resolving;
-    let r, steps, stopped, answer =
-      Fun.protect ~finally:(fun () -> st.resolving <- ModPath.Set.remove mp st.resolving)
-        (fun () ->
-           match Mod_impl.resolve (fun p -> (resolve_in st pass p).answer) st.env mp with
-           | r, steps ->
-             r, steps, false, (fun () -> match r with
-                 | Mod_impl.Module source -> "module " ^ ModPath.to_string source
-                 | Mod_impl.Functor_body _ -> "functor body"
-                 | Mod_impl.No_body -> "no body")
-           | exception Mod_impl.Stop { at; why; steps } ->
-             Mod_impl.No_body, steps, true,
-             (fun () -> "stop: " ^ Pp.string_of_ppcmds at ^ ", " ^ Pp.string_of_ppcmds why))
-    in
-    walk_line mp answer steps;
-    let w = { answer = r; applied = steps > 0; halted = stopped } in
-    if Int.equal taints st.shared.taints then
-      st.resolutions <- ModPath.Map.add mp w st.resolutions
-    else pass.held <- ModPath.Map.add mp w pass.held;
-    (match r with
-     | Mod_impl.Module s when CDebug.get_flag Mod_impl.walk_debug_flag ->
-       pass.follow <- s :: pass.follow
-     | Mod_impl.Module _ | Mod_impl.Functor_body _ | Mod_impl.No_body -> ());
-    w
+    Module_gate.keep_unless_tainted
+      ~tainted:(fun w -> pass.held <- ModPath.Map.add mp w pass.held)
+      st (fun () ->
+          st.resolving <- ModPath.Set.add mp st.resolving;
+          let r, steps, stopped, answer =
+            Fun.protect ~finally:(fun () -> st.resolving <- ModPath.Set.remove mp st.resolving)
+              (fun () ->
+                 match Mod_impl.resolve (fun p -> (resolve_in st pass p).answer) st.env mp with
+                 | r, steps ->
+                   r, steps, false, (fun () -> match r with
+                       | Mod_impl.Module source -> "module " ^ ModPath.to_string source
+                       | Mod_impl.Functor_body _ -> "functor body"
+                       | Mod_impl.No_body -> "no body")
+                 | exception Mod_impl.Stop { at; why; steps } ->
+                   Mod_impl.No_body, steps, true,
+                   (fun () -> "stop: " ^ Pp.string_of_ppcmds at ^ ", " ^ Pp.string_of_ppcmds why))
+          in
+          walk_line mp answer steps;
+          (match r with
+           | Mod_impl.Module s when CDebug.get_flag Mod_impl.walk_debug_flag ->
+             pass.follow <- s :: pass.follow
+           | Mod_impl.Module _ | Mod_impl.Functor_body _ | Mod_impl.No_body -> ());
+          { answer = r; applied = steps > 0; halted = stopped })
+      (fun w -> st.resolutions <- ModPath.Map.add mp w st.resolutions)
 
 (* As vernac/assumptions.ml does with upstream Rocq's fix of #22533,
    which this tree's Print Assumptions does not carry: a module whose parent's
@@ -321,42 +353,68 @@ and lookup_module_in_impl st mp = match mp with
    a crafted library leads to, are none there ([Not_found]): [mp] repeats
    on its own path, a refusal of the same-module rule
    ([Module_gate.refuse]); fields are kept for the state where no taint
-   counted while they were computed ([Module_gate.keep_unless_tainted]). *)
+   counted while they were computed ([Module_gate.keep_unless_tainted]).
+   A tainted result may enter [statement_fields] only if [stack_events]
+   did not change. Its probes include this miss, each nested miss and
+   [alias_end] target, and every nested computation's or hit's probes.
+   A statement-table hit is valid only when none is at or below a module
+   being computed. It taints the reader and replays its first refusal. *)
 and fields_of_mp st mp =
   match ModPath.Map.find_opt mp st.fields with
   | Some fields -> fields
-  | None when ModPath.Set.mem mp st.computing ->
-    Module_gate.refuse st (Fields_again mp);
-    raise Not_found
   | None ->
-    st.computing <- ModPath.Set.add mp st.computing;
-    Fun.protect ~finally:(fun () -> st.computing <- ModPath.Set.remove mp st.computing)
-    @@ fun () ->
-    Module_gate.keep_unless_tainted st (fun () ->
-    let mb = lookup_module_in_impl st mp in
-    let fields =
-      match mod_expr mb with
-      | Algebraic _ ->
-        (let w = walk_of st mp in
-         match w.answer with
-         | Mod_impl.Module source ->
-           let declared =
-             if under_application st mp then None else declared_under_application st source
-           in
-           let source, source_mb = match declared with
-             | Some declared -> declared
-             | None -> chain_source st mp w source
-           in
-           let alias = Modops.strengthen_and_subst_module_body source source_mb mp false in
-           fields_of_signature (mod_type alias)
-         | Mod_impl.Functor_body { structure; subst; _ } ->
-           Mod_declarations.subst_structure Mod_declarations.subst_dom_codom subst mp structure
-         | Mod_impl.No_body -> held_chain st mp w mb)
-      | Struct (_, struc) -> fields_of_signature (Modops.annotate_struct_body struc (mod_type mb))
-      | Abstract | FullStruct -> fields_of_signature (mod_type mb)
-    in
-    index_fields fields)
-      (fun fields -> st.fields <- ModPath.Map.add mp fields st.fields)
+    probe st mp;
+    match ModPath.Map.find_opt mp st.statement_fields with
+    | Some { index; fields_refusal; probes }
+      when ModPath.Set.for_all (fun p -> not (being_computed st p)) probes ->
+      inherit_probes st probes;
+      reuse_statement st mp fields_refusal;
+      index
+    | Some _ | None ->
+      if ModPath.Set.mem mp st.computing then begin
+        Module_gate.refuse st (Fields_again mp);
+        raise Not_found
+      end;
+      let events = st.shared.stack_events in
+      with_probes st mp @@ fun probes ->
+      st.computing <- ModPath.Set.add mp st.computing;
+      Fun.protect ~finally:(fun () -> st.computing <- ModPath.Set.remove mp st.computing)
+      @@ fun () ->
+      let admit (index, fields_refusal) =
+        if Int.equal events st.shared.stack_events then
+          st.statement_fields <-
+            ModPath.Map.add mp { index; fields_refusal; probes = !probes } st.statement_fields
+      in
+      fst (Module_gate.keep_unless_tainted ~tainted:admit st
+             (fun () -> capture_refusal st (fun () -> read_fields st mp))
+             (fun (fields, _) -> st.fields <- ModPath.Map.add mp fields st.fields))
+
+(* The fields of [mp] that [fields_of_mp] computes where neither of its
+   tables answers, read as the comment of [fields_of_mp] says. *)
+and read_fields st mp =
+  let mb = lookup_module_in_impl st mp in
+  let fields =
+    match mod_expr mb with
+    | Algebraic _ ->
+      (let w = walk_of st mp in
+       match w.answer with
+       | Mod_impl.Module source ->
+         let declared =
+           if under_application st mp then None else declared_under_application st source
+         in
+         let source, source_mb = match declared with
+           | Some declared -> declared
+           | None -> chain_source st mp w source
+         in
+         let alias = Modops.strengthen_and_subst_module_body source source_mb mp false in
+         fields_of_signature (mod_type alias)
+       | Mod_impl.Functor_body { structure; subst; _ } ->
+         Mod_declarations.subst_structure Mod_declarations.subst_dom_codom subst mp structure
+       | Mod_impl.No_body -> held_chain st mp w mb)
+    | Struct (_, struc) -> fields_of_signature (Modops.annotate_struct_body struc (mod_type mb))
+    | Abstract | FullStruct -> fields_of_signature (mod_type mb)
+  in
+  index_fields fields
 
 (* Whether the module at [mp], as [lookup_module_in_impl] gives it, is
    implemented by an expression. *)
@@ -454,8 +512,9 @@ and held_chain st mp w mb =
 and alias_end st seen mb =
   match mod_expr mb with
   | Algebraic (MENoFunctor (MEident target)) when not (ModPath.Set.mem target seen) ->
+    probe st target;
     if being_computed st target then begin
-      Module_gate.taint st; None
+      Module_gate.stack_dependent st; None
     end
     else if not (plain_prefixes st target) then None
     else
@@ -642,28 +701,29 @@ let through_application st p =
            List.iter (fun (q, found) -> st.applications <- ModPath.Map.add q found st.applications)
              !passed)
 
-(* Whether the constant [kn] is a field that a copy of a sealed module's type
-   leaves without a body, read in an application of that copy or a module
-   below one (mod_impl.mli states the rule at [Functor_body]'s [copy]): a
-   module [p] on [kn]'s path is an application the walk resolves to a copy,
-   and the copied text, looked up label by label from [p] down to [kn],
-   leaves [kn] without a body. A module that no expression implements is no
-   application, and the module above it is asked in turn. *)
+(* The declared type, under its copy's substitution, of a field that a
+   copy's text leaves without a body, read in an application of that copy
+   or below one. The index holds the type itself, so there is no second
+   lookup; only this field's type is substituted, with the copy text's own
+   parameter identities, which can differ from the hidden implementation's. *)
 let copied_field st kn =
   let mp, lab = KerName.repr (Constant.user kn) in
   let rec leaves labs text = match labs with
-    | [] -> Id.Set.mem lab text.Mod_impl.bodiless
-    | l :: labs -> Option.cata (leaves labs) false (Id.Map.find_opt l text.Mod_impl.below)
+    | [] -> Id.Map.find_opt lab text.Mod_impl.bodiless
+    | l :: labs -> Option.bind (Id.Map.find_opt l text.Mod_impl.below) (leaves labs)
   in
   let rec up labs = function
-    | MPfile _ | MPbound _ -> false
+    | MPfile _ | MPbound _ -> None
     | MPdot (enclosing, l) as p ->
-      (algebraic st p
-       && (match resolution st p with
-           | Mod_impl.Functor_body { copy = Some text; _ } -> leaves labs text
-           | Mod_impl.Functor_body { copy = None; _ } | Mod_impl.Module _ | Mod_impl.No_body ->
-             false))
-      || up (l :: labs) enclosing
+      let found =
+        if not (algebraic st p) then None
+        else match resolution st p with
+          | Mod_impl.Functor_body { copy = Some { Mod_impl.text; subst }; _ } ->
+            Option.map (Mod_subst.subst_mps subst) (leaves labs text)
+          | Mod_impl.Functor_body { copy = None; _ } | Mod_impl.Module _ | Mod_impl.No_body ->
+            None
+      in
+      match found with Some _ -> found | None -> up (l :: labs) enclosing
   in
   up [] mp
 

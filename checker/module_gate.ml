@@ -21,8 +21,8 @@
     that coqc compiled holds no such path; a crafted one whose links lead a
     module back into itself does, and there the reading answers as where the
     implementation cannot be read. Each refusal is recorded ([refuse]):
-    [rocqchk -compare] fails a theorem whose closure met one, and no cache
-    keeps an answer computed while a taint counted
+    [rocqchk -compare] fails a theorem whose closure met one. No run-wide
+    cache keeps an answer computed while a taint counted
     ([Closure_types.shared]'s [taints]; [keep_unless_tainted]). *)
 
 open Names
@@ -30,18 +30,22 @@ open Closure_types
 
 let taint st = st.shared.taints <- st.shared.taints + 1
 
+let stack_dependent st =
+  st.shared.stack_events <- st.shared.stack_events + 1;
+  taint st
+
 (* [compute ()], kept by [keep] unless a taint counted while it ran
    ([Closure_types.shared]'s [taints]), since an answer computed around one
    can rest on it. *)
-let keep_unless_tainted st compute keep =
+let keep_unless_tainted ?(tainted = fun _ -> ()) st compute keep =
   let taints = st.shared.taints in
   let x = compute () in
-  if Int.equal taints st.shared.taints then keep x;
+  if Int.equal taints st.shared.taints then keep x else tainted x;
   x
 
 let refuse st r =
   let s = st.shared in
-  taint st;
+  (match r with Same_module _ -> taint st | Fields_again _ -> stack_dependent st);
   if Option.is_empty s.refused then s.refused <- Some r;
   match r with
   | Same_module { path; prefix } ->
@@ -51,8 +55,8 @@ let refuse st r =
 (* Whether the reading reads the module path [p], kept for the state:
    [Refused] where [p] or a prefix of it has the walk node
    ([Mod_impl.node]) of an earlier prefix, two nodes being the same where
-   the stored module and each stored module of their frames are the same
-   values. A node is the walk's own reading of the path, which no answer of
+   the stored module and each stored module of their frames are physically
+   equal. A node is the walk's own reading of the path, which no answer of
    this reading, no strengthening and no view enters, so the answer is a
    function of the environment and the path, and it is computed from the
    root down before any reading work at [p]. A library that coqc compiled
@@ -75,7 +79,7 @@ let rec admission st p =
         | Some (mb, frame) ->
           let same (_, mb', frame') = mb == mb' && List.equal (==) frame frame' in
           (match List.find_opt same nodes with
-           | Some (prefix, _, _) -> Refused (Same_module { path = p; prefix })
+           | Some (prefix, _, _) -> Refused { path = p; prefix }
            | None -> Admitted ((p, mb, frame) :: nodes))
         | None -> Admitted nodes
     in
@@ -84,4 +88,4 @@ let rec admission st p =
 
 let refused st p = match admission st p with
   | Admitted _ -> false
-  | Refused r -> refuse st r; true
+  | Refused { path; prefix } -> refuse st (Same_module { path; prefix }); true

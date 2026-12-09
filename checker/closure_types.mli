@@ -66,17 +66,31 @@ type refusal =
     no node twice, [nodes] being those of the path and its prefixes that
     have one, innermost first, each with its path, as the stored module and
     the stored modules of the applications it is read inside; or
-    [Refused r], where a prefix of the path, or the path, has the node of
-    an earlier prefix ([r] is a [Same_module] refusal). *)
+    [Refused { path; prefix }], where [path], the path asked or one of its
+    prefixes, has the node of its earlier prefix [prefix]. *)
 type admission =
   | Admitted of (ModPath.t * Mod_impl.stored * Mod_impl.stored list) list
-  | Refused of refusal
+  | Refused of { path : ModPath.t; prefix : ModPath.t }
 
 (* A walk's answer, with whether it took a step ([applied]), which it does
    only where it applies a functor, an identity functor included, and
    whether it stopped ([halted]): a stop of the walk ([Mod_impl.Stop]), of
    [resolving] or of a refusal, each answered [No_body]. *)
 type walked = { answer : Mod_impl.resolution; applied : bool; halted : bool }
+
+(* Statement-local answers that a taint excluded from the run-wide caches.
+   Every hit taints the reading and replays its first refusal, if any. *)
+type resolution_entry = { walk : walked; walk_refusal : refusal option }
+
+type fields_entry = {
+  index : field_index;
+  fields_refusal : refusal option;
+  probes : ModPath.Set.t;
+}
+(* A fields entry met no stack-dependent event. Its probes include every
+   fields-cache miss and alias target whose computing membership it tested,
+   including probes inherited from nested computations and table hits. It
+   is reusable only when no probe is at or below a module being computed. *)
 
 type state = {
   env : Environ.env;
@@ -90,7 +104,7 @@ type state = {
      it read and what it keeps beside them ([Earlier.fields_of_mp]), each
      kept only where no taint counted while they were computed *)
   mutable admissions : admission ModPath.Map.t;
-  (* whether each module path asked so far is read ([Module_gate.admission]),
+  (* whether each module path asked so far is read ([Module_gate.refused]),
      a function of the environment and the path, which only the state that
      has an [earlier] state fills *)
   mutable computing : ModPath.Set.t;
@@ -98,16 +112,24 @@ type state = {
      computing: one asked again while it runs has none there *)
   mutable resolutions : walked ModPath.Map.t;
   (* [Mod_impl.resolve]'s answer for each module path resolved so far, with
-     whether its walk applied a functor or stopped; the answer rests on no
-     stop of [resolving], a stop of its own walk kept as [No_body]
-     ([Module_reading.resolution]; an answer that rests on a stop of
-     [resolving] is kept only until the outermost resolution returns), and
-     was computed while no taint counted; only the state that has an
-     [earlier] state fills it, since the earlier state reads with [Earlier]
-     alone *)
+     whether its walk applied a functor or stopped, computed while no taint
+     counted ([Module_reading.resolution]). Tainted nested answers stay in
+     that resolution's [held]; only its outermost answer may enter
+     [statement_resolutions]. Only the state that has an [earlier] state
+     fills these tables, since the earlier state reads with [Earlier] alone. *)
+  mutable statement_resolutions : resolution_entry ModPath.Map.t;
+  (* only [Module_reading.walk_of]'s own answers, computed and reused with
+     no resolution marks; cleared at each statement, never promoted *)
+  mutable statement_fields : fields_entry ModPath.Map.t;
+  (* tainted fields that met no stack-dependent event; cleared at each
+     statement, never promoted to [fields] *)
+  mutable field_probes : ModPath.Set.t ref option;
+  (* the current fields computation's collector; nested computations merge
+     their probes into it on every exit *)
   mutable resolving : ModPath.Set.t;
-  (* the module paths whose resolution is running ([resolution]): one asked
-     again while it runs is answered [No_body] there *)
+  (* the module paths whose resolution is running
+     ([Module_reading.resolve_in]): one asked again while it runs is
+     answered [No_body] there *)
   mutable bodies :
     field_index option Mod_impl.implementation ModPath.Map.t;
   (* [Mod_impl.implementation]'s answer for each module path it was asked
@@ -172,13 +194,9 @@ and reading = {
   mutable fields_computed : ModPath.Set.t;
   (* the modules whose fields [Earlier.fields_of_mp] is computing *)
   mutable expressions_read : ModPath.t list Hashtbl.Make(ModPath).t;
-  (* the modules whose expression [Earlier.fields_of_mb] has read in the
-     current computation of fields, each with the arguments of its latest
-     read, resolved where their application writes them; a table changed in
-     place, one for each computation, in which each module keeps the arguments
-     of its latest read until a later read of it replaces them or the
-     computation ends: the reads of one computation are one chain of tail
-     calls, each begun inside the one before ([Earlier.fields_of_mb]) *)
+  (* the arguments of each module expression's latest read in the current
+     computation of fields, resolved where their application writes them;
+     [Earlier.fields_of_mb] states the update and lifetime invariant *)
   mutable run_steps : int;
   (* the steps ([Mod_impl.step_cost]) of those reads that take arguments,
      one inside the other, since the innermost read that takes none *)
@@ -204,14 +222,15 @@ and shared = {
      fields of a module in [Earlier] may make ([Earlier.entry_budget]), and
      those the current computation has left ([Earlier.reading_fields]) *)
   mutable taints : int;
-  (* the answers no cache may keep: how many refusals of the same-module
-     rule a reading met, stops of a resolution met again while it ran,
-     answers taken that rest on such a stop ([Module_reading.resolution]),
-     and links left because they lead into a module whose fields are being
-     computed ([Module_reading.alias_end]); leaving such a link taints
-     the reading without recording a refusal. A cache keeps only an answer
-     computed while this count did not change
-     ([Module_gate.keep_unless_tainted]) *)
+  (* the events that exclude answers from run-wide caches: refusals of the
+     same-module rule, resolution stops met again while running, answers
+     taken that rest on a stop, and links left because their target is being
+     computed. Statement-table hits also taint the reading, so no run-wide
+     cache keeps an answer that rests on one ([Module_gate.keep_unless_tainted]). *)
+  mutable stack_events : int;
+  (* the stack-dependent taints alone: [Fields_again] refusals and alias
+     links left because their target or a prefix is being computed. A
+     fields result computed across one never enters a statement table. *)
   mutable refused : refusal option;
   (* the first refusal of the same-module rule since
      [Check_closure.axioms_and_flags] last cleared it ([Module_gate.refuse]):

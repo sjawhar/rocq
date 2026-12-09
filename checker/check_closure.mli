@@ -276,7 +276,7 @@ END STATEMENT REPORT
     sealed parameter, and [rocqchk -compare] fails a theorem whose closure
     met such a refusal ([axioms_and_flags]). With
     [-d statement-report-walk],
-    each module path resolved this way prints one debug line,
+    each module path computed this way prints one debug line,
     [[statement-report-walk] walk <path>: <answer>, <n> steps], and a path
     whose answer is a module implemented by an expression has that module
     resolved too, with a line of its own; each application whose functor
@@ -287,8 +287,8 @@ END STATEMENT REPORT
     of a functor with no body and a stop print none); each refusal prints
     [[statement-report-walk] same module <path>: <prefix>], fields asked for
     again while they are computed print [[statement-report-walk] fields
-    again <path>: they are being computed], and an answer taken again that
-    rests on a resolution asked again while it ran prints
+    again <path>: they are being computed]. Reusing an answer that rests on
+    a resolution stop, or either statement table's answer, prints
     [[statement-report-walk] held <path>: an answer that rests on a stop];
     the report is the
     same with or without the flag. Literal and array terms also
@@ -316,7 +316,11 @@ END STATEMENT REPORT
     refusal of the same-module rule.
     A field that a copy of a sealed module's type leaves without a body is
     an assumption wherever the closure reads it in an application of the
-    copy, though the walk reads a body for it there.
+    copy, though the walk reads a body for it there. The node also reads the
+    copy text's declared type in its public view, with that text's parameters
+    bound to the application's arguments and its functor path renamed to the
+    application's. Only the reached field's type is read, beside the
+    implementation's type and body.
     [Module N := O.Sub], with [O : U] sealed and [U] writing the functor
     [Sub.FF], holds [N.FF] as the abstract functor [U] writes, with no link to
     [O]'s own [Sub.FF], while an application of [N.FF] reads [O]'s hidden
@@ -486,8 +490,9 @@ type closure_state
 
 val closure_state :
   Environ.env -> (Opaqueproof.opaque -> Opaqueproof.opaque_proofterm) -> closure_state
-(** A state the walk's caches live in; share one across the constants of a
-    run. *)
+(** A state the walk's run-wide caches live in; share one across the constants
+    of a run. Each report request and [axioms_and_flags] call clears the two
+    statement-local tables of tainted, stack-independent answers. *)
 
 val axioms_and_flags :
   closure_state -> ?permitted:(Names.GlobRef.t -> bool) -> Names.Constant.t ->
@@ -502,9 +507,12 @@ val axioms_and_flags :
     whose fields the reading asked for while computing them
     ([Fields_again]); in the head's walk, in the reading that does not
     enter functor applications, or in that reading's node at the stop. No
-    cache keeps an answer computed while a refusal counted, so the refusal
-    is met by every theorem that needs the answer, in any order; the debug
-    follow-ups of [-d statement-report-walk] record none.
+    run-wide cache keeps an answer computed while a refusal counted. The
+    statement-local tables replay their answers' first refusals, and are
+    cleared for each theorem, so every theorem that needs an answer meets
+    its refusal in any order. The debug follow-ups of
+    [-d statement-report-walk] restore the refusal record they found without
+    removing refusals replayed to later ordinary readers.
     [rocqchk -compare] fails a theorem that would pass where one is met. A
     stop of a resolution met again while it runs, and an answer that rests
     on one, are no such refusal.

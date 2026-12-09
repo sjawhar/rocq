@@ -52,10 +52,8 @@ open Mod_declarations
 open Field_index
 open Closure_types
 
-(* The reads of a computation of fields ([reading_fields]) begun so far, kept
-   in a [Closure_types.reading]'s [expressions_read]: one entry for each
-   module, with the arguments of its latest read, until a later read of it
-   replaces them or that computation ends. *)
+(* The table of expression reads in [Closure_types.reading].
+   [fields_of_mb] states its update and lifetime invariant. *)
 module Expressions = Hashtbl.Make (ModPath)
 
 (* [Earlier]'s guards end its reading with [Guarded], which no handler of
@@ -142,12 +140,8 @@ let rec binders_fit me mty = match me, mty with
 (* The guard of the expression [me] of the module at [mp], whose type is
    [mty], read with the arguments [args], which arrive resolved where their
    application writes them ([fields_of_expr]'s MEident arm): it records the
-   read in the computation's table, as [mp]'s innermost one
-   ([Expressions.replace] keeps the latest arguments of [mp], an outer read
-   of [mp] being given up for them), and the count of its
-   steps, both kept until the computation of fields ends ([reading_fields];
-   [fields_of_mb] says why no read needs them given back sooner); and it
-   raises [Guarded] where [me] binds more parameters than [mty]
+   arguments and step count under [fields_of_mb]'s update and lifetime
+   invariant. It raises [Guarded] where [me] binds more parameters than [mty]
    declares; where the innermost read of it under way took the very
    modules that [args] or a tail of them stand for (compared by identity:
    this is what ends a cycle of reads that take no arguments, such as a
@@ -175,13 +169,9 @@ let reading_expression st mp me mty args =
   let read = r.expressions_read in
   (match Expressions.find_opt read mp with
    | Some found ->
-     (* whether [found] is a tail of [args]; with no arguments, only none is *)
-     let tail = match args with
-       | [] -> List.is_empty found
-       | _ :: _ ->
-         let k = List.length found in
-         k <= List.length args && List.equal (==) found (List.lastn k args)
-     in
+     (* whether [found] is a tail of [args], including the empty tail *)
+     let k = List.length found in
+     let tail = k <= List.length args && List.equal (==) found (List.lastn k args) in
      if tail then raise Guarded
    | None -> ());
   Expressions.replace read mp args;
@@ -219,7 +209,9 @@ let rec lookup_module_in_impl st mp =
     | fields, provenance ->
       (match find_module fields lab, Id.Map.find_opt lab provenance.origins with
        | Some mb, Some origin -> mb, origin, provenance.reached
-       | (Some _ | None), _ -> environment ())
+       | Some _, None ->
+         CErrors.anomaly (Pp.str "an earlier-reading module field has no stored origin")
+       | None, _ -> environment ())
     | exception Not_found -> environment ()
 
 (* The fields of the implementation of the module at [mp], with their

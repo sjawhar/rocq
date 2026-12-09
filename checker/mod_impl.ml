@@ -66,6 +66,15 @@ open Names
 open Declarations
 open Mod_declarations
 
+(* The text of a copied type ([Functor_body]'s [copy]), indexed once
+   ([index_copied]), so that [Module_reading.copied_field] looks each label
+   up; and that text with the substitution under which an application reads
+   it ([copy_verdict]). These come before [context] so that a [ctx.subst]
+   whose record type is not yet inferred is [context]'s. *)
+type copied = { bodiless : Constr.types Id.Map.t; below : copied Id.Map.t }
+
+type copy = { text : copied; subst : Mod_subst.substitution }
+
 (* Where a structure is read. It was declared at the path [raw]; [subst] maps
    the module paths it mentions to the ones they denote where it is read: for
    a functor's body read through an application, the functor's path to the
@@ -212,6 +221,19 @@ let rec bind subst sign args = match sign, args with
   | MoreFunctor (mbid, _, sign), arg :: args -> bind (bind_param subst mbid arg) sign args
   | NoFunctor _, _ :: _ | MoreFunctor _, [] -> None
 
+(* [subst] with the path [ctx.raw] mapped to the application [app]: the
+   functor's path for its body or its declared result type, or the path of
+   a module an application reaches with no argument left. *)
+let application_path app ctx subst =
+  Mod_subst.add_mp ctx.raw app (Mod_subst.empty_delta_resolver app) subst
+
+(* The substitution under which [app] reads what the functor of type [sign]
+   declared where [ctx] says gives: [ctx]'s with each parameter of [sign]
+   bound to the argument at its place ([bind]) and the functor's path mapped
+   to [app] ([application_path]). [None] where [args] do not fit [sign]. *)
+let bind_application app ctx sign args =
+  Option.map (application_path app ctx) (bind ctx.subst sign args)
+
 (* For [Module G (X : S) := E], whose type is the functor type [sign] and
    whose expression is [E] under one [MEMoreFunctor] for each parameter:
    [subst] with each parameter bound to the argument at its place, [E], and
@@ -277,19 +299,11 @@ type walk = {
   mutable links : ModPath.t list;
   (* the aliases at the root of a library that [resolve]'s walk followed
      while it was [pristine], whose chain ends where it ends ([alias_ends]) *)
-  mutable unkept : bool;
-  (* whether the walk asked [resolve]'s caller for an answer or met a stop
-     ([refuse]): then it keeps no chain end ([alias_ends]). A stop raises
-     out of the walk before [resolve]'s keep; the caller is asked only
-     after a step, which [pristine]'s step count already excludes. The
-     flag states the condition explicitly, so that it keeps holding if a
-     later change catches [Stop] inside the walk or asks the caller before
-     a step. *)
 }
 
 let fresh_walk ?(read_declared = false) env =
   { env; read_declared; read = ModPath.Map.empty; reached = ModPath.Map.empty; steps = 0;
-    reading = ModPath.Set.empty; links = []; unkept = false }
+    reading = ModPath.Set.empty; links = [] }
 
 let start_reading w mp = w.reading <- ModPath.Set.add mp w.reading
 
@@ -396,7 +410,7 @@ let max_steps = 100_000
    S11), as it does the alias of a declared module's type (row S13). *)
 exception Stop of { at : Pp.t; why : Pp.t; steps : int }
 
-let refuse w at why = w.unkept <- true; raise (Stop { at; why; steps = w.steps })
+let refuse w at why = raise (Stop { at; why; steps = w.steps })
 
 (* The -o summary is never printed where its walk stopped: a summary that
    could leave out an axiom of the implementation not read ends with this
@@ -426,21 +440,18 @@ let step_cost f =
   in
   1 + labels f
 
-(* The text of a copied type ([Functor_body]'s [copy]), indexed once, so
-   that [Module_reading.copied_field] looks each label up. *)
-type copied = { bodiless : Id.Set.t; below : copied Id.Map.t }
-
+(* The [copied] index of the structure [struc] of a copied type's text. *)
 let rec index_copied struc =
   let add c (lab, field) = match field with
     | SFBconst cb when not (Declareops.constant_has_body cb) ->
-      { c with bodiless = Id.Set.add lab c.bodiless }
+      { c with bodiless = Id.Map.add lab cb.const_type c.bodiless }
     | SFBmodule mb ->
       (match mod_type mb with
        | NoFunctor text -> { c with below = Id.Map.add lab (index_copied text) c.below }
        | MoreFunctor _ -> c)
     | SFBconst _ | SFBmind _ | SFBrules _ | SFBmodtype _ -> c
   in
-  List.fold_left add { bodiless = Id.Set.empty; below = Id.Map.empty } struc
+  List.fold_left add { bodiless = Id.Map.empty; below = Id.Map.empty } struc
 
 type resolution =
   | Module of ModPath.t
@@ -448,8 +459,8 @@ type resolution =
       structure : structure_body;
       subst : Mod_subst.substitution;
       (* where the functor this body reaches is a copy of a sealed module's
-         type, that type's text: see [copy_verdict] *)
-      copy : copied option;
+         type, that type's text with its substitution: see [copy_verdict] *)
+      copy : copy option;
     }
   | No_body
 
@@ -632,14 +643,15 @@ let seals raw mb =
    an implementation, of each module on the path whose entry in a type's
    text the kernel links to another module, and the same of the path to
    the target of each alias or identity application there, each target
-   walked once.
+   walked once. A copy's text comes with the substitution under which the
+   application [app] reads it, bound to its arguments [args] ([copy] below).
    The decision does not take the view of the term: a sealed owner on the
    path is a seal wherever the application was written, also inside the
    owner's implementation, as [R := Sub.FF Z] in
    [Na : U. Include Ou. ... End Na], which the kernel typed against the
    alias of [Ou.Sub]. That fails closed: such an honest answer is refused,
    a limit mod_impl.mli states. *)
-let copy_verdict w resolved fr impl_ctx impl =
+let copy_verdict w resolved ~app ~args fr impl_ctx impl =
   let name = ModPath.to_string in
   let read_in = function
     | Env -> "the environment"
@@ -789,19 +801,30 @@ let copy_verdict w resolved fr impl_ctx impl =
     | Some mb -> down (on_path seen root (mb, Env, root_context root)) labs
   in
   let functor_ () = "the functor " ^ name fr in
-  let copy mb why =
-    Some (index_copied (functor_result (mod_type mb))), (fun () -> "a copy: " ^ why ())
+  (* The copied text bound to the application's arguments, with the
+     functor's path mapped to the application. Where those arguments do not
+     fit the text's own parameters, which only a crafted library writes, the
+     copy keeps the path mapping alone and never stops: each field it leaves
+     without a body stays named, and a reference through an unbound
+     parameter is read as unresolved, so the closure fails closed. *)
+  let copy ctx mb why =
+    let subst = match bind_application app ctx (mod_type mb) args with
+      | Some subst -> subst
+      | None -> application_path app ctx ctx.subst
+    in
+    Some { text = index_copied (functor_result (mod_type mb)); subst },
+    (fun () -> "a copy: " ^ why ())
   in
   let not_a_copy why = None, (fun () -> "not a copy: " ^ why ()) in
   (* A path the walk holds no entry on fails closed, as a link's target
      does: a copy, whose text is the result type of the functor's own
      entry. *)
   let none_at missing =
-    copy impl (fun () -> "the walk holds no entry at " ^ name missing ^ ", on the path of "
+    copy impl_ctx impl (fun () -> "the walk holds no entry at " ^ name missing ^ ", on the path of "
                          ^ functor_ ())
   in
   if seals impl_ctx.raw impl then
-    copy impl (fun () ->
+    copy impl_ctx impl (fun () ->
         functor_ () ^ " is a sealed owner (a functor alias or application ascribed a type), held \
                       only by its type")
   else
@@ -814,7 +837,7 @@ let copy_verdict w resolved fr impl_ctx impl =
       match entry_below e lab with
       | None -> none_at fr
       | Some (mb, scope, ctx) ->
-        let copy = copy mb in
+        let copy = copy ctx mb in
         (* The walk follows the link a type's text gives the functor only
            where the entry it reads the functor's implementation from is an
            alias of that same functor, as below a declared module, which has
@@ -854,7 +877,7 @@ let copy_verdict w resolved fr impl_ctx impl =
    [copy_verdict]); the debug line names the application, the functor that
    decided and the reason. *)
 let body : type a. a reading -> app:ModPath.t ->
-  verdict:((ModPath.t -> resolution) -> copied option * (unit -> string)) ->
+  verdict:((ModPath.t -> resolution) -> copy option * (unit -> string)) ->
   context -> structure_body -> a =
   fun reading ~app ~verdict ctx struc -> match reading with
     | Fields -> fields_of_structure ctx struc
@@ -916,7 +939,6 @@ let application_context app app_mb site ctx sign args =
     | (NoFunctor _ | MoreFunctor _), _ -> []
   in
   Option.map (fun subst ->
-      let subst = Mod_subst.add_mp ctx.raw app (Mod_subst.empty_delta_resolver app) subst in
       let declared, sealed, owned = match sign with
         | NoFunctor _ -> ctx.declared, ctx.sealed, ctx.owned
         | MoreFunctor _ -> subst, subst, false
@@ -930,7 +952,7 @@ let application_context app app_mb site ctx sign args =
       let inside = app :: reached @ Option.List.cons enclosing ctx.inside in
       { raw = ctx.raw; subst; declared; sealed; owned; depth = site.depth + 1;
         frame = app_mb :: site.frame; inside; params = arguments sign args @ ctx.params })
-    (bind ctx.subst sign args)
+    (bind_application app ctx sign args)
 
 (* [application_context], where the walk stops at the depth bound above and
    where [args] do not fit [sign]. The stop names the functor by the path
@@ -1114,7 +1136,7 @@ and finish w read pending fields =
    leads to it or not; the -o summary reads on through its
    implementation. *)
 and applied : type a. a reading -> walk -> ModPath.t -> module_body -> context -> context ->
-  structure_body list -> (copied * (unit -> string)) option ->
+  structure_body list -> (copy * (unit -> string)) option ->
   (Constr.t * UVars.AbstractContext.t option) module_alg_expr -> ModPath.t list -> a =
   fun reading w app app_mb site ctx outer found me args ->
   match unapply [] me with
@@ -1144,8 +1166,8 @@ and applied : type a. a reading -> walk -> ModPath.t -> module_body -> context -
     let functor_at ctx mb =
       let sign = mod_type mb in
       let verdict resolved = match found with
-        | Some (copied, why) -> Some copied, why
-        | None -> copy_verdict w resolved (Mod_subst.subst_mp ctx.sealed ctx.raw) ctx mb
+        | Some (copy, why) -> Some copy, why
+        | None -> copy_verdict w resolved ~app ~args (Mod_subst.subst_mp ctx.sealed ctx.raw) ctx mb
       in
       let read_body ctx struc' =
         body reading ~app ~verdict (instantiate w app app_mb site ctx sign args) struc'
@@ -1173,7 +1195,7 @@ and applied : type a. a reading -> walk -> ModPath.t -> module_body -> context -
             | Fields -> None
             | Resolution resolved ->
               match verdict resolved with
-              | Some copied, why -> Some (copied, why)
+              | Some copy, why -> Some (copy, why)
               | None, _ -> None
           in
           applied reading w app app_mb site { ctx with subst } (functor_result sign :: outer)
@@ -1387,9 +1409,10 @@ and fields_in_implementation w mp =
    from a walk that is still [pristine] when it returns: it took no step
    and kept no fields of its own, so every module it read came from a
    library's fields ([library_fields], a function of the environment), and
-   it followed only aliases at the roots of libraries; it asked the caller
-   for no answer and met no stop ([unkept]). A walk that follows a linked
-   alias that a declared module's type holds ([declared_link_at]) has kept
+   it followed only aliases at the roots of libraries. A caller is asked
+   only after a step, and a stop raises out before the keep in [resolve].
+   A walk that follows a linked alias that a declared module's type holds
+   ([declared_link_at]) has kept
    the fields of that declared module first, so it is never pristine, and
    no such answer is kept. Nothing of the
    caller's, of the walk's reading set or of its step count then enters
@@ -1406,7 +1429,7 @@ and fields_in_implementation w mp =
 let alias_ends : (Environ.env * resolution ModPath.Map.t ref) option ref = ref None
 
 let pristine w =
-  not w.unkept && Int.equal w.steps 0
+  Int.equal w.steps 0
   && ModPath.Map.is_empty w.read && ModPath.Map.is_empty w.reached
 
 let at_library_root = function
@@ -1522,8 +1545,6 @@ and read_reached ~keep resolved w f ctx mb =
 
 let resolve resolved env mp =
   let w = fresh_walk ~read_declared:true env in
-  (* [unkept]: the walk asked the caller *)
-  let resolved p = w.unkept <- true; resolved p in
   let answer =
     match module_at w mp with
     | None -> No_body

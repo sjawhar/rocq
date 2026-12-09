@@ -23,7 +23,16 @@
     compose it (an application's link is what the walk answers for it, an
     alias's the path its expression names). A path that holds one module
     twice among its prefixes ([Module_gate.refused]) is answered as one the
-    walk cannot read, and no answer that rests on it is kept. *)
+    walk cannot read. No run-wide cache keeps an answer that rests on a
+    taint. The two statement-local tables reuse tainted outermost resolutions
+    and fields independent of the computation stack, replaying their first
+    refusal and tainting every reader. They are cleared at each statement.
+
+    Every function here runs with no resolution mark active ([resolving]
+    of [Closure_types.state] empty): only the nested reads of
+    [Mod_impl.resolve]'s walk run under a mark, and they go through this
+    module's internal [resolve_in], never through these functions. A call
+    that reaches a resolution while a mark is active is an anomaly. *)
 
 val implementation :
   Closure_types.state -> Names.ModPath.t -> Field_index.field_index option Mod_impl.implementation
@@ -37,8 +46,10 @@ val body_fields : Closure_types.state -> Names.ModPath.t -> Field_index.field_in
 
 val resolution : Closure_types.state -> Names.ModPath.t -> Mod_impl.resolution
 (** [Mod_impl.resolve]'s answer for the module at the path, [No_body] where
-    its walk stops, where the path's resolution is already running, or where
-    the path is refused. *)
+    its walk stops or where the path is refused. Within the walk, a nested
+    resolution of a path whose resolution is already running answers
+    [No_body], and the answer that rests on it is reused within the
+    statement only. *)
 
 val fields_of_mp : Closure_types.state -> Names.ModPath.t -> Field_index.field_index
 (** The fields of the implementation of the module at the path, as this
@@ -91,11 +102,12 @@ val through_application : Closure_types.state -> Names.ModPath.t -> bool
     a module that is, or it lies below such a module. A link back to a
     module already followed counts as an application. *)
 
-val copied_field : Closure_types.state -> Names.Constant.t -> bool
-(** Whether the constant is a field that a copy of a sealed module's type
-    leaves without a body (mod_impl.mli states the rule at
-    [Mod_impl.Functor_body]'s [copy]), read in an application of that copy
-    or a module below one: such a field is an assumption wherever the
-    closure reads it, beside what the hidden implementation reaches.
-    [Check_closure]'s node of the constant and [Check_closure.union_closure]
-    ask this, the one place where the closure applies that rule. *)
+val copied_field : Closure_types.state -> Names.Constant.t -> Constr.types option
+(** The declared type, under its copy's substitution, where the constant
+    is a field that a copy of a sealed module's type leaves without a body
+    (mod_impl.mli states the rule at [Mod_impl.Functor_body]'s [copy]), read
+    in an application of that copy or below one. The substitution binds the
+    copy text's own parameters and maps its functor path to the
+    application's. Such a field is an assumption: [Check_closure]'s node
+    reads the type's dependencies in the copy's public view, beside what the
+    hidden implementation reaches, and its union guard keeps the field. *)

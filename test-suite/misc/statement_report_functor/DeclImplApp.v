@@ -4,8 +4,11 @@
    (and unsealed M2u := D2.E.Sub0); (b) Sub := Q.Sub0 in D's type, read
    through M : MT0 := D.Sub (and unsealed Mu := D.Sub). Reading the
    implementation application Q := Id P0 through the declared alias or its
-   read-on charges its steps on the walk (accepted walk-line class); report
-   and -compare lines stay unchanged from b1a2a129. *)
+   read-on charges its steps on the walk: with -d statement-report-walk, the
+   walk line of M2 answers the module T.DeclImplApp.D2.E.Sub0 in 4 steps,
+   and that of M answers T.DeclImplApp.D.Sub in 4 steps. Each statement
+   ending in _closed names nothing, and each ending in _ax names
+   T.DeclImplApp.ax, as Print Assumptions does. *)
 Set Printing Fully Qualified.
 Module Type MT0.
   Parameter x_closed : nat.

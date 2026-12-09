@@ -176,25 +176,26 @@ let declaration_node ?(at_stop = false) st view kn declaration_view cb =
     else View_rule.reference_views st declaration_view (Constant.modpath kn) refs in
   { refs; axiom; flags = Relaxed_flags.of_constant kn cb }
 
-(* A field that a copy of a sealed module's type leaves without a body, read
-   in an application of that copy, is an assumption beside what the
-   implementation the walk reads for it reaches ([Module_reading.copied_field]
-   applies the rule mod_impl.mli states). Only a declaration that an
-   implementation or a scope gives can be such a field: the public view reads
-   the environment's declaration, which below an application of a copy is
-   the type's text itself. The reading that does not enter functor
-   applications ([earlier]) reads no copy's implementation. *)
+(* A copied field's declared type, under its copy's substitution
+   ([Module_reading.copied_field]): its public-view dependencies are read
+   beside the implementation's. Public declarations already read that type;
+   the earlier reading enters no copy's implementation. *)
 let copied st view kn =
   match st.earlier, view with
   | Some _, (Implementation | Scope _) -> Module_reading.copied_field st kn
-  | None, _ | Some _, Public -> false
+  | None, _ | Some _, Public -> None
 
 let constant_node st view kn =
   match View_rule.lookup_constant st view kn with
   | None -> unresolved
   | Some (declaration_view, cb) ->
     let n = declaration_node st view kn declaration_view cb in
-    if not n.axiom && copied st declaration_view kn then { n with axiom = true } else n
+    match copied st declaration_view kn with
+    | None -> n
+    | Some typ ->
+      let refs = walk st (fresh_gen st) GlobRef.Set_env.empty [typ] in
+      let refs = View_rule.reference_views st Public (Constant.modpath kn) refs in
+      { n with axiom = true; refs = List.rev_append refs n.refs }
 
 let mind_node st view mind =
   match View_rule.lookup_mind st view mind with
@@ -226,7 +227,7 @@ let node st view obj =
   match GlobRef.Map_env.find_opt obj nodes with
   | Some n -> n
   | None ->
-    (* a node that a refusal decided is not kept *)
+    (* a node computed across any taint is not kept *)
     Module_gate.keep_unless_tainted st
       (fun () -> match obj with
          | GlobRef.ConstRef kn -> constant_node st view kn
@@ -301,9 +302,10 @@ let closure ?stop st root =
 (* The union guard: the axioms and flags of [closure] together with every
    axiom, assumption and flag that the reading that does not enter functor
    applications names, except a sealed parameter whose implementation the
-   head's reading resolves. That reading is the earlier closure that -compare
-   already walks ([st.earlier], with the cycle guard and the step bound); it
-   is walked once per statement and shares [st.earlier]'s caches across a run.
+   head's reading resolves. That earlier closure ([st.earlier], with
+   [Earlier]'s cycle and expression guards, step bound, per-computation
+   budget and same-module gate) is walked once per statement and shares its
+   run-wide caches across statements.
    A constant it names is dropped only when its implementation reading gives
    it a body ([lookup_constant] reads the implementation view and finds one):
    the head names what the implementation reaches in its place. One field is
@@ -312,8 +314,9 @@ let closure ?stop st root =
    application of the copy or a module below it ([Module_reading.copied_field],
    which [constant_node] asks of the fields this closure reaches itself, by
    the rule mod_impl.mli states). The kernel's term can rest on the type's
-   bodiless field, so the union keeps it as an assumption beside what the
-   hidden implementation reaches, and fails closed whichever reading the term
+   bodiless field, so the node reads its declared type in the copy's public
+   view and the union keeps it as an assumption beside what the hidden
+   implementation reaches, failing closed whichever reading the term
    rests on. The union
    re-adds every head axiom, so a dropped constant the head still names stays
    named. A real assumption the earlier reading reaches has no implementation
@@ -332,7 +335,7 @@ let closure ?stop st root =
    yet, together with any nested resolutions of applications that hold a
    functor such a walk reaches (off the field's path; a chain
    [S_k := S_(k-1).G Z] of length n costs O(n^2) steps across its cached
-   walks), and one map or set lookup per label on the field's path below
+   walks), and one map lookup per label on the field's path below
    the application in the copied type's text, which the walk indexes once
    for each copy. *)
 let union_closure ?stop st ~base:(base_axioms, base_flags) root =
@@ -341,7 +344,7 @@ let union_closure ?stop st ~base:(base_axioms, base_flags) root =
     | GlobRef.ConstRef c ->
       (match View_rule.lookup_constant st Implementation c with
        | Some (Implementation, cb) ->
-         not (Declareops.constant_has_body cb) || Module_reading.copied_field st c
+         not (Declareops.constant_has_body cb) || Option.has_some (Module_reading.copied_field st c)
        | Some ((Public | Scope _), _) | None -> true)
     | GlobRef.IndRef _ | GlobRef.ConstructRef _ | GlobRef.VarRef _ -> true
   in
@@ -497,6 +500,7 @@ let closure_state env access =
     entry_budget = Earlier.entry_budget env;
     entry_left = 0;
     taints = 0;
+    stack_events = 0;
     refused = None;
   }
   in
@@ -504,6 +508,8 @@ let closure_state env access =
     env; access; fields = ModPath.Map.empty; earlier_fields = ModPath.Map.empty;
     admissions = ModPath.Map.empty; computing = ModPath.Set.empty;
     resolutions = ModPath.Map.empty;
+    statement_resolutions = ModPath.Map.empty; statement_fields = ModPath.Map.empty;
+    field_probes = None;
     resolving = ModPath.Set.empty;
     bodies = ModPath.Map.empty; applications = ModPath.Map.empty; declared = ModPath.Map.empty;
     scopes = ModPath.Map.empty;
@@ -516,6 +522,12 @@ let closure_state env access =
   in
   empty (Some (empty None))
 
+(* The run-wide caches last the whole run; tainted answers are reused only
+   within one request or comparison theorem. *)
+let clear_statement_tables st =
+  st.statement_resolutions <- ModPath.Map.empty;
+  st.statement_fields <- ModPath.Map.empty
+
 (* A release lane reads this definition's verdicts: see [type_verdict]. *)
 let print env access requests =
   let index =
@@ -527,6 +539,7 @@ let print env access requests =
   test_fault ();
 
   List.iter (fun { Statement_requests.req_name; req_model; req_trusted } ->
+      clear_statement_tables st;
       let trusted = Option.default "-" req_trusted in
       match CString.Map.find_opt req_model index with
       | None -> line "statement %s %s %s model-missing 0 0" req_name req_model trusted
@@ -568,11 +581,11 @@ type closure_state = state
    first; every gate records its refusal where it picks its fallback
    ([Module_gate.refuse]), before the reading's [Not_found] or
    [Earlier.Guarded] exit and before the union guard filters anything; a
-   refused path is never cached, and no cache keeps an answer computed
-   while a refusal counted ([Module_gate.keep_unless_tainted]), so a refusal
-   that an answer rests on is met again by every theorem that needs that
-   answer, whatever ran before it. The debug follow-ups of
-   [-d statement-report-walk] restore the record they found
+   refused path has no run-wide cache entry. Statement-local tables retain
+   their computation's own first refusal and replay it on a hit, so a
+   diagnostic follow-up's restoration cannot remove a later ordinary
+   reader's refusal. The tables are cleared for each theorem; the debug
+   follow-ups themselves restore the record they found
    ([Module_reading.resolution]). *)
 let axioms_and_flags st ?permitted kn =
   let root = GlobRef.ConstRef kn in
@@ -583,6 +596,7 @@ let axioms_and_flags st ?permitted kn =
         (Pp.str "the comparator closure runs on a state that has no earlier reading")
   in
   st.shared.refused <- None;
+  clear_statement_tables st;
   let base = closure e root in
   let stop = Option.map (fun permitted ->
       let earlier_axioms, _ = base in
