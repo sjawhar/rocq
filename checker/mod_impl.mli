@@ -294,9 +294,9 @@ val resolve :
 (** [resolve resolved env mp]: what the expression that implements the
     module at [mp] reaches, and how many steps the walk took. [resolved]
     must be the caller's own answers of [resolve] for [env]. A nested
-    resolution must not reuse an answer that depends on another call's
-    active resolution marks. The walk asks [resolved] of an expression on
-    the path of each functor on the
+    resolution must not reuse an answer that depends on the active
+    resolution marks of another outermost resolution. The walk asks
+    [resolved] of an expression on the path of each functor on the
     chain it follows to the body it reads ([Functor_body]'s [copy]): at
     each expression above that functor that it reads in the environment or
     in an implementation, hidden ones included, at each module of that

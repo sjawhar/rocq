@@ -1140,8 +1140,9 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   it ran prints
   ``[statement-report-walk] held <path>: an answer that rests on a stop``,
   and such a resolution's own walk line says
-  ``whose resolution it is already reading``; the refusals that the
-  follow-ups of this flag meet fail no theorem.
+  ``whose resolution it is already reading``; a refusal that a follow-up
+  of this flag meets fails a theorem only where the reading without the
+  flag meets that refusal too.
   The report is the same with or without the flag.
   The report is printed between the lines ``STATEMENT REPORT`` and
   ``END STATEMENT REPORT``, one line per statement, axiom and condition:

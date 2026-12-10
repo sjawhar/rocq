@@ -224,8 +224,8 @@ and shared = {
   mutable taints : int;
   (* the events that exclude answers from run-wide caches: refusals of the
      same-module rule, resolution stops met again while running, answers
-     taken that rest on a stop, and links left because their target is being
-     computed. Statement-table hits also taint the reading, so no run-wide
+     taken that rest on a stop, and links left because their target or a prefix
+     is being computed. Statement-table hits also taint the reading, so no run-wide
      cache keeps an answer that rests on one ([Module_gate.keep_unless_tainted]). *)
   mutable stack_events : int;
   (* the stack-dependent taints alone: [Fields_again] refusals and alias

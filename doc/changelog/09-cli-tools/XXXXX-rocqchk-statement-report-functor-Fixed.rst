@@ -288,8 +288,12 @@
   the path and its prefix, and fields asked for again while they are
   computed, and an answer taken again that rests on a resolution asked for
   again while it ran, each print a line of their own. On a crafted library
-  whose chains of such answers nest deeply, the report now ends: an answer
-  taken again within one statement is not computed again, and with the flag
-  it prints a ``held`` line instead of its ``walk`` line
+  whose chains of such answers nest deeply, the report now ends: within one
+  statement, such an answer, once computed, is taken again rather than
+  computed again, except where it depends on what is being computed: a
+  resolution nested in another one takes again only what its outermost
+  resolution computed, and fields whose computation met, or would now read,
+  a module being computed are computed again. With the flag, an answer
+  taken again prints a ``held`` line instead of its ``walk`` line
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).

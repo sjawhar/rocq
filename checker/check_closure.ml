@@ -332,12 +332,12 @@ let closure ?stop st root =
    for each field of an application that the earlier reading names and the
    union would drop, [copied_field]'s: a walk ([Mod_impl.resolve]) for each
    module expression on the field's path that the state has not resolved
-   yet, together with any nested resolutions of applications that hold a
-   functor such a walk reaches (off the field's path; a chain
-   [S_k := S_(k-1).G Z] of length n costs O(n^2) steps across its cached
-   walks), and one map lookup per label on the field's path below
-   the application in the copied type's text, which the walk indexes once
-   for each copy. *)
+   yet, with any nested resolutions of applications that hold a functor
+   such a walk reaches (off the field's path; a chain [S_k := S_(k-1).G Z]
+   of length n costs O(n^2) steps across its cached walks), one map lookup
+   per label on the field's path below the application in the copied
+   type's text, which the walk indexes once for each copy, and, on each
+   call, one substitution of the declared type it finds. *)
 let union_closure ?stop st ~base:(base_axioms, base_flags) root =
   let head_axioms, head_flags = closure ?stop st root in
   let kept = function
@@ -580,8 +580,8 @@ type closure_state = state
    [st.shared.refused] holds once they are computed: it is cleared here
    first; every gate records its refusal where it picks its fallback
    ([Module_gate.refuse]), before the reading's [Not_found] or
-   [Earlier.Guarded] exit and before the union guard filters anything; a
-   refused path has no run-wide cache entry. Statement-local tables retain
+   [Earlier.Guarded] exit and before the union guard filters anything; no
+   run-wide answer cache keeps a refused path. Statement-local tables retain
    their computation's own first refusal and replay it on a hit, so a
    diagnostic follow-up's restoration cannot remove a later ordinary
    reader's refusal. The tables are cleared for each theorem; the debug
