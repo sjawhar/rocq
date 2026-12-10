@@ -1246,6 +1246,32 @@
 #       this row red. read_ba alone resolves O while the table is empty,
 #       as both would with read_ba visited first; the paired labels' order
 #       lets the row see the mutant.
+#   Y12 TableReject.v, forged with table_reject: Two.v's forged entries
+#       (P := M.Id2 Tm asks Q := N.FF Z, which asks P), with N.FF unsealed
+#       and holding R := Mz.Id2 Tv; the same forged entry on the structure
+#       Mz, mapping Mz to Zz := Ida C.S, where the ascribed Ida gives Zz no
+#       kernel link to C.S; and the alias X := X0 in the type of the
+#       declared module D made X := Q.R.V, ascribed (X : HX), so only the
+#       reading's alias_end follows it (V13); C := D.X. read_at := C.S.U.d,
+#       read_ba := Q.R.V.d and both, which reads the two, with the paired
+#       labels above (read_at first). The library is built so that, in the
+#       runs of read_at and both with -d statement-report-walk, C's fields
+#       entry is refused: computing C's fields records the probe Q.R.V and
+#       leaves the link when plain_prefixes fails on Q's walk, which the Two
+#       cycle taints, so the entry is kept holding that probe; the link
+#       chain then computes Q.R's fields; Q.R's walk answers Tv, its copy
+#       verdict at Mz.Id2 asking Zz's resolution, whose walk answers C.S;
+#       that resolution's debug follow-up asks C's fields while Q.R is
+#       being computed, the entry's probe lies below Q.R, and C is computed
+#       afresh. Y7's runs and assertions, except that both's verdict and
+#       reason are read_at's; the debug runs walking C and Zz on read_at,
+#       Q.R on read_ba and the three on both. No record is pinned; the runs
+#       give read_at's failure on T.TableReject.D.X.S.U.d, read_ba's on
+#       T.TableReject.Tv.V.d and both's on the two. Y12 is a regression row
+#       for one record per statement, both's read_at verdict and reason, the
+#       union and those walks on a library whose debug runs refuse a kept
+#       fields entry; no assertion of the row shows that the refusal branch
+#       ran.
 #   V1, H1 to H7  honest libraries that this test writes (the functions
 #       between "honest families" and "end of the honest families" say what
 #       each holds): V1, an honest input to the walk node's rule; H1, a
@@ -1501,7 +1527,7 @@ F655 F656 F657 F658 F659 F660 F661 F662
 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19
 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 B1 B2 B3 B4 B5 B6
 E1 E2 E3 X1 L2 L3 D1 Q1 Q2 Q3 W1 W2 W2b W5 V1 V3 V7 V8 V9 V10 V11 V12 V13 V14 V15 V16 V17 V18 H1 H2 H3 H4 H5 H6 H7 K1 K2 K3 K4 K5 K6 K7 K8 K8b
-Y1 Y2 Y3 Y4 Y5 Y6 Y7 Y8 Y9 Y10 Y11
+Y1 Y2 Y3 Y4 Y5 Y6 Y7 Y8 Y9 Y10 Y11 Y12
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
 C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42 C43 C44 C45 C46 C47
 C48 C49 C50 C51 C52 C53 C54 C55 C56 C57 C58 C59 C60 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 C97
@@ -1524,7 +1550,7 @@ copy-field: F270 F271 F279 F281 F282 F283 F284 F314 F357 F363 F655 F656 F657 F65
 not-copy-body: F272 F274 F348 F355 F361 F362 F369 F370 F373 F374 F375 F383 F392 F393 F398 F403 F408 F413 F418 F420 F465 F470 F479 F484 F509 F514 F523 F528 F533 F538 F543 F548 F551 F554 F559 F560 F561 F562 F576
 not-copy-sealed: F273 F288 F289 F293 F294 F297 F303 F306 F307 F308 F316 F324
 not-copy-application: F280 F287 F291 F295 F302 F312 F313 F319
-statement-tables: Y1 Y2 Y3 Y4 Y5 Y6 Y7 Y8 Y9 Y10 Y11
+statement-tables: Y1 Y2 Y3 Y4 Y5 Y6 Y7 Y8 Y9 Y10 Y11 Y12
 type-only: F275 F276 F277 F356'
 view_rows='U1 U2'
 
@@ -2323,6 +2349,7 @@ row Y8 TableDiagnostic s statement-tables - -
 row Y9 TableReplay s statement-tables - -
 row Y10 TableActive read_at,read_ba,both statement-tables - -
 row Y11 TableHeld read_at,read_ba,both statement-tables - -
+row Y12 TableReject read_at,read_ba,both statement-tables - -
 row B1 B1 T.B1.b outcome-2 T.B1.R.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.hidden -
 row B2 B2 T.B2.b outcome-2 T.B2.R.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.hidden -
 row B3 B3 T.B3.b stop T.B3.R.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.N.q -
@@ -3312,6 +3339,7 @@ forged_lib TableDiagnostic "$F/TableDiagnostic.v" "$F/forge.ml" cacheseen_acycli
 forged_lib TableReplay "$F/TableReplay.v" "$F/forge.ml" c7
 forged_lib TableActive "$F/TableActive.v" "$F/forge.ml" active
 forged_lib TableHeld "$F/TableHeld.v" "$F/forge.ml" three_held
+forged_lib TableReject "$F/TableReject.v" "$F/forge.ml" table_reject
 
 # The B rows' libraries, which coqc writes with -noinit. B1 to B3: the
 # chain generator of rocqchk_application_bound_summary.sh, F0 to F<n> each
@@ -5673,19 +5701,24 @@ deep_order_row() {
   if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
 }
 
-# table_context_row <id> <module> <module> [<record>]: row Y7, Y10 or Y11
-# (the header says what each asserts), rocqchk -compare on read_at, read_ba
-# and both of the row's library (t_lib), each alone, nothing permitted, at
-# j1, j2, d1 and d2 (tag_args). Each statement has one record in every run;
-# both's verdict and reason are read_ba's, and its axioms the union of
-# read_at's and read_ba's; each -d run walks the first module on read_at,
-# the second on read_ba and both on both; where <record> is given, it is
-# every record.
+# table_context_row <id> <modules> <modules> [<record> [<statement>]]: row
+# Y7, Y10, Y11 or Y12 (the header says what each asserts), rocqchk -compare
+# on read_at, read_ba and both of the row's library (t_lib), each alone,
+# nothing permitted, at j1, j2, d1 and d2 (tag_args). Each statement has one
+# record in every run; both's verdict and reason are <statement>'s (read_at
+# or read_ba, read_ba where none is given), and its axioms the union of
+# read_at's and read_ba's; each -d run walks each of the first modules on
+# read_at, each of the second on read_ba and all of them on both; where a
+# <record> that is not empty is given, it is every record.
 table_context_row() {
-  local id=$1 c=${t_lib[$1]} at_walk=$2 ba_walk=$3 pin=${4:-} s tag line why= v reason ax fl bv br ba av ar aa za want p label
+  local id=$1 c=${t_lib[$1]} at_walk=$2 ba_walk=$3 pin=${4:-} reason_of=${5:-read_ba} s tag line why= v reason ax fl bv br ba av ar aa za want p label
   local -a args=()
   local -A kp_rec=() first=()
   if [ -n "${cycle_why[$c]:-}" ]; then fail_row "$id" "${cycle_why[$c]}"; return; fi
+  case $reason_of in
+    read_at|read_ba) ;;
+    *) fail_row "$id" "both's verdict and reason name no statement $reason_of"; return ;;
+  esac
   kp_why=
   for s in read_at read_ba both; do
     for tag in j1 j2 d1 d2; do
@@ -5714,7 +5747,10 @@ table_context_row() {
     IFS=$'\t' read -r v reason za fl <<< "${first[read_at]}"
     IFS=$'\t' read -r av ar aa fl <<< "${first[read_ba]}"
     IFS=$'\t' read -r bv br ba fl <<< "${first[both]}"
-    [ "$bv|$br" = "$av|$ar" ] || why=${why:-"both's verdict and reason differ from read_ba's"}
+    case $reason_of in
+      read_at) [ "$bv|$br" = "$v|$reason" ] ;;
+      read_ba) [ "$bv|$br" = "$av|$ar" ] ;;
+    esac || why=${why:-"both's verdict and reason differ from $reason_of's"}
     want=$(printf '%s\n' "${za//,/$'\n'}" "${aa//,/$'\n'}" | awk '$0 != "-" && !seen[$0]++' | join_sorted)
     [ "$ba" = "$want" ] || why=${why:-"both names $ba, not the two forms' union $want"}
   else
@@ -5841,6 +5877,7 @@ for id in "${order[@]}"; do
     Y8|Y9) table_replay_row "$id" ;;
     Y10) table_context_row "$id" C P $'pass\t-\t-\t-' ;;
     Y11) table_context_row "$id" Q O ;;
+    Y12) table_context_row "$id" "C Zz" Q.R "" read_at ;;
     D1) d1_row ;;
     C31|C32|C35|C37|C38|C39|C97) cb_row "$id" ;;
     C*|P*) c_row "$id" ;;

@@ -93,6 +93,13 @@
                      CopyArityParam.v, where E declares Parameter p : nat
                      and ST (X : E)'s q names X.p, so that q's declared type
                      names the unbound X.p.
+     table_reject    TableReject.vo, row Y12: two's forged resolvers on M
+                     and N (M mapped to Q := N.FF Z, N to P := M.Id2 Tm),
+                     the same forged entry on the structure Mz, which holds
+                     the functor Id2, mapping Mz to Zz := Ida C.S, where
+                     N.FF's body holds R := Mz.Id2 Tv; then the ascribed
+                     alias X : HX := X0 in the type of the declared module
+                     D made X := Q.R.V, keeping X's type and resolver.
 
    The helpers, and the value layouts they rely on, module expressions
    included, are those of misc/rocqchk_forge_lib.ml; FTh's implementation
@@ -238,6 +245,23 @@ let two disk root =
   check_application root lib "Q" ~head:"N.FF" ~arg:"Z";
   let root = alias_delta lib_mp root ~name:"M" ~functor_label:"Id2" ~target:"Q" in
   alias_delta lib_mp root ~name:"N" ~functor_label:"FF" ~target:"P"
+
+(* two's forged resolvers on M and N; Mz's resolver, mapping Mz to
+   Zz := Ida C.S, where N.FF's body holds R := Mz.Id2 Tv; then D.X := Q.R.V
+   in the type of the declared module D (keeping X's type and resolver),
+   where R's type declares V. *)
+let table_reject disk root =
+  let lib_mp = lib_path disk in
+  let lib = mp_to_string lib_mp in
+  let root = two disk root in
+  let ff_sign = field (module_of (sig_struc root "N") "FF") 1 in
+  expect ~size:3 "N.FF's signature (MoreFunctor)" 1 ff_sign;
+  let ff_result = nofunctor "N.FF's result" (field ff_sign 2) in
+  check_application ff_result lib "R" ~head:"Mz.Id2" ~arg:"Tv";
+  check_application root lib "Zz" ~head:"Ida" ~arg:"C.S";
+  let root = alias_delta lib_mp root ~name:"Mz" ~functor_label:"Id2" ~target:"Zz" in
+  ignore (module_of (sig_struc ff_result "R") "V");
+  declared_alias root ~name:"X" ~was:"X0" ~target:[ "Q"; "R"; "V" ]
 
 (* The four forged entries of three (Three.v) and three_held (TableHeld.v):
    M (Id2) mapped to Q, N (FF) to A, K (G) to P, and L (H) to [l_target]. *)
@@ -476,6 +500,9 @@ let forge shape disk =
     | "idcycle" -> say "forge: D.X := R"; declared_alias root ~name:"X" ~was:"X0" ~target:[ "R" ]
     | "copyarity" -> copyarity root
     | "copyarity_param" -> copyarity ~x_const:"p" root
+    | "table_reject" ->
+      say "forge: M's resolver maps M to Q, N's maps N to P, Mz's maps Mz to Zz, and D.X := Q.R.V";
+      table_reject disk root
     | _ -> fail "unknown shape %s" shape
   in
   set_root_struc disk root;
