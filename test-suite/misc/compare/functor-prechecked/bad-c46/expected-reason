@@ -1,0 +1,2 @@
+the axiom Pre\.Shared\.b21 is not permitted
+"name":"Top\.A\.thm46","verdict":"fail","reason":"([^"\\]|\\.)*","axioms":\["Pre\.Shared\.O21P\.C\.x","Pre\.Shared\.b21"\]

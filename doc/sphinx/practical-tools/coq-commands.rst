@@ -847,8 +847,303 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   A public declaration uses the environment; a bodyless public declaration
   uses its module implementation and then follows references in that
   implementation view. This prevents an independent signature proof from
-  hiding a relaxed implementation proof. Integer, float and string literals
-  and arrays also reach their registered primitive type.
+  hiding a relaxed implementation proof. Where a term, or the object it
+  names, is read through a functor application (in its body, through an
+  alias whose source lies under one, or below such an alias), each object
+  it names is read in the declaration that was in scope where the term was
+  typed: in its implementation where the term was typed inside the
+  object's module (the term's own module and the modules enclosing its
+  declaration, found through the aliases and applications that reach it);
+  for an object below such a module, as the modules on the way declare it
+  (a sealed module or a declared module through its type, an alias
+  through the type the kernel gave it, its target's declaration
+  strengthened, an identity application through its target's
+  declaration strengthened, an application through the functor's body or declared
+  result type, and each module below a type as that type gives it),
+  never through a seal that
+  encloses the term; through a functor's parameter, as the argument's own
+  public declaration gives it, as the argument is declared where the
+  application names it (its seal, its target's declaration, its functor's
+  result, its type, or its own body), not the parameter's type, even where
+  the argument lies in the module that holds the application, or a seal
+  around it, which does not enclose the functor's term, redeclares it;
+  where the in-scope reading declares the reference without a body, through
+  its public declaration where that has a body or the environment holds the
+  type; the implementation is read with that declaration, a plain
+  structure's included, since a sealed submodule of it can hide a field's
+  implementation behind a manifest body.
+  Where the walk cannot classify the argument's declaration, or the
+  in-scope reading does not declare the reference, both that declaration
+  and the environment's are read.
+  Wherever a reading entered through a functor application reads a
+  declaration in place of the object's implementation -- a seal that
+  redeclares it, the declaration in scope, or the environment's declaration
+  an out-of-scope reference reads -- the implementation is read with it,
+  whatever the declaration's body, and both are listed, since a manifest or
+  a transparent body can reach, through a conversion, an axiom or a flag the
+  declaration alone does not name. Only a declaration that is itself the
+  object's implementation, a plain structure's own field read where the
+  term was typed inside it, is read alone; a reference outside every module
+  that encloses the term keeps its public declaration. Where no application
+  is read, the reading is unchanged.
+  There, a term of a sealed module that names a field of a module sealed
+  inside it reads that module's implementation, not the type that seals
+  it, so where the implementation defines the field with no axiom and the
+  type defines it from one, the axiom that ``Print Assumptions`` lists is
+  not listed.
+  The report also names every axiom, assumption and relaxed typing flag
+  that a reading that does not enter functor applications names, except a
+  sealed parameter whose implementation this reading resolves, so it never
+  names fewer real assumptions than that reading.
+  This union can retain an extra name on an honest library. If an
+  implementation reaches ``C.N.K.c`` through ``C : T := A``, but the
+  earlier reading cannot read ``N`` and its declared type gives
+  ``K : S := A``, that reading can follow the type's alias back to
+  ``A.c`` and name ``A.ax``, although the implementation of ``N.K.c`` is
+  closed and ``Print Assumptions`` lists none. The union keeps ``A.ax``;
+  ``-compare`` fails unless that axiom is permitted. This is a limit of
+  the naming rule, not a refusal by the same-module rule.
+  Integer, float and string literals and arrays also reach their registered
+  primitive type. A declaration reached under an alias's or identity
+  application's name and under its target's name is listed once, where the
+  link holds for that field. The link does not hold where a module's own
+  type gives the field a body or an inductive block of its own, which is a
+  separate declaration of the kernel. The name listed is the first name, by
+  user name, that the kernel also uses as that object's canonical name, or
+  else the first name. A field that a module's type declares for itself,
+  such as ``B.N.loop`` with ``B : SU := Z`` where ``SU`` declares
+  ``N.loop`` without a body, is its own canonical name, so the name listed
+  can be that module's and not the target's. A field that the type makes
+  another module's, such as ``B.N.loop`` with ``B : T with Module N := Y``,
+  has that module's canonical name, ``Y.loop``, which is listed where the
+  statement reaches ``Y.loop`` too; where it reaches only ``B.N.loop``, no
+  name it reaches is canonical and ``B.N.loop`` is listed. Where the
+  reading that does not enter functor applications names two or more names
+  of one declaration, the report lists each of those names.
+  The implementation of a functor application, ``Module R := F A`` or
+  ``Module R : T := F A``, is the body of ``F`` with its parameter bound to
+  ``A``, so an axiom of that body is listed as ``R.a``, the name ``Print
+  Assumptions`` gives it, and a parameter of ``T`` that the body defines is
+  not listed. An alias, and an identity functor applied to a module, are read
+  through that module, its submodules included. A module or a field that a
+  term read in an application's implementation names, and that the sealing
+  type hides, such as a sibling of the module that names it, is read in
+  that implementation, as ``Print Assumptions`` reads it, and so is each
+  module below it on a path. A field of a sealed application of a functor
+  declared with no body, with ``Declare Module`` or in the type of a module
+  declared so, even one a sealing type hides, and below a module that type
+  defines as an unsealed structure, an alias, or an application of a
+  functor with a body or an expression (``Module E. ... End E.``,
+  ``Module E := X``, ``Module E := Mk X``), applied as it is or through a
+  functor's parameter, is read in the functor's type bound to the
+  arguments: a field that type
+  leaves without a body is listed, and so is what its type rests on; a
+  field that type defines is read through that definition. Where such a
+  module is a sealed structure (``Module E : ET. ... End E.``), an
+  application of a functor declared with no body (directly or through an
+  expression), or an application that reaches a module the walk finds in
+  no implementation, such as a declared module or a module below one, it
+  is not followed there: the field is read in the functor's type as the
+  environment holds it, where the environment holds that functor, and the
+  statement lists the sealed parameter, as before, where it holds none.
+  A functor that such a type
+  declares with a body or an expression, such as ``Module G := F``, is read
+  in that body, or where that expression leads. Where an alias
+  lies under no application but the module it reaches lies below an
+  application whose functor's body the walk reads, or cannot read, or below
+  a module of such a body, the module is the one the environment declares,
+  found without taking a module of an application's body as the walk reads
+  it, only as the environment holds it, from the environment's module just
+  below the outermost such module down: a definition the environment gives
+  it then stands for the application's
+  body, and an axiom or a relaxed condition of that body that ``Print
+  Assumptions`` lists is not listed; a field it leaves without a body is
+  read in the application's body. On the way, an alias or an application
+  that reaches another module is replaced by the module it reaches.
+  Where the functor an application reaches is a copy of a sealed module's
+  type -- ``Module N := O.Sub``, with ``O : U`` sealed and ``U`` declaring
+  the submodule ``Sub`` in any form (a type of its own, ``Declare Module
+  Sub : US``; a structure, ``Module Sub. Declare Module FF ... End Sub.``; a
+  sealed structure, ``Module Sub : US. ... End Sub.``; or a module nested in
+  one of these), and its functor ``FF`` -- the environment holds ``N.FF`` as
+  the abstract functor ``U`` writes, with no link to ``O``'s own
+  ``Sub.FF``. The application of ``N.FF`` is read through ``O``'s hidden
+  implementation, and each field ``U`` leaves without a body is listed as an
+  assumption as well, wherever the report reads it in the application or in
+  a module below it, such as a submodule of the functor's result type, and
+  whether a term reaches it directly or through the hidden body of a sealed
+  functor that holds the application; so the answer lists no fewer names
+  than a reading that compares ``N.FF`` by ``U``'s text, or than ``Print
+  Assumptions`` lists. The rule is that a
+  copy needs a sealed owner: (a) a module ascribed a type and implemented
+  by a structure, ``O : U``; or (b) an ascribed module or functor whose
+  expression is an alias or an application, with no parameter or body of
+  its own, and no kernel link to what that expression reaches: an ascribed
+  application ``R : HT := H Z``, an ascribed alias or identity application
+  ``Na : U := Ou``, an ascribed functor alias ``Gf : FUN := Ou.Sub.FF``, or
+  an ascribed partial application ``Gq : FUN := F2 Z``. Either may sit at
+  top level or behind other seals at any depth. The alias that the kernel's
+  strengthening makes of a module that a type declares, such as ``Oi.Sub``
+  with ``Oi := Id O`` for an ``O`` that is not sealed, is linked to its
+  target and is no owner. Where the walk follows an alias or an
+  application out of a sealed owner, or an application reaches it, as
+  ``Id Na`` does, it keeps the owner on the path, and a functor that is
+  itself a sealed owner is a copy: ``Gf Z`` and ``Gq Z`` apply a functor
+  held only by its type. A functor with a parameter and a body of its own, sealed by
+  its result type, is read through, whether that body is a structure or an
+  expression (``G (X : FT) : ST := F X``). Below a sealed owner,
+  each submodule of its type is held only by a type,
+  whichever constructor the text used and whatever the owner's
+  implementation gives for it (an ``Include``, an alias, an identity
+  application or a hidden sibling, which the walk follows to read the body
+  and keeps the owner on the path, also through an identity application of
+  the owner or of its ``Sub``), wherever the application is written, and a
+  functor in it is a copy, whatever its own entry in that text holds (where
+  ``U`` defines ``Sub.FF`` with a body that ``FF``'s own result type seals,
+  the application's fields still have no body in the environment), unless
+  the text gives it as an alias with no type that the walk reads as its
+  implementation (below). A functor
+  that a declared module, the result type of such a copy, or the result
+  type of a functor whose body the walk does not read declares, directly
+  or in a submodule, is a copy too (``R.G A`` or ``R.In.G A`` with
+  ``R := N.FF Z``, or through an identity application of it). A direct
+  field of a sealed owner whose own entry the walk reads in the environment
+  or in an implementation (``Ps.F`` with ``Ps : PT``, ``RS.G`` of an
+  ascribed application ``RS : HT2 := H Z``, or ``Nau.FF`` with
+  ``Nau : USUB := Ou.Sub``) is not a copy unless it is itself a sealed
+  owner, nor is an unsealed module's own
+  functor. An application that is not ascribed is no owner, including the
+  application of a functor sealed by its own result type whose body the
+  environment holds: below it the walk reads the functor's body, and the
+  result type's constructor decides nothing. In one test, at each functor
+  on the chain the walk follows to the body it reads: follow every link
+  the kernel makes (every link the environment holds, and a link a type's
+  text gives where the walk read its target); a functor is a copy when
+  its enclosing entry came from a type's text, and that text gives no
+  link that ties it to the implementation the walk reads, or when it is
+  itself a sealed owner; and a sealed owner is an ascribed
+  module that has no kernel link to what its expression reaches. So a
+  functor read in a type's text below a sealed owner, in a declared
+  module, or in an application of a copy or of a functor whose body the
+  walk does not read is a copy, unless the text gives it as an alias with
+  no type (``Module G := Fs``) and the walk reads that same alias as its
+  implementation, as below a declared module: then ``Fs``'s path is
+  tested instead. Where the owner implements the functor otherwise, the
+  kernel ties that implementation to nothing the text names, and the
+  functor is a copy; so is a functor below a submodule that the text
+  links to ``X`` (``Module Sub := X`` or ``with Module Sub := X``) and the
+  owner implements otherwise: the kernel compares the owner's ``Sub``
+  with the text by module type alone, which ties none of its functors to
+  ``X``'s, so the walk follows that link only where it reads ``X``'s
+  structure there. A direct field of a sealed owner whose own entry the
+  walk reads in the environment or in an implementation is not, unless it
+  is itself a sealed owner. A field
+  that the text gives a body which stays visible through the functor's
+  result type is not listed; one whose body a seal in the text hides, as
+  ``q := 1`` in ``Module In : ST`` of ``U``'s ``FF``, is listed, though
+  ``Print Assumptions`` finds it closed through the owner's hidden body.
+  The chain goes through functor aliases, partial applications and
+  functors an expression defines, and the first copy on it decides: where
+  ``O``'s hidden ``Sub`` gives ``Module FF := F0``, the application of
+  ``N.FF`` reads ``F0``'s body as a copy's. At each functor it is decided
+  once, at
+  its resolved path, in one walk down that path from its root, which
+  reads each module in the environment, in the implementation the walk
+  read (below an application that is not ascribed, or where a seal hides
+  the module), or in a type's text, as the module above it gives, so
+  every route the walk follows to it is listed the same way: an alias of
+  ``O.Sub``, an alias of ``O`` or of a module that encloses it, a chain of
+  such aliases, an identity application, a functor whose parameter is bound
+  to it, an ``Include`` of ``O``, nesting in a module or a functor body,
+  and the direct ``O.Sub.FF Z`` alike. Where the environment holds the
+  applied functor only by a type, with no link to any implementation -- an
+  ``Include`` that copies a bare functor, ``Module N. Include O.Sub. End N.``, or an
+  ``Include`` after an identity application or a typed parameter -- no
+  implementation is read: the field is listed in every variant, whether the
+  owner is sealed or not, as ``Print Assumptions`` lists it. That is the
+  cost of this rule: an answer through such a route is refused though its
+  proof rests on no axiom, where the owner is not sealed and where the
+  functor is declared directly in a sealed module whose implementation the
+  environment holds; so is an answer that rests on a copy's field whose
+  body a seal in the type's text hides, which ``Print Assumptions`` finds
+  closed through the owner's hidden body; and so is an answer through an
+  application written inside a sealed owner's implementation of the
+  owner's own ``Sub``, whether that implementation gives ``Sub`` by an
+  ``Include``, an alias, an identity application or a hidden sibling, or
+  writes it as a structure (``R := Sub.FF Z`` written inside
+  ``Na : U. Include Ou. ... End Na``, also in the body of a functor
+  declared there and applied outside ``Na``, or as the argument of a
+  functor applied there, ``KK := K Sub``). The walk reads ``Sub`` in
+  the owner's type wherever the application is written, and names the
+  field the copy leaves without a body, though the kernel typed the
+  application against the implementation's ``Sub``; an axiom that the
+  implementation's ``FF`` rests on is named beside it.
+  Of the routes where the environment holds the functor only by a type,
+  on a generated set up to three steps deep, this rule
+  refuses 37 answers: 17 whose owner is not sealed, and 20 whose functor
+  is declared directly in a sealed module. Of the 17, 3 go through an
+  ``Include`` of a bare functor, 7 through an ``Include`` after an
+  identity application, and 7 through an ``Include`` after a typed
+  parameter. The 20 go through the same three steps. In each, the
+  ``Include`` copies the applied functor to a path of its own, which the
+  environment holds only by its type, so the field has no body there, and
+  ``Print Assumptions`` lists the field too.
+  Applications are read with
+  the walk of ``-o``, started for each module path with nothing read but
+  the fields of the libraries and the kept ends of alias chains at their
+  roots, which every walk of the environment shares, with its bounds: an
+  application read inside 64 nested applications, or a walk that would take
+  more than 100000 steps, stops it, as does a shape that only a crafted
+  ``.vo`` holds, such as an alias cycle. Where the walk stops, the statement
+  lists the sealed parameter it could not read the implementation of, and
+  the other statements are not affected. The readings around the walk that
+  stop only at a module path they have already followed (the resolution of
+  an alias's field, of an application's or a type's submodule, and the
+  reading of ``-compare`` that does not enter functor applications) also
+  read no module path that holds one module twice among its prefixes:
+  the module that the walk of ``-o`` reads at each prefix, with the
+  applications it is read inside, and, for the reading that does not enter
+  functor applications, the stored module that each prefix reached in a
+  run of prefixes each read from the fields of the one above it; nor a
+  module whose fields they ask for while they are computing them, which
+  repeats on its own path. An honest library holds neither; only a crafted
+  ``.vo`` does, such as one whose links lead to paths that grow at each
+  link, and such a reading then answers as where the implementation cannot
+  be read, so the statement lists the sealed parameter. With ``-compare``,
+  a theorem whose closures met such a refusal fails where nothing else
+  fails it, with the
+  reason ``the closure refused the module <path>, whose prefix <prefix>
+  holds the same module``, or ``the closure refused the module <path>,
+  whose fields it asked for while computing them``; a resolution asked for
+  again while it runs, and an answer that rests on one, stop the reading
+  too, without failing the theorem. Each
+  path is read within these
+  bounds, but a library can still give one closure exponentially many
+  distinct applications (each functor of a chain applying the one before it
+  twice), and the report then runs until its caller's time or memory limit
+  stops it. With ``-d statement-report-walk``, each module path read this
+  way prints one debug line,
+  ``[statement-report-walk] walk <path>: <answer>, <n> steps``, and a path
+  whose answer is a module implemented by an expression has that module
+  read too, with a line of its own, so that the lines name the application
+  an alias leads to; and each application whose functor body the walk reads
+  prints one more line,
+  ``[statement-report-walk] application <path>: <copy or not, and why>``,
+  telling whether that functor, or the first functor on the chain the walk
+  followed to it that is a copy, is a copy of a sealed module's type (an
+  identity application, an application of a functor with no body and a
+  stop print none). A refusal prints
+  ``[statement-report-walk] same module <path>: <prefix>``, or, for fields
+  asked for again while they are being computed,
+  ``[statement-report-walk] fields again <path>: they are being computed``;
+  an answer taken again that rests on a resolution asked for again while
+  it ran prints
+  ``[statement-report-walk] held <path>: an answer that rests on a stop``,
+  and such a resolution's own walk line says
+  ``whose resolution it is already reading``; a refusal that a follow-up
+  of this flag meets fails a theorem only where the reading without the
+  flag meets that refusal too.
+  The report is the same with or without the flag.
   The report is printed between the lines ``STATEMENT REPORT`` and
   ``END STATEMENT REPORT``, one line per statement, axiom and condition:
 

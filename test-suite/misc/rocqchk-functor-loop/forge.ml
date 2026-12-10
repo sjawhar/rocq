@@ -7,14 +7,9 @@
    F's body, so R's Grow shares F's head. The forgery gives both the same
    new head, so R's type says F too. The file is rewritten in place.
 
-   The helpers, and the value layouts they rely on, are those of
-   misc/rocqchk_forge_lib.ml. This file adds checker/values.ml's layouts of
-   what an Algebraic implementation holds, [expression], of an expression
-   MENoFunctor (tag 0) [algebraic expression], of an algebraic expression
-   MEident (tag 0) [module path] | MEapply (tag 1) [head; argument], and of
-   a module path MPfile (tag 0) [dirpath] | MPbound (tag 1) | MPdot (tag 2)
-   [module path; label]. Each block is checked to have the expected shape
-   before it is used.
+   The helpers, and the value layouts they rely on, module expressions
+   included, are those of misc/rocqchk_forge_lib.ml. Each block is checked
+   to have the expected shape before it is used.
 
    Command:
      forge.ml LOOP.vo *)
@@ -37,20 +32,10 @@ let functor_body mb =
   field body 0
 
 (* The MEident block at the head of the application that is the expression
-   of [mb]: the implementation wrapper (tag 0) [implementation], Algebraic
-   [expression], MENoFunctor [algebraic expression], MEapply [head;
-   argument], and the head MEident [module path]. *)
+   of [mb]. *)
 let application_head what mb =
-  let wrapper = field mb 0 in
-  expect ~size:1 (what ^ "'s implementation wrapper") 0 wrapper;
-  let impl = field wrapper 0 in
-  expect ~size:1 (what ^ "'s implementation (Algebraic)") 0 impl;
-  let me = field impl 0 in
-  expect ~size:1 (what ^ "'s expression (MENoFunctor)") 0 me;
-  let app = field me 0 in
-  expect ~size:2 (what ^ "'s expression (MEapply)") 1 app;
-  let head = field app 0 in
-  expect ~size:1 (what ^ "'s head (MEident)") 0 head;
+  let head, _ = apply (what ^ "'s expression") (no_functor (what ^ "'s expression") (expression what mb)) in
+  ignore (ident (what ^ "'s head") head);
   head
 
 (* [mb] with the head of its application replaced by [head]: the fields 0

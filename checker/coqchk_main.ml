@@ -596,7 +596,7 @@ let parse_args argv =
     | "-statement-report" :: f :: rem ->
         (* Read now, so that a malformed file stops the run before any
            library is loaded. *)
-        statement_report := Some (Check_closure.read_requests f); parse rem
+        statement_report := Some (Statement_requests.read f); parse rem
     | "-statement-report" :: [] -> usage 1
 
     | "-compare" :: f :: rem ->

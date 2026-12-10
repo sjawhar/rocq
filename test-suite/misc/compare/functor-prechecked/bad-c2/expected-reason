@@ -1,0 +1,2 @@
+the axiom Top\.A\.FThZ\.a is not the task's declaration
+"name":"Top\.A\.thm","verdict":"fail","reason":"([^"\\]|\\.)*","axioms":\["Top\.A\.FThZ\.a"\]
