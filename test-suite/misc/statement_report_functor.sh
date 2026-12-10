@@ -260,8 +260,8 @@
 #       of the application, an identity application of it); the reference
 #       names the fixpoint of the structure the term was typed inside, so the
 #       report names the flag, where Print Assumptions is closed (pinned).
-#       F166 to F171 are shapes of the break pass of the round that added
-#       F155 (AlApp.v, IdIn.v, NestApp.v, SubK.v, TopZ.v, OwnInd.v): an
+#       F166 to F171 (AlApp.v, IdIn.v, NestApp.v, SubK.v, TopZ.v,
+#       OwnInd.v) read a term through each of these shapes: an
 #       alias in a plain sealed module of an application it declares
 #       (F166), an identity application of a module of a functor's body,
 #       which a term of that body names (F167), an application in a functor's
@@ -275,7 +275,7 @@
 #       0, where Print Assumptions names T.AlApp.ax (pinned). F167, F169 and
 #       F171 read the implementation the term was typed inside, where Print
 #       Assumptions names the axiom (pinned). F172 to
-#       F176 are shapes of the next break pass: an
+#       F176 read these shapes: an
 #       alias, in a functor's body, of the body's own unsealed module, which
 #       a term of that body names (F172, AlIn.v), and a term in a submodule
 #       of a module sealed in a functor's body that names that module's own
@@ -316,8 +316,8 @@
 #       alias of an application's argument, M3.Sub2.Sub1.Sub0: the term was
 #       typed inside M0, which the walk declares under M3's name, so the
 #       report names the flag on M0's own fixpoint, where Print Assumptions
-#       is closed (pinned). F192 to F199 are shapes of the break pass of
-#       the round that added F191, each read as the declaration in scope
+#       is closed (pinned). F192 to F199 each read a term as the
+#       declaration in scope
 #       gives it: the scope set's declared-module control under a sealed
 #       identity application, with the leaf fix and ax (F192, F193,
 #       Q2_0001199.v, Q2_0001200.v); an identity application of the
@@ -408,13 +408,13 @@
 #       RdOAsm) or the field of a declared module (RdDecl, RdODecl). The
 #       report reads A's implementation with the redeclaration and names the
 #       axiom or the flag, where Print Assumptions is closed (pinned). F238 to
-#       F242 are proofs of False Z2, Z6, Z8, Z9 and Z10
-#       (bet1907-break-pass-2 version 3): the sealing type SD gives c an opaque
+#       F242 are proofs of False Z2, Z6, Z8, Z9 and Z10: the sealing type SD
+#       gives c an opaque
 #       body while the implementation rests on a fixpoint whose guard check is
 #       bypassed; the report reads that implementation and names the flag that
 #       Print Assumptions names, with indices-not-mattering on eq that the
 #       report also names and Print Assumptions does not (pinned). F246 to F259
-#       are version 5's shapes (bp5): X32 (F246, on pa) and
+#       are further shapes: X32 (F246, on pa) and
 #       A4Q, Z2Q, Z8Q (F247 to F249, on goal) name the axiom or the guard-bypass
 #       flag the implementation reaches, where a checker that does not read the
 #       application over-reads the sealed parameter; X16 to X20 each give two rows -- on pf (F250, F252, F254,
@@ -793,7 +793,7 @@
 #       F646 name both flags (R1.A.N.loop and R1.B.N.loop; R2.A.N.loop and
 #       R2.B.N.loop), as Print Assumptions does. Neither is read with
 #       -compare: the comparator finds a signature's field by label alone
-#       (checker/check_compare.ml:1205, eq_structure's List.assoc_opt l b2;
+#       (checker/check_compare.ml, eq_structure's List.assoc_opt l b2;
 #       dispatch://BET-2179),
 #       so it refuses the module types S and S2 and, with them, every
 #       theorem of the run; DupLabel.v stays out of the compare trees.
@@ -807,8 +807,9 @@
 #       axiom leaf. The walks of M2 and M charge the 4 steps of Q := Id P0
 #       (walk lines pinned, 4 steps); each report is the base checker's and
 #       Print Assumptions' answer.
-#       F655 to F658 (CopyType.v) keep the reviewer's P9.v text: s9 and
-#       s9r read a copied field behind W := Wrap Z, whose declared type
+#       F655 to F658 (CopyType.v) read copied fields whose declared types
+#       name another declaration: s9 and s9r read a copied field behind
+#       W := Wrap Z, whose declared type
 #       names the sibling helper or the global gax; s9d and s9dr read the
 #       same fields directly through R2. Each names the copied assumption
 #       and that dependency. F659 to F662 (CopyParam.v) read a declared
@@ -1039,10 +1040,31 @@
 #       type of T.CopyArity.O. rocqchk -compare on s and on d alone, nothing
 #       permitted, at -j 1 and -j 2: each fails on the first of its axioms
 #       by name (cmp_reason_of), with those axioms and no flag (v17_row).
-#       Source-derived expectation: the first candidate of this repair
-#       (7514a9eb) stopped the resolution walk at that mismatch, which drops
-#       the copied fields from the report and passes -compare, so this row
-#       fails there.
+#       The row catches a copy that stops at that mismatch: such a copy
+#       drops the copied fields from the report, and -compare passes.
+#   V18 CopyArityParam.v, V17's shape forged the same way (shape
+#       copyarity_param), except that E declares p, Z defines it, and
+#       ST (X : E) declares helper and q : (fun _ : nat => nat) X.p, so
+#       that q's declared type names FF's parameter X. O's stored type
+#       gives Sub.FF a second parameter, while O's hidden Sub.FF and both
+#       applications keep one: the copy keeps only the renaming of FF's
+#       path, binds no parameter, and q's declared type then names X.p, a
+#       parameter that no argument binds. The report on [s; d], s := W.value
+#       through W := Wrap Z and d := R2.q through R2 := N2.FF Z, at -j 1 and
+#       -j 2, with -d statement-report-walk and without: each run exits 0
+#       with one END STATEMENT REPORT; each statement has one statement
+#       line, of seven fields, that says not-requested and counts its axiom
+#       and flag lines; and each statement's axioms include the copied
+#       field, T.CopyArityParam.W.R.q for s and T.CopyArityParam.R2.q for d,
+#       and the reference through the unbound X.p that q's declared type
+#       names, which the report prints as T.CopyArityParam.X.p. rocqchk
+#       -compare on s and on d alone, nothing permitted, at -j 1 and -j 2:
+#       each fails (v18_row). The table line gives no axiom or flag set;
+#       the names each statement's axioms must include are v18_row's
+#       arguments. The row checks that the reading stays fail-closed (the
+#       unbound reference is named and -compare fails) and does not end
+#       with an error on it. A copy that drops q's declared-type
+#       dependencies names no X.p and turns the row red.
 #   K1, K2  rocqchk -compare on Growth's and Back's s_ok, s_ax, s_ax2 :=
 #       s_ax, s_y (Back) and s_flag, with the library's sealed parameters
 #       permitted and with nothing permitted, each alone, in table order
@@ -1092,32 +1114,36 @@
 #       closure refused the module T.CacheSeenA.B.K.K, whose prefix
 #       T.CacheSeenA.B.K holds the same module" (cs_row).
 #   Y1 to Y4  statement-table depth rows on T.Deep12, T.Deep16, T.Deep20
-#       and T.Deep24, generated here from the reviewer's gen-deep shape:
-#       Two's forged resolvers, an unsealed FF holding a1 := Ou, and Ou's
-#       nested a2 ... aD. Each request file is [c; sq; sd; c2:c], each
-#       statement closed, not-requested 0 0, with no axiom or flag line.
-#       At -j 1 and -j 2, separately, the fixed bound is 10 seconds wall
-#       time per run, stated before any red run. Nonzero exit (including
-#       124) or no single END STATEMENT REPORT fails. Each names line
-#       prints measured seconds. The retained 117082b0 -j 1 measurements
-#       are 1, 14, 378 and cut at 900 seconds: Y1 is recorded by time;
-#       Y2 to Y4 are expected red by time. Removing the statement tables
-#       is mutant (f). fields_of_mp:325-359, lookup_module_in_impl:273-280,
-#       plain_prefixes:382-390 and chain_source:413-417 in
-#       module_reading.ml explain the repeated prefix reads.
+#       and T.Deep24, generated here by deep_table_source: Two's forged
+#       resolvers, an unsealed FF holding
+#       a1 := Ou, and Ou's nested a2 ... aD. Each request file is
+#       [c; sq; sd; c2:c], each statement closed, not-requested 0 0, with
+#       no axiom or flag line. At -j 1 and -j 2, separately, the fixed bound
+#       is 10 seconds wall time per run. Y2 to Y4 also run once at -j 1
+#       under -d statement-report-walk, whose follow-ups compute fields
+#       inside the enclosing fields computations, under the same bound and
+#       with the same assertions. Nonzero exit (including 124) or no single
+#       END STATEMENT REPORT fails, and so does a report block that differs
+#       from the -j 1 run's. Each names line prints measured seconds.
+#       Without the statement tables, the fields computations (fields_of_mp,
+#       lookup_module_in_impl, plain_prefixes and chain_source in
+#       module_reading.ml) read the same prefixes again at each depth, and
+#       the runs of Y2 to Y4 exceed the bound: removing the statement tables
+#       (mutant (f)) is the fault those rows catch; Y1 stays within it and
+#       records the time at the smallest depth.
 #   Y5  -o alone on T.Deep24 admitted beside checked T.Ok, at each width,
 #       under the same 10-second bound: exit 0, one CONTEXT SUMMARY, and
 #       identical whole summaries (summary_of). Each names line prints
-#       measured seconds. Expected pass at 117082b0: this uses the summary
-#       walk (mod_impl.ml:1629), not the statement fields computations.
+#       measured seconds. This uses the summary walk, not the statement
+#       fields computations.
 #   Y6  order_rows "d nod" on T.Deep8: every permutation of sq, sd and c,
 #       each alone and [sd; sd2:sd], at both widths under 60 seconds per
 #       run. All statements are closed and have the same lines in every
 #       run. The debug -j 1 [sd; sd2] run must compute T.Deep8.Q exactly
 #       twice as often as [sd], and [sd] more than zero times. This is the
 #       probe_runs count, taken from those order runs; it distinguishes
-#       mutant (a), tables not cleared at each statement. Expected pass
-#       at 117082b0, whose tainted answers are not cached.
+#       mutant (a), tables not cleared at each statement. A checker without
+#       statement tables, which caches no tainted answer, passes this row.
 #   Y7  TableContext.v, forged with decl6wk, K7's shape: each of both,
 #       read_at (through W) and read_ba (directly through D.X) alone in
 #       -compare, nothing permitted, at j1, j2, d1 and d2, under 60 seconds.
@@ -1125,15 +1151,13 @@
 #       both's verdict and reason must equal read_ba's, and its axiom
 #       set must be the union of read_at's and read_ba's. No unrun value
 #       is pinned. The debug runs must actually walk W on read_at and
-#       both, and D.X on read_ba and both. Source-derived expectation at
-#       117082b0: these relations pass, because no statement table exists.
+#       both, and D.X on read_ba and both. These relations also hold on a
+#       checker without statement tables.
 #       W's walk follows the linked alias D.X := W.K through
 #       Mod_impl.declared_link_at and stops there on the walk's cycle
 #       check (the implementations form a cycle, 0 steps), which taints
-#       nothing; D.X's walk answers no body. No read of this library
-#       meets a stack-dependent event, so no statement table holds an
-#       entry for it: this is a regression row for order and union. Y10
-#       holds the stack-dependent context.
+#       nothing; D.X's walk answers no body. This is a regression row for
+#       order and union; Y10 holds the stack-dependent context.
 #   Y8, Y9  TableDiagnostic.v (cacheseen_acyclic) and TableReplay.v (c7).
 #       Both have read_at := Trigger.c before read_ba := R.q in s's
 #       closure; the reached q and c fields have closed manifest bodies.
@@ -1143,28 +1167,29 @@
 #       prefix T.<lib>.B.K holds the same module". The debug runs must
 #       walk Trigger before that refusal and must read R (walk or held);
 #       matching empty records without these witnesses cannot pass.
-#       Inferred Y8 path: Trigger answers R.Inner; resolve_outermost's
-#       diagnostic algebraic lookup (:206, :363) asks fields_of_mp R
-#       (:276, :325). R answers B.K.K.A; chain_source's lookup (:414)
-#       asks for the parent's B.K.K fields and meets its same-module
-#       refusal while R's fields can still be returned. Y9 puts it in
-#       walk_of R (:340, :183), via resolve_in (:238) and the copy
+#       Y8's library is built for this path: Trigger answers R.Inner;
+#       resolve_outermost's diagnostic algebraic lookup asks fields_of_mp R.
+#       R answers B.K.K.A; chain_source's lookup asks for the parent's B.K.K
+#       fields and meets its same-module refusal while R's fields can still
+#       be returned. Y9 puts it in walk_of R, via resolve_in and the copy
 #       decision for B.K.K.FF, as on V7; its q has a body, so it names no
-#       copied assumption. The outer diagnostic restore (:201-208)
-#       discards the refusal record. A later ordinary fields read (Y8) or
-#       resolution of R (Y9, through_application's link) must meet it
-#       again. At 117082b0 both are expected to fail with that reason,
-#       hence pass their rows: taint keeps the results out of the caches.
-#       Mutant (b), hits not replaying their stored refusal, must break
-#       these rows. The exact first-refusal order and the two paths are
-#       hypotheses for the probe Job, not measured traces.
+#       copied assumption. The outer diagnostic restore discards the
+#       refusal record. A later ordinary fields read (Y8) or resolution of
+#       R (Y9, through_application's link) must meet it again. A checker
+#       without statement tables fails both with that reason, so it passes
+#       their rows: taint keeps the results out of the caches. Mutant (b),
+#       hits not replaying their stored refusal, turns Y9 red; Y8 does not
+#       tell it apart. Y8 is a regression row for the later ordinary fields
+#       read meeting again the refusal that the diagnostic follow-up's
+#       restore discarded.
 #       The paired labels read_at and read_ba deliberately hash equally:
 #       String.hash uses base 19, and 19 * 'a' + 't' = 19 * 'b' + 'a'.
-#       For constants of one module, HMap.SetMake.elements (:210-212)
-#       therefore compares the labels (names.ml:420), returns them in
-#       reverse order, and closure's List.rev_append (:293) visits
-#       read_at first. This fixes the order without assuming that a
-#       hashed reference set iterates lexicographically.
+#       For constants of one module, HMap.SetMake.elements (clib/hMap.ml)
+#       therefore compares the labels (KerName.compare in names.ml),
+#       returns them in reverse order, and closure's List.rev_append
+#       (check_closure.ml) visits read_at first. This fixes the order
+#       without assuming that a hashed reference set iterates
+#       lexicographically.
 #   Y10 TableActive.v, forged with active, V13's shape: ActiveSealed.v's
 #       declarations, then read_at := C.x, read_ba := P.x and both, which
 #       reads the two, with the paired labels above (read_at first).
@@ -1181,8 +1206,8 @@
 #       makes both reads. Y7's runs and assertions, the debug runs walking
 #       C on read_at, P on read_ba and C and P on both; and every record
 #       of every run pinned to pass with no axiom and no flag.
-#       Source-derived expectation at 117082b0, where no statement table
-#       exists and V13's lines are closed: these pass. Mutant (c), which
+#       A checker without statement tables, where V13's lines are closed,
+#       passes these. Mutant (c), which
 #       admits fields whose computation met a stack-dependent event,
 #       keeps the inner C (P for read_ba), computed while P (C) was being
 #       computed, and gives it to the later lookup, where nothing is being
@@ -1202,8 +1227,8 @@
 #       later in that pass, takes A from them. both makes read_at's
 #       resolution of Q, then read_ba's of O, in one statement. Y7's runs
 #       and assertions, the debug runs walking Q on read_at, O on read_ba
-#       and Q and O on both. No unrun value is pinned. Source-derived
-#       expectation at 117082b0 (copy_verdict in mod_impl.ml): Q resolved
+#       and Q and O on both. No unrun value is pinned. Without statement
+#       tables, Q resolved
 #       with nothing marked is not a copy, so read_at passes with no axiom
 #       and no flag; in O's pass the held A is a copy, so N.FF is read in
 #       N's type, a copy, and read_ba and both fail on the copied
@@ -1475,7 +1500,7 @@ F630 F631 F632 F633 F634 F635 F636 F637 F638 F639 F640 F641 F642 F643 F644 F645 
 F655 F656 F657 F658 F659 F660 F661 F662
 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19
 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 B1 B2 B3 B4 B5 B6
-E1 E2 E3 X1 L2 L3 D1 Q1 Q2 Q3 W1 W2 W2b W5 V1 V3 V7 V8 V9 V10 V11 V12 V13 V14 V15 V16 V17 H1 H2 H3 H4 H5 H6 H7 K1 K2 K3 K4 K5 K6 K7 K8 K8b
+E1 E2 E3 X1 L2 L3 D1 Q1 Q2 Q3 W1 W2 W2b W5 V1 V3 V7 V8 V9 V10 V11 V12 V13 V14 V15 V16 V17 V18 H1 H2 H3 H4 H5 H6 H7 K1 K2 K3 K4 K5 K6 K7 K8 K8b
 Y1 Y2 Y3 Y4 Y5 Y6 Y7 Y8 Y9 Y10 Y11
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
 C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42 C43 C44 C45 C46 C47
@@ -1495,7 +1520,7 @@ compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 
 compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 E3 K3 K8 K8b
 fresh-walk: D1
 copy: F269 F278 F285 F286 F290 F292 F296 F298 F299 F300 F301 F304 F305 F309 F310 F311 F315 F317 F318 F320 F321 F322 F323 F325 F326 F327 F328 F329 F330 F331 F332 F333 F334 F335 F336 F337 F338 F339 F340 F341 F342 F343 F344 F345 F346 F347 F349 F350 F351 F352 F353 F354 F358 F359 F360 F364 F365 F366 F367 F368 F371 F372 F377 F378 F379 F380 F381 F382 F384 F385 F386 F387 F388 F389 F390 F391 F394 F395 F396 F397 F399 F400 F401 F402 F404 F405 F406 F407 F409 F410 F411 F412 F414 F415 F416 F417 F419 F421 F422 F423 F424 F425 F426 F427 F428 F429 F430 F431 F432 F433 F434 F435 F436 F437 F438 F439 F440 F441 F442 F443 F444 F445 F446 F447 F448 F449 F450 F451 F452 F453 F454 F455 F456 F457 F458 F459 F460 F461 F462 F463 F464 F466 F467 F468 F469 F471 F472 F473 F474 F475 F476 F477 F478 F480 F481 F482 F483 F485 F486 F487 F488 F489 F490 F491 F492 F493 F494 F495 F496 F497 F498 F499 F500 F501 F502 F503 F504 F505 F506 F507 F508 F510 F511 F512 F513 F515 F516 F517 F518 F519 F520 F521 F522 F524 F525 F526 F527 F529 F530 F531 F532 F534 F535 F536 F537 F539 F540 F541 F542 F544 F545 F546 F547 F549 F550 F552 F553 F574 F575
-copy-field: F270 F271 F279 F281 F282 F283 F284 F314 F357 F363 F655 F656 F657 F658 F659 F660 F661 F662 V17
+copy-field: F270 F271 F279 F281 F282 F283 F284 F314 F357 F363 F655 F656 F657 F658 F659 F660 F661 F662 V17 V18
 not-copy-body: F272 F274 F348 F355 F361 F362 F369 F370 F373 F374 F375 F383 F392 F393 F398 F403 F408 F413 F418 F420 F465 F470 F479 F484 F509 F514 F523 F528 F533 F538 F543 F548 F551 F554 F559 F560 F561 F562 F576
 not-copy-sealed: F273 F288 F289 F293 F294 F297 F303 F306 F307 F308 F316 F324
 not-copy-application: F280 F287 F291 F295 F302 F312 F313 F319
@@ -2277,6 +2302,7 @@ row V14 IdCycle R.x,z stop T.IdCycle.R.x;- -;-
 row V15 FieldIndex v5,v6 outcome-1 T.FieldIndex.Box.Q0.ax;T.FieldIndex.Box.Q0.ax -;-
 row V16 AltView s,t,u outcome-2 -;-;- unsafe-fixpoint:T.AltView.A.N.loop,unsafe-fixpoint:T.AltView.B.N.loop;unsafe-fixpoint:T.AltView.B.N.loop;unsafe-fixpoint:T.AltView.A.N.loop
 row V17 CopyArity s,d copy-field T.CopyArity.W.R.helper,T.CopyArity.W.R.q;T.CopyArity.R2.helper,T.CopyArity.R2.q -;-
+row V18 CopyArityParam s,d copy-field - -
 row K1 Growth s_ok,s_ax,s_ax2,s_flag compare-stop - -
 row K2 Back s_ok,s_ax,s_ax2,s_y,s_flag compare-stop - -
 row K3 Outer s compare-walk - -
@@ -2785,10 +2811,12 @@ block_of() {
 # lines.
 stmt_lines() { awk -v n="$2" '($1 == "statement" || $1 == "axiom" || $1 == "flag") && $2 == n' "$1"; }
 
-# check_stmt <block> <name> <expected axioms> <expected flags>: sets got_ax
-# and got_fl to the sets the block gives the request <name>, and cs_why to
-# the first check that fails, or to nothing.
-check_stmt() {
+# stmt_line_check <block> <name>: sets got_ax and got_fl to the sets the
+# block gives the request <name>, and cs_why to the first of these checks
+# that fails, or to nothing: the request has one statement line, that line
+# has seven fields and says not-requested, and its counts equal the
+# request's axiom and flag lines.
+stmt_line_check() {
   local s v ac fc a f nf
   IFS='|' read -r s v ac fc a f nf < <(awk -v n="$2" '
       $1 == "statement" && $2 == n { s++; v = $5; ac = $6; fc = $7; nf = NF }
@@ -2803,7 +2831,17 @@ check_stmt() {
   elif [ "$v" != not-requested ]; then cs_why="the statement line of $2 says $v, not not-requested"
   elif [ "$ac" != "$a" ] || [ "$fc" != "$f" ]; then
     cs_why="the statement line of $2 counts $ac axioms and $fc flags, and the report lists $a and $f"
-  elif [ "$got_ax" != "$3" ]; then cs_why="the report names the axioms $got_ax, the table $3"
+  fi
+}
+
+# check_stmt <block> <name> <expected axioms> <expected flags>: the checks
+# of stmt_line_check, then the request's sets against those expected. Sets
+# got_ax and got_fl to the sets the block gives the request <name>, and
+# cs_why to the first check that fails, or to nothing.
+check_stmt() {
+  stmt_line_check "$1" "$2"
+  [ -z "$cs_why" ] || return 0
+  if [ "$got_ax" != "$3" ]; then cs_why="the report names the axioms $got_ax, the table $3"
   elif [ "$got_fl" != "$4" ]; then cs_why="the report names the flags $got_fl, the table $4"
   fi
 }
@@ -3219,8 +3257,9 @@ forged_lib() {
 # K8: CacheSeen.v, forged by this test's forge.ml (shape cacheseen); of row
 # K8b: CacheSeen.v as T.CacheSeenA (shape cacheseen_acyclic). The library of
 # row V8: ChainStop.v, forged by misc/rocqchk-walk-stop/forge.ml (shape
-# alias-two-cycle). The library of row V17: CopyArity.v, forged by this
-# test's forge.ml (shape copyarity).
+# alias-two-cycle). The libraries of rows V17 and V18: CopyArity.v and
+# CopyArityParam.v, forged by this test's forge.ml (shapes copyarity and
+# copyarity_param).
 declare -A cycle_why
 for c in Two Three Held Follow Growth Typed Resolve Outer Back W2 C7; do
   forged_lib "$c" "$F/$c.v" "$F/forge.ml" "${c,,}" ok
@@ -3237,9 +3276,10 @@ forged_lib Active "$F/Active.v" "$F/forge.ml" active
 forged_lib ActiveSealed "$F/ActiveSealed.v" "$F/forge.ml" active
 forged_lib IdCycle "$F/IdCycle.v" "$F/forge.ml" idcycle
 forged_lib CopyArity "$F/CopyArity.v" "$F/forge.ml" copyarity
+forged_lib CopyArityParam "$F/CopyArityParam.v" "$F/forge.ml" copyarity_param
 
-# Statement-table inputs: gen-deep's source shape, forged by this test's
-# two shape. Each library has its own directory and checked T.Ok.
+# Statement-table inputs: the source shape of rows Y1 to Y6, forged by
+# this test's two shape. Each library has its own directory and checked T.Ok.
 deep_table_source() {
   local depth=$1 i
   echo 'Inductive unit : Set := tt.'
@@ -3466,7 +3506,7 @@ $coqc -Q "$w/X1" T "$w/X1/X1.v" > "$w/X1/coqc.out" 2>&1 \
 # declaration (checker/check_compare.ml), which fails every theorem of the
 # run. $cflibs is $flibs but DupLabel, a library whose module types list
 # one label twice, an object and a module: the comparator finds a
-# signature's field by label alone (checker/check_compare.ml:1205,
+# signature's field by label alone (checker/check_compare.ml,
 # dispatch://BET-2179,
 # eq_structure's List.assoc_opt l b2), so it would refuse that library and
 # every theorem of the run with it.
@@ -5068,19 +5108,71 @@ v3_row() {
   if [ -z "$r" ]; then pass_row V3; else fail_row V3 "$r"; fi
 }
 
+# request_runs <id> <modes> <order>=[<name>:]<statement>,... <check> <rocqchk arguments>...:
+# the order's statements of the row's library (t_lib), requested in that
+# order under the names given (the statement itself where no name is given)
+# in $w/req/<id>.<order>, at -j 1 and -j 2. Modes is d, nod or "d nod": with
+# -d statement-report-walk, without it, or both. With one mode, outputs
+# retain the names $w/out/<id>.<order>.j<j>; with both, <order> is followed
+# by .<mode>. Each run exits 0 with one report block (block_of), and the
+# function <check>, given the block, each request's name and statement, and
+# the run (<order>[.<mode>].j<j>), sets r, unless it is set, to the first
+# check of that request that fails; it may add the request's sets to got,
+# which the run's names line then prints. Adds each run that fails, with
+# its first failed check, to order_why.
+request_runs() {
+  local id=$1 modes=$2 order=${3%%=*} check=$4 c=${t_lib[$1]} r got m suffix j out e
+  local -a list extra dflag
+  IFS=',' read -r -a list <<< "${3#*=}"
+  shift 4
+  extra=("$@")
+  for e in "${list[@]}"; do
+    printf '%s T.%s.%s -\n' "${e%%:*}" "$c" "${e#*:}"
+  done > "$w/req/$id.$order"
+  for m in $modes; do
+    if [ "$m" = d ]; then dflag=(-d statement-report-walk); else dflag=(); fi
+    suffix=
+    [ "$modes" != "d nod" ] || suffix=.$m
+    for j in 1 2; do
+      out=$w/out/$id.$order$suffix.j$j; r=; got=
+      chk "$out" 60 -j "$j" ${dflag[@]+"${dflag[@]}"} -statement-report "$w/req/$id.$order" ${extra[@]+"${extra[@]}"}
+      [ "$rc" = 0 ] || r="rocqchk exited with $rc"
+      if block_of "$out"; then
+        for e in "${list[@]}"; do "$check" "$out.block" "${e%%:*}" "${e#*:}" "$order$suffix.j$j"; done
+      else
+        r=${r:-$blk_why}
+      fi
+      echo "names $id $order${suffix//./ } -j$j: ${r:+fail; }exit $rc; same $(same_lines "$out")${got:+; report $got}"
+      [ -z "$r" ] || { order_why="${order_why:+$order_why; }$order$suffix -j $j: $r"; show "$out"; }
+    done
+  done
+}
+
+# order_check <block> <name> <statement> <run>: order_rows' check of one
+# request (request_runs): the table's sets for the statement (check_stmt,
+# with order_rows' ax and fl), and the statement's lines, apart from the
+# request name, the same as in the first run that requested it (order_rows'
+# first and first_run).
+order_check() {
+  local lines
+  check_stmt "$1" "$2" "$(norm "${ax[$3]}")" "$(norm "${fl[$3]}")"; r=${r:-$cs_why}
+  lines=$(stmt_lines "$1" "$2" | awk '{ $2 = ""; print }')
+  if [ -n "${first[$3]+x}" ]; then
+    [ "$lines" = "${first[$3]}" ] || r=${r:-"$3 has other lines in $4 than in ${first_run[$3]}"}
+  else
+    first[$3]=$lines; first_run[$3]=$4
+  fi
+}
+
 # order_rows <id> <modes> <order>=[<name>:]<statement>,... ... -- <rocqchk arguments>...:
-# each order's statements of the row's library (t_lib), requested in that
-# order under the names given (the statement itself where no name is given),
-# at -j 1 and -j 2. Modes is d, nod or "d nod": with -d statement-report-walk,
-# without it, or both. With one mode, outputs retain the names
-# $w/out/<id>.<order>.j<j>; with both, <order> is followed by .<mode>.
-# Each run exits 0 with the table's sets for each statement (t_stmt, t_ax
-# and t_fl, in the table's order). Each statement's lines, apart from its
-# request name, must be the same in every run, even in partial or repeated
-# requests. Sets order_why to every check that fails, or to nothing.
+# request_runs on each order, with the check order_check. Each run exits 0
+# with the table's sets for each statement (t_stmt, t_ax and t_fl, in the
+# table's order). Each statement's lines, apart from its request name, must
+# be the same in every run, even in partial or repeated requests. Sets
+# order_why to every check that fails, or to nothing.
 order_rows() {
-  local id=$1 modes=$2 c=${t_lib[$1]} r spec order j m suffix out k e n s lines
-  local -a orders=() extra=() stmts eax efl list dflag
+  local id=$1 modes=$2 spec k s
+  local -a orders=() extra=() stmts eax efl
   local -A first=() first_run=() ax=() fl=()
   shift 2
   while [ $# -gt 0 ] && [ "$1" != -- ]; do orders+=("$1"); shift; done
@@ -5092,39 +5184,7 @@ order_rows() {
   IFS=';' read -r -a efl <<< "${t_fl[$id]}"
   for k in "${!stmts[@]}"; do ax[${stmts[$k]}]=${eax[$k]:-}; fl[${stmts[$k]}]=${efl[$k]:-}; done
   for spec in "${orders[@]}"; do
-    order=${spec%%=*}
-    IFS=',' read -r -a list <<< "${spec#*=}"
-    for e in "${list[@]}"; do
-      n=${e%%:*}; s=${e#*:}
-      printf '%s T.%s.%s -\n' "$n" "$c" "$s"
-    done > "$w/req/$id.$order"
-    for m in $modes; do
-      if [ "$m" = d ]; then dflag=(-d statement-report-walk); else dflag=(); fi
-      suffix=
-      [ "$modes" != "d nod" ] || suffix=.$m
-      for j in 1 2; do
-        out=$w/out/$id.$order$suffix.j$j; r=
-        chk "$out" 60 -j "$j" ${dflag[@]+"${dflag[@]}"} -statement-report "$w/req/$id.$order" ${extra[@]+"${extra[@]}"}
-        [ "$rc" = 0 ] || r="rocqchk exited with $rc"
-        if block_of "$out"; then
-          for e in "${list[@]}"; do
-            n=${e%%:*}; s=${e#*:}
-            check_stmt "$out.block" "$n" "$(norm "${ax[$s]}")" "$(norm "${fl[$s]}")"; r=${r:-$cs_why}
-            lines=$(stmt_lines "$out.block" "$n" | awk '{ $2 = ""; print }')
-            if [ -n "${first[$s]+x}" ]; then
-              [ "$lines" = "${first[$s]}" ] \
-                || r=${r:-"$s has other lines in $order$suffix.j$j than in ${first_run[$s]}"}
-            else
-              first[$s]=$lines; first_run[$s]=$order$suffix.j$j
-            fi
-          done
-        else
-          r=${r:-$blk_why}
-        fi
-        echo "names $id $order${suffix//./ } -j$j: ${r:+fail; }exit $rc; same $(same_lines "$out")"
-        [ -z "$r" ] || { order_why="${order_why:+$order_why; }$order$suffix -j $j: $r"; show "$out"; }
-      done
-    done
+    request_runs "$id" "$modes" "$spec" order_check ${extra[@]+"${extra[@]}"}
   done
   for s in "${stmts[@]}"; do
     [ -n "${first[$s]+x}" ] || order_why="${order_why:+$order_why; }no record of $s in any run"
@@ -5249,19 +5309,48 @@ idcycle_row() {
   if [ -z "$walk_why" ]; then pass_row V14; else fail_row V14 "$walk_why"; fi
 }
 
+# compare_alone <id> <statement> <wanted> [<statement> <wanted>]...:
+# rocqchk -compare on each statement given of the row's library (t_lib),
+# alone, nothing permitted, at -j 1 and -j 2 (kp_run), in that order, each
+# run's record printed on a names line. Each record must begin with the
+# statement's <wanted> (record_begins: the verdict, then, where given, the
+# reason, axioms and flags, separated by tabs). Sets alone_why to every
+# check that fails, then kp_why, or to nothing; to a failure when no pair,
+# or an odd argument, is given.
+compare_alone() {
+  local id=$1 c=${t_lib[$1]} s want j line
+  local -A kp_rec=()
+  shift
+  alone_why=; kp_why=
+  if [ $# -eq 0 ] || [ $(( $# % 2 )) -ne 0 ]; then
+    alone_why="compare_alone is given $# arguments, not statement and wanted pairs"; return
+  fi
+  while [ $# -ge 2 ]; do
+    s=$1; want=$2
+    shift 2
+    for j in 1 2; do
+      kp_run "$id" "$w/$c" "$c" "compare.$s.j$j" "" -j "$j" -- "$s"
+      line=${kp_rec[$s.compare.$s.j$j]:-missing}
+      echo "names $id compare -j$j: $c.$s: ${line//$'\t'/ | }"
+      record_begins "$line" "$want" \
+        || alone_why="${alone_why:+$alone_why; }compare $s -j $j: ${line//$'\t'/ | }, not ${want//$'\t'/ | }"
+    done
+  done
+  [ -z "$kp_why" ] || alone_why="${alone_why:+$alone_why; }$kp_why"
+}
+
 # v17_row: V17 (the header says what it asserts), order_rows on the forged
 # T.CopyArity, admitted rather than checked, in both debug modes; in each
 # run under -d statement-report-walk, for each statement it requests, the
-# application line app gives, printed whole; and rocqchk -compare on each
-# statement alone, nothing permitted, at -j 1 and -j 2, whose record is a
-# fail on the table's axioms with the reason cmp_reason_of gives them and
-# no flag.
+# application line app gives, printed whole; and compare_alone on each
+# statement, whose record is a fail on the table's axioms with the reason
+# cmp_reason_of gives them and no flag.
 v17_row() {
-  local c=${t_lib[V17]} spec order j out e s k ax want line why
+  local c=${t_lib[V17]} spec order j out e s k ax want why
   local copy
-  local -a specs=(s=s:s d=d:d sd=s:s,d:d ds=d:d,s:s) list stmts eax
+  local -a specs=(s=s:s d=d:d sd=s:s,d:d ds=d:d,s:s) list stmts eax wants=()
   copy="a copy: the functor T.$c.O.Sub.FF, below T.$c.O.Sub, is read in the type of T.$c.O, a sealed owner (a module ascribed a type)"
-  local -A kp_rec=() app=([s]="T.$c.W.R: $copy" [d]="T.$c.R2: $copy")
+  local -A app=([s]="T.$c.W.R: $copy" [d]="T.$c.R2: $copy")
   if [ -n "${cycle_why[$c]:-}" ]; then fail_row V17 "${cycle_why[$c]}"; return; fi
   order_rows V17 "d nod" "${specs[@]}" -- -Q "$w/$c" T -admit "T.$c"
   why=$order_why
@@ -5279,20 +5368,54 @@ v17_row() {
   done
   IFS=',' read -r -a stmts <<< "${t_stmt[V17]}"
   IFS=';' read -r -a eax <<< "${t_ax[V17]}"
-  kp_why=
   for k in "${!stmts[@]}"; do
-    s=${stmts[$k]}; ax=$(norm "${eax[$k]}")
+    ax=$(norm "${eax[$k]}")
     want=fail$'\t'$(cmp_reason_of "$ax" -)$'\t'$ax$'\t'-
-    for j in 1 2; do
-      kp_run V17 "$w/$c" "$c" "compare.$s.j$j" "" -j "$j" -- "$s"
-      line=${kp_rec[$s.compare.$s.j$j]:-missing}
-      echo "names V17 compare -j$j: $c.$s: ${line//$'\t'/ | }"
-      [ "$line" = "$want" ] \
-        || why="${why:+$why; }compare $s -j $j: ${line//$'\t'/ | }, not ${want//$'\t'/ | }"
-    done
+    wants+=("${stmts[$k]}" "$want")
   done
-  [ -z "$kp_why" ] || why="${why:+$why; }$kp_why"
+  compare_alone V17 "${wants[@]}"
+  [ -z "$alone_why" ] || why="${why:+$why; }$alone_why"
   if [ -z "$why" ]; then pass_row V17; else fail_row V17 "$why"; fi
+}
+
+# v18_check <block> <name> <statement> <run>: V18's check of one request
+# (request_runs): stmt_line_check on its statement line, and its axioms
+# include each name v18_row is given for the statement (v18_names). Adds
+# the request's sets to got.
+v18_check() {
+  local name
+  local -a names=()
+  stmt_line_check "$1" "$2"; r=${r:-$cs_why}
+  IFS=',' read -r -a names <<< "${v18_names[$3]:-}"
+  [ "${#names[@]}" -gt 0 ] || r=${r:-"v18_row is given no name for $3"}
+  for name in ${names[@]+"${names[@]}"}; do
+    case ,$got_ax, in
+      *,"$name",*) ;;
+      *) r=${r:-"$2 does not name $name (axioms $got_ax)"} ;;
+    esac
+  done
+  got="${got:+$got; }$2 $got_ax | $got_fl"
+}
+
+# v18_row <statement>=<name>,... ...: V18 (the header says what it
+# asserts), request_runs on the table's statements [s; d] of the forged
+# T.CopyArityParam, admitted rather than checked, in both debug modes, each
+# request checked by v18_check with the names given here for its
+# statement; and compare_alone on s and on d, each record a fail.
+v18_row() {
+  local c=${t_lib[V18]} e s spec= why
+  local -a stmts wants=()
+  local -A v18_names=()
+  for e in "$@"; do v18_names[${e%%=*}]=${e#*=}; done
+  if [ -n "${cycle_why[$c]:-}" ]; then fail_row V18 "${cycle_why[$c]}"; return; fi
+  IFS=',' read -r -a stmts <<< "${t_stmt[V18]}"
+  for s in "${stmts[@]}"; do spec="${spec:+$spec,}$s:$s"; wants+=("$s" fail); done
+  order_why=
+  request_runs V18 "d nod" "${t_stmt[V18]//,/}=$spec" v18_check -Q "$w/$c" T -admit "T.$c"
+  why=$order_why
+  compare_alone V18 "${wants[@]}"
+  [ -z "$alone_why" ] || why="${why:+$why; }$alone_why"
+  if [ -z "$why" ]; then pass_row V18; else fail_row V18 "$why"; fi
 }
 
 # cs_row <id>: row K8 or K8b on the row's library (t_lib; the header says
@@ -5388,6 +5511,25 @@ kp_run() {
   done
 }
 
+# record_begins <record> <wanted>: whether the record (kp_run's, fields
+# separated by tabs) begins with the fields <wanted> gives: it is <wanted>,
+# or <wanted> followed by a tab and the record's other fields.
+record_begins() { case $1 in "$2" | "$2"$'\t'*) return 0 ;; *) return 1 ;; esac; }
+
+# tag_args <tag>: the rocqchk arguments of a run tag in args, and the run's
+# name in label: j1 and j2 at -j 1 and -j 2, d1 and d2 the same under
+# -d statement-report-walk. Fails, setting neither, on any other tag. These
+# tags are not run_mode's, whose j1 and j2 runs are under -d.
+tag_args() {
+  case $1 in
+    j1) args=(-j 1); label=-j1 ;;
+    j2) args=(-j 2); label=-j2 ;;
+    d1) args=(-j 1 -d statement-report-walk); label='-j1 -d' ;;
+    d2) args=(-j 2 -d statement-report-walk); label='-j2 -d' ;;
+    *) return 1 ;;
+  esac
+}
+
 # kp_row <id>: rocqchk -compare on the row's statements of T.Growth (K1)
 # or T.Back (K2), each forged by this test's forge.ml, with the library's
 # sealed parameters permitted and with nothing permitted. In each mode: each
@@ -5435,32 +5577,24 @@ kp_row() {
 # kc_row <id> <permitted, JSON> <wanted> <line> <tags...>: rocqchk -compare
 # on the row's statement of the row's library (the table's t_stmt and
 # t_lib), compiled in $w/<library> above, with the permitted axioms given,
-# once for each tag: j1 and j2 at -j 1 and -j 2, d1 and d2 the same under
-# -d statement-report-walk. Each run gives the record of the first run, a
-# record that begins with <wanted> (verdict and reason, and, where given,
-# axioms and flags, separated by tabs), and, where <line> is not empty,
-# each -d run prints a debug line that begins with <line>.
+# once for each tag (tag_args). Each run gives the record of the first run,
+# a record that begins with <wanted> (record_begins: verdict and reason,
+# and, where given, axioms and flags, separated by tabs), and, where <line>
+# is not empty, each -d run prints a debug line that begins with <line>.
 kc_row() {
-  local id=$1 c=${t_lib[$1]} s=${t_stmt[$1]} perm=$2 want=$3 need=$4 tag v reason ax n first= why=
+  local id=$1 c=${t_lib[$1]} s=${t_stmt[$1]} perm=$2 want=$3 need=$4 tag v reason ax n first= why= label
   local -a args=()
   local -A kp_rec=()
   shift 4
   if [ -n "${cycle_why[$c]:-}" ]; then fail_row "$id" "${cycle_why[$c]}"; return; fi
   kp_why=
   for tag in "$@"; do
-    case $tag in
-      j1) args=(-j 1) ;;
-      j2) args=(-j 2) ;;
-      d1) args=(-j 1 -d statement-report-walk) ;;
-      d2) args=(-j 2 -d statement-report-walk) ;;
-    esac
+    tag_args "$tag" || { fail_row "$id" "unknown run tag $tag"; return; }
     kp_run "$id" "$w/$c" "$c" "$tag" "$perm" "${args[@]}" -- "$s"
     IFS=$'\t' read -r v reason ax _ <<< "${kp_rec[$s.$tag]}"
     echo "names $id compare $tag: $c.$s: ${v:-missing} (${reason:-missing}); axioms ${ax:-missing}; $(stop_counts "$w/out/$id.$tag")"
-    case ${kp_rec[$s.$tag]} in
-      "$want" | "$want"$'\t'*) ;;
-      *) why=${why:-"$tag: ${kp_rec[$s.$tag]//$'\t'/ | }, not ${want//$'\t'/ | }"} ;;
-    esac
+    record_begins "${kp_rec[$s.$tag]}" "$want" \
+      || why=${why:-"$tag: ${kp_rec[$s.$tag]//$'\t'/ | }, not ${want//$'\t'/ | }"}
     first=${first:-$tag}
     [ "${kp_rec[$s.$tag]}" = "${kp_rec[$s.$first]}" ] || why=${why:-"$tag: another record than at $first"}
     case $tag in
@@ -5477,20 +5611,29 @@ kc_row() {
 
 # The statement-table rows use their own decision path: their assertions
 # concern a statement's lifetime and replay, not an application's outcome.
+#
+# deep_report_row <id> <tag>...: row Y1 to Y4 (the header says what each
+# asserts), the report on the row's request file (requests) of its library
+# (t_lib), admitted beside checked T.Ok, under 10 seconds, once for each
+# tag (tag_args). The first tag is j1, whose block each later run's must
+# equal (block_check).
 deep_report_row() {
-  local id=$1 c=${t_lib[$1]} j out r why= got label t0 elapsed
-  local -a expected_ax=(-) expected_fl=(-)
+  local id=$1 c=${t_lib[$1]} run out r why= got label t0 elapsed
+  local -a expected_ax=(-) expected_fl=(-) args=()
+  shift
+  [ "${1:-}" = j1 ] || { fail_row "$id" "the first run tag is ${1:-missing}, not j1"; return; }
   if [ -n "${cycle_why[$c]:-}" ]; then fail_row "$id" "${cycle_why[$c]}"; return; fi
   requests "$id" "$c"
-  for j in 1 2; do
-    out=$w/out/$id.j$j; r=; label=-j$j
+  for run in "$@"; do
+    tag_args "$run" || { fail_row "$id" "unknown run tag $run"; return; }
+    out=$w/out/$id.$run; r=
     t0=$(date +%s)
-    chk "$out" 10 -j "$j" -statement-report "$w/req/$id" -Q "$w/$c" T -admit "T.$c" -norec T.Ok
+    chk "$out" 10 "${args[@]}" -statement-report "$w/req/$id" -Q "$w/$c" T -admit "T.$c" -norec T.Ok
     elapsed=$(( $(date +%s) - t0 ))
     [ "$rc" = 0 ] || r="rocqchk exited with $rc"
-    block_check "$id" "j$j" "$out"
-    echo "names $id -j$j: ${r:+fail; }exit $rc; ${elapsed}s; bound 10s; report $got"
-    [ -z "$r" ] || { why="${why:+$why; }-j $j: $r"; show "$out"; }
+    block_check "$id" "$run" "$out"
+    echo "names $id $label: ${r:+fail; }exit $rc; ${elapsed}s; bound 10s; report $got"
+    [ -z "$r" ] || { why="${why:+$why; }$label: $r"; show "$out"; }
   done
   if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
 }
@@ -5533,22 +5676,20 @@ deep_order_row() {
 # table_context_row <id> <module> <module> [<record>]: row Y7, Y10 or Y11
 # (the header says what each asserts), rocqchk -compare on read_at, read_ba
 # and both of the row's library (t_lib), each alone, nothing permitted, at
-# j1, j2, d1 and d2. Each statement has one record in every run; both's
-# verdict and reason are read_ba's, and its axioms the union of read_at's
-# and read_ba's; each -d run walks the first module on read_at, the second
-# on read_ba and both on both; where <record> is given, it is every record.
+# j1, j2, d1 and d2 (tag_args). Each statement has one record in every run;
+# both's verdict and reason are read_ba's, and its axioms the union of
+# read_at's and read_ba's; each -d run walks the first module on read_at,
+# the second on read_ba and both on both; where <record> is given, it is
+# every record.
 table_context_row() {
-  local id=$1 c=${t_lib[$1]} at_walk=$2 ba_walk=$3 pin=${4:-} s tag line why= v reason ax fl bv br ba av ar aa za want p
+  local id=$1 c=${t_lib[$1]} at_walk=$2 ba_walk=$3 pin=${4:-} s tag line why= v reason ax fl bv br ba av ar aa za want p label
   local -a args=()
   local -A kp_rec=() first=()
   if [ -n "${cycle_why[$c]:-}" ]; then fail_row "$id" "${cycle_why[$c]}"; return; fi
   kp_why=
   for s in read_at read_ba both; do
     for tag in j1 j2 d1 d2; do
-      case $tag in
-        j1) args=(-j 1) ;; j2) args=(-j 2) ;;
-        d1) args=(-j 1 -d statement-report-walk) ;; d2) args=(-j 2 -d statement-report-walk) ;;
-      esac
+      tag_args "$tag" || { fail_row "$id" "unknown run tag $tag"; return; }
       kp_run "$id" "$w/$c" "$c" "$s.$tag" "" "${args[@]}" -- "$s"
       line=${kp_rec[$s.$s.$tag]:-missing}
       echo "names $id compare $tag: $c.$s: ${line//$'\t'/ | }"
@@ -5681,6 +5822,7 @@ for id in "${order[@]}"; do
     V15) library_orders_row V15 ab=a:v5,b:v6 ba=b:v6,a:v5 b=b:v6 ;;
     V16) library_orders_row V16 s=s:s t=t:t u=u:u st=s:s,t:t ts=t:t,s:s ss=s:s,s2:s tt=t:t,t2:t uts=u:u,t:t,s:s rep=s:s,t:t,u:u,s2:s,t2:t ;;
     V17) v17_row ;;
+    V18) v18_row s=T.CopyArityParam.W.R.q,T.CopyArityParam.X.p d=T.CopyArityParam.R2.q,T.CopyArityParam.X.p ;;
     K1|K2) kp_row "$id" ;;
     K3) kc_row K3 "" \
           $'fail\tthe closure refused the module T.Outer.B.R.X.R, whose prefix T.Outer.B.R holds the same module' \
@@ -5691,7 +5833,8 @@ for id in "${order[@]}"; do
     K6|K7) kc_row "$id" "\"T.${t_lib[$id]}.R2.K.c\"" \
              $'pass\t-\tT.'"${t_lib[$id]}"$'.R2.K.c\t-' "" j1 j2 ;;
     K8|K8b) cs_row "$id" ;;
-    Y[1-4]) deep_report_row "$id" ;;
+    Y1) deep_report_row Y1 j1 j2 ;;
+    Y[2-4]) deep_report_row "$id" j1 j2 d1 ;;
     Y5) deep_summary_row "$id" ;;
     Y6) deep_order_row "$id" ;;
     Y7) table_context_row "$id" W D.X ;;

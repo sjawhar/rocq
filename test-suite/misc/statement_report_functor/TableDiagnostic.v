@@ -1,11 +1,13 @@
 (* Row Y8, compiled with -noinit and forged with cacheseen_acyclic:
    B.K := B, with K's type and resolver kept, as on K8b.
-   Trigger's identity application answers R.Inner. Its diagnostic
-   follow-up asks algebraic R.Inner, hence fields_of_mp R. R's identity
-   application answers B.K.K.A; chain_source's lookup asks for B.K.K's
-   fields and is expected to meet its same-module refusal while still
-   returning R's fields. A later ordinary read needs those fields again.
-   These are source-derived paths for the probe Job to confirm. *)
+   The library is built to be read this way: Trigger's identity
+   application answers R.Inner. Its diagnostic follow-up asks algebraic
+   R.Inner, hence fields_of_mp R. R's identity application answers
+   B.K.K.A; chain_source's lookup asks for B.K.K's fields and meets its
+   same-module refusal while still returning R's fields. A later ordinary
+   read needs those fields again. Row Y8 (table_replay_row) requires only
+   this of the path: each debug run prints a walk line of Trigger before
+   the same-module refusal line of B.K.K, and a walk or held line of R. *)
 Module Type LT. Definition c : Type := Prop. End LT.
 Module Leaf : LT. Definition c : Type := Prop. End Leaf.
 Module Type AT.

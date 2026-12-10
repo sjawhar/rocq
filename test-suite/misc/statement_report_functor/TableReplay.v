@@ -1,11 +1,13 @@
 (* Row Y9, compiled with -noinit and forged with c7:
    B.K := B and R := B.K.K.FF Z, keeping K's type and resolver.
    Unlike C7, ST gives q a closed body, so the verdict can name a refusal
-   rather than an unpermitted copied assumption. Trigger answers R.Inner;
-   its diagnostic algebraic lookup asks fields_of_mp R, whose walk_of R
-   is expected to meet B.K.K's refusal in the copy decision. The later
-   ordinary read of R.q asks through_application R and resolution R.
-   The probe Job must confirm this order; it is not a measured trace. *)
+   rather than an unpermitted copied assumption. The library is built to be
+   read in this order: Trigger answers R.Inner; its diagnostic algebraic
+   lookup asks fields_of_mp R, whose walk_of R meets B.K.K's refusal in the
+   copy decision. The later ordinary read of R.q asks through_application R
+   and resolution R. Row Y9 (table_replay_row) requires only this of the
+   order: each debug run prints a walk line of Trigger before the
+   same-module refusal line of B.K.K, and a walk or held line of R. *)
 Inductive unit : Set := tt.
 Module Type FT. Parameter p : unit. End FT.
 Module Z : FT. Definition p := tt. End Z.

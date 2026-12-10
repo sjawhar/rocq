@@ -87,6 +87,12 @@
                      parameter, Y : E, X's type with X renamed Y; O's
                      hidden Sub.FF and the applications of Sub.FF keep one
                      parameter, and each field keeps its body.
+     copyarity_param CopyArityParam.vo, row V18: copyarity's forge, which
+                     gives Sub.FF a second parameter Y : E in O's stored
+                     type while the applications pass one, on
+                     CopyArityParam.v, where E declares Parameter p : nat
+                     and ST (X : E)'s q names X.p, so that q's declared type
+                     names the unbound X.p.
 
    The helpers, and the value layouts they rely on, module expressions
    included, are those of misc/rocqchk_forge_lib.ml; FTh's implementation
@@ -380,12 +386,13 @@ let cacheseen ~cyclic disk root =
    parameter: MoreFunctor (X, E, NoFunctor ST) made MoreFunctor (X, E,
    MoreFunctor (Y, E', NoFunctor ST)). Y is X's bound name with the
    identifier Y: the same int and dirpath, which MBId.compare tells apart
-   by the identifier. E' is X's type, which declares nothing, with its
-   resolver's root, where it is MPbound X, made MPbound Y. O's
-   implementation, whose Sub.FF must take one parameter, is kept, and so
-   is R2 := N2.FF Z, whose expression must apply a functor FF to one
-   argument. *)
-let copyarity root =
+   by the identifier. E' is X's type, with its resolver's root, where it is
+   MPbound X, made MPbound Y. Without [~x_const], X's type must declare
+   nothing. With [~x_const], X's type must declare only that constant, its
+   resolver must map no names, and FF's result must name X.<x_const>. O's
+   implementation, whose Sub.FF must take one parameter, is kept, and so is
+   R2 := N2.FF Z, whose expression must apply a functor FF to one argument. *)
+let copyarity ?x_const root =
   let what = "R2's expression" in
   let head, _ = apply what (no_functor what (expression "R2" (module_of root "R2"))) in
   let f = ident (what ^ "'s functor") head in
@@ -404,16 +411,25 @@ let copyarity root =
   let sign = field ff 1 in
   expect ~size:3 "the signature of Sub.FF in O's type (MoreFunctor)" 1 sign;
   let x = field sign 0 and e = field sign 1 and result = field sign 2 in
-  ignore (nofunctor "the result of Sub.FF in O's type" result);
+  let res_struc = nofunctor "the result of Sub.FF in O's type" result in
   expect ~size:3 "Sub.FF's parameter (a bound name)" 0 x;
   if not (String.equal (to_str (field x 1)) "X") then
     fail "Sub.FF's parameter in O's type is %s, not X" (to_str (field x 1));
   expect ~size:4 "X's type (module_type_body)" 0 e;
-  if is_block (nofunctor "X's type" (field e 1)) then fail "X's type declares fields";
+  let x_fields = nofunctor "X's type" (field e 1) in
   let reso = field e 3 in
   expect ~size:3 "the delta resolver of X's type" 0 reso;
   let y = block 0 [| field x 0; Obj.repr "Y"; field x 2 |] in
   let x_mp = block 1 [| x |] and y_mp = block 1 [| y |] in
+  (match x_const with
+   | None -> if is_block x_fields then fail "X's type declares fields"
+   | Some p ->
+     (match list_of x_fields with
+      | [ it ] when String.equal (item_label it) p -> ignore (constant_of x_fields p)
+      | _ -> fail "X's type does not declare only the constant %s" p);
+     if is_block (field reso 1) || is_block (field reso 2) then
+       fail "the delta resolver of X's type maps names";
+     ignore (find_kn res_struc ~label:p ~in_mp:(fun mp -> mp_compare mp x_mp = 0)));
   let e' = if mp_compare (field reso 0) x_mp = 0 then set 3 (set 0 y_mp reso) e else e in
   say "forge: Sub.FF in O's type takes %s : E, then %s : E, whose type's resolver has the root %s; \
        O's hidden Sub.FF takes one parameter"
@@ -459,6 +475,7 @@ let forge shape disk =
       declared_alias root ~name:"Y" ~was:"Y0" ~target:[ "C"; "K" ]
     | "idcycle" -> say "forge: D.X := R"; declared_alias root ~name:"X" ~was:"X0" ~target:[ "R" ]
     | "copyarity" -> copyarity root
+    | "copyarity_param" -> copyarity ~x_const:"p" root
     | _ -> fail "unknown shape %s" shape
   in
   set_root_struc disk root;

@@ -1,5 +1,6 @@
-(* R3 cross-family review at 117082b0: a copied field whose declared type names another field
-   the copy leaves without a body (helper), or a global axiom (gax), behind a sealed application. *)
+(* Rows F655 to F658: a copied field whose declared type names another field
+   the copy leaves without a body (helper), or a global axiom (gax), behind
+   a sealed application and directly. *)
 Module Type E. End E.
 Module Z : E. End Z.
 Axiom gax : nat.

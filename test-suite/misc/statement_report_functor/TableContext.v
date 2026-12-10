@@ -2,10 +2,11 @@
    D.X := W0 becomes D.X := W.K, keeping the type and resolver.
    read_at reads through W; read_ba reads D.X directly. The labels hash
    equally (String.hash uses base 19, and 19 * 'a' + 't' = 19 * 'b' + 'a'),
-   so HMap.SetMake.elements:210-212 compares their labels and reverses
-   them. closure's List.rev_append (check_closure.ml:293) then visits
-   read_at first. The probe Job must confirm the computation contexts;
-   these paths are inferred, not measured here. *)
+   so HMap.SetMake.elements (clib/hMap.ml) compares their labels and
+   reverses them. closure's List.rev_append (check_closure.ml) then visits
+   read_at first. Row Y7 (table_context_row) requires only these walks of
+   the computation contexts: the walk lines for W on read_at and both, and
+   for D.X on read_ba and both. *)
 Inductive unit : Set := tt.
 Module W0. Module K. Axiom c : unit. End K. End W0.
 Module Type T. Module X := W0. End T.
