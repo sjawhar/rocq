@@ -177,7 +177,6 @@ let check_constant_declaration env st kn cb =
   let env = match retro with
   | None -> env
   | Some (CPrimitives.PTE prm) ->
-    (* [check_register_type] checked the constant. *)
     Primred.add_retroknowledge env (Retroknowledge.Register_type (prm, kn))
   in
   env, st
@@ -444,7 +443,6 @@ and check_structure_field env st mp lab = function
       check_rewrite_rules_body env lab rrb;
       Environ.add_rewrite_rules rrb.rewrules_rules env, st
 
-(* Also returns the registrations in force after the signature. *)
 and check_signature env st sign mp_mse = match sign with
   | MoreFunctor (arg_id, mtb, body) ->
       let () = check_module_type env (MPbound arg_id) mtb in

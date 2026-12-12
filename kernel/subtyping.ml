@@ -404,7 +404,6 @@ let check_inductive_alias env kn mib =
       if not (same_label kn canonical && Environ.mem_mind target env) then refuse ()
     in
     let target_body = Environ.lookup_mind target env in
-    (* As for constants, refuse a target that is itself an alias. *)
     let () = if not (Option.is_empty target_body.mind_aliasing) then refuse () in
     let target_mp, target_label = KerName.repr canonical in
     let user_mp = KerName.modpath kn in
