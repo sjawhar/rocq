@@ -43,9 +43,21 @@ newest date on each line is `release/9.0/2026-10-27` at `5e1c27d99f35`,
 ## R2: upstream
 
 The bug report rocq-prover/rocq#23010 and the pull request rocq-prover/rocq#23011 are open, both
-posted from the owner's GitHub account `sjawhar`. On how this tree's upstream pull requests meet
-Rocq's AI policy, the owner answered "Post as now", so the disclosure stays as BET-2686 reviewed it.
-He then approved the exact texts at 2026-12-12T18:00:16Z.
+posted from the owner's GitHub account `sjawhar`.
+
+Who approved each text, as Dispatch records it:
+
+- **The disclosure.** On how this tree's upstream pull requests meet Rocq's AI policy
+  (dispatch://BET-59/ask/2bad4ffa-3026-47ac-91d1-f9e350497dae), `sami@theorem.dev` answered "Post
+  as now", so the disclosure stays as BET-2686 reviewed it.
+- **The exact texts.** The exact-text ask (dispatch://BET-2687/ask/02b7feb5-bdc6-43ef-abb4-558bf1331b45)
+  was approved at 2026-12-12T18:00:16Z in the owner's name through his owner proxy (session
+  `01a220d7-7e15-7561-b708-2cfe79bb2c60`): Dispatch records the answer as `sami@theorem.dev`,
+  acting through that session. BET-59's architect decided that this answer is the owner's approval
+  of the exact texts (dispatch://BET-2687/comment/69dcf848-bf7e-4453-b5ad-6cd016c00503). The ask
+  offered one description, the cut variant below, with Approve or Change.
+- **The posting grant.** `sami@theorem.dev` decided the broker request for his GitHub login on the
+  broker's page (see "The posts").
 
 The upstream branch commit that BET-2686's record names is
 `f7ce73daa23c0ba1084101afc9240b22d25eb84f`, two commits on rocq-prover/rocq `master`
@@ -55,9 +67,9 @@ description v4 (SHA-256 `34433c5519c8d64868baaa971c5e039e7cc49c48be8533c9c0068b3
 
 ### The head branch
 
-`sjawhar/rocq:rocqchk-private-inductive-alias` holds `f7ce73daa23c` unchanged, pushed at
-2026-12-12T12:55:02Z after `knives start` claimed it and `knives audit` ran (`knives-log.md`,
-entries 9 to 11).
+`sjawhar/rocq:rocqchk-private-inductive-alias` holds `f7ce73daa23c` unchanged. GitHub's repository
+activity API records its first push at 2026-12-12T12:55:14Z, after `knives start` claimed it and
+`knives audit` ran (`knives-log.md`, entries 9 to 11).
 
 ### The master check
 
@@ -80,9 +92,12 @@ So the pull request opened from `f7ce73daa23c` unchanged.
 
 ### The posts
 
-Both posts ran inside one grant of the owner's GitHub login on the secrets broker. The owner
-approved request `60a7afbd-905b-4ef5-9693-187532fb8e1c` himself on the broker page. `knives-log.md`
-entry 23 holds the command and its whole output.
+Both posts ran inside one grant of the owner's GitHub login on the secrets broker:
+request `60a7afbd-905b-4ef5-9693-187532fb8e1c`, decided by `sami@theorem.dev` on the broker's page.
+Its reason named the bug report alone ("this write opens that approved bug report on
+rocq-prover/rocq (POST /repos/rocq-prover/rocq/issues)"), and the pull request was posted under the
+same grant, by the same command, a second later. `knives-log.md` entry 23 holds the command and its
+whole output.
 
 | Item | Created | Title SHA-256 (with a final newline) | Body SHA-256 | Approved text |
 | --- | --- | --- | --- | --- |
@@ -91,6 +106,15 @@ entry 23 holds the command and its whole output.
 
 The pull request's head is `sjawhar/rocq:rocqchk-private-inductive-alias`, its base is `master`,
 and it opened at `f7ce73daa23c`, unchanged. Neither body has been edited since its post.
+
+The posted description differs from BET-2686's reviewed draft (`upstream-pr-description.md` v4,
+SHA-256 `34433c5519c8d64868baaa971c5e039e7cc49c48be8533c9c0068b3cb53281cd`) in two ways: a first line
+`Fixes #23010` and a blank line after it, as rocq's pull request template asks of a bug fix, and the
+removal of the sentence "`Include` of a module holding a `Private Inductive` stays refused since
+`f1a7ab03d5`.", which the fresh-reader step of knives' `pr-preflight` struck. The variant with both
+changes passed the upstream gate before the ask: dispatch://BET-2687/artifact/upstream-gate-verdicts-txt@v2
+holds every verdict, its second round on the cut variant. The owner's approval of the ask requested
+both changes.
 
 ### The changelog commit
 
@@ -110,5 +134,28 @@ correctness review and a maintainability review, `thermonuclear-deep-review`,
 All six ran on an OpenAI model; the author runs on an Anthropic model. Their verdicts are on
 BET-2687 as `changelog-gate-verdicts.txt` v1, uploaded at 2026-12-12T18:26:57Z. The
 `maintaining-fork-pr` steps ran for the open pull request (`knives-log.md` entries 21 to 35). A
-`knives audit` ran to its end at 18:28:06Z with no finding on a ref of this work other than the
-head branch's drift (entry 32). The push followed at 18:28:21Z (entry 33).
+`knives audit` ran to its end at 18:28:06Z (entry 32). Its only lines on refs of this work are the
+two drift lines of that pending push: `remote-drift: rocqchk-private-inductive-alias —
+rocqchk-private-inductive-alias 7ce092bda6f5 differs on origin (local 7ce092bda6f5, remote
+f7ce73daa23c)` and `remote-drift: #23011 — pr #23011 head f7ce73daa23c but local bookmark is
+7ce092bda6f5`, the same two commits. GitHub's repository activity API records the push at
+2026-12-12T18:28:33Z (entry 33).
+
+## Pushes of this work
+
+Each push of this work to sjawhar/rocq, with its time as GitHub's repository activity API
+(`GET /repos/sjawhar/rocq/activity`) records it and the `knives audit` before it in
+`knives-log.md`. Legion created `legion/BET-2687` at 2026-12-12T12:22:27Z at the default branch's
+commit, before this work began; that is not a push of this work. No push went to theorem-labs/rocq.
+
+| Time | Branch | Commit | Audit before it |
+| --- | --- | --- | --- |
+| 2026-12-12T12:31:31Z | `bet-2687/base` (created) | `0176460e2f5a` | entry 2 |
+| 2026-12-12T12:33:11Z | `legion/BET-2687` | `d988be277792` | entry 5 |
+| 2026-12-12T12:55:14Z | `rocqchk-private-inductive-alias` (created) | `f7ce73daa23c` | entry 10 |
+| 2026-12-12T12:56:33Z | `legion/BET-2687` | `37fb05890f14` | entry 13 |
+| 2026-12-12T18:28:33Z | `rocqchk-private-inductive-alias` | `7ce092bda6f5` | entry 32 |
+| 2026-12-12T18:32:08Z | `legion/BET-2687` | `ee7136c5686d` | entry 37 |
+
+The push of the commit that holds this version of the record follows its own audit in
+`knives-log.md`; the activity API gives its time.
