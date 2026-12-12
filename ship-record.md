@@ -42,8 +42,10 @@ newest date on each line is `release/9.0/2026-10-27` at `5e1c27d99f35`,
 
 ## R2: upstream
 
-Nothing is posted on rocq-prover/rocq yet. The posts wait for the owner's answer on how this
-tree's upstream pull requests meet Rocq's AI policy, and then for his approval of their exact texts.
+The bug report rocq-prover/rocq#23010 and the pull request rocq-prover/rocq#23011 are open, both
+posted from the owner's GitHub account `sjawhar`. On how this tree's upstream pull requests meet
+Rocq's AI policy, the owner answered "Post as now", so the disclosure stays as BET-2686 reviewed it.
+He then approved the exact texts at 2026-12-12T18:00:16Z.
 
 The upstream branch commit that BET-2686's record names is
 `f7ce73daa23c0ba1084101afc9240b22d25eb84f`, two commits on rocq-prover/rocq `master`
@@ -74,4 +76,39 @@ mod_delta", committed 2026-12-12T11:56:25Z), 13 commits ahead of `4710daf58f36`.
 | `rocq` and `rocqchk` built from the merged tree | the 59-byte reproducer compiles and `rocqchk` accepts it (exit 0); BET-2686's `check.sh` rows give BET-2686's answers (honest aliases A0 to A3 and the unforged forge output C1 accepted, forged libraries N1 to N3 refused with exit 129, `#21113` P3 and P5 refused, P4 compile exit 1); `rocqchk -o` accepts the 68 Corelib modules; 17 test-suite targets, `misc/rocqchk_private_alias_field.sh` among them, report `NO FAILURES` |
 | `rocq` and `rocqchk` built from `5689d440f223` alone | the reproducer compiles (exit 0) and `rocqchk` refuses it with exit 129, `Fatal Error: Module typing error`; with BET-2686's diagnostic printer, `SignatureMismatch(label=t, PrivateStatusExpected(Some false))`, the refusal BET-2686 recorded on `4710daf58f36` |
 
-So the pull request opens from `f7ce73daa23c` unchanged.
+So the pull request opened from `f7ce73daa23c` unchanged.
+
+### The posts
+
+Both posts ran inside one grant of the owner's GitHub login on the secrets broker. The owner
+approved request `60a7afbd-905b-4ef5-9693-187532fb8e1c` himself on the broker page. `knives-log.md`
+entry 23 holds the command and its whole output.
+
+| Item | Created | Title SHA-256 (with a final newline) | Body SHA-256 | Approved text |
+| --- | --- | --- | --- | --- |
+| Bug report rocq-prover/rocq#23010 | 2026-12-12T18:15:40Z | `0b413e103fbd4ab6cdf614571a6347124db01e5674f8caebcc287e5a9fa432d8` | `cef012b6a22bc38d4e17e7e74a546606b69cf28a1ce46fbdc105ae787d939d0a` | BET-2686's reviewed bug report v1, the same bytes |
+| Pull request rocq-prover/rocq#23011 | 2026-12-12T18:15:41Z | `c4697687888e17485aa6531162bfe894642d0536057c7fc672366c86c91eecda` | `04bd768ac6525c5450db1219ca6ff52703167da1c5d2c0f2829e27290ca69724` | the cut variant v2 on BET-2687 (SHA-256 `4a2c02f6b080593bdb838a6c1f4e97913c44a2ba8b463df882e7596d91b3f77e`); the posted body differs from it only in `23010` in place of `<issue>` |
+
+The pull request's head is `sjawhar/rocq:rocqchk-private-inductive-alias`, its base is `master`,
+and it opened at `f7ce73daa23c`, unchanged. Neither body has been edited since its post.
+
+### The changelog commit
+
+Commit `7ce092bda6f5c2c8767380573ab78729a544f0f7` sits on top of `f7ce73daa23c` and is the pull
+request's head. Its one change renames the fragment to
+`doc/changelog/09-cli-tools/23011-rocqchk-private-inductive-alias-Fixed.rst`, removes the
+description's last period, and adds the pull request link, the `fixes` link to #23010 and
+`by Sami Jawhar).`. The fragment's SHA-256 is
+`41b7faf5f4b3e2b57ede9b6d3432fd8fdac4176c253cb5b7f437513f0c798cec`, the approved fragment with the
+two numbers filled in. Its author is `legion-implementer[bot]`, and its trailers are
+`Omp-Session: 01a26a35-6784-755a-a7fb-cbb6cabad118` and `Legion-Role: implementer`, as the owner's
+ask shows them.
+
+Before its push, six fresh reviewers approved it, each naming the commit: a general review, a
+correctness review and a maintainability review, `thermonuclear-deep-review`,
+`thermonuclear-code-quality`, and the fresh-context reader of knives' `maintaining-fork-pr` packet.
+All six ran on an OpenAI model; the author runs on an Anthropic model. Their verdicts are on
+BET-2687 as `changelog-gate-verdicts.txt` v1, uploaded at 2026-12-12T18:26:57Z. The
+`maintaining-fork-pr` steps ran for the open pull request (`knives-log.md` entries 21 to 35). A
+`knives audit` ran to its end at 18:28:06Z with no finding on a ref of this work other than the
+head branch's drift (entry 32). The push followed at 18:28:21Z (entry 33).
