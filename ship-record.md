@@ -161,15 +161,17 @@ https://github.com/rocq-prover/rocq/pull/23011#issuecomment-7659255905. It has n
   `Fatal Error: Module typing error`. Its outputs are at
   `gs://theorem-build-io/out/BET-2687/include-check-2-5689d440f223/out.tgz` (generation
   `1797105099690290`); `knives-log.md` entry 47 holds its commands and results.
-- **The gate.** The first draft (SHA-256 `1cd5394fac13…`) and the text the deletion reader of
-  `maintaining-prover-forks`' `pr-description.md` step 4 kept from it (SHA-256
-  `1a87b620dbff57e6dee501efcf507b998161c29d34735d4c77b883cbe9a44278`) each passed fresh reviewers on
-  an OpenAI model, each verdict naming the text's SHA-256 and the head `7ce092bda6f5`:
-  dispatch://BET-2687/artifact/reply-gate-verdicts-txt@v1 holds them verbatim. The first round's one
-  general finding was the AI-policy question the owner had answered "Post as now"; the deletion
-  reader struck five sentences; the second round approved the cut text. The public leak check was
-  clean on both texts (entries 48 and 49). Knives' `maintaining-fork-pr` claim, notch reads and recon
-  ran before the gate (entries 41 to 43) and again before the post (entries 53 and 54).
+- **The gate.** Fresh reviewers on an OpenAI model read the first draft (SHA-256 `1cd5394fac13…`)
+  and then the text that the deletion reader of `maintaining-prover-forks`' `pr-description.md`
+  step 4 kept from it (SHA-256 `1a87b620dbff57e6dee501efcf507b998161c29d34735d4c77b883cbe9a44278`),
+  each verdict naming the text's SHA-256 and the head `7ce092bda6f5`:
+  dispatch://BET-2687/artifact/reply-gate-verdicts-txt@v1 holds them verbatim. On the first draft,
+  the correctness, maintainability and `maintaining-fork-pr` reviewers approved, the general
+  reviewer's one finding was the AI-policy question the owner had answered "Post as now", and the
+  deletion reader struck five sentences. All four reviewers of the second round approved the cut
+  text. The public leak check was clean on both texts (entries 48 and 49). Knives'
+  `maintaining-fork-pr` claim, notch reads and recon ran before the gate (entries 41 to 43) and again
+  before the post (entries 53 and 54).
 - **The approval.** The exact-text ask dispatch://BET-2687/ask/bb80af68-0a89-40bd-8672-a7012e0d886a
   offered the cut text and the first draft. It was answered "Post the short version", the cut text,
   at 2026-12-12T20:17:52Z: Dispatch records the answer as `sami@theorem.dev`, acting through his
@@ -197,6 +199,7 @@ commit, before this work began; that is not a push of this work. No push went to
 | 2026-12-12T18:28:33Z | `rocqchk-private-inductive-alias` | `7ce092bda6f5` | entry 32 |
 | 2026-12-12T18:32:08Z | `legion/BET-2687` | `ee7136c5686d` | entry 37 |
 | 2026-12-12T19:42:22Z | `legion/BET-2687` | `4f4b570017a9` | entry 45 |
+| 2026-12-12T20:34:47Z | `legion/BET-2687` | `3bddcd4f5e92` | entry 60 |
 
 The push of the commit that holds this version of the record follows its own audit in
 `knives-log.md`; the activity API gives its time.
