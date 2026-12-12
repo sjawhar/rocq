@@ -43,7 +43,8 @@ newest date on each line is `release/9.0/2026-10-27` at `5e1c27d99f35`,
 ## R2: upstream
 
 The bug report rocq-prover/rocq#23010 and the pull request rocq-prover/rocq#23011 are open, both
-posted from the owner's GitHub account `sjawhar`.
+posted from the owner's GitHub account `sjawhar`. One reply to a maintainer's question on the pull
+request was posted from the same account (see "The reply to the maintainer's question").
 
 Who approved each text, as Dispatch records it:
 
@@ -58,6 +59,9 @@ Who approved each text, as Dispatch records it:
   offered one description, the cut variant below, with Approve or Change.
 - **The posting grant.** `sami@theorem.dev` decided the broker request for his GitHub login on the
   broker's page (see "The posts").
+- **The reply.** Its exact-text ask was answered the same way, through the same owner-proxy session,
+  and its posting grant was decided by `sami@theorem.dev` (see "The reply to the maintainer's
+  question").
 
 The upstream branch commit that BET-2686's record names is
 `f7ce73daa23c0ba1084101afc9240b22d25eb84f`, two commits on rocq-prover/rocq `master`
@@ -141,6 +145,42 @@ f7ce73daa23c)` and `remote-drift: #23011 — pr #23011 head f7ce73daa23c but loc
 7ce092bda6f5`, the same two commits. GitHub's repository activity API records the push at
 2026-12-12T18:28:33Z (entry 33).
 
+### The reply to the maintainer's question
+
+SkySkimmer, a Rocq maintainer, asked on #23011 at 2026-12-12T18:50:43Z
+(https://github.com/rocq-prover/rocq/pull/23011#issuecomment-7657770874) what the change does on a
+module `N` that runs `Include M` on a module `M` holding a `Private Inductive`, then matches on it.
+The answer is one comment from `sjawhar`, posted at 2026-12-12T20:26:52Z:
+https://github.com/rocq-prover/rocq/pull/23011#issuecomment-7659255905. It has not been edited.
+
+- **What it rests on.** `builds-bet` Job `bet2687-include-trd9k` built `rocq` and `rocqchk` from
+  rocq-prover/rocq `master` `5689d440f223` and from the merge of `7ce092bda6f5` onto it (merge
+  `186ece60dd2e`, tree `7124e4cd76d6`), and ran his file word for word (SHA-256
+  `4226c2d1f616f90adaa10b33cc90975d1c9c7413b44b970a9a6f5994597523b0`). On both builds
+  `rocq compile` exits 0 and `rocqchk -o` exits 129, ending `checking module: Q.IncludePrivate.N` and
+  `Fatal Error: Module typing error`. Its outputs are at
+  `gs://theorem-build-io/out/BET-2687/include-check-2-5689d440f223/out.tgz` (generation
+  `1797105099690290`); `knives-log.md` entry 47 holds its commands and results.
+- **The gate.** The first draft (SHA-256 `1cd5394fac13…`) and the text the deletion reader of
+  `maintaining-prover-forks`' `pr-description.md` step 4 kept from it (SHA-256
+  `1a87b620dbff57e6dee501efcf507b998161c29d34735d4c77b883cbe9a44278`) each passed fresh reviewers on
+  an OpenAI model, each verdict naming the text's SHA-256 and the head `7ce092bda6f5`:
+  dispatch://BET-2687/artifact/reply-gate-verdicts-txt@v1 holds them verbatim. The first round's one
+  general finding was the AI-policy question the owner had answered "Post as now"; the deletion
+  reader struck five sentences; the second round approved the cut text. The public leak check was
+  clean on both texts (entries 48 and 49). Knives' `maintaining-fork-pr` claim, notch reads and recon
+  ran before the gate (entries 41 to 43) and again before the post (entries 53 and 54).
+- **The approval.** The exact-text ask dispatch://BET-2687/ask/bb80af68-0a89-40bd-8672-a7012e0d886a
+  offered the cut text and the first draft. It was answered "Post the short version", the cut text,
+  at 2026-12-12T20:17:52Z: Dispatch records the answer as `sami@theorem.dev`, acting through his
+  owner-proxy session `01a220d7-7e15-7561-b708-2cfe79bb2c60`.
+- **The post.** One grant of the owner's GitHub login on the secrets broker: request
+  `70f28701-472a-4a83-a33a-552f4ecc0a45`, decided by `sami@theorem.dev` on the broker's page. Its
+  reason named this one comment, the text's SHA-256 and the ask, and no other write used it. The
+  posted body, as GitHub returns it, has SHA-256
+  `1a87b620dbff57e6dee501efcf507b998161c29d34735d4c77b883cbe9a44278`, the approved text byte for byte
+  (entry 55). The reply is notched on the head branch at `7ce092bda6f5` (entry 56).
+
 ## Pushes of this work
 
 Each push of this work to sjawhar/rocq, with its time as GitHub's repository activity API
@@ -156,6 +196,7 @@ commit, before this work began; that is not a push of this work. No push went to
 | 2026-12-12T12:56:33Z | `legion/BET-2687` | `37fb05890f14` | entry 13 |
 | 2026-12-12T18:28:33Z | `rocqchk-private-inductive-alias` | `7ce092bda6f5` | entry 32 |
 | 2026-12-12T18:32:08Z | `legion/BET-2687` | `ee7136c5686d` | entry 37 |
+| 2026-12-12T19:42:22Z | `legion/BET-2687` | `4f4b570017a9` | entry 45 |
 
 The push of the commit that holds this version of the record follows its own audit in
 `knives-log.md`; the activity API gives its time.
