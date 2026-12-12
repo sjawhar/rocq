@@ -1,4 +1,3 @@
-(* rocq-prover/rocq#21113, the Include form: Bar's copy of foo is matched on. *)
 Module Foo.
   Private Inductive foo := Foo | Bar.
 End Foo.

@@ -2,8 +2,8 @@
 
 # rocqchk accepts a module alias of a module that holds a Private Inductive,
 # but it must not accept a library that matches on a private inductive type
-# through Include (rocq-prover/rocq#21113): when rocq compile accepts such a
-# library, rocqchk must refuse it.
+# through Include: when rocq compile accepts such a library, rocqchk must
+# refuse it.
 
 set -e
 

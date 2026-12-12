@@ -373,9 +373,12 @@ let check_inductive_alias ?(allow_closed_private=false) env kn mib =
     (* Modops.add_structure locks the private inductives of a closed module
        when it adds them to [env] (Some true), but the signature of a module
        alias keeps the unlocked flag (Some false). Callers set
-       [allow_closed_private] only for module aliases: an alias types no code
-       of its own, whereas an Include inside a structure types the following
-       definitions against the unlocked copy. *)
+       [allow_closed_private] only for module aliases: the checker then checks
+       the alias's whole signature against the aliased module's
+       (check_subtypes), so each field typed against the unlocked copy must
+       match a field of the aliased module. An Include inside a structure
+       types the definitions that follow it against the unlocked copy, and no
+       such check bounds them. *)
     let target_body =
       match allow_closed_private, target_body.mind_private, mib.mind_private with
       | true, Some true, Some false -> { target_body with mind_private = Some false }
