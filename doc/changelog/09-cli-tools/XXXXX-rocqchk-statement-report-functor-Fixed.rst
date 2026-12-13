@@ -294,6 +294,10 @@
   resolution nested in another one takes again only what its outermost
   resolution computed, and fields whose computation met, or would now read,
   a module being computed are computed again. With the flag, an answer
-  taken again prints a ``held`` line instead of its ``walk`` line
+  taken again prints a ``held`` line instead of its ``walk`` line.
+  Repeated alias-chain reads also reuse their endpoint and the answer to
+  whether a term was typed inside a module. Answers computed across a
+  refusal or a cycle are not kept. The bounded implementation walks still
+  count and stop as before
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).

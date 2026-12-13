@@ -875,6 +875,10 @@
 #   W5  hr_row on T.W5: the sealed aliases Q1 : ST := Q0 ... Q2000 : ST :=
 #       Q1999, read from the first to the last: s names Q0.ax, within 60 s
 #       at -j 1 and -j 2; the time of each run is printed.
+#   W6  hr_row on T.W6: one public field w, 8000 hidden definitions and
+#       8000 sealed aliases below a functor application. Repeated reads must
+#       reuse link ends: ordinary (non-debug) reports of s name only
+#       R.Box.Q0.ax and no flags within 10 s at -j 1 and -j 2.
 #   S43  a second copy of Stops.v forged as S3's (implementation-cycle),
 #       run as S1 to S14 are: the statement names Up.C.p and W.C.p, where
 #       W : HasC := Up, two names whose links both lead into the
@@ -1526,7 +1530,7 @@ F630 F631 F632 F633 F634 F635 F636 F637 F638 F639 F640 F641 F642 F643 F644 F645 
 F655 F656 F657 F658 F659 F660 F661 F662
 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19
 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 B1 B2 B3 B4 B5 B6
-E1 E2 E3 X1 L2 L3 D1 Q1 Q2 Q3 W1 W2 W2b W5 V1 V3 V7 V8 V9 V10 V11 V12 V13 V14 V15 V16 V17 V18 H1 H2 H3 H4 H5 H6 H7 K1 K2 K3 K4 K5 K6 K7 K8 K8b
+E1 E2 E3 X1 L2 L3 D1 Q1 Q2 Q3 W1 W2 W2b W5 W6 V1 V3 V7 V8 V9 V10 V11 V12 V13 V14 V15 V16 V17 V18 H1 H2 H3 H4 H5 H6 H7 K1 K2 K3 K4 K5 K6 K7 K8 K8b
 Y1 Y2 Y3 Y4 Y5 Y6 Y7 Y8 Y9 Y10 Y11 Y12
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
 C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42 C43 C44 C45 C46 C47
@@ -1541,7 +1545,7 @@ outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F
 outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 F101 F104 F111 F112 F115 F118 F122 F123 F130 F131 F132 F139 F149 F151 F152 F153 F158 F159 F160 F161 F167 F168 F170 F171 F172 F173 F174 F177 F178 F179 F180 F181 F182 F183 F184 F185 F186 F187 F188 F189 F192 F193 F194 F195 F199 F214 F215 F216 F217 F218 F219 F220 F221 F222 F223 F224 F225 F226 F227 F228 F229 F230 F231 F232 F233 F234 F235 F236 F237 F246 F251 F253 F255 F257 F259 F260 F261 F262 F263 F264 F265 F266 F563 F565 F567 F568 F569 F570 F571 F572 F573 F577 F578 F579 F580 F581 F582 F583 F584 F585 F586 F587 F588 F589 F590 F591 F592 F593 F594 F595 F645 F646 B1 B2 B4 B5 E1 E2 X1 V16
 no-body: F17 F34 F35 F79 F80 F86 F87 F88 F89 F90 F91 F92 F93 F94 F95 F96 F97 F98 F99 F100 F102 F103 F105 F106 F113 F114 F119 F120 F124 F125 F133 F137 F138 F140 F142 F143 F144 F145 F146 F200
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 Q1 W2 W2b V3 V7 V8 V12 V14 L2 L3 B3 B6
-no-refusal: V1 Q2 Q3 W1 W5 H1 H2 H3 H4 H5 H6 H7
+no-refusal: V1 Q2 Q3 W1 W5 W6 H1 H2 H3 H4 H5 H6 H7
 compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45 C48 C49 C55 C56 C60 P59 P59b K1 K2 K4 K5 K6 K7 C97
 compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 E3 K3 K8 K8b
 fresh-walk: D1
@@ -2367,6 +2371,7 @@ row Q2 Q2 T.Q2.h no-refusal - unsafe-fixpoint:T.Q2.E.D1.D2.D3.D4.D5.D6.D7.D8.D9.
 row Q3 Q3 T.Q3A.h no-refusal - unsafe-fixpoint:T.Q3A.E.D1.D2.D3.D4.D5.D6.D7.D8.D9.D10.D11.D12.D13.D14.D15.D16.D17.D18.D19.D20.D21.D22.D23.D24.D25.D26.D27.D28.D29.D30.D31.D32.D33.D34.D35.D36.D37.D38.D39.D40.R.A.loop
 row W1 W1 T.W1.thmA no-refusal - -
 row W5 W5 T.W5.s no-refusal T.W5.Q0.ax -
+row W6 W6 T.W6.s no-refusal T.W6.R.Box.Q0.ax -
 row H1 H1 - no-refusal - -
 row H2 H2 - no-refusal - -
 row H3 H3 - no-refusal - -
@@ -4446,7 +4451,7 @@ d1_row() {
 # ------------------------------------------------------- honest families
 
 # The functions between this line and "end of the honest families" write
-# and read the libraries of rows H1 to H7, V1, Q2, Q3, W1 and W5, honest
+# and read the libraries of rows H1 to H7, V1, Q2, Q3, W1, W5 and W6, honest
 # libraries that coqc writes, in which no reading may refuse a module path
 # for holding one module twice.
 
@@ -4943,16 +4948,30 @@ lib_W5() {
       print "Definition s : nat := " s "." }'
 }
 
-# hr_row <id> <dir> <statement> <libraries...>: the honest library or
+lib_W6() {
+  printf 'Module Type S. Parameter w : Prop. End S.\n'
+  printf 'Module Type E. End E.\nModule Z. End Z.\n'
+  printf 'Module F (X : E).\nModule Box.\nModule Q0.\nAxiom ax : Prop.\n'
+  seq 1 8000 | awk '{ printf "Definition c%d : Prop := ax.\n", $1 }'
+  printf 'Definition w : Prop := forall '
+  seq 1 7999 | awk '{ printf "%s(_ : c%d)", sep, $1; sep = " " }'
+  printf ', c8000.\nEnd Q0.\n'
+  seq 1 8000 | awk '{ printf "Module Q%d : S := Q%d.\n", $1, $1 - 1 }'
+  printf 'End Box.\nEnd F.\nModule R := F Z.\nDefinition s : Prop := R.Box.Q8000.w.\n'
+}
+
+# hr_row <id> <dir> <statement> <seconds> <d|nod> <libraries...>: the honest
 # libraries <dir>/<library>.v, which lib_<library> writes, compiled with
-# -noinit in that order; the report on the statement T.<last>.<statement>
-# at -j 1 and -j 2 under -d statement-report-walk, each under timeout 60,
-# the last library checked with -norec: each run exits 0, the statement's
-# sets are the table's, and no reading meets a stop of any kind
-# ([stop_counts]). The time of each run is printed.
+# -noinit in that order; the report on T.<last>.<statement> at -j 1 and
+# -j 2, each under timeout <seconds>, the last library checked with -norec.
+# Mode d adds -d statement-report-walk and requires no stop of any kind
+# ([stop_counts]); nod leaves debug work out of the timing bound. Each run
+# exits 0 with the table's sets. The time of each run is printed.
 hr_row() {
-  local id=$1 d=$2 s=$3 l last j r why= out eax efl t0 t1
-  shift 3
+  local id=$1 d=$2 s=$3 seconds=$4 mode=$5 l last j r why= out eax efl t0 t1
+  local -a dargs=()
+  [ "$mode" != d ] || dargs=(-d statement-report-walk)
+  shift 5
   eax=$(norm "${t_ax[$id]}"); efl=$(norm "${t_fl[$id]}")
   mkdir -p "$d"
   for l in "$@"; do
@@ -4966,7 +4985,7 @@ hr_row() {
   for j in 1 2; do
     out=$w/out/$id.j$j; r=; got_ax=-; got_fl=-
     t0=$(date +%s%N)
-    chk "$out" 60 -j "$j" -d statement-report-walk -statement-report "$w/req/$id" -Q "$d" T -norec "T.$last"
+    chk "$out" "$seconds" -j "$j" "${dargs[@]}" -statement-report "$w/req/$id" -Q "$d" T -norec "T.$last"
     t1=$(date +%s%N)
     [ "$rc" = 0 ] || r="rocqchk exited with $rc"
     if block_of "$out"; then
@@ -4975,8 +4994,9 @@ hr_row() {
     else
       r=${r:-$blk_why}
     fi
-    [ "$(stop_counts "$out")" = "$no_stops" ] \
-      || r=${r:-"a reading of this honest library meets a stop: $(stop_counts "$out"); $(same_lines "$out")"}
+    if [ "$mode" = d ] && [ "$(stop_counts "$out")" != "$no_stops" ]; then
+      r=${r:-"a reading of this honest library meets a stop: $(stop_counts "$out"); $(same_lines "$out")"}
+    fi
     echo "names $id -j$j: ${r:+fail; }exit $rc; report $got_ax | $got_fl; $(( (t1 - t0) / 1000000 )) ms"
     [ -z "$r" ] || { why="${why:+$why; }-j $j: $r"; show "$out"; }
   done
@@ -5836,12 +5856,13 @@ for id in "${order[@]}"; do
     E2) e2_row ;;
     E3) e3_row ;;
     X1) x1_row ;;
-    L2) hr_row L2 "$w/L2" h Hid ;;
+    L2) hr_row L2 "$w/L2" h 60 d Hid ;;
     L3) ord_row L3 Ord "T.Ord.O.${nest40}P0.Sub.ax" ;;
-    Q2) hr_row Q2 "$w/Q2" h Q2 ;;
-    Q3) hr_row Q3 "$w/Q3" h Q3Z Q3A ;;
+    Q2) hr_row Q2 "$w/Q2" h 60 d Q2 ;;
+    Q3) hr_row Q3 "$w/Q3" h 60 d Q3Z Q3A ;;
     W1) ord_row W1 W1 "T.W1.O.${nest40}P0.Sub.ax" ;;
-    W5) hr_row W5 "$w/W5" s W5 ;;
+    W5) hr_row W5 "$w/W5" s 60 d W5 ;;
+    W6) hr_row W6 "$w/W6" s 10 nod W6 ;;
     V1|H[1-47]) h_row "$id" ;;
     H5|H6) h56_row "$id" ;;
     V3) v3_row ;;
