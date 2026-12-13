@@ -100,6 +100,15 @@
                      N.FF's body holds R := Mz.Id2 Tv; then the ascribed
                      alias X : HX := X0 in the type of the declared module
                      D made X := Q.R.V, keeping X's type and resolver.
+     memo-le-cycle   MemoLeCycle.vo, row V19: D1.P := SeedP becomes
+                     D1.P := D2.Q and D2.Q := SeedQ becomes D2.Q := D1.P,
+                     keeping both ascribed types and resolvers.
+     memo-seen       MemoSeen.vo, row V20: the hidden K := Seed in the
+                     sealed B's implementation becomes K := B, keeping
+                     its private manifest type and B's public signature.
+     memo-taint-le   MemoTaintLe.vo, row V21: B.K := SeedB becomes
+                     B.K := B, keeping K's type BT, and M := SeedM
+                     becomes M := B.K.K.K, keeping M's type MT.
 
    The helpers, and the value layouts they rely on, module expressions
    included, are those of misc/rocqchk_forge_lib.ml; FTh's implementation
@@ -463,6 +472,37 @@ let copyarity ?x_const root =
   let sub_struc = struc_update sub_struc "FF" (upd 0 (set 1 sign)) in
   set_sig_struc root "O" (set_sig_struc o_struc "Sub" sub_struc)
 
+let declared_alias_in root ~decl ~name ~was ~target =
+  let dsig = sig_struc root decl in
+  let what = decl ^ "." ^ name ^ "'s expression" in
+  let x = ident what (no_functor what (expression (decl ^ "." ^ name) (module_of dsig name))) in
+  if not (mp_is_dot was x) then fail "%s is not the alias of %s" what was;
+  let file = field x 0 in
+  expect ~size:1 "the library's path (MPfile)" 0 file;
+  let dsig = set_expression dsig name (me_no_functor (me_ident (List.fold_left dot file target))) in
+  set_sig_struc root decl dsig
+
+let memo_le_cycle root =
+  let root = declared_alias_in root ~decl:"D1" ~name:"P" ~was:"SeedP" ~target:[ "D2"; "Q" ] in
+  declared_alias_in root ~decl:"D2" ~name:"Q" ~was:"SeedQ" ~target:[ "D1"; "P" ]
+
+let memo_seen disk root =
+  let lib_mp = lib_path disk in
+  let impl = impl_of (module_of root "B") in
+  expect ~size:2 "B's implementation (Struct)" 1 impl;
+  let body = field impl 1 in
+  expect_alias_of ~prefix:"B." body [ "K" ] (dot lib_mp "Seed");
+  let body = set_expression body "K" (me_no_functor (me_ident (dot lib_mp "B"))) in
+  struc_update root "B" (upd 0 (upd 0 (upd 0 (set 1 body))))
+
+let memo_taint_le disk root =
+  let lib_mp = lib_path disk in
+  let bkkk = dot (dot (dot (dot lib_mp "B") "K") "K") "K" in
+  let root = b_k_is_b disk root ~was:"SeedB" in
+  expect_alias_of ~prefix:"" root [ "M" ] (dot lib_mp "SeedM");
+  say "forge: B.K := %s and M := %s" (mp_to_string (dot lib_mp "B")) (mp_to_string bkkk);
+  set_expression root "M" (me_no_functor (me_ident bkkk))
+
 let forge shape disk =
   let root = root_struc disk in
   let root =
@@ -503,6 +543,9 @@ let forge shape disk =
     | "table_reject" ->
       say "forge: M's resolver maps M to Q, N's maps N to P, Mz's maps Mz to Zz, and D.X := Q.R.V";
       table_reject disk root
+    | "memo-le-cycle" -> say "forge: D1.P := D2.Q and D2.Q := D1.P"; memo_le_cycle root
+    | "memo-seen" -> memo_seen disk root
+    | "memo-taint-le" -> memo_taint_le disk root
     | _ -> fail "unknown shape %s" shape
   in
   set_root_struc disk root;

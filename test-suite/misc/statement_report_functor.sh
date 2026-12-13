@@ -966,6 +966,34 @@
 #       answers Defines: the chain resolved after a stop on it meets the
 #       stop again in a walk of its own, and no walk answers it from a chain
 #       end that a walk which stopped kept (Mod_impl.resolve keeps none).
+#   V19 MemoLeCycle.v, forged with memo-le-cycle: ascribed D1.P := D2.Q
+#       and D2.Q := D1.P form an untainted alias cycle, with R := Id D2.Q
+#       reading D1.P.Y.v (public body naming ax, implementation tt) and
+#       D1.P.b reading Z.z. Asking D1.P first poisons link_end of D2.Q if
+#       a cycled answer is kept, anchoring D1.P.Y in R's typing modules.
+#       Each statement must match its standalone lines in every order, at
+#       both widths and in both debug modes (r-same).
+#   V20 MemoSeen.v, forged with memo-seen: the sealed B's hidden K := Seed
+#       becomes K := B, keeping K's type. R's two fields read K.Y.c and
+#       K.K.Y.c in the same typing context. An answer for K.Y is first
+#       read with no seen module, then with K seen, or in the reverse
+#       order. Each statement's complete lines must equal its standalone
+#       lines in every order, at both widths and in both debug modes.
+#       As on Y7, the table pins no axiom set; this row asserts r-same.
+#   V21 MemoTaintLe.v, forged with memo-taint-le: B.K := B and
+#       M : MT := B.K.K.K, where MT defines functor F whose body holds
+#       closed x := Z.z, applied in Q1 and Q2. Each statement's only route
+#       to B.K.K's refusal is link_end on M from typing_modules.
+#       rocqchk -compare on [read_at], [read_ba], [read_at; read_ba] and
+#       [read_ba; read_at], nothing permitted, at j1, j2, d1 and d2: each
+#       statement must keep its standalone complete record in every order.
+#   V22 MemoTaintTi.v, forged with c7: B.K := B and R := B.K.K.FF Z with
+#       closed sort-only c : Type := Prop, read by Q.a and Q.b in Q := F E0.
+#       Each statement's only route to B.K.K's refusal is typed_inside on R
+#       with no seen hit. rocqchk -compare on [read_at], [read_ba],
+#       [read_at; read_ba] and [read_ba; read_at], nothing permitted, at
+#       j1, j2, d1 and d2: each statement must keep its standalone complete
+#       record in every order.
 #   V9  ColdGate.v (T.ColdGate, no functor application read): M : OT := D.N,
 #       where the declared module D's type writes N := Q.Sub and Q := B
 #       seals Sub's x through the external unsafe G.f while B.Sub's x uses
@@ -1530,7 +1558,7 @@ F630 F631 F632 F633 F634 F635 F636 F637 F638 F639 F640 F641 F642 F643 F644 F645 
 F655 F656 F657 F658 F659 F660 F661 F662
 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19
 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 B1 B2 B3 B4 B5 B6
-E1 E2 E3 X1 L2 L3 D1 Q1 Q2 Q3 W1 W2 W2b W5 W6 V1 V3 V7 V8 V9 V10 V11 V12 V13 V14 V15 V16 V17 V18 H1 H2 H3 H4 H5 H6 H7 K1 K2 K3 K4 K5 K6 K7 K8 K8b
+E1 E2 E3 X1 L2 L3 D1 Q1 Q2 Q3 W1 W2 W2b W5 W6 V1 V3 V7 V8 V9 V10 V11 V12 V13 V14 V15 V16 V17 V18 V19 V20 V21 V22 H1 H2 H3 H4 H5 H6 H7 K1 K2 K3 K4 K5 K6 K7 K8 K8b
 Y1 Y2 Y3 Y4 Y5 Y6 Y7 Y8 Y9 Y10 Y11 Y12
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
 C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42 C43 C44 C45 C46 C47
@@ -1546,6 +1574,7 @@ outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 
 no-body: F17 F34 F35 F79 F80 F86 F87 F88 F89 F90 F91 F92 F93 F94 F95 F96 F97 F98 F99 F100 F102 F103 F105 F106 F113 F114 F119 F120 F124 F125 F133 F137 F138 F140 F142 F143 F144 F145 F146 F200
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 Q1 W2 W2b V3 V7 V8 V12 V14 L2 L3 B3 B6
 no-refusal: V1 Q2 Q3 W1 W5 W6 H1 H2 H3 H4 H5 H6 H7
+memo-guards: V19 V20 V21 V22
 compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45 C48 C49 C55 C56 C60 P59 P59b K1 K2 K4 K5 K6 K7 C97
 compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 E3 K3 K8 K8b
 fresh-walk: D1
@@ -2323,6 +2352,10 @@ row W2b W2 s_z,s_x,s_ax stop T.W2.Z.ax;T.W2.X.ax;T.W2.B.A.ax -;-;-
 row V3 S14 T.Forged.s stop T.Forged.R.q -
 row V7 C7 s,t stop T.C7.R.q;- -;-
 row V8 ChainStop s_ping,s_chain,s_honest stop T.ChainStop.Ping.p;T.ChainStop.W1.p,T.ChainStop.W2.p;- -;-;-
+row V19 MemoLeCycle read_at,read_ba memo-guards - -
+row V20 MemoSeen read_at,read_ba memo-guards - -
+row V21 MemoTaintLe read_at,read_ba memo-guards - -
+row V22 MemoTaintTi read_at,read_ba memo-guards - -
 row V9 ColdGate M.x,wrapped outcome-1 -;- indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ColdGate.M.f;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ColdGate.M.f
 row V10 DeclSub s,s2 outcome-1 -;- indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.DeclSub.P0.f0;-
 row V11 ClassProbe s1,s2,s3,s4,s5,s6,s7,s8,s9,s10,s11,s12,s13,s14 outcome-1 -;-;-;-;-;-;-;-;-;-;-;-;-;- indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0
@@ -3309,6 +3342,10 @@ forged_lib ActiveSealed "$F/ActiveSealed.v" "$F/forge.ml" active
 forged_lib IdCycle "$F/IdCycle.v" "$F/forge.ml" idcycle
 forged_lib CopyArity "$F/CopyArity.v" "$F/forge.ml" copyarity
 forged_lib CopyArityParam "$F/CopyArityParam.v" "$F/forge.ml" copyarity_param
+forged_lib MemoLeCycle "$F/MemoLeCycle.v" "$F/forge.ml" memo-le-cycle
+forged_lib MemoSeen "$F/MemoSeen.v" "$F/forge.ml" memo-seen
+forged_lib MemoTaintLe "$F/MemoTaintLe.v" "$F/forge.ml" memo-taint-le
+forged_lib MemoTaintTi "$F/MemoTaintTi.v" "$F/forge.ml" c7
 
 # Statement-table inputs: the source shape of rows Y1 to Y6, forged by
 # this test's two shape. Each library has its own directory and checked T.Ok.
@@ -5282,6 +5319,64 @@ v8_row() {
   if [ -z "$walk_why" ]; then pass_row V8; else fail_row V8 "$walk_why"; fi
 }
 
+memo_check() {
+  local lines
+  stmt_line_check "$1" "$2"; r=${r:-$cs_why}
+  lines=$(stmt_lines "$1" "$2" | awk '{ $2 = ""; print }')
+  if [ -n "${first[$3]+x}" ]; then
+    [ "$lines" = "${first[$3]}" ] || r=${r:-"$3 has other lines in $4 than in ${first_run[$3]}"}
+  else
+    first[$3]=$lines; first_run[$3]=$4
+  fi
+}
+
+memo_orders_row() {
+  local id=$1 c=${t_lib[$1]} spec
+  local -A first=() first_run=()
+  local -a specs=(at=at:read_at ba=ba:read_ba
+    ab=at:read_at,ba:read_ba rev=ba:read_ba,at:read_at
+    aa=at:read_at,at2:read_at bb=ba:read_ba,ba2:read_ba
+    aba=at:read_at,ba:read_ba,at2:read_at
+    bab=ba:read_ba,at:read_at,ba2:read_ba)
+  if [ -n "${cycle_why[$c]:-}" ]; then fail_row "$id" "${cycle_why[$c]}"; return; fi
+  order_why=
+  for spec in "${specs[@]}"; do
+    request_runs "$id" "d nod" "$spec" memo_check -Q "$w/$c" T -admit "T.$c"
+  done
+  if [ -z "$order_why" ]; then pass_row "$id"; else fail_row "$id" "$order_why"; fi
+}
+
+memo_compare_row() {
+  local id=$1 c=${t_lib[$1]} s tag line why= label
+  local -a args=()
+  local -A kp_rec=() first=()
+  if [ -n "${cycle_why[$c]:-}" ]; then fail_row "$id" "${cycle_why[$c]}"; return; fi
+  kp_why=
+  for tag in j1 j2 d1 d2; do
+    tag_args "$tag" || { fail_row "$id" "unknown run tag $tag"; return; }
+    kp_run "$id" "$w/$c" "$c" "at.$tag" "" "${args[@]}" -- read_at
+    kp_run "$id" "$w/$c" "$c" "ba.$tag" "" "${args[@]}" -- read_ba
+    kp_run "$id" "$w/$c" "$c" "ab.$tag" "" "${args[@]}" -- read_at read_ba
+    kp_run "$id" "$w/$c" "$c" "rev.$tag" "" "${args[@]}" -- read_ba read_at
+    for s in read_at read_ba; do
+      local run
+      for run in "${s#read_}.$tag" "ab.$tag" "rev.$tag"; do
+        line=${kp_rec[$s.$run]:-missing}
+        echo "names $id compare $run: $c.$s: ${line//$'\t'/ | }"
+        if [ "$line" = missing ]; then
+          why=${why:-"$run: no single comparison record for $s"}
+        elif [ -n "${first[$s]+x}" ]; then
+          [ "$line" = "${first[$s]}" ] || why=${why:-"$run: $s has another record than its first run"}
+        else
+          first[$s]=$line
+        fi
+      done
+    done
+  done
+  why=${kp_why:-$why}
+  if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
+}
+
 # walk_all_answer <out> <path> <answer>: why the run <out> printed no walk
 # line of <path>, or one that does not answer <answer> (written
 # "<answer>|<steps>", as walk_answers prints it); nothing where every walk
@@ -5880,6 +5975,8 @@ for id in "${order[@]}"; do
     V16) library_orders_row V16 s=s:s t=t:t u=u:u st=s:s,t:t ts=t:t,s:s ss=s:s,s2:s tt=t:t,t2:t uts=u:u,t:t,s:s rep=s:s,t:t,u:u,s2:s,t2:t ;;
     V17) v17_row ;;
     V18) v18_row s=T.CopyArityParam.W.R.q,T.CopyArityParam.X.p d=T.CopyArityParam.R2.q,T.CopyArityParam.X.p ;;
+    V19|V20) memo_orders_row "$id" ;;
+    V21|V22) memo_compare_row "$id" ;;
     K1|K2) kp_row "$id" ;;
     K3) kc_row K3 "" \
           $'fail\tthe closure refused the module T.Outer.B.R.X.R, whose prefix T.Outer.B.R holds the same module' \
