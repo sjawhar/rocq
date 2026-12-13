@@ -1,3 +1,0 @@
-(lang dune 3.21)
-(context default)
-(env (_ (bin_annot false)))

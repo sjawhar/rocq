@@ -1,1 +1,0 @@
-Definition n := 0.
