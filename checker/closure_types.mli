@@ -146,6 +146,12 @@ type state = {
      the path asked that met no taint and no link back to a module it
      followed ([Module_reading.through_application]), which only the state
      that has an [earlier] state fills, as [resolutions] *)
+  mutable link_ends : (ModPath.t * ModPath.Set.t) ModPath.Map.t;
+  (* [View_rule.link_end]'s answer for each module path it was asked about
+     so far and each module its links led through on the way, with the
+     modules whose links were followed from there, kept only where no taint
+     counted while it was computed and its links met no module twice, which
+     only the state that has an [earlier] state fills, as [resolutions] *)
   mutable declared : Mod_impl.declared ModPath.Map.t;
   (* [Mod_impl.declared]'s answer for each module path that
      [View_rule.typed_inside] asked about so far, a function of the

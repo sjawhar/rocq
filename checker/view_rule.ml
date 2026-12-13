@@ -30,15 +30,40 @@ open Module_reading
 (* The module that the links ([link]) of the module at [m] lead to at
    their end, through its aliases and identity applications, or [m]; a
    link back to a module already followed, which only a crafted library
-   holds, ends there. *)
+   holds, ends there.
+   [typing_modules] asks it of the module of each reference
+   [reference_views] reads, and a chain of n aliases asked link by link
+   would otherwise be followed again from each link, n^2/2 links in all.
+   So the answer is kept ([st.link_ends]) for [m] and for each module the
+   links pass on the way, with the modules whose links were followed from
+   there: [trail] holds the modules followed so far, the last first, and
+   [seen] those modules. A
+   kept answer is taken only where the modules followed from it meet none
+   of [seen]; else that module is read again, as a reading that follows
+   a link it already followed ends where it first meets it. Nothing is kept
+   from a reading that met a link it already followed, and everything is
+   kept only where no taint counted while the reading ran
+   ([Module_gate.keep_unless_tainted]): each kept answer then rests on the
+   links alone, which a cold reading from that module follows again. *)
 let link_end st m =
-  let rec last seen m =
-    if ModPath.Set.mem m seen then m
-    else match link st m with
-      | Source s -> last (ModPath.Set.add m seen) s
-      | Application | No_link -> m
+  let entries trail answer followed =
+    snd (List.fold_left (fun (followed, kept) p ->
+        let followed = ModPath.Set.add p followed in
+        followed, (p, (answer, followed)) :: kept)
+        (followed, []) trail)
   in
-  last ModPath.Set.empty m
+  let rec last trail seen m =
+    match ModPath.Map.find_opt m st.link_ends with
+    | Some (e, followed) when ModPath.Set.disjoint followed seen -> e, entries trail e followed
+    | Some _ | None ->
+      if ModPath.Set.mem m seen then m, []
+      else match link st m with
+        | Source s -> last (m :: trail) (ModPath.Set.add m seen) s
+        | Application | No_link -> m, (m, (m, ModPath.Set.empty)) :: entries trail m ModPath.Set.empty
+  in
+  fst (Module_gate.keep_unless_tainted st (fun () -> last [] ModPath.Set.empty m)
+         (fun (_, kept) ->
+            List.iter (fun (p, a) -> st.link_ends <- ModPath.Map.add p a st.link_ends) kept))
 
 (* The modules a term of the module at [mp] was typed inside: [mp], those
    [Mod_impl.implementation] finds, and the module each one's links lead
