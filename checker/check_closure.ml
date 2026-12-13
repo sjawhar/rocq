@@ -512,7 +512,7 @@ let closure_state env access =
     field_probes = None;
     resolving = ModPath.Set.empty;
     bodies = ModPath.Map.empty; applications = ModPath.Map.empty; link_ends = ModPath.Map.empty;
-    declared = ModPath.Map.empty;
+    typed_insides = ModPath.Map.empty; declared = ModPath.Map.empty;
     scopes = ModPath.Map.empty;
     public_nodes = GlobRef.Map_env.empty; implementation_nodes = GlobRef.Map_env.empty;
     scope_nodes = ModPath.Map.empty;

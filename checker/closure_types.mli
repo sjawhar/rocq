@@ -152,6 +152,13 @@ type state = {
      modules whose links were followed from there, kept only where no taint
      counted while it was computed and its links met no module twice, which
      only the state that has an [earlier] state fills, as [resolutions] *)
+  mutable typed_insides : (bool * ModPath.Set.t) Map.Make(ModPath.Set).t ModPath.Map.t;
+  (* [View_rule.typed_inside]'s answer for each module path its reading
+     asked about so far, beside the modules the term was typed inside and
+     the modules whose links that reading tested from there, kept only where
+     no taint counted while it was computed and its links met no module
+     twice, which only the state that has an [earlier] state fills, as
+     [resolutions] *)
   mutable declared : Mod_impl.declared ModPath.Map.t;
   (* [Mod_impl.declared]'s answer for each module path that
      [View_rule.typed_inside] asked about so far, a function of the

@@ -27,6 +27,8 @@ open Field_index
 open Closure_types
 open Module_reading
 
+module By_typing = Map.Make(ModPath.Set)
+
 (* The module that the links ([link]) of the module at [m] lead to at
    their end, through its aliases and identity applications, or [m]; a
    link back to a module already followed, which only a crafted library
@@ -97,9 +99,37 @@ let encloses typing q = List.exists (ModPath.subpath q) typing
    seal, or an application that [Mod_impl.resolve] answers with a functor
    body or none, a stop of [Mod_impl.resolve]'s walk included, and so does,
    with [false], a module that holds one module twice among its prefixes
-   ([Module_gate.refused]), as a link back to a module already followed does. *)
+   ([Module_gate.refused]), as a link back to a module already followed does.
+   [reference_views] asks it of each reference it reads, and a chain of n
+   aliases below the module a term was typed inside, asked link by link, is
+   followed again from each link, n^2/2 links in all. So the answer of each
+   [typed] is kept ([st.typed_insides]) for its module path, beside the
+   modules the term was typed inside and the modules whose links that
+   reading tested against [seen] ([links]). A kept answer is taken only
+   for the same modules the term was typed inside and where none of its
+   [links] is in [seen], since [seen] changes a reading only through those
+   tests: the cold reading would test the same modules and find none of
+   them. Nothing is kept from a reading that met a link it already followed,
+   and everything is kept only where no taint counted while the reading ran
+   ([Module_gate.keep_unless_tainted]), as [link_end] keeps its answers. *)
 let typed_inside st typing p =
   let encloses = encloses typing in
+  let key = ModPath.Set.of_list typing in
+  (* the modules whose links the innermost [typed] has tested against
+     [seen] so far; whether one of them was in it; and the answers of the
+     reading *)
+  let links = ref ModPath.Set.empty in
+  let met = ref false in
+  let answers = ref [] in
+  let unseen q seen =
+    links := ModPath.Set.add q !links;
+    let found = ModPath.Set.mem q seen in
+    if found then met := true;
+    not found
+  in
+  let kept p =
+    Option.bind (ModPath.Map.find_opt p st.typed_insides) (By_typing.find_opt key)
+  in
   (* [p] read through the first module on its path, from the root down,
      whose link leads to another module, and that module *)
   let renamed seen p =
@@ -108,7 +138,7 @@ let typed_inside st typing p =
       | lab :: labs ->
         let q = MPdot (q, lab) in
         match link st q with
-        | Source s when not (ModPath.Set.mem q seen) -> Some (q, extend_path s labs)
+        | Source s when unseen q seen -> Some (q, extend_path s labs)
         | Source _ | Application | No_link -> first q labs
     in
     let root, labs = split_path p in
@@ -121,6 +151,18 @@ let typed_inside st typing p =
     | None -> false
   in
   let rec typed seen p =
+    match kept p with
+    | Some (answer, tested) when ModPath.Set.disjoint tested seen ->
+      links := ModPath.Set.union tested !links;
+      answer
+    | Some _ | None ->
+      let outer = !links in
+      links := ModPath.Set.empty;
+      let answer = read seen p in
+      answers := (p, (answer, !links)) :: !answers;
+      links := ModPath.Set.union outer !links;
+      answer
+  and read seen p =
     let at =
       List.filter_map (fun m -> Option.map (fun labs -> m, labs) (labels_below m p)) typing in
     List.exists (fun (m, labs) -> down seen m labs) at
@@ -134,7 +176,7 @@ let typed_inside st typing p =
     | lab :: labs ->
       let q = MPdot (q, lab) in
       let leads target =
-        not (ModPath.Set.mem q seen) && typed (ModPath.Set.add q seen) (extend_path target labs)
+        unseen q seen && typed (ModPath.Set.add q seen) (extend_path target labs)
       in
       if encloses q then down seen q labs
       else if Module_gate.refused st q then false
@@ -147,7 +189,16 @@ let typed_inside st typing p =
            | Mod_impl.Functor_body _ | Mod_impl.No_body -> false)
         | Mod_impl.Sealed -> false
   in
-  typed ModPath.Set.empty p
+  Module_gate.keep_unless_tainted st (fun () -> typed ModPath.Set.empty p)
+    (fun _ ->
+       if not !met then
+         List.iter (fun (q, a) ->
+             if Option.is_empty (kept q) then
+               st.typed_insides <-
+                 ModPath.Map.update q (fun e ->
+                     Some (By_typing.add key a (Option.default By_typing.empty e)))
+                   st.typed_insides)
+           !answers)
 
 (* The innermost module that is [p] or lies above it and encloses a term
    typed inside the modules [typing]: one of them or a module above one.
