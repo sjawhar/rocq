@@ -46,13 +46,10 @@ val finite_names : GlobRef.t -> bool
     lets cyclic values through ([val_gen] in checker/validate.ml). Two
     copies of such a name, equal at every depth but not the same value,
     compare for ever: [ModPath.compare], [DirPath.compare] and their [equal]
-    stop early only on the same value. A check that passes can leave such a
-    name in a body, as a canonical name: the kernel reads both names of the
-    first leaf of each user name it types, and takes the later leaves of that
-    user name from its cache ([HConstr]), whose canonical names it never
-    reads. The statement report's walk and its records ([ReportRecords])
-    compare both names; the records copy names too, so they check each
-    object with this before they compare it with any other.
+    stop early only on the same value. The statement report's walk and its
+    records ([ReportRecords]) compare both names; the records copy names
+    too, so they check each object with this before they compare it with
+    any other.
 
     Total: it walks each of the two names for at most 4096 steps and a few
     more, whatever the object holds, compares names only physically, and

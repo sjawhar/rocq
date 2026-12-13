@@ -171,8 +171,8 @@
 #      typing_flags). misc/unchecked-eliminations.sh pins the
 #      unchecked-eliminations line of Check_closure.typing_flags, so (w)
 #      needs no plugin to set that flag. At -j 1 and at -j 3, which takes
-#      every body from the records: M = 0. A closure that skipped the place
-#      misses its line at -j 1 and at -j 3.
+#      every body from the records: M = 0. A closure that skipped every
+#      place that holds an axiom or flag misses its line at -j 1 and at -j 3.
 #
 # A case where /dev/shm is missing, not writable, or writable by other
 # users without its sticky bit needs another mount of /dev/shm than the
@@ -478,8 +478,8 @@ Proof. intros f. exact (f (hk I)). Qed.
 EOF
 rocq c -native-compiler no -allow-rewrite-rules -Q "$d/walk4" SRWalk4 "$d/walk4/W4.v"
 
-# W5.v, for (w): each opaque proof reaches its axiom or flag in one place
-# only, a place of the closure outside the walk of its own term. The let
+# W5.v, for (w): each opaque proof reaches its axiom or flag only through
+# places of the closure outside the walk of its own term. The let
 # of in_prim binds the primitive operation PrimInt63.add, and its type
 # names PrimInt63.int, not add. The index of Ia has type NA, held in both
 # the arity context of Ia's packet and its user arity, which this line's
