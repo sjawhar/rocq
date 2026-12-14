@@ -410,13 +410,17 @@ let check_constant_declaration env st kn cb =
        again in the process that runs it. With -j 1, [defer] runs the
        closure at once, so the order of effects is as before. Every opaque
        body goes through [CheckDischarged.check] (checkDischarged.mli),
-       whose verdict is that of [check] on [c]. *)
+       whose verdict is that of [check] on [c]. The statement report's
+       recorder numbers the deferred check here and records that same
+       cooked [c] only after the check returns normally. *)
     let lib = current_library () in
+    let checked = ReportRecords.deferring kn o in
     CheckWorkers.defer kn (fun () ->
         with_library lib (fun () ->
             let c, env = cook o in
             let (sub, ci, _, _) = Opaqueproof.repr o in
-            CheckDischarged.check env kn sub ci c ty ~stock:check))
+            CheckDischarged.check env kn sub ci c ty ~stock:check;
+            checked env c))
   in
   retro, st
 
