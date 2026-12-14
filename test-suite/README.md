@@ -65,6 +65,16 @@ NO FAILURES
 
 See [`test-suite/Makefile`](Makefile) for more information.
 
+## Parallel recorder tests
+
+The `misc/statement_report_parallel.log` target waits for
+`misc/rocqchk_worker_kill.log` and `misc/statement_report_flags.log` because its
+leak check cannot distinguish their temporary `/dev/shm` recorder files from
+its own. This ordering applies within one Make invocation, including the
+Make invocation used by Dune. It does not isolate separate Make invocations
+or shell tests launched directly. The report test's own concurrent checker
+runs remain enabled.
+
 ## Adding a test
 
 Regression tests for closed bugs should be added to

@@ -696,6 +696,9 @@ $(patsubst %.sh,%.log,$(wildcard misc/*.sh)): %.log: %.sh $(PREREQUISITELOG)
 	} > "$@"
 	$(HIDE)$(call REPORT_TIMER,$@)
 
+# The sampler cannot attribute shared /dev/shm recorder names to an invocation.
+misc/statement_report_parallel.log: | misc/rocqchk_worker_kill.log misc/statement_report_flags.log
+
 # IDE : some tests of backtracking for coqtop -ideslave
 
 ide : $(patsubst %.fake,%.fake.log,$(wildcard ide/*.fake))
