@@ -109,6 +109,12 @@
      memo-taint-le   MemoTaintLe.vo, row V21: B.K := SeedB becomes
                      B.K := B, keeping K's type BT, and M := SeedM
                      becomes M := B.K.K.K, keeping M's type MT.
+     none-stack      NoneStack.vo, row V23: Z := SeedZ becomes Z := D.P,
+                     Q := SeedQ becomes Q := Z.X, and the functor alias
+                     P : PF := FSeed in D's type becomes P := Q.K, each
+                     keeping its type. P's type is a functor's, so the
+                     fields of Z, where the end of its chain is being
+                     computed, are none, not P's strengthened into Z.
 
    The helpers, and the value layouts they rely on, module expressions
    included, are those of misc/rocqchk_forge_lib.ml; FTh's implementation
@@ -503,6 +509,19 @@ let memo_taint_le disk root =
   say "forge: B.K := %s and M := %s" (mp_to_string (dot lib_mp "B")) (mp_to_string bkkk);
   set_expression root "M" (me_no_functor (me_ident bkkk))
 
+let none_stack disk root =
+  let lib_mp = lib_path disk in
+  let p = dot (dot lib_mp "D") "P" and zx = dot (dot lib_mp "Z") "X" in
+  expect ~size:3 "D.P's type (MoreFunctor)" 1 (field (module_of (sig_struc root "D") "P") 1);
+  expect ~size:3 "Z.X's type (MoreFunctor)" 1 (field (module_of (sig_struc root "Z") "X") 1);
+  expect_alias_of ~prefix:"" root [ "Z" ] (dot lib_mp "SeedZ");
+  expect_alias_of ~prefix:"" root [ "Q" ] (dot lib_mp "SeedQ");
+  let root = declared_alias_in root ~decl:"D" ~name:"P" ~was:"FSeed" ~target:[ "Q"; "K" ] in
+  say "forge: Z := %s, Q := %s and D.P := %s.Q.K" (mp_to_string p) (mp_to_string zx)
+    (mp_to_string lib_mp);
+  set_expression (set_expression root "Z" (me_no_functor (me_ident p))) "Q"
+    (me_no_functor (me_ident zx))
+
 let forge shape disk =
   let root = root_struc disk in
   let root =
@@ -546,6 +565,7 @@ let forge shape disk =
     | "memo-le-cycle" -> say "forge: D1.P := D2.Q and D2.Q := D1.P"; memo_le_cycle root
     | "memo-seen" -> memo_seen disk root
     | "memo-taint-le" -> memo_taint_le disk root
+    | "none-stack" -> none_stack disk root
     | _ -> fail "unknown shape %s" shape
   in
   set_root_struc disk root;
