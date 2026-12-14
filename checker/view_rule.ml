@@ -69,13 +69,15 @@ let link_end st m =
 
 (* The modules a term of the module at [mp] was typed inside: [mp], those
    [Mod_impl.implementation] finds, and the module each one's links lead
-   to at their end ([link_end]); a library or a functor parameter is none
-   of them. A module above one of them encloses the term too
-   ([encloses]). *)
+   to at their end ([link_end]), each once; a library or a functor
+   parameter is none of them. A module above one of them encloses the term
+   too ([encloses]). *)
 let typing_modules st mp =
   let inside = (implementation st mp).inside in
   List.concat_map (fun m -> [m; link_end st m]) (mp :: inside)
   |> List.filter (function MPdot _ -> true | MPfile _ | MPbound _ -> false)
+  |> List.fold_left (fun once m -> if List.exists (ModPath.equal m) once then once else m :: once) []
+  |> List.rev
 
 let encloses typing q = List.exists (ModPath.subpath q) typing
 
@@ -163,13 +165,23 @@ let typed_inside st typing p =
       links := ModPath.Set.union outer !links;
       answer
   and read seen p =
-    let at =
-      List.filter_map (fun m -> Option.map (fun labs -> m, labs) (labels_below m p)) typing in
-    List.exists (fun (m, labs) -> down seen m labs) at
+    (* The modules of [typing] on [p]'s path each lie below the ones above
+       them, and [down] from an outer one passes every module down to an
+       inner one as enclosing, so it asks what [down] from the inner one
+       asks: only the innermost one is asked, as asking each would repeat
+       every question below it once for each. *)
+    let at = List.fold_left (fun at m ->
+        match labels_below m p, at with
+        | None, _ -> at
+        | Some labs, Some (_, inner) when List.length inner <= List.length labs -> at
+        | Some labs, _ -> Some (m, labs))
+        None typing
+    in
+    Option.cata (fun (m, labs) -> down seen m labs) false at
     || match renamed seen p with
     | Some (q, p') ->
       let seen = ModPath.Set.add q seen in
-      (List.is_empty at && typed seen p') || named_from_route seen p'
+      (Option.is_empty at && typed seen p') || named_from_route seen p'
     | None -> false
   and down seen q = function
     | [] -> true
