@@ -83,7 +83,7 @@ type walked = { answer : Mod_impl.resolution; applied : bool; halted : bool }
 type resolution_entry = { walk : walked; walk_refusal : refusal option }
 
 type fields_entry = {
-  index : field_index;
+  index : field_index option;
   fields_refusal : refusal option;
   probes : ModPath.Set.t;
 }
@@ -95,10 +95,11 @@ type fields_entry = {
 type state = {
   env : Environ.env;
   access : Opaqueproof.opaque -> Opaqueproof.opaque_proofterm;
-  mutable fields : field_index ModPath.Map.t;
+  mutable fields : field_index option ModPath.Map.t;
   (* the indexed fields of the implementation of each module
-     [Module_reading.fields_of_mp] looked up so far, each kept only where no
-     taint counted while it was computed ([Module_gate.keep_unless_tainted]) *)
+     [Module_reading.fields_of_mp] looked up so far, [None] where they cannot
+     be read, each kept only where no taint counted while it was computed
+     ([Module_gate.keep_unless_tainted]) *)
   mutable earlier_fields : (field_index * provenance) ModPath.Map.t;
   (* for the state [Earlier] reads with, the indexed fields of each module
      it read and what it keeps beside them ([Earlier.fields_of_mp]), each
@@ -121,8 +122,9 @@ type state = {
   (* only [Module_reading.walk_of]'s own answers, computed and reused with
      no resolution marks; cleared at each statement, never promoted *)
   mutable statement_fields : fields_entry ModPath.Map.t;
-  (* tainted fields that met no stack-dependent event; cleared at each
-     statement, never promoted to [fields] *)
+  (* tainted fields, or none where they cannot be read, that met no
+     stack-dependent event; cleared at each statement, never promoted to
+     [fields] *)
   mutable field_probes : ModPath.Set.t ref option;
   (* the current fields computation's collector; nested computations merge
      their probes into it on every exit *)

@@ -296,8 +296,10 @@
   a module being computed are computed again. With the flag, an answer
   taken again prints a ``held`` line instead of its ``walk`` line.
   Repeated alias-chain reads also reuse their endpoint and the answer to
-  whether a term was typed inside a module. Answers computed across a
-  refusal or a cycle are not kept. The bounded implementation walks still
-  count and stop as before
+  whether a term was typed inside a module, asked once for each module.
+  Fields that cannot be read are kept as such, under the same rules, so
+  the modules below such a module do not read it again. Answers computed
+  across a refusal or a cycle are not kept. The bounded implementation
+  walks still count and stop as before
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).

@@ -352,7 +352,9 @@ and lookup_module_in_impl st mp = match mp with
    Fields asked again while they are computed ([st.computing]), which only
    a crafted library leads to, are none there ([Not_found]): [mp] repeats
    on its own path, a refusal of the same-module rule
-   ([Module_gate.refuse]); fields are kept for the state where no taint
+   ([Module_gate.refuse]). Fields that cannot be read are an answer as
+   fields are ([None] in both tables), so a module below one that has none
+   does not read it again: fields are kept for the state where no taint
    counted while they were computed ([Module_gate.keep_unless_tainted]).
    A tainted result may enter [statement_fields] only if [stack_events]
    did not change. Its probes include this miss, each nested miss and
@@ -360,8 +362,9 @@ and lookup_module_in_impl st mp = match mp with
    A statement-table hit is valid only when none is at or below a module
    being computed. It taints the reader and replays its first refusal. *)
 and fields_of_mp st mp =
+  let answer = function Some index -> index | None -> raise Not_found in
   match ModPath.Map.find_opt mp st.fields with
-  | Some fields -> fields
+  | Some kept -> answer kept
   | None ->
     probe st mp;
     match ModPath.Map.find_opt mp st.statement_fields with
@@ -369,7 +372,7 @@ and fields_of_mp st mp =
       when ModPath.Set.for_all (fun p -> not (being_computed st p)) probes ->
       inherit_probes st probes;
       reuse_statement st mp fields_refusal;
-      index
+      answer index
     | Some _ | None ->
       if ModPath.Set.mem mp st.computing then begin
         Module_gate.refuse st (Fields_again mp);
@@ -385,9 +388,12 @@ and fields_of_mp st mp =
           st.statement_fields <-
             ModPath.Map.add mp { index; fields_refusal; probes = !probes } st.statement_fields
       in
-      fst (Module_gate.keep_unless_tainted ~tainted:admit st
-             (fun () -> capture_refusal st (fun () -> read_fields st mp))
-             (fun (fields, _) -> st.fields <- ModPath.Map.add mp fields st.fields))
+      answer (fst (Module_gate.keep_unless_tainted ~tainted:admit st
+                     (fun () -> capture_refusal st (fun () ->
+                          match read_fields st mp with
+                          | index -> Some index
+                          | exception Not_found -> None))
+                     (fun (index, _) -> st.fields <- ModPath.Map.add mp index st.fields)))
 
 (* The fields of [mp] that [fields_of_mp] computes where neither of its
    tables answers, read as the comment of [fields_of_mp] says. *)
