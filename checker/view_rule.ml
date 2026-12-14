@@ -33,9 +33,9 @@ module By_typing = Map.Make(ModPath.Set)
    their end, through its aliases and identity applications, or [m]; a
    link back to a module already followed, which only a crafted library
    holds, ends there.
-   [typing_modules] asks it of the module of each reference
-   [reference_views] reads, and a chain of n aliases asked link by link
-   would otherwise be followed again from each link, n^2/2 links in all.
+   [typing_modules] asks it of the module whose declaration or scope is
+   read and the modules its term was typed inside. A chain of n aliases
+   asked link by link would otherwise follow n(n+1)/2 links in all.
    So the answer is kept ([st.link_ends]) for [m] and for each module the
    links pass on the way, with the modules whose links were followed from
    there: [trail] holds the modules followed so far, the last first, and

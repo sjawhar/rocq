@@ -270,9 +270,7 @@
 #       library itself that matches on an application's constructor (F170),
 #       and a term of a functor's body that matches on the body's own
 #       constructor (F171). F168 and F170 name what Print Assumptions
-#       names. F166 is closed: y was typed against R's type, the application's
-#       declaration in scope that the alias Sub takes, which gives c the body
-#       0, where Print Assumptions names T.AlApp.ax (pinned). F167, F169 and
+#       names. F166 also names T.AlApp.ax (pinned). F167, F169 and
 #       F171 read the implementation the term was typed inside, where Print
 #       Assumptions names the axiom (pinned). F172 to
 #       F176 read these shapes: an
@@ -417,12 +415,11 @@
 #       are further shapes: X32 (F246, on pa) and
 #       A4Q, Z2Q, Z8Q (F247 to F249, on goal) name the axiom or the guard-bypass
 #       flag the implementation reaches, where a checker that does not read the
-#       application over-reads the sealed parameter; X16 to X20 each give two rows -- on pf (F250, F252, F254,
-#       F256, F258), honest (F2's class: the value is the implementation's closed
-#       proj1_sig, and Print Assumptions names ax only through the module type's
-#       opaque lemma, which the implementation does not rest on; the report is
-#       closed, ax pinned beside), and on goal (F251, F253, F255, F257, F259),
-#       which names ax through the implementation's d. Their -compare bad cases
+#       application over-reads the sealed parameter; X16 to X20 each give two
+#       rows: on pf (F250, F252, F254, F256, F258), the report names ax and the
+#       indices-not-mattering flag on eq; Print Assumptions names ax alone
+#       (pinned). The goal rows (F251, F253, F255, F257, F259) name ax through
+#       the implementation's d. Their -compare bad cases
 #       C93 to C96 (X32, A4Q, Z2Q, Z8Q) fail with nothing permitted; the pf
 #       queries have none. F269 to F375 (CopyForm.v) are the outcomes that a
 #       compiled library reaches of the decision whether the functor an
