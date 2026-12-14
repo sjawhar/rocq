@@ -48,8 +48,8 @@ val finite_names : GlobRef.t -> bool
     compare for ever: [ModPath.compare], [DirPath.compare] and their [equal]
     stop early only on the same value. The statement report's walk and its
     records ([ReportRecords]) compare both names; the records copy names
-    too, so they check each object with this before they compare it with
-    any other.
+    too, so the records check each object with this before they compare it
+    with any other.
 
     Total: it walks each of the two names for at most 4096 steps and a few
     more, whatever the object holds, compares names only physically, and

@@ -165,8 +165,9 @@
 #      of an index of an inductive type, held in both the arity context and
 #      the user arity of its packet (in_arity; Check_closure.mind_node,
 #      mip.mind_arity_ctxt and mip.mind_user_arity); the value of a
-#      let-parameter of an inductive type with no constructor (in_ctxdef;
-#      Check_closure.push_context, the body of a LocalDef) and the
+#      let-parameter of an inductive type with no constructor, held in its
+#      contexts and its user arity (in_ctxdef; Check_closure.push_context,
+#      the body of a LocalDef, and mip.mind_user_arity) and the
 #      type-in-type flag of an inductive type (in_mindtf; mind_node's
 #      typing_flags). misc/unchecked-eliminations.sh pins the
 #      unchecked-eliminations line of Check_closure.typing_flags, so (w)
@@ -482,8 +483,8 @@ rocq c -native-compiler no -allow-rewrite-rules -Q "$d/walk4" SRWalk4 "$d/walk4/
 # places of the closure outside the walk of its own term. The let
 # of in_prim binds the primitive operation PrimInt63.add, and its type
 # names PrimInt63.int, not add. The index of Ia has type NA, held in both
-# the arity context of Ia's packet and its user arity, which this line's
-# closure also walks: the constructor type, Ia O, and the type of in_arity
+# the arity context of Ia's packet and its user arity, which the closure
+# also walks: the constructor type, Ia O, and the type of in_arity
 # name Ia and not NA, and the kernel stores no binder types of a match's
 # return clause. Kd has no constructor; the value of its let-parameter is
 # in its parameter and arity contexts and user arity. The type and match

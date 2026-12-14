@@ -696,7 +696,11 @@ $(patsubst %.sh,%.log,$(wildcard misc/*.sh)): %.log: %.sh $(PREREQUISITELOG)
 	} > "$@"
 	$(HIDE)$(call REPORT_TIMER,$@)
 
-# The sampler cannot attribute shared /dev/shm recorder names to an invocation.
+# statement_report_parallel.sh fails if it finds new /dev/shm/rocqchk*
+# files both right after one of its runs and a second later: it cannot
+# tell another test's files from its own. Each misc test that runs rocqchk
+# with -j N (N > 1) and -statement-report, and without -compare, makes such
+# files, so list its log here.
 misc/statement_report_parallel.log: | misc/rocqchk_worker_kill.log misc/statement_report_flags.log
 
 # IDE : some tests of backtracking for coqtop -ideslave

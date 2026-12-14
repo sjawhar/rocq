@@ -72,8 +72,14 @@ The `misc/statement_report_parallel.log` target waits for
 leak check cannot distinguish their temporary `/dev/shm` recorder files from
 its own. This ordering applies within one Make invocation, including the
 Make invocation used by Dune. It does not isolate separate Make invocations
-or shell tests launched directly. The report test's own concurrent checker
-runs remain enabled.
+or shell tests launched directly. It also assumes that `TMPDIR` is not
+`/dev/shm`: otherwise every `rocqchk` run with `-j N` (N > 1) creates its
+temporary worker output files there too.
+
+A new misc test whose `rocqchk` runs with `-j N` (N > 1) and
+`-statement-report`, and without `-compare`, writes recorder files: add its log
+to the prerequisites of `misc/statement_report_parallel.log` in
+[`Makefile`](Makefile).
 
 ## Adding a test
 
