@@ -1,1 +1,0 @@
-Global Unset Universe Checking.

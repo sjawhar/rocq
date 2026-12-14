@@ -1,1 +1,0 @@
-Definition y := 1.
