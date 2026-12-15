@@ -332,20 +332,23 @@ END STATEMENT REPORT
     as the module above it gives, so every route the walk follows to it
     agrees, the direct [O.Sub.FF Z] included ([Mod_impl.Functor_body]'s
     [copy] states the rule): a copy needs a sealed owner, (a) a module
-    ascribed a type and implemented by a structure ([O : U]), or (b) an
-    ascribed module or functor whose expression is an alias or an
-    application, with no parameter or body of its own, and no kernel link
-    to what it reaches (an ascribed application [R : HT := H Z], an
-    ascribed alias or identity application [Na : U := Ou], an ascribed
-    functor alias [Gf : FUN := Ou.Sub.FF] or partial application
-    [Gq : FUN := F2 Z]), at top level or behind other seals; the
-    alias that the kernel's strengthening makes of a module a type
-    declares is linked, and no owner; the walk follows every link the
+    ascribed a type and implemented by a structure ([O : U]), or (b) a
+    module that is not a functor, ascribed a type and implemented by an
+    alias or an application (an ascribed application [R : HT := H Z], an
+    ascribed alias or identity application [Na : U := Ou]), at top level
+    or behind other seals; the alias that the kernel's strengthening makes
+    of a module a type declares has a resolver that names its target, and
+    is no owner; the walk follows every link the
     environment holds, and a link a type's text gives where the walk read
-    its target. The walk keeps a sealed owner on the
+    its target in an implementation or in a declared module's type. A
+    functor is no sealed owner, whatever type it is
+    ascribed: the kernel records the alias or the application that
+    implements [Gf : FUN := Ou.Sub.FF] or [Gq : FUN := F2 Z], and the walk
+    decides where that functor is declared, as for any functor, and then
+    at the functor its expression reaches. The walk keeps a
+    sealed owner on the
     path where it follows an alias or an application out of it, also
-    where an application reaches it, as [Id Na] does, and a functor that
-    is itself a sealed owner is a copy, held only by its type. Below a
+    where an application reaches it, as [Id Na] does. Below a
     sealed owner, each submodule of its type is held only by a
     type, whichever constructor the text used (a declared module, a
     structure, a sealed structure, or a module nested in one) and whatever
@@ -363,8 +366,7 @@ END STATEMENT REPORT
     [R := N.FF Z] or through an identity application of it. A functor that
     is a direct field of a sealed owner whose own entry the walk reads in
     the environment or in an implementation ([Ps.F] with [Ps : PT], or
-    [RS.G] of an ascribed application [RS : HT2 := H Z]) is not a copy
-    unless it is itself a sealed owner, nor
+    [RS.G] of an ascribed application [RS : HT2 := H Z]) is not a copy, nor
     is an unsealed module's own functor. An application that is not
     ascribed is no owner, including the application of a functor sealed by
     its own result type whose body the environment holds: below it the
@@ -375,9 +377,9 @@ END STATEMENT REPORT
     its target); a functor is a
     copy when its enclosing entry came from a type's text, and that text
     gives no link that ties it to the implementation the walk reads; a
-    sealed owner is an
-    ascribed module that has no kernel link to what its expression
-    reaches. The kernel's term can rest on the abstract
+    sealed owner is a module that is not a functor and is ascribed a type,
+    but the alias whose resolver names its target, as the kernel's
+    strengthening makes. The kernel's term can rest on the abstract
     functor, so the closure names each field [U] leaves without a body as
     an assumption, a field whose body a seal in [U] hides included, in the
     application or a module

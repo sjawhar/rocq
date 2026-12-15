@@ -976,20 +976,22 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   than a reading that compares ``N.FF`` by ``U``'s text, or than ``Print
   Assumptions`` lists. The rule is that a
   copy needs a sealed owner: (a) a module ascribed a type and implemented
-  by a structure, ``O : U``; or (b) an ascribed module or functor whose
-  expression is an alias or an application, with no parameter or body of
-  its own, and no kernel link to what that expression reaches: an ascribed
-  application ``R : HT := H Z``, an ascribed alias or identity application
-  ``Na : U := Ou``, an ascribed functor alias ``Gf : FUN := Ou.Sub.FF``, or
-  an ascribed partial application ``Gq : FUN := F2 Z``. Either may sit at
-  top level or behind other seals at any depth. The alias that the kernel's
-  strengthening makes of a module that a type declares, such as ``Oi.Sub``
-  with ``Oi := Id O`` for an ``O`` that is not sealed, is linked to its
-  target and is no owner. Where the walk follows an alias or an
-  application out of a sealed owner, or an application reaches it, as
-  ``Id Na`` does, it keeps the owner on the path, and a functor that is
-  itself a sealed owner is a copy: ``Gf Z`` and ``Gq Z`` apply a functor
-  held only by its type. A functor with a parameter and a body of its own, sealed by
+  by a structure, ``O : U``; or (b) a module that is not a functor,
+  ascribed a type and implemented by an alias or an application: an
+  ascribed application ``R : HT := H Z``, or an ascribed alias or identity
+  application ``Na : U := Ou``. Either may sit at top level or behind
+  other seals at any depth. A functor is no sealed owner, whatever type it
+  is ascribed: the kernel records the alias or the application that
+  implements ``Module F : SET := FuncDict`` or ``Gq : FUN := F2 Z``, as
+  ``Print Assumptions`` reads it, and the walk decides where that functor
+  is declared, as for any functor, and then at the functor its expression
+  reaches, so ``F Nat`` reads ``FuncDict``'s body. The alias that the
+  kernel's strengthening makes of a module that a type declares, such as
+  ``Oi.Sub`` with ``Oi := Id O`` for an ``O`` that is not sealed, has a
+  resolver that names its target and is no owner. Where the walk follows
+  an alias or an application out of a sealed owner, or an application
+  reaches it, as ``Id Na`` does, it keeps the owner on the path. A functor
+  with a parameter and a body of its own, sealed by
   its result type, is read through, whether that body is a structure or an
   expression (``G (X : FT) : ST := F X``). Below a sealed owner,
   each submodule of its type is held only by a type,
@@ -1001,8 +1003,8 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   functor in it is a copy, whatever its own entry in that text holds (where
   ``U`` defines ``Sub.FF`` with a body that ``FF``'s own result type seals,
   the application's fields still have no body in the environment), unless
-  the text gives it as an alias with no type that the walk reads as its
-  implementation (below). A functor
+  the text gives it as an alias, with a type or without one, that the walk
+  reads as its implementation (below). A functor
   that a declared module, the result type of such a copy, or the result
   type of a functor whose body the walk does not read declares, directly
   or in a submodule, is a copy too (``R.G A`` or ``R.In.G A`` with
@@ -1010,8 +1012,7 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   field of a sealed owner whose own entry the walk reads in the environment
   or in an implementation (``Ps.F`` with ``Ps : PT``, ``RS.G`` of an
   ascribed application ``RS : HT2 := H Z``, or ``Nau.FF`` with
-  ``Nau : USUB := Ou.Sub``) is not a copy unless it is itself a sealed
-  owner, nor is an unsealed module's own
+  ``Nau : USUB := Ou.Sub``) is not a copy, nor is an unsealed module's own
   functor. An application that is not ascribed is no owner, including the
   application of a functor sealed by its own result type whose body the
   environment holds: below it the walk reads the functor's body, and the
@@ -1020,24 +1021,28 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   the kernel makes (every link the environment holds, and a link a type's
   text gives where the walk read its target); a functor is a copy when
   its enclosing entry came from a type's text, and that text gives no
-  link that ties it to the implementation the walk reads, or when it is
-  itself a sealed owner; and a sealed owner is an ascribed
-  module that has no kernel link to what its expression reaches. So a
+  link that ties it to the implementation the walk reads; and a sealed
+  owner is a module that is not a functor and is ascribed a type, but the
+  alias whose resolver names its target, as the kernel's strengthening
+  makes. So a
   functor read in a type's text below a sealed owner, in a declared
   module, or in an application of a copy or of a functor whose body the
-  walk does not read is a copy, unless the text gives it as an alias with
-  no type (``Module G := Fs``) and the walk reads that same alias as its
-  implementation, as below a declared module: then ``Fs``'s path is
-  tested instead. Where the owner implements the functor otherwise, the
-  kernel ties that implementation to nothing the text names, and the
+  walk does not read is a copy, unless the text gives it as an alias
+  (``Module G := Fs`` or ``Module G : FUN := Fs``) and the walk reads that
+  same alias as its implementation, in an implementation or in a declared
+  module's type, as below a declared module: then ``Fs``'s path is
+  tested instead. An entry that the walk finds in the environment alone,
+  as below a sealed owner whose implementation leads to a declared
+  functor's type, confirms no link. Where the owner implements the functor
+  otherwise, the kernel ties that implementation to nothing the text
+  names, and the
   functor is a copy; so is a functor below a submodule that the text
   links to ``X`` (``Module Sub := X`` or ``with Module Sub := X``) and the
   owner implements otherwise: the kernel compares the owner's ``Sub``
   with the text by module type alone, which ties none of its functors to
   ``X``'s, so the walk follows that link only where it reads ``X``'s
   structure there. A direct field of a sealed owner whose own entry the
-  walk reads in the environment or in an implementation is not, unless it
-  is itself a sealed owner. A field
+  walk reads in the environment or in an implementation is not. A field
   that the text gives a body which stays visible through the functor's
   result type is not listed; one whose body a seal in the text hides, as
   ``q := 1`` in ``Module In : ST`` of ``U``'s ``FF``, is listed, though

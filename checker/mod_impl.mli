@@ -126,17 +126,20 @@ type resolution =
 
       The rule is: a copy needs a sealed owner. A sealed owner is (a) a
       module ascribed a type and implemented by a structure, [O : U]
-      ([Struct]); or (b) an ascribed module or functor whose expression is
-      an alias or an application, with no parameter or body of its own,
-      and no kernel link to what that expression reaches ([Algebraic] with
+      ([Struct]); or (b) a module that is not a functor, ascribed a type
+      and implemented by an alias or an application ([Algebraic] with
       [mod_type_alg = Some _]): an ascribed application [R : HT := H Z], an
       ascribed alias or identity application [Na : U := Ou],
-      [Aid : U := Id Ou], an ascribed functor alias [Gf : FUN := Ou.Sub.FF]
-      or an ascribed partial application [Gq : FUN := F2 Z]. Either may sit
-      at top level or behind other seals at any depth. The alias that the kernel's strengthening
+      [Aid : U := Id Ou]. Either may sit at top level or behind other seals
+      at any depth. A functor is no sealed owner, whatever type it is
+      ascribed: the kernel records the alias or the application that
+      implements an ascribed functor, [Gf : FUN := Ou.Sub.FF] or
+      [Gq : FUN := F2 Z], and the walk decides where that functor is
+      declared, as for any functor, and then at the functor its expression
+      reaches. The alias that the kernel's strengthening
       makes of a module a type declares, such as [Oi.Sub] with
       [Oi := Id O] for an [O] that is not sealed, keeps that declaration's
-      type but is linked to its target, so it is no owner.
+      type but its resolver names its target, so it is no owner.
       - Below a sealed owner, each submodule of its type is held only by a
         type, whichever constructor the text used ([Declare Module Sub : US],
         [Module Sub. ... End Sub.], [Module Sub : US. ... End Sub.], or a
@@ -148,17 +151,19 @@ type resolution =
         ([IdU Na], [IdS Na.Sub]); the walk follows that alias or
         application to read the body, and keeps [Na] on the path.
       - A functor that is a direct field of a sealed owner, declared
-        directly in it, is not a copy unless it is itself a sealed owner:
-        [Ps.F] with [Ps : PT], [RS.G] with
+        directly in it, is not a copy: [Ps.F] with [Ps : PT], [RS.G] with
         [RS : HT2 := H Z], or [Nau.FF] with [Nau : USUB := Ou.Sub], wherever
         the walk reads the owner's own entry, in the environment or in an
         implementation. An owner that the walk reads in another owner's
         type is held only by a type there, and its functors are copies
         ([RHP_S.Ps.FF Z] with [RHP_S : HT_P := HP Z] and [HT_P] writing
         [Ps : PT]).
-      - A functor that is itself a sealed owner is a copy: [Gf Z] and
-        [Gq Z] apply a functor held only by its type [FUN], whose body the
-        environment does not hold.
+      - A functor ascribed a type and implemented by an alias or an
+        application is decided where it is declared, as any functor is, and
+        then at the functor that its expression reaches: [Gf Z] with
+        [Gf : FUN := Ou.Sub.FF], [Ou] not sealed, reads [Ou.Sub.FF]'s body
+        and is no copy, while [Gf' : FUN := O.Sub.FF], with [O : U], reaches
+        a copy and is one.
       - A functor with a parameter and a body of its own, sealed by its own
         result type, is read through, whether its body is a structure or an
         expression ([G (X : FT) : ST := F X]): the environment holds the
@@ -175,23 +180,28 @@ type resolution =
       environment holds, and a link a type's text gives where the walk read
       its target); a functor is a
       copy when its enclosing entry came from a type's text, and that text
-      gives no link that ties it to the implementation the walk reads, or
-      when it is itself a
-      sealed owner; and a sealed owner is an ascribed module that has no
-      kernel link to what its expression reaches. The walk reads the
+      gives no link that ties it to the implementation the walk reads; and
+      a sealed owner is a module that is not a functor and is ascribed a
+      type, but the alias whose resolver names its target, as the kernel's
+      strengthening makes. The walk reads the
       functor's own entry in a type's text below a sealed owner, in a
       declared module, in an application of a copy or of a functor whose
       body the walk does not read, or below one of these, whatever that
-      entry holds, unless the text gives it as an alias with no type,
-      [Module G := Fs], and the walk reads that same alias as the
-      functor's implementation, as below a declared module, which has
-      none: the text then links it to [Fs], whose path the walk tests.
+      entry holds, unless the text gives it as an alias, with a type or
+      without one, [Module G := Fs] or [Module G : FUN := Fs], and the walk
+      reads that same alias as the functor's implementation, in an
+      implementation or in a declared module's type, as below a declared
+      module, which has
+      none: the text then links it to [Fs], whose path the walk tests. An
+      entry that the walk finds in the environment alone confirms no link:
+      below a sealed owner it is the owner's type, while the implementation
+      may lead elsewhere, as to a declared functor's type.
       Where the owner implements the functor otherwise, the kernel ties
       that implementation to nothing the text names (its subtyping compares
       module types only), and the functor is a copy, with the text entry's
       result type as the copied text. A direct field of a sealed owner
       whose own entry the walk reads in the environment or in an
-      implementation is no copy, unless it is itself a sealed owner. So a
+      implementation is no copy. So a
       functor that the owner's type defines with a body that the functor's
       own result type seals ([Module FF (X : FT) : ST. ... End FF.] in [U])
       is a copy: the application's fields have no body in the environment.
@@ -210,8 +220,8 @@ type resolution =
       functor applied there, [KK := K Sub]): the walk reads [Sub] in the
       owner's type wherever the application is written, so it is a copy and
       its field is named, though the kernel typed it against the
-      implementation's [Sub]. A functor that is no
-      sealed owner is no copy where the walk reads its entry in the
+      implementation's [Sub]. A functor is no copy where the walk reads its
+      entry in the
       environment, with no seal above it, or in the body the walk read,
       below an application that is not ascribed or below a seal that hides
       the next module, as where the text of its enclosing module's type
@@ -463,11 +473,10 @@ val walk_debug_flag : CDebug.flag
     whose functor body it reads, [[statement-report-walk] application
     <path>: <reason>]: whether that functor, or the first functor on the
     chain the walk followed to it that is a copy, is a copy of a sealed
-    module's type (see [Functor_body]'s [copy]), and why: that the functor
-    is itself a sealed owner, or where the walk read its entry (the
-    environment, the implementation of a module that the walk read, or
-    the type of a sealed owner or of a module held only by a type), and
-    the module whose entry decided it, with its kind. An
+    module's type (see [Functor_body]'s [copy]), and why: where the walk
+    read its entry (the environment, the implementation of a module that
+    the walk read, or the type of a sealed owner or of a module held only
+    by a type), and the module whose entry decided it, with its kind. An
     application that reaches a module that is not a functor, such as an
     identity application, one of a functor with no body, and one where the
     walk stops print no such line. *)

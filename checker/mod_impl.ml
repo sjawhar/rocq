@@ -91,8 +91,8 @@ type copy = { text : copied; subst : Mod_subst.substitution }
    reaches [Na], as [Id Na] does, [Ou]'s path is mapped to [Na]'s, so the
    path it maps [raw] to passes through the sealed owner [Na] whose type
    the terms were typed against ([copy_verdict] walks that path). A functor
-   that is a sealed owner keeps no such entry: the walk decides at the
-   functor itself, on the chain of functors it follows ([applied]).
+   is never a sealed owner and keeps no such entry: the walk decides on the
+   chain of functors it follows ([applied]).
    The two stay apart because only that decision reads [sealed]: [declared]
    names the module at which an implementation declares the structure, as
    the answers of [reached] and the lists of [inside] need, and [Na.Sub]
@@ -581,13 +581,15 @@ let implementation_read w mp own ctx mb =
    the parameter's type declares [Sub : US], which keeps that declaration's
    type. A module ascribed a type gets the resolver of that type alone
    ([finalize_module_alg] in kernel/mod_typing.ml), with no link. The kernel
-   derives no such equivalence for a functor (kernel/modops.ml says why): a
-   functor is linked where an alias with no type names it, such as
-   [Module G := Fs], in an implementation or in a type's text
+   derives no such equivalence for a functor (kernel/modops.ml says why),
+   but it records the expression of one implemented by an alias as its
+   implementation, with a type or without one ([finalize_module_alg] sets it
+   with [set_implementation]), and Print Assumptions follows it: a functor
+   is linked where an alias names it, [Module G := Fs] or
+   [Module G : FUN := Fs], in an implementation or in a type's text
    ([functor_link]). *)
 let functor_link mb = match mod_type mb, mod_expr mb with
-  | MoreFunctor _, Algebraic (MENoFunctor (MEident target))
-    when not (Option.has_some (mod_type_alg mb)) -> Some target
+  | MoreFunctor _, Algebraic (MENoFunctor (MEident target)) -> Some target
   | (NoFunctor _ | MoreFunctor _), (Algebraic _ | Struct _ | FullStruct | Abstract) -> None
 
 let linked raw mb = match mod_type mb with
@@ -602,37 +604,38 @@ let linked_alias ctx mb = match mod_type mb, mod_expr mb with
   | (NoFunctor _ | MoreFunctor _), (Algebraic _ | Struct _ | FullStruct | Abstract) -> false
 
 (* Whether the module [mb], declared at [raw], is a sealed owner whose own
-   expression the walk follows: an ascribed module or functor whose
-   expression is an alias or an application, with no parameter or body of
-   its own, and no kernel link to what that expression reaches ([linked]):
-   [Na : U := Ou], [Aid : U := Id Ou], the functor alias
-   [Gf : FUN := Ou.Sub.FF] and the partial application [Gq : FUN := F2 Z],
-   whose body is the one the expression reaches. A functor with parameters
-   of its own sealed by its result type, [G (X : FT) : ST := F X], holds
-   its body, the expression, and is read through, as one whose body is a
-   structure is. This is the one test of a sealed owner implemented by an
-   expression: each place the walk follows such an expression applies it. *)
+   expression the walk follows: a module that is not a functor, ascribed a
+   type and implemented by an alias or an application, [Na : U := Ou] and
+   [Aid : U := Id Ou], but not one whose resolver names its target
+   ([linked]), as the kernel's strengthening makes. A functor is never one,
+   whatever type it is ascribed: the walk decides where it is declared, as
+   for any functor, and then at the functor that its expression reaches,
+   for the alias [Gf : FUN := Ou.Sub.FF] and the partial application
+   [Gq : FUN := F2 Z] ([copy_verdict]). This is the one test of a sealed
+   owner implemented by an expression: each place the walk follows such an
+   expression applies it. *)
 let seals raw mb =
   Option.has_some (mod_type_alg mb) && not (linked raw mb)
   && match mod_type mb, mod_expr mb with
-  | NoFunctor _, Algebraic _ | MoreFunctor _, Algebraic (MENoFunctor (MEident _ | MEapply _)) ->
-    true
-  | MoreFunctor _, Algebraic (MENoFunctor (MEwith _) | MEMoreFunctor _)
-  | (NoFunctor _ | MoreFunctor _), (Struct _ | FullStruct | Abstract) -> false
+  | NoFunctor _, Algebraic _ -> true
+  | MoreFunctor _, _ | NoFunctor _, (Struct _ | FullStruct | Abstract) -> false
 
 (* [Functor_body]'s [copy] for the functor the walk resolves at [fr], by the
    rule mod_impl.mli states there, and the reason, which names the scope and
-   the module whose entry decided it, or says that the functor is itself a
-   sealed owner. [impl] is the functor's entry where the walk read its
-   implementation, declared where [impl_ctx] says: a functor that is itself
-   a sealed owner ([seals]), an alias or application ascribed a type, is a
-   copy, held only by its type. Else the decision walks [fr]'s path once,
-   from its root down, reading each module's entry in the scope the one
-   above it gives; a functor whose entry there is a type's text is a copy,
-   unless that text links it to the functor an alias names ([functor_link])
-   and [impl] is an alias of that same functor, the two targets read where
-   the walk reads them, so that the walk decides at that functor, the next
-   on its chain. [fr] is the path the
+   the module whose entry decided it. [impl] is the functor's entry where the
+   walk read its implementation, declared where [impl_ctx] says, and
+   [impl_read] says that the walk read it in an implementation or in a
+   declared module's type, not in the environment alone. The
+   decision walks [fr]'s path once, from its root down, reading each
+   module's entry in the scope the one above it gives; a functor whose entry
+   there is a type's text is a copy, unless that text links it to the
+   functor an alias names ([functor_link]), [impl] is an alias of that
+   same functor, the two targets read where the walk reads them, and
+   [impl_read] holds, so that the
+   walk decides at that functor, the next on its chain. A functor ascribed a
+   type and implemented by an alias or an application is decided so too,
+   where it is declared; where it is no copy, the walk decides again at the
+   functor its expression reaches ([applied]). [fr] is the path the
    walk reached the functor's declaration at, as its [sealed] context maps
    it: it keeps each sealed owner that is not a functor whose own expression
    the walk followed on the way, an alias or an application, also where an
@@ -651,7 +654,7 @@ let seals raw mb =
    [Na : U. Include Ou. ... End Na], which the kernel typed against the
    alias of [Ou.Sub]. That fails closed: such an honest answer is refused,
    a limit mod_impl.mli states. *)
-let copy_verdict w resolved ~app ~args fr impl_ctx impl =
+let copy_verdict w resolved ~app ~args ~impl_read fr impl_ctx impl =
   let name = ModPath.to_string in
   let read_in = function
     | Env -> "the environment"
@@ -823,11 +826,6 @@ let copy_verdict w resolved ~app ~args fr impl_ctx impl =
     copy impl_ctx impl (fun () -> "the walk holds no entry at " ^ name missing ^ ", on the path of "
                          ^ functor_ ())
   in
-  if seals impl_ctx.raw impl then
-    copy impl_ctx impl (fun () ->
-        functor_ () ^ " is a sealed owner (a functor alias or application ascribed a type), held \
-                      only by its type")
-  else
   match fr with
   | MPfile _ | MPbound _ -> not_a_copy (fun () -> functor_ () ^ " is not a submodule")
   | MPdot (encl, lab) ->
@@ -845,8 +843,14 @@ let copy_verdict w resolved ~app ~args fr impl_ctx impl =
            declares its alias is. The kernel ties no other implementation of
            the functor to the text's alias, so a functor the owner
            implements otherwise is read in the text, whose own result type
-           is the copied one. *)
-        let follows_text_link = match functor_link mb, functor_link impl with
+           is the copied one. An entry that the walk took from the
+           environment, finding the functor in no implementation and in no
+           declared module's type ([applied]), confirms no link: below a
+           sealed owner the environment holds the owner's type, so that
+           entry is the text itself, while the implementation may lead to a
+           functor the text does not name, such as one a declared functor's
+           type declares. *)
+        let follows_text_link = impl_read && match functor_link mb, functor_link impl with
           | Some target, Some target' ->
             ModPath.equal (Mod_subst.subst_mp ctx.declared target)
               (Mod_subst.subst_mp impl_ctx.declared target')
@@ -989,8 +993,8 @@ let not_a_functor w mp =
    where [ctx] says as [mb] gives it. The walk seals what that expression
    reaches where [mb] is a sealed owner that is not a functor and is
    implemented by an expression, an alias or an application ([seals]),
-   such as [Na : U := Ou] or [Na : U := Id Ou], which gets its type and no
-   link to the structure its expression reaches, and where a sealed
+   such as [Na : U := Ou] or [Na : U := Id Ou], whose terms were typed
+   against [U], and where a sealed
    owner's implementation declares [mb] ([owned]), such as [Sub] in
    [Na : U. Include Ou. End Na] or a submodule that the type of a module
    declared there writes, so that the owner stays on the path. That is the
@@ -1005,9 +1009,8 @@ let not_a_functor w mp =
    structure is read as owned too. The seal cannot be kept with the module
    where the walk enters it: the structure is reached through the
    target's own context, and the target's own fields, kept for its own
-   path, stay unsealed. A functor that is a sealed owner is not sealed so:
-   the walk decides at that functor itself, on the chain of functors it
-   follows ([applied]). *)
+   path, stay unsealed. A functor is no sealed owner ([seals]): the walk
+   decides on the chain of functors it follows ([applied]). *)
 let seals_reached ctx mb = seals ctx.raw mb || ctx.owned
 
 let seal owner raw ctx =
@@ -1163,11 +1166,12 @@ and applied : type a. a reading -> walk -> ModPath.t -> module_body -> context -
       unread reading ctx (functor_result sign) types
     in
     (* [f], declared where [ctx] says as [mb] gives it. *)
-    let functor_at ctx mb =
+    let functor_at ?(impl_read = true) ctx mb =
       let sign = mod_type mb in
       let verdict resolved = match found with
         | Some (copy, why) -> Some copy, why
-        | None -> copy_verdict w resolved ~app ~args (Mod_subst.subst_mp ctx.sealed ctx.raw) ctx mb
+        | None ->
+          copy_verdict w resolved ~app ~args ~impl_read (Mod_subst.subst_mp ctx.sealed ctx.raw) ctx mb
       in
       let read_body ctx struc' =
         body reading ~app ~verdict (instantiate w app app_mb site ctx sign args) struc'
@@ -1235,15 +1239,15 @@ and applied : type a. a reading -> walk -> ModPath.t -> module_body -> context -
           | None -> unread reading no_fields.ctx [] outer)
        | _, _ ->
          let declared = match declared_at w f with
-           | Some _ as found -> found
-           | None -> Option.map (fun mb -> mb, root_context f) (lookup_module w.env f)
+           | Some (mb, ctx) -> Some (mb, ctx, true)
+           | None -> Option.map (fun mb -> mb, root_context f, false) (lookup_module w.env f)
          in
          (* the type of a functor the walk does not find is read, not listed *)
          match declared with
-         | Some (mb, ctx) ->
+         | Some (mb, ctx, impl_read) ->
            (match mod_type mb, mod_expr mb with
             | (MoreFunctor _ as sign), Abstract -> no_body ctx sign outer
-            | MoreFunctor _, (Struct _ | FullStruct | Algebraic _) -> functor_at ctx mb
+            | MoreFunctor _, (Struct _ | FullStruct | Algebraic _) -> functor_at ~impl_read ctx mb
             | NoFunctor _, _ -> unread reading no_fields.ctx [] outer)
          | None -> unread reading no_fields.ctx [] outer)
     | Some (mb, ctx) ->

@@ -187,20 +187,21 @@
   ``U`` names is listed too, with ``FF``'s parameters bound to the
   application's arguments. The
   rule is that a copy needs a sealed owner: (a) a module ascribed a type
-  and implemented by a structure, ``O : U``; or (b) an ascribed module or
-  functor whose expression is an alias or an application, with no
-  parameter or body of its own, and no kernel link to what that expression
-  reaches: an ascribed application ``R : HT := H Z``, an ascribed alias or
-  identity application ``Na : U := Ou``, an ascribed functor alias
-  ``Gf : FUN := Ou.Sub.FF``, or an ascribed partial application
-  ``Gq : FUN := F2 Z``. Either may sit at top level or behind other seals
-  at any depth; the alias that the kernel's
+  and implemented by a structure, ``O : U``; or (b) a module that is not a
+  functor, ascribed a type and implemented by an alias or an application:
+  an ascribed application ``R : HT := H Z``, or an ascribed alias or
+  identity application ``Na : U := Ou``. Either may sit at top level or
+  behind other seals at any depth; the alias that the kernel's
   strengthening makes of a module that a type declares, such as ``Oi.Sub``
-  with ``Oi := Id O`` for an ``O`` that is not sealed, is linked to its
-  target and is no owner. Where the walk follows an alias or an
-  application out of a sealed owner, or an application reaches it, as
-  ``Id Na`` does, it keeps the owner on the path, and a functor that is
-  itself a sealed owner is a copy, held only by its type. A functor with a
+  with ``Oi := Id O`` for an ``O`` that is not sealed, has a resolver that
+  names its target and is no owner. A functor is no sealed owner, whatever
+  type it is ascribed: the walk decides where
+  ``Module F : SET := FuncDict`` or ``Gq : FUN := F2 Z`` is declared, as
+  for any functor, and then at the functor its alias or application
+  reaches, so ``F Nat`` reads ``FuncDict``'s body, as ``Print
+  Assumptions`` does. Where the walk follows an alias or an application
+  out of a sealed owner, or an application reaches it, as ``Id Na`` does,
+  it keeps the owner on the path. A functor with a
   parameter and a body of its own, sealed by its result type, is read
   through, whether that body is a structure or an expression.
   Below a sealed owner, each submodule of its type is held only by a type,
@@ -211,8 +212,8 @@
   the owner or of its ``Sub``), wherever the application is written, and a
   functor in it is a copy, whatever its own entry in that text holds, as
   where ``U`` defines ``Sub.FF`` with a body that ``FF``'s own result type
-  seals, unless the text gives it as an alias with no type that the walk
-  reads as its implementation (below). A functor
+  seals, unless the text gives it as an alias, with a type or without one,
+  that the walk reads as its implementation (below). A functor
   that a declared module, the result type of such a copy, or the result
   type of a functor whose body the walk does not read declares, directly
   or in a submodule, is a copy too (``R.G A`` or ``R.In.G A`` with
@@ -220,8 +221,7 @@
   field of a sealed owner whose own entry the walk reads in the environment
   or in an implementation (``Ps.F`` with ``Ps : PT``, ``RS.G`` of an
   ascribed application ``RS : HT2 := H Z``, or ``Nau.FF`` with
-  ``Nau : USUB := Ou.Sub``) is not a copy unless it is itself a sealed
-  owner, nor is an unsealed module's own
+  ``Nau : USUB := Ou.Sub``) is not a copy, nor is an unsealed module's own
   functor. An application that is not ascribed is no
   owner, including the application of a functor sealed by its own result
   type whose body the environment holds: below it the walk reads the
@@ -231,11 +231,14 @@
   holds, and a link a type's text gives where the walk read its target);
   a functor is a copy when its enclosing entry came from a type's text,
   and that text gives no link that ties it to the implementation the walk
-  reads, or when it is itself a sealed owner; and a
-  sealed owner is an ascribed module that has no kernel link to what its
-  expression reaches. So ``Module G := Fs`` in a declared module's type
+  reads; and a
+  sealed owner is a module that is not a functor and is ascribed a type,
+  but the alias whose resolver names its target. So ``Module G := Fs`` or
+  ``Module G : FUN := Fs`` in a declared module's type
   links its ``G`` to ``Fs``, whose path is tested instead, as the walk
-  reads that same alias; where an owner implements a functor that its
+  reads that same alias, but not where the walk finds that alias in the
+  environment alone, as below a sealed owner whose implementation leads to
+  a declared functor's type; where an owner implements a functor that its
   type's text gives as such an alias otherwise, the kernel ties that
   implementation to nothing the text names, and the functor is a copy;
   so is a functor below a submodule that the text links to ``X``
@@ -245,8 +248,7 @@
   so the walk follows that link only where it reads ``X``'s structure
   there. A
   direct field of a sealed owner whose own entry the walk reads in the
-  environment or in an implementation is no copy, unless it is itself a
-  sealed owner. The chain goes through
+  environment or in an implementation is no copy. The chain goes through
   functor aliases, partial applications and functors an expression
   defines, and the first copy on it decides, so a copy whose hidden
   implementation is ``Module FF := F0`` reads ``F0``'s body as a copy's;
