@@ -236,9 +236,19 @@
   but the alias whose resolver names its target. So ``Module G := Fs`` or
   ``Module G : FUN := Fs`` in a declared module's type
   links its ``G`` to ``Fs``, whose path is tested instead, as the walk
-  reads that same alias, but not where the walk finds that alias in the
-  environment alone, as below a sealed owner whose implementation leads to
-  a declared functor's type; where an owner implements a functor that its
+  reads that same alias. Each entry the walk reads has an origin: an
+  implementation it read, a declared module's own type, or a type's text
+  where it read no implementation; only the first two, and a link the
+  kernel records, are trusted, and each entry below one of a type's text
+  is one too. So once the walk decides that an application is a copy,
+  nothing it found for that application, at any depth below it, confirms
+  a link or stands for an implementation; a functor reached through an
+  application of a functor declared with no body is read in that
+  functor's result type, as ``Print Assumptions`` reads it; and the
+  environment's entry below a seal, the sealing type's text, is read as
+  its declared type alone, its alias followed only where the kernel links
+  it, so where the walk stops below a seal the sealed parameter is listed.
+  Where an owner implements a functor that its
   type's text gives as such an alias otherwise, the kernel ties that
   implementation to nothing the text names, and the functor is a copy;
   so is a functor below a submodule that the text links to ``X``

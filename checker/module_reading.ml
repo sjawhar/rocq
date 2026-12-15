@@ -301,15 +301,34 @@ and resolve_in st pass mp =
    [View_rule.in_impl] reads the field in the walk's implementation of Sub
    itself. [body_fields]'s M0 would instead be a module of its own,
    strengthened into Sub as the source of an alias, which names M0's
-   objects otherwise: rows F69 and F72 would change. *)
+   objects otherwise: rows F69 and F72 would change.
+   Beside the module, its origin ([Mod_impl.origin]), forced only where an
+   alias it writes is followed: the environment's entry has the origin that
+   [Mod_impl.environment_origin] gives, [Text] below a seal, where it is
+   the sealing type's text, and this reading takes it where it cannot read
+   the implementation; one
+   that [body_fields] gives is an implementation the walk read; and one
+   that the parent's fields declare has the origin of those fields, the
+   walk's answer for a parent implemented by an expression, else the
+   parent's own origin, whose structure or type they are. *)
 and lookup_module_in_impl st mp = match mp with
-  | MPfile _ | MPbound _ -> Environ.lookup_module mp st.env
+  | MPfile _ | MPbound _ -> Environ.lookup_module mp st.env, Lazy.from_val (Mod_impl.root_origin mp)
   | MPdot (mp', lab) ->
     let found = match fields_of_mp st mp' with
-      | fields -> find_module fields lab
-      | exception Not_found -> Option.bind (body_fields st mp') (fun fields -> find_module fields lab)
+      | fields ->
+        let origin = lazy (let parent, origin = lookup_module_in_impl st mp' in
+                           match mod_expr parent with
+                           | Algebraic _ -> Mod_impl.Implementation
+                           | Struct _ | FullStruct | Abstract -> Lazy.force origin)
+        in
+        Option.map (fun mb -> mb, origin) (find_module fields lab)
+      | exception Not_found ->
+        Option.bind (body_fields st mp') (fun fields ->
+            Option.map (fun mb -> mb, Lazy.from_val Mod_impl.Implementation) (find_module fields lab))
     in
-    (match found with Some mb -> mb | None -> Environ.lookup_module mp st.env)
+    (match found with
+     | Some found -> found
+     | None -> Environ.lookup_module mp st.env, lazy (Mod_impl.environment_origin st.env mp))
 
 (* The fields of the implementation of the module at [mp]. A module
    implemented by an expression is read by [Mod_impl.resolve], whose walk
@@ -398,7 +417,7 @@ and fields_of_mp st mp =
 (* The fields of [mp] that [fields_of_mp] computes where neither of its
    tables answers, read as the comment of [fields_of_mp] says. *)
 and read_fields st mp =
-  let mb = lookup_module_in_impl st mp in
+  let (mb, _) as entry = lookup_module_in_impl st mp in
   let fields =
     match mod_expr mb with
     | Algebraic _ ->
@@ -416,7 +435,7 @@ and read_fields st mp =
          fields_of_signature (mod_type alias)
        | Mod_impl.Functor_body { structure; subst; _ } ->
          Mod_declarations.subst_structure Mod_declarations.subst_dom_codom subst mp structure
-       | Mod_impl.No_body -> held_chain st mp w mb)
+       | Mod_impl.No_body -> held_chain st mp w entry)
     | Struct (_, struc) -> fields_of_signature (Modops.annotate_struct_body struc (mod_type mb))
     | Abstract | FullStruct -> fields_of_signature (mod_type mb)
   in
@@ -425,7 +444,7 @@ and read_fields st mp =
 (* Whether the module at [mp], as [lookup_module_in_impl] gives it, is
    implemented by an expression. *)
 and algebraic st mp =
-  match mod_expr (lookup_module_in_impl st mp) with
+  match mod_expr (fst (lookup_module_in_impl st mp)) with
   | Algebraic _ -> true
   | Struct _ | FullStruct | Abstract -> false
   | exception Not_found -> false
@@ -446,7 +465,7 @@ and walked_plain st p = plain_walk (walk_of st p)
 and plain_prefixes st = function
   | MPdot (enclosing, _) ->
     plain_prefixes st enclosing
-    && (match mod_expr (lookup_module_in_impl st enclosing) with
+    && (match mod_expr (fst (lookup_module_in_impl st enclosing)) with
         | Algebraic _ -> walked_plain st enclosing
         | Struct _ | FullStruct | Abstract -> true
         | exception Not_found -> false)
@@ -475,21 +494,21 @@ and plain_prefixes st = function
    rule is decided for each alias, so one closure can read both ways (row
    F599). *)
 and chain_source st mp w source =
-  let source_mb = lookup_module_in_impl st source in
+  let (source_mb, _) as entry = lookup_module_in_impl st source in
   if plain_walk w && plain_prefixes st mp && plain_prefixes st source then
-    Option.default (source, source_mb) (alias_end st (ModPath.Set.singleton source) source_mb)
+    Option.default (source, source_mb) (alias_end st (ModPath.Set.singleton source) source entry)
   else source, source_mb
 
-(* The fields of [mp], implemented by the expression of [mb], whose walk [w]
-   answers no body: where that walk is plain ([plain_walk]), [mp]'s
+(* The fields of [mp], implemented by the expression of its [entry], whose
+   walk [w] answers no body: where that walk is plain ([plain_walk]), [mp]'s
    prefixes read no application ([plain_prefixes]) and this reading holds
    [mp] as an alias, the fields of the end of that alias's chain
    ([alias_end]) strengthened into [mp], as [Earlier] reads them; else none
    ([Not_found]), and the caller keeps the public declaration. *)
-and held_chain st mp w mb =
+and held_chain st mp w entry =
   let found =
     if plain_walk w && plain_prefixes st mp then
-      alias_end st (ModPath.Set.singleton mp) mb
+      alias_end st (ModPath.Set.singleton mp) mp entry
     else None
   in
   match found with
@@ -498,26 +517,30 @@ and held_chain st mp w mb =
     fields_of_signature (mod_type alias)
   | None -> raise Not_found
 
-(* The end of the chain of aliases that implements [mb], with its module, as
+(* The end of the chain of aliases that implements the module at [p], whose
+   entry and origin [lookup_module_in_impl] gives, with its module, as
    [lookup_module_in_impl] gives each module of the chain, and as [Earlier]
    follows it: the first module that no expression implements. Each link
    leads to a path met nowhere before on the chain ([seen]), whose prefixes
    read no application ([plain_prefixes]) and where a module that is not a
-   functor is found. A link to a path that is, or lies below, a module
+   functor is found. A link of a type's text is followed only where the
+   kernel links it ([Mod_impl.alias_leads]). A link to a path that is, or
+   lies below, a module
    whose fields are being computed ([being_computed]) is not followed: it
    leads back into a module being read, which only a crafted library
    holds, and its lookup would refuse that module. Leaving that link
    depends on the computation stack, so it taints the enclosing computation:
    neither the fallback fields nor anything resting on them may be cached.
    It records no refusal, since the link is left before the lookup (K7).
-   [None] where [mb] is no alias, or the chain leaves those links, or ends
-   at an application:
+   [None] where the entry is no alias, or the chain leaves those links, or
+   ends at an application:
    [chain_source] then strengthens the source as it holds it; [held_chain]
    raises [Not_found]. The next link is a tail call: the handler of the
    lookup covers the lookup alone. *)
-and alias_end st seen mb =
+and alias_end st seen p (mb, origin) =
   match mod_expr mb with
-  | Algebraic (MENoFunctor (MEident target)) when not (ModPath.Set.mem target seen) ->
+  | Algebraic (MENoFunctor (MEident target))
+    when not (ModPath.Set.mem target seen) && Mod_impl.alias_leads (Lazy.force origin) p mb ->
     probe st target;
     if being_computed st target then begin
       Module_gate.stack_dependent st; None
@@ -526,9 +549,9 @@ and alias_end st seen mb =
     else
     (match lookup_module_in_impl st target with
      | exception Not_found -> None
-     | mb ->
+     | (mb, _) as entry ->
        match mod_type mb, mod_expr mb with
-       | NoFunctor _, Algebraic _ -> alias_end st (ModPath.Set.add target seen) mb
+       | NoFunctor _, Algebraic _ -> alias_end st (ModPath.Set.add target seen) target entry
        | NoFunctor _, (Struct _ | FullStruct | Abstract) -> Some (target, mb)
        | MoreFunctor _, _ -> None)
   | Algebraic _ | Struct _ | FullStruct | Abstract -> None
@@ -621,25 +644,32 @@ and declared_under_application st source =
   read (ModPath.Set.singleton source) source
 
 (* One link of the reading of the module at [p], as its expression names
-   it, [p] taken as [lookup_module_in_impl] gives it: an alias leads to the
-   path it names, which the walk can follow further to a module outside
-   every application, as [Sub := A] in a functor's body leads [C := R.Sub]
-   to the argument of [R]; an application to the module [Mod_impl.resolve]
+   it, [p] taken as [lookup_module_in_impl] gives it, with its [origin]: an
+   alias leads to the path it names, which the walk can follow further to a
+   module outside every application, as [Sub := A] in a functor's body
+   leads [C := R.Sub] to the argument of [R], where the entry's origin is
+   trusted or the kernel links it ([Mod_impl.alias_leads]); an application,
+   and an alias of a type's text that the kernel does not link, which says
+   nothing of the implementation there, to the module [Mod_impl.resolve]
    says it reaches ([Source]), or is one where [Mod_impl.resolve] answers
    it with a functor body, no body or a stop ([Application]); a module that
    no expression implements, or that is not found, leads nowhere. *)
 type link = Source of ModPath.t | Application | No_link
 
-let link_of st p mb =
+let link_of st p ~origin mb =
   match mod_expr mb with
-  | Algebraic (MENoFunctor (MEident target)) -> Source target
+  | Algebraic (MENoFunctor (MEident target)) when Mod_impl.alias_leads origin p mb -> Source target
   | Algebraic _ ->
     (match resolution st p with
      | Mod_impl.Module s -> Source s
      | Mod_impl.Functor_body _ | Mod_impl.No_body -> Application)
   | Struct _ | FullStruct | Abstract -> No_link
 
-let link st p = try link_of st p (lookup_module_in_impl st p) with Not_found -> No_link
+let link st p =
+  try
+    let mb, origin = lookup_module_in_impl st p in
+    link_of st p ~origin:(Lazy.force origin) mb
+  with Not_found -> No_link
 
 (* What [through_application] still has to do with the answer of the module
    it is reading: [After_own (seen, p)], decide [p] from the answer of its own

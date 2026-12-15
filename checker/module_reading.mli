@@ -76,21 +76,29 @@ val labels_below : Names.ModPath.t -> Names.ModPath.t -> Names.Id.t list option
 (** [labels_below m p]: the labels from [m] down to [p], where [p] is [m] or
     lies below it. *)
 
-val lookup_module_in_impl : Closure_types.state -> Names.ModPath.t -> Mod_declarations.module_body
+val lookup_module_in_impl :
+  Closure_types.state -> Names.ModPath.t -> Mod_declarations.module_body * Mod_impl.origin Lazy.t
 (** The module at the path as this reading reads it: the module the fields
     of its parent declare, else, where those cannot be read, the one the
-    walk reads inside an application, else the environment's. Raises
-    [Not_found] where none holds it. *)
+    walk reads inside an application, else the environment's; beside it,
+    where that entry came from ([Mod_impl.origin]): the environment's entry
+    has [Mod_impl.environment_origin]'s, a type's text ([Text]) below a
+    seal. Raises [Not_found] where none holds it. *)
 
 (** One link of the reading of a module, as its expression names it: an
-    alias leads to the path it names; an application to the module
+    alias leads to the path it names, where its entry is the module's own
+    or the kernel links it ([Mod_impl.alias_leads]); an application, and an
+    alias of a type's text that the kernel does not link, to the module
     [Mod_impl.resolve] says it reaches ([Source]), or is one where
     [Mod_impl.resolve] answers it with a functor body, no body or a stop
     ([Application]); a module that no expression implements leads nowhere. *)
 type link = Source of Names.ModPath.t | Application | No_link
 
-val link_of : Closure_types.state -> Names.ModPath.t -> Mod_declarations.module_body -> link
-(** [link_of st p mb]: the link of the module [mb] at [p]. *)
+val link_of :
+  Closure_types.state -> Names.ModPath.t -> origin:Mod_impl.origin ->
+  Mod_declarations.module_body -> link
+(** [link_of st p ~origin mb]: the link of the module [mb] at [p], an entry
+    of that origin. *)
 
 val link : Closure_types.state -> Names.ModPath.t -> link
 (** The link of the module at the path, as [lookup_module_in_impl] gives it;

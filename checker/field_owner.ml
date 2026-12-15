@@ -170,8 +170,8 @@ let resolve_path st ~block mp lab =
         let p = MPdot (p, l) in
         match Module_reading.lookup_module_in_impl st p with
         | exception Not_found -> walk p tail
-        | mb ->
-          let t = match Module_reading.link_of st p mb with
+        | mb, origin ->
+          let t = match Module_reading.link_of st p ~origin:(Lazy.force origin) mb with
             | Module_reading.Source t -> Some t
             | Module_reading.Application | Module_reading.No_link -> None
           in

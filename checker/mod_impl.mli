@@ -55,6 +55,45 @@ val application_axioms :
     Raises a user error where the walk stops before it has read a body it
     needs (mod_impl.ml says where). *)
 
+(** Where a reading took a module's entry, which says what it may stand
+    for ([Functor_body]'s [copy] states the rule). *)
+type origin =
+  | Implementation
+  (** an implementation the walk read, or the environment's entry where no
+      seal is above it *)
+  | Declared
+  (** a declared module's own type, the only entry it has, which Print
+      Assumptions reads too: the type of a module or a functor declared
+      with no implementation, that functor's result type read as its
+      application's implementation, and a functor parameter's type *)
+  | Text
+  (** a type's text where the walk read no implementation: the
+      environment's entry below a seal, which is the sealing type's text,
+      and what the walk found for an application that is a copy and for
+      each module below it; it stands for no implementation *)
+
+val root_origin : Names.ModPath.t -> origin
+(** The origin of the entry at a path's root: [Declared] for a functor
+    parameter, [Implementation] for a library. *)
+
+val alias_leads : origin -> Names.ModPath.t -> Mod_declarations.module_body -> bool
+(** [alias_leads origin p mb]: whether the alias that the entry [mb] of the
+    module at [p], of that origin, writes leads to its target: where the
+    origin is not [Text], or where the kernel links it (an alias with no
+    type, whose resolver makes [p] another name for its target; a functor
+    that an alias names). *)
+
+val environment_origin : Environ.env -> Names.ModPath.t -> origin
+(** The origin of the environment's entry at the path, which the
+    environment takes from the types of the modules above it: [Text] below
+    a module whose implementation a type hides (a structure ascribed a
+    type, an alias or an application that the kernel does not link) and
+    below a functor parameter (its type is the text the argument was
+    checked against); below a module the kernel links to another, as below
+    that other one; [Declared] below a module declared with no
+    implementation; [Implementation] below a library. At a root, its
+    [root_origin]. *)
+
 (** The text of a copied type ([Functor_body]'s [copy]), indexed once. *)
 type copied = {
   bodiless : Constr.types Names.Id.Map.t;
@@ -178,7 +217,7 @@ type resolution =
       The one test, at each functor on the chain the walk follows to the
       body it reads: follow every link the kernel makes (every link the
       environment holds, and a link a type's text gives where the walk read
-      its target); a functor is a
+      its target, from an entry of trusted origin, below); a functor is a
       copy when its enclosing entry came from a type's text, and that text
       gives no link that ties it to the implementation the walk reads; and
       a sealed owner is a module that is not a functor and is ascribed a
@@ -191,11 +230,32 @@ type resolution =
       without one, [Module G := Fs] or [Module G : FUN := Fs], and the walk
       reads that same alias as the functor's implementation, in an
       implementation or in a declared module's type, as below a declared
-      module, which has
-      none: the text then links it to [Fs], whose path the walk tests. An
-      entry that the walk finds in the environment alone confirms no link:
-      below a sealed owner it is the owner's type, while the implementation
-      may lead elsewhere, as to a declared functor's type.
+      module, which has none: the text then links it to [Fs], whose path
+      the walk tests.
+      Each entry the walk reads carries where it took it ([origin]): an
+      implementation the walk read, a declared module's own type, or a
+      type's text where the walk read no implementation. The first two are
+      trusted, as a link the kernel records is; an entry of a type's text
+      stands for no implementation, and each entry below it is one too:
+      - Once the walk decides that an application is a copy, nothing it
+        found for that application, at any depth below it, confirms a link
+        or stands for the implementation of a module below it: the walk
+        read there the copied functor's hidden implementation, while the
+        kernel typed the application against the copy's text. So each
+        module below is read in that text, each functor there is a copy,
+        and the hidden implementation's reach is named beside it.
+      - A functor that the walk reaches through an application of a
+        functor declared with no body is read in that functor's result
+        type, a declared module's own type, as Print Assumptions reads it.
+      - An entry that the walk finds in the environment alone, below a
+        seal, is the sealing type's text: the walk reads it as its
+        declared type alone, never through the alias or the body that text
+        writes, which says nothing of the functor the implementation binds
+        there, and reads no implementation in it ([implementation]); the
+        statement report's reading follows such an entry's alias only where
+        the kernel links it ([alias_leads]), so where the walk stops below a
+        seal, the closure names the sealed parameter, not what the text's
+        alias names.
       Where the owner implements the functor otherwise, the kernel ties
       that implementation to nothing the text names (its subtyping compares
       module types only), and the functor is a copy, with the text entry's
@@ -371,15 +431,16 @@ val implementation :
     walk finds declares it, even where a sealing type hides that module, and
     below a module that type defines as an unsealed structure ([Module E.
     ... End E.]), as an alias ([Module E := X]), or as an application of a
-    functor with a body or an expression ([Module E := Mk X]; a sealed
-    structure, an application of a functor declared with no body, directly
-    or through an expression, or one reaching a module the walk finds in no
-    implementation, such as a declared module or one below it, is not
-    followed there), or else as the environment holds
-    it, with each of its parameters bound
-    to its argument and its path mapped to the application's; a functor
-    such a type declares with a body or an expression, such as an alias of
-    a functor, is read as one the walk finds is. [None] elsewhere.
+    functor with a body or an expression ([Module E := Mk X]) or of a
+    functor declared with no body, read in that functor's result type (a
+    sealed structure, or an application reaching a module the walk finds in
+    no implementation, such as a declared module or one below it, is not
+    followed there), with each of its parameters bound to its argument and
+    its path mapped to the application's; never the environment's entry of
+    a functor below a seal, a type's text that stands for no implementation
+    ([origin]); a functor such a declared type declares with a body or an
+    expression, such as an alias of a functor, is read as one the walk
+    finds is. [None] elsewhere.
     Beside it, at every depth, the modules whose implementation the terms
     of the structure the walk reads at this path were typed inside, as
     those terms name them, found where the walk finds that structure

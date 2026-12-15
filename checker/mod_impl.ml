@@ -75,6 +75,35 @@ type copied = { bodiless : Constr.types Id.Map.t; below : copied Id.Map.t }
 
 type copy = { text : copied; subst : Mod_subst.substitution }
 
+(* Where the walk took an entry, which says what it may stand for
+   (mod_impl.mli states the rule at [Functor_body]'s [copy]):
+   - [Implementation]: an implementation the walk read, a library's
+     structure, a module's implementation or a functor's body read through
+     an application, or the environment's entry where no seal is above it;
+   - [Declared]: a declared module's own type, the only entry it has, which
+     Print Assumptions reads too: the type of a module or a functor declared
+     with no implementation, that functor's result type read as its
+     application's implementation, and a functor parameter's type;
+   - [Text]: a type's text where the walk read no implementation: the
+     environment's entry below a seal, which is the sealing type's text,
+     and, once the walk decides that an application is a copy, what it
+     found for that application and every entry below it.
+   The first two are trusted, as a link the kernel records is ([linked]).
+   A [Text] entry stands for no implementation: the walk reads it as its
+   declared type alone ([applied]), it confirms no link ([copy_verdict]),
+   and [implementation_read] and [implementation] answer none for it. *)
+type origin = Implementation | Declared | Text
+
+let trusted = function
+  | Implementation | Declared -> true
+  | Text -> false
+
+(* The origin of an entry of origin [origin] found below one of origin
+   [above]: a [Text] origin is never cleared below. *)
+let beneath above origin = match above with
+  | Text -> Text
+  | Implementation | Declared -> origin
+
 (* Where a structure is read. It was declared at the path [raw]; [subst] maps
    the module paths it mentions to the ones they denote where it is read: for
    a functor's body read through an application, the functor's path to the
@@ -122,8 +151,10 @@ type copy = { text : copied; subst : Mod_subst.substitution }
    read where it is, since its terms were typed inside those too; outside
    every application it is empty. [params] lists, for a structure read
    inside an application, the argument bound to each non-functor parameter
-   of each functor whose body or result type it is read in, as denoted
-   where it is read; outside every application it is empty. *)
+   where it is read; outside every application it is empty. [origin] says
+   where the walk took the structure, and so what it may stand for: it is
+   passed down as [sealed] and [owned] are, and never cleared below [Text]
+   ([beneath]). *)
 type context = {
   raw : ModPath.t;
   subst : Mod_subst.substitution;
@@ -134,12 +165,19 @@ type context = {
   frame : module_body list;
   inside : ModPath.t list;
   params : ModPath.t list;
+  origin : origin;
 }
 
-let root_context mp =
+let root_context origin mp =
   { raw = mp; subst = Mod_subst.empty_subst; declared = Mod_subst.empty_subst;
     sealed = Mod_subst.empty_subst; owned = false; depth = 0; frame = []; inside = [];
-    params = [] }
+    params = []; origin }
+
+(* The origin of the entry at a path's root: a functor parameter has its
+   type alone; a library is an implementation. *)
+let root_origin = function
+  | MPbound _ -> Declared
+  | MPfile _ | MPdot _ -> Implementation
 
 (* What one module's implementation declares, read by label: the modules
    under it, which the walk goes through, and whether each constant has a
@@ -178,12 +216,14 @@ let no_fields = {
   modules = Id.Map.empty;
   constants = Id.Map.empty;
   struc = [];
-  ctx = root_context ModPath.dummy;
+  ctx = root_context Text ModPath.dummy;
   implemented = false;
   types = [];
 }
 
-let fields_of_structure ctx struc =
+(* The fields of [struc], read where [ctx] says, which came from where
+   [origin] says. *)
+let fields_of_structure ~origin ctx struc =
   let add fields (lab, field) = match field with
     | SFBconst cb ->
       { fields with
@@ -191,7 +231,7 @@ let fields_of_structure ctx struc =
     | SFBmodule msb -> { fields with modules = Id.Map.add lab msb fields.modules }
     | SFBmind _ | SFBrules _ | SFBmodtype _ -> fields
   in
-  List.fold_left add { no_fields with struc; ctx; implemented = true } struc
+  List.fold_left add { no_fields with struc; ctx = { ctx with origin }; implemented = true } struc
 
 (* The module [lab] of a structure, and the context it is read in. *)
 let member fields lab =
@@ -347,7 +387,7 @@ let library_fields env mp =
       | None -> None
     in
     Option.map (fun struc ->
-        let fields = fields_of_structure (root_context mp) struc in
+        let fields = fields_of_structure ~origin:Implementation (root_context Implementation mp) struc in
         kept := ModPath.Map.add mp fields !kept;
         fields)
       struc
@@ -519,10 +559,15 @@ type holder = Open | Owner | Typed
 
 (* A module on that path: its [entry], the [scope] the walk read it in, the
    context [ctx] of the structure that declares it, whose [raw] is the path
-   the entry is declared at, its [holder], the scope [below] it, in which
-   the modules it declares are read, the implementation of it that the walk
-   read ([impl], where one is known) and, for the reason, what it is
-   ([what]). One record has another [scope]: an alias or identity
+   the entry is declared at and whose [origin] is that of what the walk
+   found for the module, its [holder], the scope [below] it, in which the
+   modules it declares are read, the implementation of it that the walk
+   read ([impl], where one is known and its origin is trusted) and, for the
+   reason, what it is ([what]). An application of a copy has the origin
+   [Text], and so has every module below it ([entry_below] in
+   [copy_verdict]): what the walk found for that application confirms no
+   link and stands for no implementation there. One record has another
+   [scope]: an alias or identity
    application whose target is a sealed owner that the walk read in the
    environment or in an implementation, which takes that target's [scope]
    ([link] in [copy_verdict]), so that a functor declared directly in the
@@ -554,22 +599,28 @@ let declared_in_type mb lab =
   | MoreFunctor _ -> None
 
 (* The implementation of the module at [mp] that the walk read, whose entry
-   [mb] is declared where [ctx] says: the fields the walk kept for [mp]; or
-   else, where the entry comes from the environment or an implementation
-   ([own]) and is a structure, that structure; or else the fields an
-   application read at [mp], reaching that module with no argument left
-   ([reached]). [None] where the walk read none of these. *)
-let implementation_read w mp own ctx mb =
-  match ModPath.Map.find_opt mp w.read with
-  | Some fields when fields.implemented -> Some fields
-  | Some _ | None ->
-    match own, mod_type mb, mod_expr mb with
-    | true, NoFunctor _, Struct (_, struc) | true, NoFunctor struc, FullStruct ->
-      Some (fields_of_structure ctx struc)
-    | _, (NoFunctor _ | MoreFunctor _), (Struct _ | FullStruct | Algebraic _ | Abstract) ->
-      match ModPath.Map.find_opt mp w.reached with
-      | Some fields when fields.implemented -> Some fields
-      | Some _ | None -> None
+   [mb] is declared where [ctx] says and what the walk found for it came
+   from where [origin] says: the fields the walk kept for [mp]; or else,
+   where the entry comes from the environment or an implementation ([own])
+   and is a structure, that structure; or else the fields an application
+   read at [mp], reaching that module with no argument left ([reached]).
+   [None] where the walk read none of these, and where [origin] or the
+   origin of those fields is [Text]: they stand for no implementation. *)
+let implementation_read w ~origin mp own ctx mb =
+  let kept = function
+    | Some fields when fields.implemented && trusted fields.ctx.origin -> Some fields
+    | Some _ | None -> None
+  in
+  if not (trusted origin) then None
+  else
+    match kept (ModPath.Map.find_opt mp w.read) with
+    | Some _ as found -> found
+    | None ->
+      match own, mod_type mb, mod_expr mb with
+      | true, NoFunctor _, Struct (_, struc) | true, NoFunctor struc, FullStruct ->
+        Some (fields_of_structure ~origin ctx struc)
+      | _, (NoFunctor _ | MoreFunctor _), (Struct _ | FullStruct | Algebraic _ | Abstract) ->
+        kept (ModPath.Map.find_opt mp w.reached)
 
 (* Whether the kernel links the module [mb], declared at [raw], to what its
    expression reaches. A module that is not a functor is linked when its
@@ -603,6 +654,50 @@ let linked_alias ctx mb = match mod_type mb, mod_expr mb with
   | NoFunctor _, Algebraic (MENoFunctor (MEident _)) -> linked ctx.raw mb
   | (NoFunctor _ | MoreFunctor _), (Algebraic _ | Struct _ | FullStruct | Abstract) -> false
 
+(* Whether the alias that the entry [mb] of the module at [p], of origin
+   [origin], writes leads to its target, for a reading that follows it
+   ([Module_reading.link_of]): an entry of trusted origin is the module's
+   own, while an alias of a type's text leads there only where the kernel
+   links it ([linked]). *)
+let alias_leads origin p mb = trusted origin || linked p mb
+
+(* The origin of the environment's entry at [mp], which the environment
+   takes from the type of each module above it: [Text] below a module whose
+   implementation a type hides, a structure ascribed a type, or an alias or
+   an application whose expression the kernel does not link (its type is
+   the ascription or the functor's result type), and below a functor
+   parameter, whose type is the text the argument was checked against, a
+   seal from the application's side; below a module the kernel links to
+   another, as below that other one, since the kernel took its entries from
+   there; [Declared] below a module declared with no implementation, whose
+   type is all it has, aliases that type writes included, as Print
+   Assumptions follows them; else, below a library, [Implementation]. A
+   link back to a module already followed, which only a crafted library
+   holds, is [Text]. *)
+let environment_origin env mp =
+  let rec below seen = function
+    | MPfile _ -> Implementation
+    | MPbound _ -> Text
+    | MPdot (enclosing, _) as p ->
+      match below seen enclosing with
+      | (Declared | Text) as origin -> origin
+      | Implementation ->
+        match lookup_module env p with
+        | None -> Text
+        | Some mb ->
+          match mod_expr mb with
+          | Abstract -> Declared
+          | FullStruct -> Implementation
+          | Algebraic _ when linked p mb ->
+            let target = Mod_subst.mp_of_delta (mod_delta mb) p in
+            if ModPath.Set.mem target seen then Text
+            else below (ModPath.Set.add target seen) target
+          | Struct _ | Algebraic _ -> Text
+  in
+  match mp with
+  | MPfile _ | MPbound _ -> root_origin mp
+  | MPdot (enclosing, _) -> below (ModPath.Set.singleton mp) enclosing
+
 (* Whether the module [mb], declared at [raw], is a sealed owner whose own
    expression the walk follows: a module that is not a functor, ascribed a
    type and implemented by an alias or an application, [Na : U := Ou] and
@@ -623,20 +718,22 @@ let seals raw mb =
 (* [Functor_body]'s [copy] for the functor the walk resolves at [fr], by the
    rule mod_impl.mli states there, and the reason, which names the scope and
    the module whose entry decided it. [impl] is the functor's entry where the
-   walk read its implementation, declared where [impl_ctx] says, and
-   [impl_read] says that the walk read it in an implementation or in a
-   declared module's type, not in the environment alone. The decision walks
-   [fr]'s path once, from its root down, reading each module's entry in the
-   scope the one above it gives; a functor whose entry there is a type's text
-   is a copy, unless the module above it is a sealed owner whose own entry the
-   walk read in the environment or in an implementation (the functor is that
-   owner's direct field), or unless that text links it to the functor an alias
-   names ([functor_link]), [impl] is an alias of that same functor, the two
-   targets read where the walk reads them, and [impl_read] holds, so that the
-   walk decides at that functor, the next on its chain. A functor ascribed a
-   type and implemented by an alias or an application is decided so too, where
-   it is declared; where it is no copy, the walk decides again at the functor
-   its expression reaches ([applied]). [fr] is the path the walk reached the
+   walk read its implementation, declared where [impl_ctx] says, whose
+   origin is trusted: [applied] reads an entry of a type's text as its
+   declared type alone. The decision walks [fr]'s path once, from its root
+   down, reading each module's entry in the scope the one above it gives; a
+   functor whose entry there is a type's text is a copy, unless the module
+   above it is a sealed owner whose own entry the walk read in the
+   environment or in an implementation (the functor is that owner's direct
+   field), or unless that text links it to the functor an alias names
+   ([functor_link]), [impl] is an alias of that same functor, the two
+   targets read where the walk reads them, and the text's entry has a
+   trusted origin, as it has nowhere at or below an application of a copy
+   ([on_path]), so that the walk decides at that
+   functor, the next on its chain. A functor ascribed a type and implemented
+   by an alias or an application is decided so too, where it is declared;
+   where it is no copy, the walk decides again at the functor its expression
+   reaches ([applied]). [fr] is the path the walk reached the
    functor's declaration at, as its [sealed] context maps it: it keeps each
    sealed owner that is not a functor whose own expression the walk followed
    on the way, an alias or an application, also where an application reaches
@@ -654,7 +751,7 @@ let seals raw mb =
    [Na : U. Include Ou. ... End Na], which the kernel typed against the
    alias of [Ou.Sub]. That fails closed: such an honest answer is refused,
    a limit mod_impl.mli states. *)
-let copy_verdict w resolved ~app ~args ~impl_read fr impl_ctx impl =
+let copy_verdict w resolved ~app ~args fr impl_ctx impl =
   let name = ModPath.to_string in
   let read_in = function
     | Env -> "the environment"
@@ -667,7 +764,11 @@ let copy_verdict w resolved ~app ~args ~impl_read fr impl_ctx impl =
      kernel gave that text's links. A label the environment does not hold,
      or that a type's text does not declare, is read in the implementation
      of [s] that the walk read: a seal above hides it. In a body the walk
-     did not read, the module is read in the type of [s]. *)
+     did not read, the module is read in the type of [s]. The text of
+     [s]'s type has [s]'s origin, which is [Text] at or below an
+     application of a copy; the environment below [s] keeps that [Text];
+     and [s] has no implementation read where its origin is [Text]
+     ([implementation_read]), so nothing below it is trusted. *)
   let entry_below s lab =
     let p = MPdot (s.path, lab) in
     let in_impl scope =
@@ -681,7 +782,7 @@ let copy_verdict w resolved ~app ~args ~impl_read fr impl_ctx impl =
     match s.below with
     | Env ->
       (match lookup_module w.env p with
-       | Some mb -> Some (mb, Env, root_context p)
+       | Some mb -> Some (mb, Env, root_context (beneath s.ctx.origin Implementation) p)
        | None -> in_impl (Body s.path))
     | Body _ as scope ->
       (match in_impl scope with
@@ -695,15 +796,16 @@ let copy_verdict w resolved ~app ~args ~impl_read fr impl_ctx impl =
   let targets = ref ModPath.Map.empty in
   let rec on_path seen p (mb, scope, ctx) =
     let own = match scope with Env | Body _ -> true | Type _ -> false in
-    let at holder below what =
-      { path = p; entry = mb; scope; ctx; holder; below; what;
-        impl = lazy (implementation_read w p own ctx mb) }
+    let at origin holder below what =
+      { path = p; entry = mb; scope; ctx = { ctx with origin }; holder; below; what;
+        impl = lazy (implementation_read w ~origin p own ctx mb) }
     in
-    let typed what = at Typed (Type (p, what)) what in
-    let owner what = at Owner (Type (p, what)) what in
+    let typed origin what = at origin Typed (Type (p, what)) what in
+    let owner origin what = at origin Owner (Type (p, what)) what in
     (* An alias or an identity application takes the kind of its target
-       [t]; an ascribed one, a sealed owner ([ascribed]), is an owner where
-       that target has no type of its own. A link to a sealed owner is read
+       [t], and its origin where that is [Text]; an ascribed one, a sealed
+       owner ([ascribed]), is an owner where that target has no type of its
+       own. A link to a sealed owner is read
        where the walk read that owner's own entry ([ts.scope]), so that a
        functor declared directly in it is no copy wherever the link sits:
        through [Sub] in [U] with [Module Sub := M0] and [M0 : USUB], the
@@ -711,17 +813,18 @@ let copy_verdict w resolved ~app ~args ~impl_read fr impl_ctx impl =
     let link ascribed t =
       let link what () = "an alias or identity application of " ^ name t ^ ", " ^ what () in
       match target seen t with
-      | Error why -> typed (link why)
+      | Error why -> typed ctx.origin (link why)
       | Ok ts ->
+        let origin = beneath ts.ctx.origin ctx.origin in
         match ts.scope, ts.holder with
-        | Type _, _ -> typed (link (fun () -> "read in " ^ read_in ts.scope))
-        | (Env | Body _), Typed -> typed (link ts.what)
-        | (Env | Body _), Owner -> { (owner (link ts.what)) with scope = ts.scope }
+        | Type _, _ -> typed origin (link (fun () -> "read in " ^ read_in ts.scope))
+        | (Env | Body _), Typed -> typed origin (link ts.what)
+        | (Env | Body _), Owner -> { (owner origin (link ts.what)) with scope = ts.scope }
         | (Env | Body _), Open when ascribed ->
-          owner (fun () -> "a sealed owner (an ascribed alias or identity application of "
-                           ^ name t ^ ")")
+          owner origin (fun () -> "a sealed owner (an ascribed alias or identity application of "
+                                  ^ name t ^ ")")
         | (Env | Body _), Open ->
-          at Open (match ts.below with Env -> Env | Body _ | Type _ -> Body p) (link ts.what)
+          at origin Open (match ts.below with Env -> Env | Body _ | Type _ -> Body p) (link ts.what)
     in
     (* The module that a link the kernel made takes [mb] to, where the walk
        follows it: every link the environment holds (an alias with no type,
@@ -740,7 +843,10 @@ let copy_verdict w resolved ~app ~args ~impl_read fr impl_ctx impl =
        whether the text writes [with Module Sub := X] or [Module Sub := X],
        and the owner may implement [Sub] otherwise. The module the walk
        follows the link to decides, and the implementation it reads through
-       the link is that module's. *)
+       the link is that module's. The implementation at [p] confirms the
+       link only where the entry's origin is trusted: at or below an
+       application of a copy, what the walk read there is no implementation
+       of [p] (mod_impl.mli states the rule at [Functor_body]'s [copy]). *)
     let followed = match scope with
       | Body _ -> None
       | (Env | Type _) when not (linked ctx.raw mb) -> None
@@ -750,25 +856,26 @@ let copy_verdict w resolved ~app ~args ~impl_read fr impl_ctx impl =
         | Env -> Some t
         | Type _ | Body _ ->
           match resolved p with
-          | Module read when ModPath.equal read t -> Some t
+          | Module read when trusted ctx.origin && ModPath.equal read t -> Some t
           | Module _ | Functor_body _ | No_body -> None
     in
     match scope, followed with
     | _, Some t -> link false t
-    | Type _, None -> at Typed scope (fun () -> "read in " ^ read_in scope)
+    | Type _, None -> at ctx.origin Typed scope (fun () -> "read in " ^ read_in scope)
     | (Env | Body _), None ->
       match mod_expr mb with
-      | FullStruct -> at Open scope (fun () -> "a structure with no type of its own")
-      | Struct _ -> owner (fun () -> "a sealed owner (a module ascribed a type)")
-      | Abstract -> typed (fun () -> "a declared module")
+      | FullStruct -> at ctx.origin Open scope (fun () -> "a structure with no type of its own")
+      | Struct _ -> owner ctx.origin (fun () -> "a sealed owner (a module ascribed a type)")
+      | Abstract -> typed ctx.origin (fun () -> "a declared module")
       | Algebraic _ ->
         let ascribed = seals ctx.raw mb in
         match resolved p with
-        | Functor_body { copy = Some _; _ } -> typed (fun () -> "an application of a copy")
-        | No_body -> typed (fun () -> "an application of a functor whose body the walk does not read")
+        | Functor_body { copy = Some _; _ } -> typed Text (fun () -> "an application of a copy")
+        | No_body ->
+          typed ctx.origin (fun () -> "an application of a functor whose body the walk does not read")
         | Functor_body { copy = None; _ } ->
-          if ascribed then owner (fun () -> "a sealed owner (an ascribed application)")
-          else at Open (Body p) (fun () -> "an application that is not ascribed")
+          if ascribed then owner ctx.origin (fun () -> "a sealed owner (an ascribed application)")
+          else at ctx.origin Open (Body p) (fun () -> "an application that is not ascribed")
         | Module t -> link ascribed t
   (* The module at the target [t] of a link, walked once for this verdict. A
      target the walk is already on closes a cycle, which no compiled library
@@ -801,7 +908,7 @@ let copy_verdict w resolved ~app ~args ~impl_read fr impl_ctx impl =
     let root, labs = split [] mp in
     match lookup_module w.env root with
     | None -> Error root
-    | Some mb -> down (on_path seen root (mb, Env, root_context root)) labs
+    | Some mb -> down (on_path seen root (mb, Env, root_context (root_origin root) root)) labs
   in
   let functor_ () = "the functor " ^ name fr in
   (* The copied text bound to the application's arguments, with the
@@ -843,14 +950,13 @@ let copy_verdict w resolved ~app ~args ~impl_read fr impl_ctx impl =
            declares its alias is. The kernel ties no other implementation of
            the functor to the text's alias, so a functor the owner
            implements otherwise is read in the text, whose own result type
-           is the copied one. An entry that the walk took from the
-           environment, finding the functor in no implementation and in no
-           declared module's type ([applied]), confirms no link: below a
-           sealed owner the environment holds the owner's type, so that
-           entry is the text itself, while the implementation may lead to a
-           functor the text does not name, such as one a declared functor's
-           type declares. *)
-        let follows_text_link = impl_read && match functor_link mb, functor_link impl with
+           is the copied one. Both entries must have a trusted origin: at
+           or below an application of a copy the walk read the copied
+           functor's hidden implementation, not the one the kernel typed the
+           application against, and it confirms no link there. *)
+        let follows_text_link =
+          trusted ctx.origin && trusted impl_ctx.origin
+          && match functor_link mb, functor_link impl with
           | Some target, Some target' ->
             ModPath.equal (Mod_subst.subst_mp ctx.declared target)
               (Mod_subst.subst_mp impl_ctx.declared target')
@@ -884,7 +990,7 @@ let body : type a. a reading -> app:ModPath.t ->
   verdict:((ModPath.t -> resolution) -> copy option * (unit -> string)) ->
   context -> structure_body -> a =
   fun reading ~app ~verdict ctx struc -> match reading with
-    | Fields -> fields_of_structure ctx struc
+    | Fields -> fields_of_structure ~origin:ctx.origin ctx struc
     | Resolution resolved ->
       let copy, reason = verdict resolved in
       debug_line "application" app reason;
@@ -933,7 +1039,8 @@ let outermost_enclosing = function
    renamed by an application [ctx.inside] already holds. Each argument bound
    to a non-functor parameter is kept beside those of [ctx] ([params]).
    [app_mb], the module the walk read at [app], goes in front of [site]'s
-   [frame]. [None] where [args] do not fit [sign]. *)
+   [frame]. The functor's origin is the body's. [None] where [args] do not
+   fit [sign]. *)
 let application_context app app_mb site ctx sign args =
   let rec arguments sign args = match sign, args with
     | MoreFunctor (_, mtb, sign), arg :: args ->
@@ -955,7 +1062,8 @@ let application_context app app_mb site ctx sign args =
       in
       let inside = app :: reached @ Option.List.cons enclosing ctx.inside in
       { raw = ctx.raw; subst; declared; sealed; owned; depth = site.depth + 1;
-        frame = app_mb :: site.frame; inside; params = arguments sign args @ ctx.params })
+        frame = app_mb :: site.frame; inside; params = arguments sign args @ ctx.params;
+        origin = ctx.origin })
     (bind_application app ctx sign args)
 
 (* [application_context], where the walk stops at the depth bound above and
@@ -1077,10 +1185,10 @@ let rec read_module w read pending ctx mb =
   | NoFunctor _, Struct (_, struc) ->
     (* [Module M : T. ... End M]: a sealed owner, whose implementation is
        read as one ([owned]). *)
-    finish w read pending (fields_of_structure { ctx with owned = true } struc)
+    finish w read pending (fields_of_structure ~origin:ctx.origin { ctx with owned = true } struc)
   | NoFunctor struc, FullStruct ->
     (* [Module M. ... End M]: the type is the implementation. *)
-    finish w read pending (fields_of_structure ctx struc)
+    finish w read pending (fields_of_structure ~origin:ctx.origin ctx struc)
   | NoFunctor _, Abstract ->
     (* [Declare Module M : T]: no implementation at all. *)
     finish w read pending no_fields
@@ -1110,17 +1218,22 @@ and finish w read pending fields =
    declared where the walk finds the functor; else, below a module declared
    with no implementation that the walk finds, the type that module's type
    gives the functor, in that module's context ([declared_at]), even where
-   a sealing type hides the module; else the type the environment holds for
-   it, as [fields_of_mb] in vernac/assumptions.ml reads a declared module
-   from its type. The walk reads a module it does not find this way, from a
+   a sealing type hides the module; else the environment's entry, which
+   below a seal is the sealing type's text ([Text]): it says nothing of the
+   functor the implementation binds there, so the walk reads it as its
+   declared type alone, never through the alias or the body that text
+   writes. The walk reads a module it does not find this way, from a
    declared module's type or the environment, only in the statement report's
    and [-compare]'s walk ([read_declared]); [-o]'s summary walk answers
-   [unread] there and does not read that type. A functor that such a type,
-   or the environment, declares with a body or an expression, such as
+   [unread] there and does not read that type. A functor that such a
+   declared type declares with a body or an expression, such as
    [Module G := F] in a declared module's type, is read as one the walk
    finds is ([functor_at]): its body, or the functor its expression names,
    followed in turn, as [fields_of_mb] in vernac/assumptions.ml reads it,
-   with the walk's bounds and stops. [outer] holds the result type of each
+   with the walk's bounds and stops; a functor entry of origin [Text], at
+   any step of that chain, is read as its declared type alone. Each entry
+   found keeps the origin of the entry of the application where that is
+   [Text] ([beneath]). [outer] holds the result type of each
    functor followed so far, the innermost first; for a functor with no
    body, the -o summary's record carries them, for the listing, with the
    functor's own result type where the walk finds the functor. The
@@ -1166,27 +1279,27 @@ and applied : type a. a reading -> walk -> ModPath.t -> module_body -> context -
       unread reading ctx (functor_result sign) types
     in
     (* [f], declared where [ctx] says as [mb] gives it. *)
-    let functor_at ?(impl_read = true) ctx mb =
+    let functor_at ctx mb =
       let sign = mod_type mb in
       let verdict resolved = match found with
         | Some (copy, why) -> Some copy, why
-        | None ->
-          copy_verdict w resolved ~app ~args ~impl_read (Mod_subst.subst_mp ctx.sealed ctx.raw) ctx mb
+        | None -> copy_verdict w resolved ~app ~args (Mod_subst.subst_mp ctx.sealed ctx.raw) ctx mb
       in
       let read_body ctx struc' =
         body reading ~app ~verdict (instantiate w app app_mb site ctx sign args) struc'
       in
-      match mod_expr mb with
-      | Struct (_, struc) ->
+      match ctx.origin, mod_expr mb with
+      | Text, _ -> no_body ctx sign (functor_result sign :: outer)
+      | (Implementation | Declared), Struct (_, struc) ->
         (* A module ascribed a type that the application reaches with no
            argument left, such as [Na] in [Id Na], is read as a sealed
            owner's implementation ([owned]), as [read_module] reads it. *)
         (match sign with
          | NoFunctor _ -> read_body { ctx with owned = true } struc
          | MoreFunctor _ -> read_body ctx struc)
-      | FullStruct -> read_body ctx (functor_result sign)
-      | Abstract -> no_body ctx sign (functor_result sign :: outer)
-      | Algebraic fe ->
+      | (Implementation | Declared), FullStruct -> read_body ctx (functor_result sign)
+      | (Implementation | Declared), Abstract -> no_body ctx sign (functor_result sign :: outer)
+      | (Implementation | Declared), Algebraic fe ->
         (* [bind_expression] gives [MENoFunctor me] back as [me], with
            [ctx]'s substitution and [args] unchanged. *)
         match bind_expression ctx.subst sign fe args with
@@ -1217,7 +1330,8 @@ and applied : type a. a reading -> walk -> ModPath.t -> module_body -> context -
       if w.read_declared then w.reached <- ModPath.Map.add f fields w.reached;
       fields
     in
-    match module_at w f with
+    let from (mb, fctx) = mb, { fctx with origin = beneath ctx.origin fctx.origin } in
+    match Option.map from (module_at w f) with
     | None ->
       (match reading, args with
        | Resolution _, [] -> Module f
@@ -1234,20 +1348,22 @@ and applied : type a. a reading -> walk -> ModPath.t -> module_body -> context -
             application has charged its step above; [Resolution _] answered
             [Module f] above, and [reached] then reads [f] through
             [alias_target_at] *)
-         (match declared_link_at w f with
+         (match Option.map from (declared_link_at w f) with
           | Some (mb, ctx) -> reached_fields ctx mb (functor_at ctx mb)
           | None -> unread reading no_fields.ctx [] outer)
        | _, _ ->
-         let declared = match declared_at w f with
-           | Some (mb, ctx) -> Some (mb, ctx, true)
-           | None -> Option.map (fun mb -> mb, root_context f, false) (lookup_module w.env f)
-         in
          (* the type of a functor the walk does not find is read, not listed *)
-         match declared with
-         | Some (mb, ctx, impl_read) ->
+         let declared = match declared_at w f with
+           | Some _ as found -> found
+           | None ->
+             Option.map (fun mb -> mb, root_context (environment_origin w.env f) f)
+               (lookup_module w.env f)
+         in
+         match Option.map from declared with
+         | Some (mb, ctx) ->
            (match mod_type mb, mod_expr mb with
             | (MoreFunctor _ as sign), Abstract -> no_body ctx sign outer
-            | MoreFunctor _, (Struct _ | FullStruct | Algebraic _) -> functor_at ~impl_read ctx mb
+            | MoreFunctor _, (Struct _ | FullStruct | Algebraic _) -> functor_at ctx mb
             | NoFunctor _, _ -> unread reading no_fields.ctx [] outer)
          | None -> unread reading no_fields.ctx [] outer)
     | Some (mb, ctx) ->
@@ -1265,14 +1381,15 @@ and applied : type a. a reading -> walk -> ModPath.t -> module_body -> context -
 and module_at w mp =
   match mp with
   | MPfile _ | MPbound _ ->
-    Option.map (fun mb -> mb, root_context mp) (lookup_module w.env mp)
+    Option.map (fun mb -> mb, root_context (root_origin mp) mp) (lookup_module w.env mp)
   | MPdot (enclosing, lab) -> member (fields_in_implementation w enclosing) lab
 
 (* The module at [mp] where [module_at] finds none, below a module declared
    with no implementation that the walk finds: the module that declared
    module's type declares at [mp], in the context of that declared module,
    which the walk reads from the implementation that declares it, such as a
-   sealed module or a functor's body. Below it, a module that type defines
+   sealed module or a functor's body, with the origin [Declared]. Below it,
+   a module that type defines
    as an unsealed structure, [Module E. ... End E.], is read as that type
    is, and a sealed one, [Module E : ET. ... End E.], is not; one that type
    defines as an alias, [Module E := X], is read where the alias leads,
@@ -1280,12 +1397,17 @@ and module_at w mp =
    a stop; and one
    that type defines as an application, [Module E := Mk X], is read as the
    walk reads an application ([applied]), with its bounds and stops: it is
-   followed where the application's functor has a body or an expression, and
-   not where it applies a functor declared with no body (directly or through
-   an expression) or reaches a module the walk finds in no implementation,
-   such as a declared module or one below it ([applied Fields] then
-   returns [unread], whose [modules] map is empty, whereas [fields_of_mb] in
-   vernac/assumptions.ml also reads the declared type there). An alias or an
+   followed where the application's functor has a body or an expression.
+   Where it applies a functor declared with no body (directly or through an
+   expression), [applied Fields] returns [unread], whose [modules] map is
+   empty; the module below it is then the one that functor's result type
+   declares, read as the application's with the origin [Declared], as
+   [fields_of_mb] in vernac/assumptions.ml reads it, and not the one a
+   sealing type's text gives in the environment. Each module found keeps
+   the origin of the one above it where that is [Text] ([beneath]): the
+   result type of a functor that the walk found only in the environment
+   below a seal, and what an alias or an application such a text writes
+   leads to. An alias or an
    application that type writes seals as it does in an implementation, where
    [seals_reached] holds ([sealed_by]): where the type ascribes it a type,
    [Module E : U := X], and where a sealed owner's implementation declares
@@ -1303,19 +1425,27 @@ and declared_below ~applications w followed mp =
       | None -> declared_below ~applications w followed mp
     in
     Option.bind (at followed enclosing) (fun (mb, ctx) -> match mod_type mb, mod_expr mb with
-        | NoFunctor struc, (Abstract | FullStruct) -> member (fields_of_structure ctx struc) lab
+        | NoFunctor struc, Abstract ->
+          member (fields_of_structure ~origin:(beneath ctx.origin Declared) ctx struc) lab
+        | NoFunctor struc, FullStruct -> member (fields_of_structure ~origin:ctx.origin ctx struc) lab
         | NoFunctor _, Algebraic (MENoFunctor (MEident target)) ->
           let target = alias_target w followed enclosing ctx target in
           let found = at (ModPath.Set.add target followed) (MPdot (target, lab)) in
           (* [found] is the member [lab] of the structure the alias reaches:
              that structure is sealed where [seals_reached] holds *)
-          Option.map (fun (m, c) -> match c.raw with
+          Option.map (fun (m, c) ->
+              let c = { c with origin = beneath ctx.origin c.origin } in
+              match c.raw with
               | MPdot (raw, _) when seals_reached ctx mb -> m, seal enclosing raw c
               | MPdot _ | MPfile _ | MPbound _ -> m, c)
             found
         | NoFunctor _, Algebraic (MENoFunctor (MEapply _ as me)) when applications ->
-          let fields = applied Fields w enclosing mb ctx ctx [] None me [] in
-          member (sealed_by enclosing ctx mb fields) lab
+          let fields = sealed_by enclosing ctx mb (applied Fields w enclosing mb ctx ctx [] None me []) in
+          if fields.implemented || Int.equal fields.ctx.depth 0 then member fields lab
+          else
+            member
+              (fields_of_structure ~origin:(beneath fields.ctx.origin Declared) fields.ctx fields.struc)
+              lab
         | NoFunctor _, (Algebraic _ | Struct _) | MoreFunctor _, _ -> None)
 
 (* [module_at w mp], or, where it finds none, [declared_link_at w mp]: the
@@ -1581,11 +1711,13 @@ type 'a implementation = {
    the root that is or encloses [raw]; none where it reads no
    implementation. Last, inside an application, each argument bound to a
    non-functor parameter that what it reads was typed against ([params]),
-   as denoted where it is read. *)
+   as denoted where it is read. Nothing where what it reads there has the
+   origin [Text]: a type's text stands for no implementation. *)
 let implementation env mp =
   let fields = fields_in_implementation (fresh_walk ~read_declared:true env) mp in
   let ctx = fields.ctx in
-  if ctx.depth > 0 then
+  if not (trusted ctx.origin) then { struc = None; inside = []; arguments = [] }
+  else if ctx.depth > 0 then
     let declaring =
       if fields.implemented then
         [Mod_subst.subst_mp ctx.subst ctx.raw; Mod_subst.subst_mp ctx.declared ctx.raw]

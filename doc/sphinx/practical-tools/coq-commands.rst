@@ -1031,9 +1031,19 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   (``Module G := Fs`` or ``Module G : FUN := Fs``) and the walk reads that
   same alias as its implementation, in an implementation or in a declared
   module's type, as below a declared module: then ``Fs``'s path is
-  tested instead. An entry that the walk finds in the environment alone,
-  as below a sealed owner whose implementation leads to a declared
-  functor's type, confirms no link. Where the owner implements the functor
+  tested instead. Each entry the walk reads has an origin: an
+  implementation it read, a declared module's own type, or a type's text
+  where it read no implementation. Only the first two, and a link the
+  kernel records, are trusted, and each entry below one of a type's text
+  is one too. So once the walk decides that an application is a copy,
+  nothing it found for that application, at any depth below it, confirms
+  a link or stands for an implementation; a functor reached through an
+  application of a functor declared with no body is read in that
+  functor's result type, as ``Print Assumptions`` reads it; and the
+  environment's entry below a seal, the sealing type's text, is read as
+  its declared type alone, its alias followed only where the kernel links
+  it, so where the walk stops below a seal the sealed parameter is listed.
+  Where the owner implements the functor
   otherwise, the kernel ties that implementation to nothing the text
   names, and the
   functor is a copy; so is a functor below a submodule that the text

@@ -340,7 +340,8 @@ END STATEMENT REPORT
     of a module a type declares has a resolver that names its target, and
     is no owner; the walk follows every link the
     environment holds, and a link a type's text gives where the walk read
-    its target in an implementation or in a declared module's type. A
+    its target in an implementation or in a declared module's type, from
+    an entry of trusted origin (below). A
     functor is no sealed owner, whatever type it is
     ascribed: the kernel records the alias or the application that
     implements [Gf : FUN := Ou.Sub.FF] or [Gq : FUN := F2 Z], and the walk
@@ -379,7 +380,20 @@ END STATEMENT REPORT
     gives no link that ties it to the implementation the walk reads; a
     sealed owner is a module that is not a functor and is ascribed a type,
     but the alias whose resolver names its target, as the kernel's
-    strengthening makes. The kernel's term can rest on the abstract
+    strengthening makes. Each entry the walk reads carries its origin
+    ([Mod_impl.origin]): an implementation the walk read, a declared
+    module's own type, or a type's text where it read no implementation;
+    only the first two, and a link the kernel records, are trusted, and
+    each entry below one of a type's text is one too. So once the walk
+    decides that an application is a copy, nothing it found for that
+    application, at any depth below it, confirms a link or stands for an
+    implementation; a functor reached through an application of a functor
+    declared with no body is read in that functor's result type, as
+    [Print Assumptions] reads it; and the environment's entry below a seal,
+    the sealing type's text, is read as its declared type alone, its alias
+    followed only where the kernel links it, so where the walk stops below
+    a seal the closure names the sealed parameter. The kernel's term can
+    rest on the abstract
     functor, so the closure names each field [U] leaves without a body as
     an assumption, a field whose body a seal in [U] hides included, in the
     application or a module
