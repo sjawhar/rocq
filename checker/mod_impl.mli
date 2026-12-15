@@ -79,9 +79,9 @@ val root_origin : Names.ModPath.t -> origin
 val alias_leads : origin -> Names.ModPath.t -> Mod_declarations.module_body -> bool
 (** [alias_leads origin p mb]: whether the alias that the entry [mb] of the
     module at [p], of that origin, writes leads to its target: where the
-    origin is not [Text], or where the kernel links it (an alias with no
-    type, whose resolver makes [p] another name for its target; a functor
-    that an alias names). *)
+    origin is not [Text], or where the kernel links it (an alias whose
+    resolver makes [p] another name for its target, with no type or the
+    type strengthening keeps; a functor that an alias names). *)
 
 val environment_origin : Environ.env -> Names.ModPath.t -> origin
 (** The origin of the environment's entry at the path, which the
@@ -243,7 +243,10 @@ type resolution =
         read there the copied functor's hidden implementation, while the
         kernel typed the application against the copy's text. So each
         module below is read in that text, each functor there is a copy,
-        and the hidden implementation's reach is named beside it.
+        also one that the walk reaches through a link in that hidden
+        implementation ([Module K := Q] in it, with [R.K.G] decided on the
+        path the application names it by, not at [Q.G]), and the hidden
+        implementation's reach is named beside it.
       - A functor that the walk reaches through an application of a
         functor declared with no body is read in that functor's result
         type, a declared module's own type, as Print Assumptions reads it.
@@ -513,6 +516,19 @@ val stored_modules : stored -> stored Names.Id.Map.t
 val stored_type_modules : stored -> stored Names.Id.Map.t
 (** The modules, by label, of the stored module's type (the result type of
     a functor), the last of a label where it repeats one. *)
+
+val declared_entry :
+  Environ.env -> Names.ModPath.t ->
+  (Mod_declarations.module_body * Mod_subst.substitution * origin) option
+(** The module that the type of a declared module gives at this path, where
+    the walk reaches that declared module through an implementation it
+    read, such as [Outer.D.Sub.In] with [Outer : OuterT] whose
+    implementation writes [Declare Module D : DT]: that type is the declared
+    module's own type ([Declared]), while the environment holds [OuterT]'s
+    text there. The alias or the application that type writes is read on as
+    the walk reads it. Its entry, not substituted, the substitution of the
+    structure that declares it and its origin, in a walk of its own; [None]
+    where the walk finds none there or stops. *)
 
 val node : Environ.env -> Names.ModPath.t -> (stored * stored list) option
 (** The module the walk reads at this path, in a walk of its own that reads

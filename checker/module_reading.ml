@@ -302,15 +302,28 @@ and resolve_in st pass mp =
    itself. [body_fields]'s M0 would instead be a module of its own,
    strengthened into Sub as the source of an alias, which names M0's
    objects otherwise: rows F69 and F72 would change.
-   Beside the module, its origin ([Mod_impl.origin]), forced only where an
-   alias it writes is followed: the environment's entry has the origin that
+   Beside the module, its origin ([Mod_impl.origin]), forced where a
+   reading asks for the module's link ([link_of]) or follows an alias it
+   writes ([alias_end]): the environment's entry has the origin that
    [Mod_impl.environment_origin] gives, [Text] below a seal, where it is
    the sealing type's text, and this reading takes it where it cannot read
-   the implementation; one
-   that [body_fields] gives is an implementation the walk read; and one
-   that the parent's fields declare has the origin of those fields, the
-   walk's answer for a parent implemented by an expression, else the
-   parent's own origin, whose structure or type they are. *)
+   the implementation; one that [body_fields] gives is an implementation
+   the walk read; and one that the parent's fields declare has the origin
+   of those fields: for a parent implemented by an expression, that of the
+   walk's answer ([Mod_impl.resolve]), the origin of the module it reaches,
+   [Text] for the hidden body of a copy (which stands for no implementation
+   of a module below the copy; a link the kernel records in it is still
+   followed, [Mod_impl.alias_leads]) and where the walk reads no body, and
+   [Implementation] for a body it reads; else the parent's origin, whose
+   structure or type they are.
+   Where the environment holds an entry at [mp] and it is such a text, the
+   module that a declared module's own type gives there, where the walk
+   reaches that declared module through an implementation
+   ([Mod_impl.declared_entry]), is taken instead, with its origin:
+   [Declare Module D : DT] written in the implementation of
+   [Outer : OuterT] makes [Outer.D.Sub.In] the one [DT] gives, not
+   [OuterT]'s. A module the environment does not hold, such as the
+   sibling M0 above, is not found, whatever the walk reaches there. *)
 and lookup_module_in_impl st mp = match mp with
   | MPfile _ | MPbound _ -> Environ.lookup_module mp st.env, Lazy.from_val (Mod_impl.root_origin mp)
   | MPdot (mp', lab) ->
@@ -318,7 +331,15 @@ and lookup_module_in_impl st mp = match mp with
       | fields ->
         let origin = lazy (let parent, origin = lookup_module_in_impl st mp' in
                            match mod_expr parent with
-                           | Algebraic _ -> Mod_impl.Implementation
+                           | Algebraic _ ->
+                             (match resolution st mp' with
+                              | Mod_impl.Module s ->
+                                (match lookup_module_in_impl st s with
+                                 | _, origin -> Lazy.force origin
+                                 | exception Not_found -> Mod_impl.Text)
+                              | Mod_impl.Functor_body { copy = None; _ } -> Mod_impl.Implementation
+                              | Mod_impl.Functor_body { copy = Some _; _ } | Mod_impl.No_body ->
+                                Mod_impl.Text)
                            | Struct _ | FullStruct | Abstract -> Lazy.force origin)
         in
         Option.map (fun mb -> mb, origin) (find_module fields lab)
@@ -328,7 +349,17 @@ and lookup_module_in_impl st mp = match mp with
     in
     (match found with
      | Some found -> found
-     | None -> Environ.lookup_module mp st.env, lazy (Mod_impl.environment_origin st.env mp))
+     | None ->
+       match Mod_impl.environment_origin st.env mp with
+       | Mod_impl.Text ->
+         let text = Environ.lookup_module mp st.env in
+         (match Mod_impl.declared_entry st.env mp with
+          | Some (mb, subst, origin) ->
+            Mod_declarations.subst_module Mod_declarations.subst_dom_codom subst mp mb,
+            Lazy.from_val origin
+          | None -> text, Lazy.from_val Mod_impl.Text)
+       | (Mod_impl.Implementation | Mod_impl.Declared) as origin ->
+         Environ.lookup_module mp st.env, Lazy.from_val origin)
 
 (* The fields of the implementation of the module at [mp]. A module
    implemented by an expression is read by [Mod_impl.resolve], whose walk

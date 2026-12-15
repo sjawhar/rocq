@@ -364,7 +364,10 @@ END STATEMENT REPORT
     functor that a declared module, the result type of such a copy, or the
     result type of a functor whose body the walk does not read declares,
     directly or in a submodule, applied as [R.G A] or [R.In.G A] with
-    [R := N.FF Z] or through an identity application of it. A functor that
+    [R := N.FF Z] or through an identity application of it, also where
+    the copy's hidden implementation links [R.K] elsewhere ([Module K :=
+    Q] in it): [R.K.G A] is decided on that path, a copy, and what [Q.G]
+    reaches is named beside it. A functor that
     is a direct field of a sealed owner whose own entry the walk reads in
     the environment or in an implementation ([Ps.F] with [Ps : PT], or
     [RS.G] of an ascribed application [RS : HT2 := H Z]) is not a copy, nor

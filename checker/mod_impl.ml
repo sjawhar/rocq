@@ -751,7 +751,7 @@ let seals raw mb =
    [Na : U. Include Ou. ... End Na], which the kernel typed against the
    alias of [Ou.Sub]. That fails closed: such an honest answer is refused,
    a limit mod_impl.mli states. *)
-let copy_verdict w resolved ~app ~args fr impl_ctx impl =
+let copy_verdict w resolved ~app ~args ~below_copy fr impl_ctx impl =
   let name = ModPath.to_string in
   let read_in = function
     | Env -> "the environment"
@@ -933,14 +933,23 @@ let copy_verdict w resolved ~app ~args fr impl_ctx impl =
     copy impl_ctx impl (fun () -> "the walk holds no entry at " ^ name missing ^ ", on the path of "
                          ^ functor_ ())
   in
+  (* With [below_copy], the path is the one the application names the
+     functor by ([applied]): it decides only where the functor's entry there
+     is below an application of a copy (its origin is [Text]), and answers
+     no copy elsewhere, where the decision at the functor's declaration
+     stands. *)
+  let elsewhere () = not_a_copy (fun () -> functor_ () ^ " is below no application of a copy") in
   match fr with
   | MPfile _ | MPbound _ -> not_a_copy (fun () -> functor_ () ^ " is not a submodule")
   | MPdot (encl, lab) ->
     match walk ModPath.Set.empty encl with
+    | Error _ when below_copy -> elsewhere ()
     | Error missing -> none_at missing
     | Ok e ->
       match entry_below e lab with
+      | None when below_copy -> elsewhere ()
       | None -> none_at fr
+      | Some (_, _, ctx) when below_copy && trusted ctx.origin -> elsewhere ()
       | Some (mb, scope, ctx) ->
         let copy = copy ctx mb in
         (* The walk follows the link a type's text gives the functor only
@@ -1278,12 +1287,26 @@ and applied : type a. a reading -> walk -> ModPath.t -> module_body -> context -
       in
       unread reading ctx (functor_result sign) types
     in
-    (* [f], declared where [ctx] says as [mb] gives it. *)
+    (* [f], declared where [ctx] says as [mb] gives it. The copy decision
+       is made at the functor's declaration and, where that finds no copy,
+       at [f], the path the application names it by, which is below an
+       application of a copy where the walk reached the functor through
+       that copy's hidden implementation, as [R.K.G] through
+       [Module K := Q] in that body: nothing the walk found for a copy
+       decides a module below it, so the copy's text decides there. *)
     let functor_at ctx mb =
       let sign = mod_type mb in
       let verdict resolved = match found with
         | Some (copy, why) -> Some copy, why
-        | None -> copy_verdict w resolved ~app ~args (Mod_subst.subst_mp ctx.sealed ctx.raw) ctx mb
+        | None ->
+          let fr = Mod_subst.subst_mp ctx.sealed ctx.raw in
+          match copy_verdict w resolved ~app ~args ~below_copy:false fr ctx mb with
+          | (Some _, _) as decided -> decided
+          | (None, _) as decided when ModPath.equal fr f -> decided
+          | (None, _) as decided ->
+            match copy_verdict w resolved ~app ~args ~below_copy:true f ctx mb with
+            | (Some _, _) as below -> below
+            | None, _ -> decided
       in
       let read_body ctx struc' =
         body reading ~app ~verdict (instantiate w app app_mb site ctx sign args) struc'
@@ -1779,6 +1802,17 @@ let node env mp =
     with Stop _ -> None
   in
   Option.map (fun (mb, ctx) -> mb, ctx.frame) found
+
+(* The module that the type of a declared module gives at [mp], where the
+   walk reaches that declared module through an implementation it read
+   ([declared_at]), in a walk of its own: its entry, the substitution of
+   the context it is read in and its origin; [None] where it finds none or
+   stops. *)
+let declared_entry env mp =
+  match declared_at (fresh_walk ~read_declared:true env) mp with
+  | Some (mb, ctx) -> Some (mb, ctx.subst, ctx.origin)
+  | None -> None
+  | exception Stop _ -> None
 
 (* The -o summary's walk, kept for the last environment it asked about. *)
 let summary = ref None
