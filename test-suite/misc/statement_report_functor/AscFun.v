@@ -3,8 +3,8 @@
    records the alias as F's implementation (kernel/mod_typing.ml,
    finalize_module_alg), and Print Assumptions follows it. A functor ascribed
    a type is no sealed owner: the walk decides where it is declared, then at
-   the functor its expression reaches, a copy only where that functor is one.
-   Each statement is a nat, as the test's -compare theorems need.
+   the functor its expression reaches; the application is a copy where either
+   is one. Each statement is a nat, as the test's -compare theorems need.
    - F663 to F666, the shape of test-suite/modules/Przyklad.v: SetNat :=
      F Nat reads FuncDict's body. sadd, sfind, sT and szero, which reach
      SetNat.add, SetNat.find, SetNat.T and no_zero_in_empty, name no axiom,
