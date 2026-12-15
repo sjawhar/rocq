@@ -1,20 +1,29 @@
 (* Rows F626 to F629, F635 to F638 and F644 of
    misc/statement_report_functor.sh: an application written in a declared
    module's type (DA.Sub : MTA := Id P.Sub0 and DB.Sub := F P.Sub0) with
-   sealed held aliases below Sub. The walk of DA.Sub and DB.Sub answers
-   No_body in zero steps without stopping, so plain_prefixes counts them
-   as plain and held_chain follows the aliases below them to P0.Sub0, as
-   the base checker does (F626 to F629). F635 to F638 read Z.y through
-   X := DA.Sub.InF and XB := DB.Sub.InF, and through the sealed
-   XS : IT := DA.Sub.InF and XBS : IT := DB.Sub.InF, whose Z the closure
-   reads in their fields: the walks of X, XB, XS and XBS read no
-   application that the declared types write, so they take no step, and
-   held_chain follows each Z to P0.Sub0.InF.Z, where y has a body. F644
-   reads y through the sealed C : IZ := B.Z, with B := IdT DA.Sub.InF:
-   the walk of C reads DA's type twice (once when reading B's fields,
-   and once when the declared fallback reads B.Z in declared_below),
-   taking 22 steps in all, where each pass looks DA.Sub.InF up once
-   through Id P.Sub0 and finds the structure InF, no linked alias. *)
+   sealed held aliases below Sub. Neither MTA's typed manifests
+   (InF : IT := P.Sub0.InF) nor DTB's application Sub := F P.Sub0 binds
+   an implementation of DTA or DTB (coqc accepts an implementation that
+   gives Sub another argument), so each row names the parameter its
+   declared type gives (DA.Sub.InF.y, DA.Sub.InC.y, DB.Sub.InF.y and
+   DB.Sub.InC.y, F626 to F629) beside what the manifest reaches, where
+   Print Assumptions, which follows the manifests to P0.Sub0, is closed.
+   F635 to F638 read Z.y through X := DA.Sub.InF and XB := DB.Sub.InF,
+   and through the sealed XS : IT := DA.Sub.InF and XBS : IT := DB.Sub.InF:
+   F637 and F638 name DA.Sub.InF.Z.y and DB.Sub.InF.Z.y. DB.Sub, an
+   application of F with a body that the kernel does not check, is a copy
+   of DTB's Sub, and its walk reads that application; DA.Sub's walk reads
+   its identity application Id P.Sub0 too, which the base reads through
+   (architect, 3d50d31a). So the held chains of XS and XBS pass through
+   neither, and F635 and F636 name XS.Z.y and XBS.Z.y, their own
+   parameters (F635 named DA.Sub.InF.Z.y at 3e9c209a, whose walk of DA.Sub
+   took no step). F644 reads y through the sealed C : IZ := B.Z, with
+   B := IdT DA.Sub.InF: the walk of C takes 12 steps, its declared lookup of
+   DA.Sub.InF reading no identity application that DA's type writes (an
+   unchecked one decides no module below it). The base's reading of C
+   applies IdT, so C.y, whose reading passes DA's unchecked manifests, is
+   the parameter they declare, one declaration with DA.Sub.InF.Z.y, and the
+   report names it C.y, the first of its canonical names. *)
 Set Printing Fully Qualified.
 Module Type IZ. Parameter y : nat. End IZ.
 Module Type IT. Parameter y : nat. Declare Module Z : IZ. End IT.

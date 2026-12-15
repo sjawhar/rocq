@@ -16,7 +16,7 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F689, U3 to U9, E1
+#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F748, U3 to U9, E1
 #       rocqchk -silent -statement-report on the statement alone, at -j 1
 #       and at -j 2, each run under timeout 60.
 #       A row passes when, at both widths, the run exits 0 and prints
@@ -167,8 +167,11 @@
 #       unsealed (F119) or sealed (F120): the walk of the implementations
 #       does not find the functor, and reads the application through that
 #       alias, in the body of the functor it names, as Print Assumptions
-#       does. The alias the type's text writes links the functor to the
-#       one it names, so the copy test follows it and finds no copy there.
+#       does. That alias, a functor alias of a declared module's own type,
+#       binds no implementation of that type (the kernel does not check it),
+#       so the sealed application (F120) is a copy that names Rs.p beside
+#       the Rs.hax that body reaches, where Print Assumptions names Rs.hax
+#       (pinned).
 #       F121 to F123 (EnclIn.v) are F115's shape read one step
 #       further in: a submodule of the functor's body that an identity
 #       application of its sibling implements (F121), a functor declared in
@@ -480,8 +483,8 @@
 #       ascribed a type, which is no sealed owner: F333 an alias of Ou's FF,
 #       F341 an ascribed alias of it, F342 an alias with no type of it, F343
 #       a partial application of an ascribed alias, F344 an ascribed partial
-#       application, F345 in a functor's body, F346 in a declared module's
-#       type, whose text links it, F347 under an alias of its module, and
+#       application, F345 in a functor's body, F347 under an alias of its
+#       module, and
 #       F663 to F666, Przyklad.v's shape through FuncDict, and F667 and
 #       F668 through Impl and Impla (AscFun.v); F355,
 #       where an alias the kernel's strengthening makes
@@ -744,9 +747,12 @@
 #       base checker's lines on both leaves. F626 to F629 (DeclAppPrefix.v)
 #       put an application in a declared module's type (DA.Sub : MTA :=
 #       Id P.Sub0 and DB.Sub := F P.Sub0) with sealed held aliases below
-#       Sub: the walk of DA.Sub and DB.Sub answers no body in zero steps
-#       without stopping, so plain_prefixes counts them as plain and
-#       held_chain follows InF and InC to P0.Sub0, as the base checker does.
+#       Sub. MTA's typed manifests (InF : IT := P.Sub0.InF) and DTB's
+#       application Sub := F P.Sub0 bind no implementation of DTA or DTB
+#       (coqc accepts an implementation that gives Sub another argument), so
+#       the report names the parameter DA.Sub.InF.y, DA.Sub.InC.y,
+#       DB.Sub.InF.y or DB.Sub.InC.y beside what the manifest reaches, where
+#       Print Assumptions is closed (pinned).
 #       On the fix-leaf rows F604, F611, F613, F615, F617, F619, F621, F624,
 #       F626 and F628 the report names the flag on P0.f0 and Print
 #       Assumptions is closed (pinned). F630 to F634 are generated --declsub
@@ -765,8 +771,16 @@
 #       the unsealed X := DA.Sub.InF and XB := DB.Sub.InF (F637, F638, walk
 #       lines of X and XB pinned at 0 steps): the declared fallback reads no
 #       application that DA's and DB's types write, so those walks take no
-#       step and each is closed, as the base checker and Print Assumptions
-#       are. F639 to F643 (DeclAppImpl.v) read Z.y through a linked alias
+#       step; F637 and F638 name DA.Sub.InF.Z.y and DB.Sub.InF.Z.y, the
+#       parameter of an unchecked manifest. DB.Sub := F P.Sub0, an
+#       application of a functor with a body that the kernel does not check,
+#       is a copy of DTB's Sub whose walk reads that application, and
+#       DA.Sub's walk reads its identity application Id P.Sub0, which the
+#       base reads through (architect, 3d50d31a), so the Z of XS and XBS is
+#       held through neither and F635 and F636 name XS.Z.y and XBS.Z.y,
+#       their own parameters (F635 named DA.Sub.InF.Z.y at 3e9c209a);
+#       Print Assumptions is closed (pinned).
+#       F639 to F643 (DeclAppImpl.v) read Z.y through a linked alias
 #       In := Q in the body of a functor H, below Sub := H A that a declared
 #       module's type writes. F639 reads it through M : IT := R.D.Sub.In,
 #       below the implementation application R := F A, whose body declares
@@ -782,12 +796,17 @@
 #       the walk has taken no step, so the fallback reads no application
 #       and the walk takes none (walk lines of M0 and MU0 pinned at 0
 #       steps); each is closed. F644 (DeclAppPrefix.v) reads y through the
-#       sealed C : IZ := B.Z, with B := IdT DA.Sub.InF: the walk of C reads
-#       DA's type twice (once in B's fields and once in the declared lookup
-#       of B.Z), taking 22 steps in all (walk line of C pinned, 22 steps),
-#       with each pass looking DA.Sub.InF up once through Id P.Sub0 and
-#       finding no linked alias; it is closed, as the base checker and Print
-#       Assumptions are. F645 and F646 (DupLabel.v) read N.loop through
+#       sealed C : IZ := B.Z, with B := IdT DA.Sub.InF: the walk of C takes
+#       12 steps (walk line of C pinned): the declared lookup of DA.Sub.InF
+#       reads no identity application that DA's type writes, since an
+#       unchecked one decides no module below it (it took 22 steps at
+#       5c4f9867's predecessors, reading Id P.Sub0 in each lookup), and
+#       finds no linked alias. The base's reading of C applies IdT, so the
+#       flag is set and C.y, whose reading passes DA's unchecked manifests,
+#       is the parameter they declare, as DA.Sub.InF.Z.y is: one
+#       declaration, named C.y, the first of its canonical names (v42 named
+#       DA.Sub.InF.Z.y), where Print Assumptions is closed (pinned).
+#       F645 and F646 (DupLabel.v) read N.loop through
 #       B : S := A and B : S2 := A inside the sealed functors F1 and F2,
 #       where S declares the constant N before the module N and S2 after it,
 #       and each type's N.loop has a flagged body of its own: a label that
@@ -872,7 +891,11 @@
 #       D through that implementation, so DT is D's own type and decides,
 #       not OuterT's text (SealOut.v F682; F683 one structure deeper,
 #       SealOutD.v; F684 through a functor parameter typed by OuterT,
-#       SealOutF.v), closed as Print Assumptions finds it; F685
+#       SealOutF.v). Sub := Id P is an unchecked manifest written as an
+#       application, so it decides no module below it and the report names
+#       the parameter Outer.D.Sub.In.y (Outer.Mid.D.Sub.In.y in F683), while
+#       Print Assumptions, which follows Id P, is closed: the statement
+#       fails closed (it passed at 5c4f9867's predecessors); F685
 #       (SealOutR.v) gives OuterT's D another Sub, Id Q with y := 0, while
 #       DT's Id P makes y an axiom: the report names the axiom, under two
 #       names, as Print Assumptions names it under the first (pinned).
@@ -884,6 +907,85 @@
 #       reaches through Q.FF (F686), where Print Assumptions names RK.qa,
 #       and alone (F687), where it is closed; g names the copy's field R.d
 #       (F688, F689), where Print Assumptions is closed (all pinned).
+#       F690 to F706 (DeclMan.v) read a manifest that a declared
+#       module's own type writes and the kernel does not check: the report
+#       names the parameter the type declares beside what the manifest's
+#       expression reaches, where Print Assumptions names the expression's
+#       reach alone (pinned); where the base's reading tries the target's
+#       application and gives up (F697, F698: Y := FY N) the report names
+#       the parameter beside ax, and where it tries none (F699) the
+#       report is the base's; a manifest at an ancestor of the field's
+#       module (F703, F704) is read so too, and an untyped alias there,
+#       which the kernel checks, is followed (F705). DeclMan.v's
+#       comment says which row reads what. F346 (CopyForm.v) is the
+#       functor alias form: Rdf := Df.Gf Z, DTF writing Gf : FUN :=
+#       Ou.Sub.FF, is a copy of FUN that names Rdf.q beside Rdf.a, where
+#       Print Assumptions names Rdf.a (pinned).
+#       F707 to F713 (ManApp.v) read through an application of a functor
+#       declared with no body: a functor application below an unchecked
+#       typed manifest is a copy that names its own field beside the
+#       reach of the body the manifest's target gives (F707); a typed
+#       alias the kernel links, made by with Module, is followed, to a
+#       functor (F708) and to a module (F713) below it, and through it to
+#       an application that a declared module's type writes there, read as
+#       a copy (F714, its application line pinned); a functor below a
+#       submodule of an unchecked typed manifest is reached through the
+#       target's modules and is a copy (F715, its application line pinned);
+#       a typed manifest of a top-level declared type whose target is an
+#       application, which the base's reading tries and gives up on, names
+#       the declared parameter beside ax (F716); a functor below a sealed
+#       submodule of the target is found the same way (F717, F718); an
+#       alias or an application in a copied manifest application's body is
+#       read beside the copy's parameter (F719, F720); and a functor alias
+#       of a type's text below an unchecked manifest confirms no link, so
+#       its application is a copy (F721); a module of any kind below a
+#       copied manifest application's body (F722, F723) and an application
+#       below its text link (F724) are read so too; a sealing type's
+#       manifest and a checked with Module alias take no part (F725, F726);
+#       and a typed identity manifest names its parameter beside its reach
+#       (F727, F728); F729 to F731 (AxisMan.v, from the generator's
+#       manifest axis) read through an identity application whose argument
+#       is an unchecked manifest (F729, F730) or an application (F731), each
+#       naming the copy's parameter beside the reach; F732 and F733 read a
+#       typed identity application manifest Sub : MT := Id Y in a top-level
+#       declared module, whose application line the walk prints, and name
+#       D.Sub.c (beside ax in F732, alone in F733: the base reads through
+#       Id Y, so r-same keeps nothing there); F734 reads F721's shape at a
+#       declared module, whose own type makes the unchecked K a type's text,
+#       so the link its G writes to A0 confirms nothing and S is a copy;
+#       F735 to F739 (AxisMan.v) read an identity manifest through an alias
+#       to an application (F735), a module declared in a sealed functor's
+#       body (F736), a manifest whose target holds an application at a
+#       sealed module, which the base's reading tries and gives up on, so
+#       that the report names the parameter beside ax (F737), an untyped
+#       alias of an unchecked manifest (F738), and a checked untyped
+#       identity of an application, whose link decides, so a functor below
+#       it is no copy (F739); and a typed identity of a module in a declared
+#       functor's result type, which decides no module below it (F740);
+#       the architect's R.k, whose base closure reads F A on the term's
+#       path, so the report names D.Sub.c beside the manifest's reach
+#       (F741); a manifest whose type defines c, which names no parameter
+#       (F742); an identity through Id' X := Id X, naming the parameter
+#       beside ax (F743); and two identity applications the base's reading
+#       tries, a linked N := IdN N0 in the target (F744) and E := Id Y
+#       behind C : CT := E (F745), so that r-same does not bind and the
+#       report names the manifest's parameter beside ax; and the checked
+#       identity Sub := Id Y in
+#       the type of D, declared in a sealed O's type, whose link decides,
+#       so a functor below it is no copy (F746); a statement that reads
+#       D.Sub.c, an object of the linked identity Sub := Id Y that D's type
+#       writes, which the environment holds as an application, and D.K.c
+#       below the unchecked K : MT := Y2, so that r-same does not bind and
+#       the report names D.K.c beside ax and ax2 (F747); Sub : MT := Id Q
+#       with Q := Id Y, Id applied twice in one chain, which reaches Y, so
+#       the report names D.Sub.c beside what Y.c reaches, ax2 (F748);
+#       an application that a declared module's own type writes, typed or
+#       not, whose type no module path strengthens, is a copy of that type
+#       that names its parameter beside the reach of the functor's body
+#       (F709 to F711), where Print Assumptions names the reach alone
+#       (pinned); and an untyped identity application, which the kernel
+#       links, is followed (F712). ManApp.v's comment gives the answers of
+#       1eae4455 and of the base.
 #       An F row and U4 to U9 also need, at each width, rocqchk -compare on
 #       a theorem thm_<id> : nat proved by the statement to record exactly
 #       the axioms and flags of the row's report block, with the verdict pass
@@ -1127,6 +1229,48 @@
 #       exit 0 with one report block, the row fails only where Print
 #       Assumptions names a label the report lacks (bar_row), so a later
 #       reading that names more on a copy route keeps it passing.
+#   G10 to G35  cases of BET-1404's manifest axis (gen_copy.py CROSS_MAN,
+#       slice_man.py --seed 1404), one library each,
+#       G_man_<form>_<target>_<depth>.v, its header naming the case: a
+#       manifest that a declared module's own type writes, read below it.
+#       G10 to G17 read through an application of a functor declared with
+#       no body, one or two levels below each manifest the kernel does not
+#       check: a typed functor alias (G10, G16), an untyped one (G11, G17),
+#       a typed module manifest (G12), a typed application (G13), a typed
+#       identity application (G14) and an untyped application (G15), whose
+#       target is an application (G10, G11), another manifest (G12, G17), a
+#       structure (G13, G15) or a sealed submodule (G14, G16). G18 to G21
+#       are the classes the axis found below Print Assumptions at the fix's
+#       v26 and v28: a typed identity application of an application, read
+#       through an application (G18) and through a declared module (G19),
+#       and a functor applied below a typed (G20) or untyped (G21) identity
+#       application of another manifest. G23 is a control, an untyped
+#       module alias, which the kernel checks, of another manifest. G24 is
+#       Sub : MT := Id Y read at a declared module: the base reads the
+#       application Id Y and names Y's reach alone, so r-same does not keep
+#       that, and the report names the parameter beside it. Each runs as G1
+#       to G9 do. G22 reads N.c below a typed module manifest whose target
+#       is an application, Sub : MT := Q with Q := Hq B, at a declared
+#       module: the base's reading tries Q's application and gives up, so
+#       r-same does not bind (architect, 0283f7da: a try counts), and the
+#       report names the declared parameter beside ax, where the base named
+#       the parameter alone; one level below F716's shape. G25 to G34 are
+#       one case of each value
+#       the axis's extension adds, each below Print Assumptions at the base
+#       (slice_man.py --xforms forms-man2.txt), and run as G1 to G9 do: an
+#       alias (G25) and an identity (G26) of an application as the
+#       target; D declared in a sealed functor's body, R := F A (G27), in a
+#       sealed module O : OT (G28, an untyped identity application read
+#       through a functor) and R := IdU D (G29, a functor read below);
+#       UD0 with Module Sub := T (G30, an application submodule N := Gn B
+#       below another manifest); an alias (G31), a sealed (G32) and an
+#       application (G33) submodule in the target; and a manifest written
+#       inside a submodule M of UD (G34). G35 is the extension's class 5
+#       (mu rn-seal-d1p.ax): Sub := Y.Sb, an untyped alias of a sealed
+#       Y.Sb whose hidden N := Gn B the base's reading tries and gives up
+#       on, so r-same does not bind (architect, 0283f7da: a try counts) and
+#       the report names ax, as Print Assumptions does; the base named the
+#       sealed parameter Y.Sb.N.c alone.
 #   V9  ColdGate.v (T.ColdGate, no functor application read): M : OT := D.N,
 #       where the declared module D's type writes N := Q.Sub and Q := B
 #       seals Sub's x through the external unsafe G.f while B.Sub's x uses
@@ -1690,11 +1834,15 @@ F590 F591 F592 F593 F594 F595 F596 F597 F598 F599 F600 F601 F602 F603 F604 F605 
 F630 F631 F632 F633 F634 F635 F636 F637 F638 F639 F640 F641 F642 F643 F644 F645 F646 F647 F648 F649 F650 F651 F652 F653 F654
 F655 F656 F657 F658 F659 F660 F661 F662 F663 F664 F665 F666 F667 F668 F669 F670 F671
 F672 F673 F674 F675 F676 F677 F678 F679 F680 F681 F682 F683 F684 F685 F686 F687 F688 F689
+F690 F691 F692 F693 F694 F695 F696 F697 F698 F699 F700 F701 F702 F703 F704 F705 F706
+F707 F708 F709 F710 F711 F712 F713 F714 F715 F716 F717 F718 F719 F720 F721
+F722 F723 F724 F725 F726 F727 F728 F729 F730 F731 F732 F733 F734
+F735 F736 F737 F738 F739 F740 F741 F742 F743 F744 F745 F746 F747 F748
 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19
 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 S62 B1 B2 B3 B4 B5 B6
 E1 E2 E3 X1 L2 L3 D1 Q1 Q2 Q3 W1 W2 W2b W5 W6 W7 W8 V1 V3 V7 V8 V9 V10 V11 V12 V13 V14 V15 V16 V17 V18 V19 V20 V21 V22 V23 V24 V25 V26 V27 V28 V29 V30 V31 V32 V33 V34 V35 V36 H1 H2 H3 H4 H5 H6 H7 K1 K2 K3 K4 K5 K6 K7 K8 K8b
 Y1 Y2 Y3 Y4 Y5 Y6 Y7 Y8 Y9 Y10 Y11 Y12
-G1 G2 G3 G4 G5 G6 G7 G8 G9
+G1 G2 G3 G4 G5 G6 G7 G8 G9 G10 G11 G12 G13 G14 G15 G16 G17 G18 G19 G20 G21 G22 G23 G24 G25 G26 G27 G28 G29 G30 G31 G32 G33 G34 G35
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
 C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42 C43 C44 C45 C46 C47
 C48 C49 C50 C51 C52 C53 C54 C55 C56 C57 C58 C59 C60 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 C97
@@ -1704,23 +1852,23 @@ P59 P59b'
 # U2 are statement_report_view.sh's rows of outcome-1 (alias_module and
 # fun_alias): the map names them, and this script does not run or count them.
 paths='not-algebraic: U3 F162 F190 F566
-outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 F147 F148 F148b F150 F154 F155 F156 F157 F163 F164 F165 F166 F169 F175 F176 F191 F196 F197 F198 F201 F202 F203 F204 F205 F206 F207 F208 F209 F210 F211 F212 F213 F238 F239 F240 F241 F242 F243 F244 F245 F247 F248 F249 F250 F252 F254 F256 F258 F267 F268 F376 F555 F556 F557 F558 F564 F596 F597 F598 F599 F600 F601 F602 F603 F604 F605 F606 F607 F608 F609 F610 F611 F612 F613 F614 F615 F616 F617 F618 F619 F620 F621 F622 F623 F624 F625 F626 F627 F628 F629 F630 F631 F632 F633 F634 F635 F636 F637 F638 F639 F640 F641 F642 F643 F644 F647 F648 F649 F650 F651 F652 F653 F654 F682 F683 F684 F685 U4 U5 U6 U7 U8 U9 V9 V10 V11 V13 V15
+outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 F147 F148 F148b F150 F154 F155 F156 F157 F163 F164 F165 F166 F169 F175 F176 F191 F196 F197 F198 F201 F202 F203 F204 F205 F206 F207 F208 F209 F210 F211 F212 F213 F238 F239 F240 F241 F242 F243 F244 F245 F247 F248 F249 F250 F252 F254 F256 F258 F267 F268 F376 F555 F556 F557 F558 F564 F596 F597 F598 F599 F600 F601 F602 F603 F604 F605 F606 F607 F608 F609 F610 F611 F612 F613 F614 F615 F616 F617 F618 F619 F620 F621 F622 F623 F624 F625 F626 F627 F628 F629 F630 F631 F632 F633 F634 F635 F636 F637 F638 F639 F640 F641 F642 F643 F644 F647 F648 F649 F650 F651 F652 F653 F654 F682 F683 F684 F685 F690 F691 F692 F693 F694 F695 F696 F697 F698 F699 F703 F704 F705 F706 F712 F713 F716 F725 F726 F727 F728 F732 F733 F735 F736 F737 F738 F740 F741 F742 F743 F744 F745 F747 F748 U4 U5 U6 U7 U8 U9 V9 V10 V11 V13 V15
 outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 F101 F104 F111 F112 F115 F118 F122 F123 F130 F131 F132 F139 F149 F151 F152 F153 F158 F159 F160 F161 F167 F168 F170 F171 F172 F173 F174 F177 F178 F179 F180 F181 F182 F183 F184 F185 F186 F187 F188 F189 F192 F193 F194 F195 F199 F214 F215 F216 F217 F218 F219 F220 F221 F222 F223 F224 F225 F226 F227 F228 F229 F230 F231 F232 F233 F234 F235 F236 F237 F246 F251 F253 F255 F257 F259 F260 F261 F262 F263 F264 F265 F266 F563 F565 F567 F568 F569 F570 F571 F572 F573 F577 F578 F579 F580 F581 F582 F583 F584 F585 F586 F587 F588 F589 F590 F591 F592 F593 F594 F595 F645 F646 B1 B2 B4 B5 E1 E2 X1 V16
-no-body: F17 F34 F35 F79 F80 F86 F87 F88 F89 F90 F91 F92 F93 F94 F95 F96 F97 F98 F99 F100 F102 F103 F105 F106 F113 F114 F119 F120 F124 F125 F133 F137 F138 F140 F142 F143 F144 F145 F146 F200 F670 F671 F672 F673 F674 F675 F676 F677 F678
+no-body: F17 F34 F35 F79 F80 F86 F87 F88 F89 F90 F91 F92 F93 F94 F95 F96 F97 F98 F99 F100 F102 F103 F105 F106 F113 F114 F119 F124 F125 F133 F137 F138 F140 F142 F143 F144 F145 F146 F200 F670 F671 F672 F673 F674 F675 F676 F677 F678
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 S62 Q1 W2 W2b V3 V7 V8 V12 V14 V28 V33 V34 V35 V36 L2 L3 B3 B6
 no-refusal: V1 Q2 Q3 W1 W5 W6 W7 W8 H1 H2 H3 H4 H5 H6 H7
 memo-guards: V19 V20 V21 V22 V23
 compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45 C48 C49 C55 C56 C60 P59 P59b K1 K2 K4 K5 K6 K7 C97
 compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 E3 K3 K8 K8b
 fresh-walk: D1
-copy: F269 F278 F285 F286 F290 F292 F296 F298 F299 F300 F301 F304 F305 F309 F310 F311 F315 F317 F318 F320 F321 F322 F323 F325 F326 F327 F328 F329 F330 F331 F332 F334 F335 F336 F337 F338 F339 F340 F349 F350 F351 F352 F353 F358 F359 F360 F364 F365 F366 F367 F368 F371 F372 F377 F378 F379 F380 F381 F382 F384 F385 F386 F387 F388 F389 F390 F391 F394 F395 F396 F397 F399 F400 F401 F402 F404 F405 F406 F407 F409 F410 F411 F412 F414 F415 F416 F417 F419 F421 F422 F423 F424 F425 F426 F427 F428 F429 F430 F431 F432 F433 F434 F435 F436 F437 F438 F439 F440 F441 F442 F443 F444 F445 F446 F447 F448 F449 F450 F451 F452 F453 F454 F455 F456 F457 F458 F459 F460 F461 F462 F463 F464 F466 F467 F468 F469 F471 F472 F473 F474 F475 F476 F477 F478 F480 F481 F482 F483 F485 F486 F487 F488 F489 F490 F491 F492 F493 F494 F495 F496 F497 F498 F499 F500 F501 F502 F503 F504 F505 F506 F507 F508 F510 F511 F512 F513 F515 F516 F517 F518 F519 F520 F521 F522 F524 F525 F526 F527 F529 F530 F531 F532 F534 F535 F536 F537 F539 F540 F541 F542 F544 F545 F546 F547 F549 F550 F552 F553 F574 F575 F669 F679 F680 F681 F686 F687 F688 F689
+copy: F120 F269 F278 F285 F286 F290 F292 F296 F298 F299 F300 F301 F304 F305 F309 F310 F311 F315 F317 F318 F320 F321 F322 F323 F325 F326 F327 F328 F329 F330 F331 F332 F334 F335 F336 F337 F338 F339 F340 F346 F349 F350 F351 F352 F353 F358 F359 F360 F364 F365 F366 F367 F368 F371 F372 F377 F378 F379 F380 F381 F382 F384 F385 F386 F387 F388 F389 F390 F391 F394 F395 F396 F397 F399 F400 F401 F402 F404 F405 F406 F407 F409 F410 F411 F412 F414 F415 F416 F417 F419 F421 F422 F423 F424 F425 F426 F427 F428 F429 F430 F431 F432 F433 F434 F435 F436 F437 F438 F439 F440 F441 F442 F443 F444 F445 F446 F447 F448 F449 F450 F451 F452 F453 F454 F455 F456 F457 F458 F459 F460 F461 F462 F463 F464 F466 F467 F468 F469 F471 F472 F473 F474 F475 F476 F477 F478 F480 F481 F482 F483 F485 F486 F487 F488 F489 F490 F491 F492 F493 F494 F495 F496 F497 F498 F499 F500 F501 F502 F503 F504 F505 F506 F507 F508 F510 F511 F512 F513 F515 F516 F517 F518 F519 F520 F521 F522 F524 F525 F526 F527 F529 F530 F531 F532 F534 F535 F536 F537 F539 F540 F541 F542 F544 F545 F546 F547 F549 F550 F552 F553 F574 F575 F669 F679 F680 F681 F686 F687 F688 F689 F700 F701 F702 F707 F709 F710 F711 F714 F715 F717 F718 F719 F720 F721 F722 F723 F724 F729 F730 F731 F734
 copy-field: F270 F271 F279 F281 F282 F283 F284 F314 F357 F363 F655 F656 F657 F658 F659 F660 F661 F662 V17 V18
-not-copy-body: F272 F274 F333 F341 F342 F343 F344 F345 F346 F347 F348 F355 F361 F362 F369 F370 F373 F374 F375 F383 F392 F393 F398 F403 F408 F413 F418 F420 F465 F470 F479 F484 F509 F514 F523 F528 F533 F538 F543 F548 F551 F554 F559 F560 F561 F562 F576 F663 F664 F665 F666 F667 F668
+not-copy-body: F272 F274 F333 F341 F342 F343 F344 F345 F347 F348 F355 F361 F362 F369 F370 F373 F374 F375 F383 F392 F393 F398 F403 F408 F413 F418 F420 F465 F470 F479 F484 F509 F514 F523 F528 F533 F538 F543 F548 F551 F554 F559 F560 F561 F562 F576 F663 F664 F665 F666 F667 F668 F708 F739 F746
 not-copy-sealed: F273 F288 F289 F293 F294 F297 F303 F306 F307 F308 F316 F324 F354
 not-copy-application: F280 F287 F291 F295 F302 F312 F313 F319
 statement-tables: Y1 Y2 Y3 Y4 Y5 Y6 Y7 Y8 Y9 Y10 Y11 Y12
 type-only: F275 F276 F277 F356 V24 V25 V26 V27 V29 V30 V31 V32
-pa-bar: G1 G2 G3 G4 G5 G6 G7 G8 G9'
+pa-bar: G1 G2 G3 G4 G5 G6 G7 G8 G9 G10 G11 G12 G13 G14 G15 G16 G17 G18 G19 G20 G21 G22 G23 G24 G25 G26 G27 G28 G29 G30 G31 G32 G33 G34 G35'
 view_rows='U1 U2'
 
 declare -A path_of path_err
@@ -1871,7 +2019,7 @@ row F116 S4_17535850 T.S4_17535850.s outcome-1 T.S4_17535850.M3.M0.Sub0.x0,T.S4_
 row F117 S4_29218047 T.S4_29218047.s outcome-1 T.S4_29218047.M4.R1.p1 unsafe-fixpoint:T.S4_29218047.M2.M0.g0
 row F118 M3_0027682 T.M3_0027682.s outcome-2 T.M3_0027682.M3.M0.ax0 -
 row F119 PAlFun T.PAlFun.fa2 no-body T.PAlFun.Ra.hax -
-row F120 PAlFun T.PAlFun.fs no-body T.PAlFun.Rs.hax -
+row F120 PAlFun T.PAlFun.fs copy T.PAlFun.Rs.hax,T.PAlFun.Rs.p -
 row F121 EnclIn T.EnclIn.f121 outcome-1 - unsafe-fixpoint:T.EnclIn.Ms.f
 row F122 EnclIn T.EnclIn.f122 outcome-2 - unsafe-fixpoint:T.EnclIn.Mb.f
 row F123 EnclIn T.EnclIn.f123 outcome-2 - unsafe-fixpoint:T.EnclIn.Mc.f
@@ -2097,7 +2245,7 @@ row F342 CopyForm T.CopyForm.f342 not-copy-body T.CopyForm.Rguf.a -
 row F343 CopyForm T.CopyForm.f343 not-copy-body T.CopyForm.Rgpp.a -
 row F344 CopyForm T.CopyForm.f344 not-copy-body T.CopyForm.Rgq.a -
 row F345 CopyForm T.CopyForm.f345 not-copy-body T.CopyForm.Rhf.a -
-row F346 CopyForm T.CopyForm.f346 not-copy-body T.CopyForm.Rdf.a -
+row F346 CopyForm T.CopyForm.f346 copy T.CopyForm.Rdf.a,T.CopyForm.Rdf.q -
 row F347 CopyForm T.CopyForm.f347 not-copy-body T.CopyForm.Rko.a -
 row F348 CopyForm T.CopyForm.f348 not-copy-body T.CopyForm.Rgu0.a -
 row F349 CopyForm T.CopyForm.f349 copy T.CopyForm.Rfa.a,T.CopyForm.Rfa.q -
@@ -2377,25 +2525,25 @@ row F622 D1_0003848 T.D1_0003848.s outcome-1 - -
 row F623 D2_0001501 T.D2_0001501.s outcome-1 - indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.D2_0001501.P0.f0
 row F624 IdFbody T.IdFbody.sf outcome-1 - indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.IdFbody.P0.f0
 row F625 IdFbody T.IdFbody.sc outcome-1 - -
-row F626 DeclAppPrefix T.DeclAppPrefix.saf outcome-1 - indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.DeclAppPrefix.P0.f0
-row F627 DeclAppPrefix T.DeclAppPrefix.sac outcome-1 - -
-row F628 DeclAppPrefix T.DeclAppPrefix.sbf outcome-1 - indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.DeclAppPrefix.P0.f0
-row F629 DeclAppPrefix T.DeclAppPrefix.sbc outcome-1 - -
+row F626 DeclAppPrefix T.DeclAppPrefix.saf outcome-1 T.DeclAppPrefix.DA.Sub.InF.y indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.DeclAppPrefix.P0.f0
+row F627 DeclAppPrefix T.DeclAppPrefix.sac outcome-1 T.DeclAppPrefix.DA.Sub.InC.y -
+row F628 DeclAppPrefix T.DeclAppPrefix.sbf outcome-1 T.DeclAppPrefix.DB.Sub.InF.y indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.DeclAppPrefix.P0.f0
+row F629 DeclAppPrefix T.DeclAppPrefix.sbc outcome-1 T.DeclAppPrefix.DB.Sub.InC.y -
 row F630 D0_0001441 T.D0_0001441.s outcome-1 - indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.D0_0001441.P0.f0
 row F631 D1_0003841 T.D1_0003841.s outcome-1 - indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.D1_0003841.P0.f0
 row F632 D2_0001441 T.D2_0001441.s outcome-1 - indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.D2_0001441.P0.f0
 row F633 D3_0003857 T.D3_0003857.s outcome-1 - indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.D3_0003857.P0.f0
 row F634 D1_0002241 T.D1_0002241.s outcome-1 - indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.D1_0002241.P0.f0
-row F635 DeclAppPrefix T.DeclAppPrefix.sxs outcome-1 - -
-row F636 DeclAppPrefix T.DeclAppPrefix.sxbs outcome-1 - -
-row F637 DeclAppPrefix T.DeclAppPrefix.sx outcome-1 - -
-row F638 DeclAppPrefix T.DeclAppPrefix.sxb outcome-1 - -
+row F635 DeclAppPrefix T.DeclAppPrefix.sxs outcome-1 T.DeclAppPrefix.XS.Z.y -
+row F636 DeclAppPrefix T.DeclAppPrefix.sxbs outcome-1 T.DeclAppPrefix.XBS.Z.y -
+row F637 DeclAppPrefix T.DeclAppPrefix.sx outcome-1 T.DeclAppPrefix.DA.Sub.InF.Z.y -
+row F638 DeclAppPrefix T.DeclAppPrefix.sxb outcome-1 T.DeclAppPrefix.DB.Sub.InF.Z.y -
 row F639 DeclAppImpl T.DeclAppImpl.s outcome-1 - -
 row F640 DeclAppImpl T.DeclAppImpl.su outcome-1 - -
 row F641 DeclAppImpl T.DeclAppImpl.s2 outcome-1 - -
 row F642 DeclAppImpl T.DeclAppImpl.s0 outcome-1 - -
 row F643 DeclAppImpl T.DeclAppImpl.su0 outcome-1 - -
-row F644 DeclAppPrefix T.DeclAppPrefix.sc outcome-1 - -
+row F644 DeclAppPrefix T.DeclAppPrefix.sc outcome-1 T.DeclAppPrefix.C.y -
 row F645 DupLabel T.DupLabel.sb outcome-2 - unsafe-fixpoint:T.DupLabel.R1.A.N.loop,unsafe-fixpoint:T.DupLabel.R1.B.N.loop
 row F646 DupLabel T.DupLabel.sb2 outcome-2 - unsafe-fixpoint:T.DupLabel.R2.A.N.loop,unsafe-fixpoint:T.DupLabel.R2.B.N.loop
 row F647 DeclImplApp T.DeclImplApp.s2_closed outcome-1 - -
@@ -2433,14 +2581,73 @@ row F678 SealText T.SealText.f2 no-body T.SealText.Rg.q -
 row F679 CopyBelow T.CopyBelow.f copy T.CopyBelow.R2.q -
 row F680 CopyBelow T.CopyBelow.fa copy T.CopyBelow.R2a.q -
 row F681 CopyBelow T.CopyBelow.fi copy T.CopyBelow.R2i.q -
-row F682 SealOut T.SealOut.q outcome-1 - -
-row F683 SealOutD T.SealOutD.q outcome-1 - -
-row F684 SealOutF T.SealOutF.q outcome-1 - -
+row F682 SealOut T.SealOut.q outcome-1 T.SealOut.Outer.D.Sub.In.y -
+row F683 SealOutD T.SealOutD.q outcome-1 T.SealOutD.Outer.Mid.D.Sub.In.y -
+row F684 SealOutF T.SealOutF.q outcome-1 T.SealOutF.Outer.D.Sub.In.y -
 row F685 SealOutR T.SealOutR.q outcome-1 T.SealOutR.Outer.D.Sub.In.y,T.SealOutR.P0.In.y -
 row F686 CopyHid T.CopyHid.f copy T.CopyHid.RK.c,T.CopyHid.RK.qa -
 row F687 CopyHid0 T.CopyHid0.f copy T.CopyHid0.RK.c -
 row F688 CopyHid T.CopyHid.g copy T.CopyHid.R.d -
 row F689 CopyHid0 T.CopyHid0.g copy T.CopyHid0.R.d -
+row F690 DeclMan T.DeclMan.f outcome-1 T.DeclMan.P.K.c,T.DeclMan.ax -
+row F691 DeclMan T.DeclMan.fi outcome-1 T.DeclMan.P.K.c,T.DeclMan.ax -
+row F692 DeclMan T.DeclMan.fm outcome-1 T.DeclMan.Pm.M.K.c,T.DeclMan.ax -
+row F693 DeclMan T.DeclMan.fa outcome-1 T.DeclMan.Pa.K.c,T.DeclMan.Ya.c -
+row F694 DeclMan T.DeclMan.fd outcome-1 T.DeclMan.Pd.K.c,T.DeclMan.ax -
+row F695 DeclMan T.DeclMan.fy outcome-1 T.DeclMan.Py.K.c -
+row F696 DeclMan T.DeclMan.fz outcome-1 T.DeclMan.Pz.K.c -
+row F697 DeclMan T.DeclMan.g outcome-1 T.DeclMan.D.K.c,T.DeclMan.ax -
+row F698 DeclMan T.DeclMan.ge outcome-1 T.DeclMan.D.K.c,T.DeclMan.ax -
+row F699 DeclMan T.DeclMan.gd outcome-1 T.DeclMan.ax -
+row F700 DeclMan T.DeclMan.ff copy T.DeclMan.Rf.c,T.DeclMan.a -
+row F701 DeclMan T.DeclMan.fu copy T.DeclMan.Ru.c,T.DeclMan.a -
+row F702 DeclMan T.DeclMan.fz2 copy T.DeclMan.Rz.c -
+row F703 DeclMan T.DeclMan.f15 outcome-1 T.DeclMan.PM.M.K.c,T.DeclMan.ax -
+row F704 DeclMan T.DeclMan.f15i outcome-1 T.DeclMan.PM.M.K.c,T.DeclMan.ax -
+row F705 DeclMan T.DeclMan.f15u outcome-1 T.DeclMan.ax -
+row F706 DeclMan T.DeclMan.fo outcome-1 T.DeclMan.Po.K.l,T.DeclMan.ax -
+row F707 ManApp T.ManApp.F1.s copy T.ManApp.F1.App.x,T.ManApp.F1.ax -
+row F708 ManApp T.ManApp.F2.s not-copy-body T.ManApp.F2.ax -
+row F709 ManApp T.ManApp.F3a.s copy T.ManApp.F3a.R.Sub.c,T.ManApp.F3a.ax -
+row F710 ManApp T.ManApp.F3b.s copy T.ManApp.F3b.R.Sub.c,T.ManApp.F3b.ax -
+row F711 ManApp T.ManApp.F3c.s copy T.ManApp.F3c.Outer.D.Sub.c,T.ManApp.F3c.ax -
+row F712 ManApp T.ManApp.F3i.s outcome-1 T.ManApp.F3i.ax -
+row F713 ManApp T.ManApp.F2m.s outcome-1 T.ManApp.F2m.ax -
+row F714 ManApp T.ManApp.F2d.s copy T.ManApp.F2d.DM.Sub.N.x,T.ManApp.F2d.ax -
+row F715 ManApp T.ManApp.R2F2.s copy T.ManApp.R2F2.S.c,T.ManApp.R2F2.ax -
+row F716 ManApp T.ManApp.R2F4.s outcome-1 T.ManApp.R2F4.D.Sub.c,T.ManApp.R2F4.ax -
+row F717 ManApp T.ManApp.R3F1.s copy T.ManApp.R3F1.S.c,T.ManApp.R3F1.ax -
+row F718 ManApp T.ManApp.R3F1b.s copy T.ManApp.R3F1b.S.c,T.ManApp.R3F1b.ax -
+row F719 ManApp T.ManApp.R3F2.s copy T.ManApp.R3F2.R.Sub.N.c,T.ManApp.R3F2.ax -
+row F720 ManApp T.ManApp.R3F2b.s copy T.ManApp.R3F2b.R.Sub.N.c,T.ManApp.R3F2b.ax -
+row F721 ManApp T.ManApp.R3F3.s copy T.ManApp.R3F3.S.c,T.ManApp.R3F3.a -
+row F722 ManApp T.ManApp.R4F1.s copy T.ManApp.R4F1.R.Sub.N.M.c,T.ManApp.R4F1.W.M.ax -
+row F723 ManApp T.ManApp.R4F1b.s copy T.ManApp.R4F1b.R.Sub.N.N2.c,T.ManApp.R4F1b.W.ax -
+row F724 ManApp T.ManApp.R4F2.s copy T.ManApp.R4F2.Q.c,T.ManApp.R4F2.a -
+row F725 ManApp T.ManApp.R4F3a.s outcome-1 T.ManApp.R4F3a.a -
+row F726 ManApp T.ManApp.R4F3b.s outcome-1 - -
+row F727 ManApp T.ManApp.R4F6.s outcome-1 T.ManApp.R4F6.R.Sub.N.c,T.ManApp.R4F6.ax -
+row F728 ManApp T.ManApp.R4F5.s outcome-1 T.ManApp.R4F5.P0.ax,T.ManApp.R4F5.R.Sub.c -
+row F729 AxisMan T.AxisMan.Iu.s copy T.AxisMan.Iu.S.c,T.AxisMan.Iu.ax -
+row F730 AxisMan T.AxisMan.It.s copy T.AxisMan.It.S.c,T.AxisMan.It.ax -
+row F731 AxisMan T.AxisMan.Ia.s copy T.AxisMan.Ia.R.Sub.c,T.AxisMan.Ia.ax -
+row F732 AxisMan T.AxisMan.Iy.s outcome-1 T.AxisMan.Iy.D.Sub.c,T.AxisMan.Iy.ax -
+row F733 AxisMan T.AxisMan.Iyc.s outcome-1 T.AxisMan.Iyc.D.Sub.c -
+row F734 AxisMan T.AxisMan.R3d.s copy T.AxisMan.R3d.S.c,T.AxisMan.R3d.a -
+row F735 AxisMan T.AxisMan.B1m.s outcome-1 T.AxisMan.B1m.D.Sub.c,T.AxisMan.B1m.ax -
+row F736 AxisMan T.AxisMan.B2m.s outcome-1 T.AxisMan.B2m.R.D.Sub.c,T.AxisMan.B2m.ax -
+row F737 AxisMan T.AxisMan.R3m.s outcome-1 T.AxisMan.R3m.O.D.Sub.N.c,T.AxisMan.R3m.ax -
+row F738 AxisMan T.AxisMan.R2m.s outcome-1 T.AxisMan.R2m.D2.K.N.c,T.AxisMan.R2m.ax -
+row F739 AxisMan T.AxisMan.RNm.s not-copy-body T.AxisMan.RNm.ax -
+row F740 AxisMan T.AxisMan.R1m.s outcome-1 T.AxisMan.R1m.R.Sub.N.c,T.AxisMan.R1m.ax -
+row F741 AxisMan T.AxisMan.Rk.s outcome-1 T.AxisMan.Rk.D.Sub.c,T.AxisMan.Rk.ax -
+row F742 AxisMan T.AxisMan.RNd2.s outcome-1 T.AxisMan.RNd2.ax -
+row F743 AxisMan T.AxisMan.IdP.s outcome-1 T.AxisMan.IdP.O.D.Sub.N.c,T.AxisMan.IdP.ax -
+row F744 AxisMan T.AxisMan.IdN.s outcome-1 T.AxisMan.IdN.D.Sub.N.c,T.AxisMan.IdN.ax -
+row F745 AxisMan T.AxisMan.IdAl.s outcome-1 T.AxisMan.IdAl.D.Sub.c,T.AxisMan.IdAl.ax,T.AxisMan.IdAl.ax2 -
+row F746 AxisMan T.AxisMan.Ro.s not-copy-body T.AxisMan.Ro.ax -
+row F747 AxisMan T.AxisMan.LI.s outcome-1 T.AxisMan.LI.D.K.c,T.AxisMan.LI.ax,T.AxisMan.LI.ax2 -
+row F748 AxisMan T.AxisMan.IdTwice.s outcome-1 T.AxisMan.IdTwice.D.Sub.c,T.AxisMan.IdTwice.ax2 -
 row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
 row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
 row U5 Al T.Al.u5 outcome-1 - -
@@ -2562,6 +2769,32 @@ row G6 G_alias_nc T.G_alias_nc.f pa-bar - -
 row G7 G_body_ob T.G_body_ob.f pa-bar - -
 row G8 G_declared_cp T.G_declared_cp.f pa-bar - -
 row G9 G_alias_op T.G_alias_op.f pa-bar - -
+row G10 G_man_ft_appl_d2f T.G_man_ft_appl_d2f.f pa-bar - -
+row G11 G_man_fu_appl_d1f T.G_man_fu_appl_d1f.f pa-bar - -
+row G12 G_man_mt_man_d1f T.G_man_mt_man_d1f.f pa-bar - -
+row G13 G_man_at_str_d2m T.G_man_at_str_d2m.f pa-bar - -
+row G14 G_man_it_seal_d2f T.G_man_it_seal_d2f.f pa-bar - -
+row G15 G_man_au_str_d2m T.G_man_au_str_d2m.f pa-bar - -
+row G16 G_man_ft_seal_d1m T.G_man_ft_seal_d1m.f pa-bar - -
+row G17 G_man_fu_man_d1m T.G_man_fu_man_d1m.f pa-bar - -
+row G18 G_man_it_appl_d0 T.G_man_it_appl_d0.f pa-bar - -
+row G19 G_man_it_appl_d2m_rn T.G_man_it_appl_d2m_rn.f pa-bar - -
+row G20 G_man_it_man_d2f T.G_man_it_man_d2f.f pa-bar - -
+row G21 G_man_iu_man_d1f T.G_man_iu_man_d1f.f pa-bar - -
+row G22 G_man_mt_appl_d1m_rn_rs T.G_man_mt_appl_d1m_rn_rs.f pa-bar - -
+row G23 G_man_mu_man_d1m_ctl T.G_man_mu_man_d1m_ctl.f pa-bar - -
+row G24 G_man_it_man_d0_rn T.G_man_it_man_d0_rn.f pa-bar - -
+row G25 G_man_fu_aappl_d2m T.G_man_fu_aappl_d2m.f pa-bar - -
+row G26 G_man_it_iappl_d1m T.G_man_it_iappl_d1m.f pa-bar - -
+row G27 G_man_fu_appl_d1f_rf T.G_man_fu_appl_d1f_rf.f pa-bar - -
+row G28 G_man_iu_str_d2f_ro T.G_man_iu_str_d2f_ro.f pa-bar - -
+row G29 G_man_at_str_d2f_ri T.G_man_at_str_d2f_ri.f pa-bar - -
+row G30 G_man_wm_man_d1p T.G_man_wm_man_d1p.f pa-bar - -
+row G31 G_man_it_appl_d1a_rn T.G_man_it_appl_d1a_rn.f pa-bar - -
+row G32 G_man_ft_appl_d1s T.G_man_ft_appl_d1s.f pa-bar - -
+row G33 G_man_it_appl_d1p_rn T.G_man_it_appl_d1p_rn.f pa-bar - -
+row G34 G_man_ft_appl_dn_rn T.G_man_ft_appl_dn_rn.f pa-bar - -
+row G35 G_man_mu_seal_d1p_rn T.G_man_mu_seal_d1p_rn.f pa-bar - -
 row Y1 Deep12 c,sq,sd,c statement-tables - -
 row Y2 Deep16 c,sq,sd,c statement-tables - -
 row Y3 Deep20 c,sq,sd,c statement-tables - -
@@ -2730,8 +2963,14 @@ F=misc/statement_report_functor
 # requires T.O3_0626147 and T.O3_0626247.
 flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide HidInd DeclFun Below DeclApp DeclMod X1_0000061 X1_0000121 X2_0000241 X2_0008993 PArgs PLocal PSelf PWrap PBody PMani S2_0017667 S4_23277468 AlSrc ArgInd HidDecl EnclFix S4_17535850 S4_29218047 M3_0027682 PAlFun EnclIn DeclLev PIn PAlOut POpq PInd PSelfD PAlU PHid2 Once DeclLevApp PFull EnclIn3 PFr PEnv PDL2 PDLm PTie4 PTie5 Fal FalArg FalInd AppIn AlArg SealIn Opq AlApp IdIn NestApp SubK TopZ OwnInd AlIn SealSub SealAl O2_0007299 O3_0649795 AppSeal AppBody SealBody AppSealW AlBody IdBody AppSealR SealFixBody SealW AlW AlSub IndK O3_0397546 Q2_0001199 Q2_0001200 IdSeal ScopeTwo GOut ImplSeal SubChain HidApp S3_0017700 M3_0019833 M2_0003761 M2_0003793 ArgSeal ArgAl ArgDecl ArgHid ArgSub M2_0000258 S4_2465020 S4_15741362 S4_15691184 ChnII PArgFix PArgAx POutFix POutAx PInWFix PInWAx PReadFix PReadAx PChainFix PChainAx PDeepFix PDeepAx PDeclFix PDeclAx PDeclSubFix PDeclSubAx RdAx RdFix RdAsm RdDecl RdOAx RdOFix RdOAsm RdODecl Z2 Z6 Z8 Z9 Z10 A2 A4 A6 X16 X17 X18 X19 X20 X32 A4Q Z2Q Z8Q Copy STsub P1 CopyForm OwnSub OwnView OwnViewAx OwnBind OwnBindAx OwnNest OwnNestAx OwnDecl NoApp MkHid TwoDecl TwoBody Manifest NestedId SigAl O3_0626147 O3_0235075 O3_0626247 Mixed ColdGate IdAlias IdGate DeclSub ClassProbe D3_0013301 D3_0013302 D3_0012824 D3_0012984 D3_0013144 D3_0013304 D3_0013464 D0_0001443 D0_0001444 D0_0001445 D0_0001446 D0_0001447 D0_0001448 D1_0003843 D1_0003844 D1_0003845 D1_0003846 D1_0003847 D1_0003848 D2_0001501 IdFbody DeclAppPrefix D0_0001441 D1_0003841 D2_0001441 D3_0003857 D1_0002241 DeclAppImpl FieldIndex DupLabel DeclImplApp AltView'
 flibs="$flibs CopyType CopyParam AscFun AscText BelowCopy SealText CopyBelow"
-flibs="$flibs SealOut SealOutD SealOutF SealOutR CopyHid CopyHid0"
+flibs="$flibs SealOut SealOutD SealOutF SealOutR CopyHid CopyHid0 DeclMan ManApp AxisMan"
 flibs="$flibs G_d1a_ea G_d1b_op G_d1n_aa2 G_d2_oa G_d3_ps G_alias_nc G_body_ob G_declared_cp G_alias_op"
+flibs="$flibs G_man_ft_appl_d2f G_man_fu_appl_d1f G_man_mt_man_d1f G_man_at_str_d2m G_man_it_seal_d2f"
+flibs="$flibs G_man_au_str_d2m G_man_ft_seal_d1m G_man_fu_man_d1m G_man_it_appl_d0 G_man_it_appl_d2m_rn"
+flibs="$flibs G_man_it_man_d2f G_man_iu_man_d1f G_man_mt_appl_d1m_rn_rs G_man_mu_man_d1m_ctl G_man_it_man_d0_rn"
+flibs="$flibs G_man_fu_aappl_d2m G_man_it_iappl_d1m G_man_fu_appl_d1f_rf G_man_iu_str_d2f_ro G_man_at_str_d2f_ri"
+flibs="$flibs G_man_wm_man_d1p G_man_it_appl_d1a_rn G_man_ft_appl_d1s G_man_it_appl_d1p_rn G_man_ft_appl_dn_rn"
+flibs="$flibs G_man_mu_seal_d1p_rn"
 
 # shellcheck source=misc/rocqchk_summary_common.bash
 . misc/rocqchk_summary_common.bash
@@ -2770,7 +3009,8 @@ declare -A pa_pin=([F37]='T.Al.CB.a|-' [F38]='T.Al.EB.a|-'
   [F600]='-|-' [F601]='-|-' [F602]='-|-' [F603]='-|-'
   [F604]='-|-' [F611]='-|-' [F613]='-|-' [F615]='-|-' [F617]='-|-' [F619]='-|-' [F621]='-|-'
   [F623]='-|unsafe-fixpoint:T.D2_0001501.Q2.f0' [F624]='-|-'
-  [F626]='-|-' [F628]='-|-'
+  [F626]='-|-' [F628]='-|-' [F627]='-|-' [F629]='-|-' [F635]='-|-' [F636]='-|-'
+  [F637]='-|-' [F638]='-|-' [F644]='-|-' [F120]='T.PAlFun.Rs.hax|-'
   [F630]='-|-' [F631]='-|-' [F632]='-|-' [F633]='-|-' [F634]='-|-'
   [F177]='-|-' [F178]='-|-' [F179]='-|-' [F180]='-|-' [F181]='-|-' [F182]='-|-' [F183]='-|-' [F184]='-|-'
   [F185]='-|-' [F186]='-|-' [F187]='-|-' [F188]='-|-' [F189]='-|-' [F190]='-|-' [F191]='-|-'
@@ -2866,8 +3106,28 @@ declare -A pa_pin=([F37]='T.Al.CB.a|-' [F38]='T.Al.EB.a|-'
   [F659]='-|-' [F660]='-|-' [F661]='T.CopyParam.Z.p|-' [F662]='-|-'
   [F663]='-|-' [F666]='-|-' [F669]='T.AscFun.Rgfi.a|-'
   [F679]='-|-' [F680]='-|-' [F681]='-|-'
+  [F682]='-|-' [F683]='-|-' [F684]='-|-'
   [F685]='T.SealOutR.Outer.D.Sub.In.y|-' [F686]='T.CopyHid.RK.qa|-' [F687]='-|-'
   [F688]='-|-' [F689]='-|-'
+  [F690]='T.DeclMan.ax|-' [F691]='T.DeclMan.ax|-' [F692]='T.DeclMan.ax|-'
+  [F693]='T.DeclMan.Pa.K.c|-' [F694]='T.DeclMan.ax|-' [F695]='-|-' [F696]='-|-'
+  [F697]='T.DeclMan.ax|-' [F698]='T.DeclMan.ax|-' [F700]='T.DeclMan.a|-'
+  [F701]='T.DeclMan.a|-' [F702]='-|-' [F703]='T.DeclMan.ax|-' [F704]='T.DeclMan.ax|-'
+  [F706]='T.DeclMan.ax|-' [F346]='T.CopyForm.Rdf.a|-' [F707]='T.ManApp.F1.ax|-'
+  [F709]='T.ManApp.F3a.ax|-' [F710]='T.ManApp.F3b.ax|-' [F711]='T.ManApp.F3c.ax|-'
+  [F714]='T.ManApp.F2d.ax|-' [F715]='T.ManApp.R2F2.ax|-' [F716]='T.ManApp.R2F4.ax|-'
+  [F717]='T.ManApp.R3F1.ax|-' [F718]='T.ManApp.R3F1b.ax|-' [F719]='T.ManApp.R3F2.ax|-'
+  [F720]='T.ManApp.R3F2b.ax|-' [F721]='T.ManApp.R3F3.a|-'
+  [F722]='T.ManApp.R4F1.R.Sub.N.M.ax|-' [F723]='T.ManApp.R4F1b.R.Sub.N.N2.ax|-'
+  [F724]='T.ManApp.R4F2.a|-' [F727]='T.ManApp.R4F6.ax|-' [F728]='T.ManApp.R4F5.R.Sub.ax|-'
+  [F729]='T.AxisMan.Iu.ax|-' [F730]='T.AxisMan.It.ax|-' [F731]='T.AxisMan.Ia.ax|-'
+  [F732]='T.AxisMan.Iy.ax|-' [F733]='-|-' [F734]='T.AxisMan.R3d.a|-'
+  [F735]='T.AxisMan.B1m.ax|-' [F736]='T.AxisMan.B2m.ax|-' [F737]='T.AxisMan.R3m.ax|-'
+  [F738]='T.AxisMan.R2m.ax|-' [F739]='T.AxisMan.RNm.ax|-' [F740]='T.AxisMan.R1m.ax|-'
+  [F741]='T.AxisMan.Rk.ax|-' [F742]='T.AxisMan.RNd2.ax|-' [F743]='T.AxisMan.IdP.ax|-'
+  [F744]='T.AxisMan.IdN.ax|-' [F745]='T.AxisMan.IdAl.ax,T.AxisMan.IdAl.ax2|-'
+  [F746]='T.AxisMan.Ro.ax|-' [F747]='T.AxisMan.LI.ax,T.AxisMan.LI.ax2|-'
+  [F748]='T.AxisMan.IdTwice.ax2|-'
   [U3]='T.Rep.M15.a|-' [U4]='T.Al.C.Sub.ax|unsafe-fixpoint:T.Al.C.Sub.loop' [U5]='-|-'
   [U6]='T.Al.C6.x|-' [U7]='-|-' [U8]='T.Al.E.x|-' [U9]='-|-')
 pa_required() { [[ $1 == F* ]] && [ -z "${pa_pin[$1]:-}" ]; }
@@ -2913,7 +3173,7 @@ declare -A walk_pin=([F140]='T.PAlFun.Ra functor body|5'
   [F641]='T.DeclAppImpl.M2 module T.DeclAppImpl.R2.D2.Sub2.Da.Sub.In|6'
   [F642]='T.DeclAppImpl.M0 module T.DeclAppImpl.D0.Sub.In|0'
   [F643]='T.DeclAppImpl.MU0 module T.DeclAppImpl.D0.Sub.In|0'
-  [F644]='T.DeclAppPrefix.C module T.DeclAppPrefix.B.Z|22'
+  [F644]='T.DeclAppPrefix.C module T.DeclAppPrefix.B.Z|12'
   [F647]='T.DeclImplApp.M2 module T.DeclImplApp.D2.E.Sub0|4'
   [F648]='T.DeclImplApp.M2 module T.DeclImplApp.D2.E.Sub0|4'
   [F649]='T.DeclImplApp.M module T.DeclImplApp.D.Sub|4'
@@ -3004,7 +3264,7 @@ declare -A app_pin=(
   [F343]='T.CopyForm.Rgpp: not a copy: the functor T.CopyForm.F2c, below T.CopyForm, a structure with no type of its own, is read in the environment'
   [F344]='T.CopyForm.Rgq: not a copy: the functor T.CopyForm.F2c, below T.CopyForm, a structure with no type of its own, is read in the environment'
   [F345]='T.CopyForm.Rhf: not a copy: the functor T.CopyForm.Ou.Sub.FF, below T.CopyForm.Ou.Sub, a structure with no type of its own, is read in the environment'
-  [F346]='T.CopyForm.Rdf: not a copy: the functor T.CopyForm.Ou.Sub.FF, below T.CopyForm.Ou.Sub, a structure with no type of its own, is read in the environment'
+  [F346]='T.CopyForm.Rdf: a copy: the functor T.CopyForm.Df.Gf is an alias that the type of a declared module writes, which binds no implementation'
   [F347]='T.CopyForm.Rko: not a copy: the functor T.CopyForm.Ou.Sub.FF, below T.CopyForm.Ou.Sub, a structure with no type of its own, is read in the environment'
   [F348]='T.CopyForm.Rgu0: not a copy: the functor T.CopyForm.Ou.Sub.FF, below T.CopyForm.Ou.Sub, a structure with no type of its own, is read in the environment'
   [F349]='T.CopyForm.Rfa: a copy: the functor T.CopyForm.Ofa.Sub.FF, below T.CopyForm.Ofa.Sub, is read in the type of T.CopyForm.Ofa, a sealed owner (a module ascribed a type)'
@@ -3015,7 +3275,7 @@ declare -A app_pin=(
   [F354]='T.CopyForm.Rpsf: not a copy: the functor T.CopyForm.F0c, below T.CopyForm, a structure with no type of its own, is read in the environment'
   [F355]='T.CopyForm.A3: not a copy: the functor T.CopyForm.O3.Sub.Sub2.FF, below T.CopyForm.O3.Sub.Sub2, a structure with no type of its own, is read in the environment'
   [F357]='T.CopyForm.A5: a copy: the functor T.CopyForm.O5.Sub.FF, below T.CopyForm.O5.Sub, is read in the type of T.CopyForm.O5, a sealed owner (a module ascribed a type)'
-  [F358]='T.CopyForm.Rdn: a copy: the functor T.CopyForm.Oi.Sub.FF, below T.CopyForm.Oi.Sub, is read in the type of T.CopyForm.Oi, a sealed owner (a module ascribed a type)'
+  [F358]='T.CopyForm.Rdn: a copy: the functor T.CopyForm.Dn.G is an alias that the type of a declared module writes, which binds no implementation'
   [F359]='T.CopyForm.Rg0: a copy: the functor T.CopyForm.Og0.Sub.G, below T.CopyForm.Og0.Sub, is read in the type of T.CopyForm.Og0, a sealed owner (a module ascribed a type)'
   [F360]='T.CopyForm.Sl: a copy: the functor T.CopyForm.Rl.G is read in the type of T.CopyForm.Rl, an application of a copy'
   [F361]='T.CopyForm.Rwl: not a copy: the functor T.CopyForm.Nwl.Sub.FF, below T.CopyForm.Nwl.Sub, an alias or identity application of T.CopyForm.Ou.Sub, a structure with no type of its own, is read in the environment'
@@ -3040,7 +3300,16 @@ declare -A app_pin=(
   [F663]='T.AscFun.SetNat: not a copy: the functor T.AscFun.FuncDict, below T.AscFun, a structure with no type of its own, is read in the environment'
   [F667]='T.AscFun.S: not a copy: the functor T.AscFun.Impl, below T.AscFun, a structure with no type of its own, is read in the environment'
   [F668]='T.AscFun.Sa: not a copy: the functor T.AscFun.Impla, below T.AscFun, a structure with no type of its own, is read in the environment'
-  [F669]='T.AscFun.Rgfi: a copy: the functor T.AscFun.Oi.Sub.FF, below T.AscFun.Oi.Sub, is read in the type of T.AscFun.Oi, a sealed owner (a module ascribed a type)')
+  [F669]='T.AscFun.Rgfi: a copy: the functor T.AscFun.Oi.Sub.FF, below T.AscFun.Oi.Sub, is read in the type of T.AscFun.Oi, a sealed owner (a module ascribed a type)'
+  [F714]='T.ManApp.F2d.R.Sub.N: a copy: the module T.ManApp.F2d.R.Sub.N is an application that the type of a declared module writes, which binds no implementation'
+  [F715]='T.ManApp.R2F2.S: a copy: the functor T.ManApp.R2F2.R.K.N.G, below T.ManApp.R2F2.R.K.N, is read in the type of T.ManApp.R2F2.R, an application of a functor whose body the walk does not read'
+  [F717]='T.ManApp.R3F1.S: a copy: the functor T.ManApp.R3F1.R.K.N.G, below T.ManApp.R3F1.R.K.N, is read in the type of T.ManApp.R3F1.R, an application of a functor whose body the walk does not read'
+  [F729]='T.AxisMan.Iu.S: a copy: the functor T.AxisMan.Iu.D2.K.G, below T.AxisMan.Iu.D2.K, is read in the type of T.AxisMan.Iu.D2, a declared module'
+  [F730]='T.AxisMan.It.S: a copy: the functor T.AxisMan.It.D.Sub.N.G, below T.AxisMan.It.D.Sub.N, is read in the type of T.AxisMan.It.D, a declared module'
+  [F731]='T.AxisMan.Ia.R.Sub: a copy: the module T.AxisMan.Ia.R.Sub is an application that the type of a declared module writes, which binds no implementation'
+  [F732]='T.AxisMan.Iy.D.Sub: read in its type: the module T.AxisMan.Iy.D.Sub is an application that the type of a declared module writes, which reaches no functor body the walk reads'
+  [F733]='T.AxisMan.Iyc.D.Sub: read in its type: the module T.AxisMan.Iyc.D.Sub is an application that the type of a declared module writes, which reaches no functor body the walk reads'
+  [F734]='T.AxisMan.R3d.S: a copy: the functor T.AxisMan.R3d.D.K.G, below T.AxisMan.R3d.D.K, is read in the type of T.AxisMan.R3d.D, a declared module')
 
 # A log, indented, so that none of its lines reads as one of this test's.
 show() { sed -n '1,60s/^/    | /p' "$1"; }
@@ -6235,12 +6504,12 @@ forged_row() {
   end_row "$id" "$why"
 }
 
-# bar_row <id>: a G row, a statement of a library of the generator's depth
-# and seal axes (G1 to G8 its seeded slice). rocqchk -statement-report on
-# the statement at -j 1, under timeout 60, must exit 0 with one report
-# block whose sets name every label Print Assumptions names (pa_bar).
-# Unlike an F row's, the report may name more, as on a copy route it names
-# the hidden reach.
+# bar_row <id>: a G row, a statement of a library of the generator's depth,
+# seal and manifest axes (G1 to G8 and G10 to G35 its seeded slices).
+# rocqchk -statement-report on the statement at -j 1, under timeout 60, must
+# exit 0 with one report block whose sets name every label Print Assumptions
+# names (pa_bar). Unlike an F row's, the report may name more, as on a copy
+# route it names the hidden reach.
 bar_row() {
   local id=$1 l=${t_lib[$1]} out=$w/out/$1 ax fl why=
   if [ -n "${broken[$l]:-}" ]; then fail_row "$id" "${broken[$l]}"; return; fi

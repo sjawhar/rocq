@@ -1,5 +1,6 @@
 (* Row F683: SealOut.v's shape one structure deeper, D declared in Outer.Mid
-   by Outer's implementation; q is closed, as Print Assumptions finds it. *)
+   by Outer's implementation; the report names Outer.Mid.D.Sub.In.y, while
+   Print Assumptions finds q closed. *)
 Set Printing Fully Qualified.
 Module Type IT. Parameter y : nat. End IT.
 Module Type MT. Declare Module In : IT. End MT.

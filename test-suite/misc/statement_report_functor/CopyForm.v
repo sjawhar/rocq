@@ -329,16 +329,20 @@
      Assumptions is closed (pinned). The form with an axiom in Ouc's FF is
      a compare case: there Print Assumptions itself fails (an anomaly in
      vernac/assumptions.ml, which this test cannot run).
-   - F341 to F347 (not a copy, an ascribed functor alias on each way to it):
-     Gf2 : FUN := Gf, an ascribed alias of one, and Guf := Gf, an alias with
-     no type of its own; Gpp := Gf2p Z, a partial application of
-     Gf2p : FUN2 := F2c, and Gq : FUN := F2c Z, an ascribed one, whose body
-     is F2c's; Gf : FUN := Ou.Sub.FF in the body of HF, read through
-     Hfz := HF Z, in the type DTF of the declared Df, whose text links Df.Gf
-     to Ou's FF, and in Ou2, read through its alias Ko2 := Ou2: the walk
+   - F341 to F345 and F347 (not a copy, an ascribed functor alias on each
+     way to it): Gf2 : FUN := Gf, an ascribed alias of one, and Guf := Gf,
+     an alias with no type of its own; Gpp := Gf2p Z, a partial application
+     of Gf2p : FUN2 := F2c, and Gq : FUN := F2c Z, an ascribed one, whose
+     body is F2c's; Gf : FUN := Ou.Sub.FF in the body of HF, read through
+     Hfz := HF Z, and in Ou2, read through its alias Ko2 := Ou2: the walk
      follows each alias or application to Ou's FF or F2c, read in the
-     environment, and Rgf2, Rguf, Rgpp, Rgq, Rhf, Rdf and Rko name a alone,
-     as Print Assumptions does.
+     environment, and Rgf2, Rguf, Rgpp, Rgq, Rhf and Rko name a alone, as
+     Print Assumptions does.
+   - F346 (a copy): Gf : FUN := Ou.Sub.FF in the type DTF of the declared
+     Df, a functor alias of a declared module's own type, which the kernel
+     does not check against an implementation of DTF: Rdf := Df.Gf Z is a
+     copy of FUN that names Rdf.q beside the Rdf.a that Ou.Sub.FF's body
+     reaches, where Print Assumptions names Rdf.a (pinned).
    - F348 (not a copy, an alias of a functor with no type of its own): Gu0 :=
      Ou.Sub.FF, which the environment links to Ou's FF and its body, so
      Rgu0 := Gu0 Z names Rgu0.a alone, as Print Assumptions does.

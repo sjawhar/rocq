@@ -1,6 +1,6 @@
 (* Row F684: SealOut.v's shape read through a functor parameter typed by
-   OuterT, GO := G Outer, whose q reads A.D.Sub.In.y; q is closed, as Print
-   Assumptions finds it. *)
+   OuterT, GO := G Outer, whose q reads A.D.Sub.In.y; the report names
+   Outer.D.Sub.In.y, while Print Assumptions finds q closed. *)
 Set Printing Fully Qualified.
 Module Type IT. Parameter y : nat. End IT.
 Module Type MT. Declare Module In : IT. End MT.
