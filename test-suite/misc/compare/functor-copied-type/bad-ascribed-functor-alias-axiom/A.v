@@ -1,8 +1,9 @@
-(* thma through Sa.q, Sa := Gfa Z, with Gfa : FUN := Oua.Sub.FF
-   (bad-ascribed-functor-alias says why Gfa is a sealed owner), and Oua's FF
-   defines q from the axiom a. The report names both Sa.q, the field FUN
-   leaves without a body, and Sa.a, the axiom the implementation reaches;
-   the config permits neither. *)
+(* thma through Sa.q, Sa := Gfa Z, with Gfa : FUN := Oua.Sub.FF, a functor
+   ascribed a type and implemented by an alias, and Oua's FF defines q from
+   the axiom a. A functor ascribed a type is no sealed owner: the walk
+   follows the alias to Oua's FF, which is not sealed, and the report names
+   Sa.a, the axiom that body reaches, and no field of FUN; the config does
+   not permit it. functor-ascribed-functor holds the honest forms. *)
 
 Module Type FT. Parameter p : nat. End FT.
 Module Type ST. Parameter q : nat. End ST.

@@ -11,12 +11,11 @@
    expression, an alias or an application, the walk followed, by each way
    the walk follows one (F321 to F323, F327, F328 to F332 and F334 to F340),
    but not an alias that the kernel links to its target, as its
-   strengthening makes one (F355); a functor that is itself a sealed owner,
-   an alias or application ascribed a type with no parameter or body of its
-   own, is a copy (F333, F341 to F347, F354), and the walk follows the link
-   that an alias with no type gives
-   (F342, F358). Each of its four outcomes has rows: a copy where the
-   functor is itself a sealed owner, or where the walk
+   strengthening makes one (F355); a functor ascribed a type and
+   implemented by an alias or an application is no sealed owner, and the
+   walk follows that expression to the functor it reaches (F333, F341 to
+   F347, F354), as it follows the link that an alias with no type gives
+   (F342, F358). Each of its four outcomes has rows: a copy where the walk
    reads the functor in the type of a module above the one that encloses
    it, or in the type of that enclosing module, which is held only by a
    type; not a copy where the functor is a direct field of a sealed owner,
@@ -265,9 +264,10 @@
      Rdd.G Z names Sdd.q, where Print Assumptions, which reads RTD's body,
      is closed (pinned).
    - F321 to F323 (a copy, an ascribed alias or identity application of a
-     module that is not sealed): Na2 : UT := Ou and Aid : UT := IdO Ou get
-     the type UT and no link to Ou, so each is a sealed owner, which the
-     walk keeps on the path though it reaches FF's declaration as
+     module that is not sealed): Na2 : UT := Ou and Aid : UT := IdO Ou are
+     ascribed the type UT, so each is a sealed owner, though the
+     environment records Ou as its implementation, and the walk keeps it
+     on the path though it reaches FF's declaration as
      Ou.Sub.FF: Rna := Na2.Sub.FF Z (F321), Rnn := Nna.FF Z with
      Nna := Na2.Sub (F322) and Raid := Aid.Sub.FF Z (F323) name the field q
      and the axiom a; Print Assumptions names a (pinned).
@@ -302,11 +302,11 @@
    - F332 (a copy, an alias of an ascribed alias): Nb := Na2, Rnb :=
      Nb.Sub.FF Z names Rnb.q and Rnb.a; Print Assumptions names Rnb.a
      (pinned).
-   - F333 (a copy, a functor that is itself a sealed owner): Gf : FUN :=
-     Ou.Sub.FF is ascribed a type and implemented by an alias, and the
-     kernel gives it FUN with no link to Ou's FF, so Rgf := Gf Z applies a
-     functor held only by its type: it names Rgf.q and Rgf.a; Print
-     Assumptions names Rgf.a (pinned).
+   - F333 (not a copy, an ascribed functor alias): Gf : FUN := Ou.Sub.FF is
+     ascribed a type and implemented by an alias, which the kernel records
+     as its implementation; a functor is no sealed owner, so the walk
+     follows the alias to Ou's FF, read in the environment, and Rgf := Gf Z
+     names Rgf.a alone, as Print Assumptions does.
    - F334 and F335 (a copy, an ascribed alias or application inside the body
      of an application that is not ascribed): GA's body holds Na5 : UT := Ou
      and Ab5 : UT := IdO Ou, and RGA := GA Z: Rga := RGA.Na5.Sub.FF Z and
@@ -329,15 +329,16 @@
      Assumptions is closed (pinned). The form with an axiom in Ouc's FF is
      a compare case: there Print Assumptions itself fails (an anomaly in
      vernac/assumptions.ml, which this test cannot run).
-   - F341 to F347 (a copy, a functor that is itself a sealed owner, on each
-     way to it): Gf2 : FUN := Gf, an ascribed alias of one, and Guf := Gf,
-     an alias with no type of its own, which links Guf to Gf; Gpp := Gf2p Z,
-     a partial application of Gf2p : FUN2 := F2c, and Gq : FUN := F2c Z, an
-     ascribed one, whose body is F2c's; Gf : FUN := Ou.Sub.FF in the body of
-     HF, read through Hfz := HF Z, in the type DTF of the declared Df, and
-     in Ou2, read through its alias Ko2 := Ou2, whose copy of Gf the kernel
-     links to nothing: Rgf2, Rguf, Rgpp, Rgq, Rhf, Rdf and Rko name q and a;
-     Print Assumptions names a (pinned).
+   - F341 to F347 (not a copy, an ascribed functor alias on each way to it):
+     Gf2 : FUN := Gf, an ascribed alias of one, and Guf := Gf, an alias with
+     no type of its own; Gpp := Gf2p Z, a partial application of
+     Gf2p : FUN2 := F2c, and Gq : FUN := F2c Z, an ascribed one, whose body
+     is F2c's; Gf : FUN := Ou.Sub.FF in the body of HF, read through
+     Hfz := HF Z, in the type DTF of the declared Df, whose text links Df.Gf
+     to Ou's FF, and in Ou2, read through its alias Ko2 := Ou2: the walk
+     follows each alias or application to Ou's FF or F2c, read in the
+     environment, and Rgf2, Rguf, Rgpp, Rgq, Rhf, Rdf and Rko name a alone,
+     as Print Assumptions does.
    - F348 (not a copy, an alias of a functor with no type of its own): Gu0 :=
      Ou.Sub.FF, which the environment links to Ou's FF and its body, so
      Rgu0 := Gu0 Z names Rgu0.a alone, as Print Assumptions does.
@@ -351,10 +352,10 @@
    - F353 (a copy, through a functor that is none): Fni (X : FT) := Ni.FF X
      is no copy, and the walk follows it to the copy Ni.FF: Rfni := Fni Z
      names Rfni.q and Rfni.a; Print Assumptions names Rfni.a (pinned).
-   - F354 (a copy, a sealed owner's direct field that is itself one): Psf :
-     PT gives its FF as FF : FUN := F0c, a functor ascribed a type whose
-     body the environment does not hold: Rpsf := Psf.FF Z names Rpsf.q and
-     Rpsf.a; Print Assumptions names Rpsf.a (pinned).
+   - F354 (not a copy, a sealed owner's direct field implemented by an
+     ascribed alias): Psf : PT gives its FF as FF : FUN := F0c, declared
+     directly in the owner, and the walk follows that alias to F0c: Rpsf :=
+     Psf.FF Z names Rpsf.a alone, as Print Assumptions does.
    - F355 (not a copy, an alias the kernel's strengthening makes): O3 is not
      sealed, Oi3 := IdU2 O3 with IdU2 (X : UT2) := X, N3 := Oi3.Sub, C31 :=
      I3 N3 and C32 includes C31; the kernel gives Oi3.Sub the type USUB2

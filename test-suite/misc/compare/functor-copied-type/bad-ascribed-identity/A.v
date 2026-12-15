@@ -1,7 +1,8 @@
 (* thmc through R.q, R := Aid.Sub.FF Z, where Aid : UT := IdO Ou ascribes the
    type UT to an identity application of the module Ou, which is not
-   sealed. The kernel gives Aid the type UT and no link to Ou, so Aid is a
-   sealed owner and Aid.Sub.FF a copy of a sealed module's type, though the
+   sealed. Aid is ascribed the type UT, so it is a sealed owner, though the
+   environment records IdO Ou as its implementation, and Aid.Sub.FF is a
+   copy of a sealed module's type, though the
    walk reaches its declaration as Ou.Sub.FF: the report names R.q, the
    field ST leaves without a body, which the config does not permit, beside
    what Ou's FF reaches (q := 0). *)

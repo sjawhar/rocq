@@ -1,7 +1,7 @@
 (* thmc through R.q, R := Na2.Sub.FF Z, where Na2 : UT := Ou ascribes the
-   type UT to an alias of the module Ou, which is not sealed. The kernel
-   gives Na2 the type UT and no link to Ou, so Na2 is a sealed owner and
-   Na2.Sub a submodule of its type: Na2.Sub.FF is a copy of a sealed
+   type UT to an alias of the module Ou, which is not sealed. Na2 is
+   ascribed the type UT, so it is a sealed owner, though the environment
+   records Ou as its implementation, and Na2.Sub is a submodule of its type: Na2.Sub.FF is a copy of a sealed
    module's type, though the walk reaches its declaration as Ou.Sub.FF, and
    keeps Na2 on the path. The report names R.q, the field ST leaves without
    a body, which the config does not permit, beside what Ou's FF reaches

@@ -16,7 +16,7 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F662, U3 to U9, E1
+#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F671, U3 to U9, E1
 #       rocqchk -silent -statement-report on the statement alone, at -j 1
 #       and at -j 2, each run under timeout 60.
 #       A row passes when, at both widths, the run exits 0 and prints
@@ -425,8 +425,7 @@
 #       compiled library reaches of the decision whether the functor an
 #       application reaches is a copy of a sealed module's type, the rows
 #       app_pin names with their application line pinned, which names where
-#       the walk read the functor and the module whose entry decided it, or
-#       that the functor is itself a sealed owner: a
+#       the walk read the functor and the module whose entry decided it: a
 #       copy where the walk reads the functor in the type of a sealed owner
 #       that writes the submodule as a structure (F269), as a sealed
 #       structure (F285) or nests a sealed structure in a structure (F292),
@@ -453,13 +452,9 @@
 #       F300 and F301 through an identity application of the copy), in the
 #       type of an application of a declared functor (F320), in the type
 #       of a sealed owner whose implementation gives the submodule, through
-#       an identity application of it (F326), and where the functor is itself a sealed owner, an alias or
-#       application ascribed a type (F333, F341 through an ascribed alias of
-#       it, F342 through an alias with no type, F343 through a partial
-#       application of one, F344 an ascribed partial application, F345 in a
-#       functor's body, F346 in a declared module's type, F347 under an
-#       alias of its module, and F354 as a sealed owner's
-#       direct field); the walk decides at each functor on the chain it
+#       an identity application of it (F326), and where a functor ascribed a
+#       type is implemented by an alias of such a functor (F669, AscFun.v);
+#       the walk decides at each functor on the chain it
 #       follows, so a copy decides where its hidden implementation names
 #       another functor (F349 an alias, F350 an expression, F351 a partial
 #       application, F352 a sibling functor), a functor that is none is
@@ -478,7 +473,14 @@
 #       Xm (F371, F372), and the owner implements Sub otherwise; and not a
 #       copy, where the walk reads
 #       the functor in the environment (F272, F348 through an alias of it
-#       with no type, F355, where an alias the kernel's strengthening makes
+#       with no type, F333, F341 to F347 and F663 to F668 through a functor
+#       ascribed a type, which is no sealed owner: F333 an alias of Ou's FF,
+#       F341 an ascribed alias of it, F342 an alias with no type of it, F343
+#       a partial application of an ascribed alias, F344 an ascribed partial
+#       application, F345 in a functor's body, F346 in a declared module's
+#       type, whose text links it, F347 under an alias of its module, and
+#       F663 to F668, AscFun.v's FuncDict and Impl, Przyklad.v's shape; F355,
+#       where an alias the kernel's strengthening makes
 #       is linked to its target and is no owner, and F361 and F362, where a
 #       type's text links Sub to Ou.Sub with Module Sub := Ou.Sub and the
 #       walk follows that link, F369 with that text in a functor's body,
@@ -500,7 +502,8 @@
 #       that is not ascribed, F297 through an alias of an unsealed functor,
 #       F303 in an ascribed application, F316 through an identity
 #       application of one, F324 in an ascribed alias of an unsealed
-#       module's submodule, F306 and F307 two seals deep, and F308 through
+#       module's submodule, F354 implemented by an ascribed alias, F306 and
+#       F307 two seals deep, and F308 through
 #       an identity application of a sealed module). Each copy names the
 #       field the type leaves without a body, beside the axiom the hidden
 #       implementation reaches, but in F278, F339, F340, F363 to F368 and
@@ -509,8 +512,8 @@
 #       in F314, whose type leaves no field without a body and whose hidden
 #       body rests on no axiom, which names nothing; each other row names
 #       the axiom alone, or none where its
-#       hidden body is closed (F280, F288, F355, F373 to F375). F357 names
-#       the field
+#       hidden body is closed (F280, F288, F355, F373 to F375, F663 to F667).
+#       F357 names the field
 #       A5.In.q, whose body q := 1 a seal in the type's text hides, though
 #       Print Assumptions finds it closed (pinned): that answer fails
 #       closed. F279, F281 to F284 and
@@ -818,6 +821,24 @@
 #       the report names a copied field and what its declared type names
 #       (F655, F656, F659); the other five rows are controls, and the
 #       unrelated fields keep each set to the field read.
+#       F663 to F669 (AscFun.v) apply a functor ascribed a functor type
+#       and implemented by an alias: F663 to F666 read SetNat := F Nat with
+#       F : SET := FuncDict, test-suite/modules/Przyklad.v's shape, at
+#       SetNat.add, SetNat.find, SetNat.T and no_zero_in_empty; F667 and
+#       F668 read S := Fm N with Fm : SIG := Impl, closed, and Sa := Fa N
+#       with Fa : SIG := Impla, whose f rests on its axiom a. Each names what
+#       the target's body reaches, as Print Assumptions does, but F663 and
+#       F666 reach eq, through Nat.eq_dec's type and no_zero_in_empty's, and
+#       name its indices-not-mattering flag, where Print Assumptions prints
+#       none (pinned). F669 reads
+#       Rgfi := Gfi N with Gfi : FUN := Oi.Sub.FF and Oi : UT sealed: the
+#       alias reaches a copy, so it names Rgfi.q beside Rgfi.a, where Print
+#       Assumptions names Rgfi.a (pinned). F670 and F671 (AscText.v) read
+#       Og.Sub.G N, where Og's type gives G as an alias of X0, with a type
+#       and without one, and Og's Sub is an application of a declared
+#       functor whose type declares G with no body: the walk finds G in the
+#       environment alone, which confirms no link, so each is a copy that
+#       names its q, as Print Assumptions does.
 #       An F row and U4 to U9 also need, at each width, rocqchk -compare on
 #       a theorem thm_<id> : nat proved by the statement to record exactly
 #       the axioms and flags of the row's report block, with the verdict pass
@@ -1567,7 +1588,7 @@ F549 F550 F551 F552 F553 F554 F555 F556 F557 F558 F559 F560 F561 F562 F563 F564 
 F567 F568 F569 F570 F571 F572 F573 F574 F575 F576 F577 F578 F579 F580 F581 F582 F583 F584 F585 F586 F587 F588 F589
 F590 F591 F592 F593 F594 F595 F596 F597 F598 F599 F600 F601 F602 F603 F604 F605 F606 F607 F608 F609 F610 F611 F612 F613 F614 F615 F616 F617 F618 F619 F620 F621 F622 F623 F624 F625 F626 F627 F628 F629
 F630 F631 F632 F633 F634 F635 F636 F637 F638 F639 F640 F641 F642 F643 F644 F645 F646 F647 F648 F649 F650 F651 F652 F653 F654
-F655 F656 F657 F658 F659 F660 F661 F662
+F655 F656 F657 F658 F659 F660 F661 F662 F663 F664 F665 F666 F667 F668 F669 F670 F671
 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19
 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 B1 B2 B3 B4 B5 B6
 E1 E2 E3 X1 L2 L3 D1 Q1 Q2 Q3 W1 W2 W2b W5 W6 W7 W8 V1 V3 V7 V8 V9 V10 V11 V12 V13 V14 V15 V16 V17 V18 V19 V20 V21 V22 V23 H1 H2 H3 H4 H5 H6 H7 K1 K2 K3 K4 K5 K6 K7 K8 K8b
@@ -1590,10 +1611,10 @@ memo-guards: V19 V20 V21 V22 V23
 compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45 C48 C49 C55 C56 C60 P59 P59b K1 K2 K4 K5 K6 K7 C97
 compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 E3 K3 K8 K8b
 fresh-walk: D1
-copy: F269 F278 F285 F286 F290 F292 F296 F298 F299 F300 F301 F304 F305 F309 F310 F311 F315 F317 F318 F320 F321 F322 F323 F325 F326 F327 F328 F329 F330 F331 F332 F333 F334 F335 F336 F337 F338 F339 F340 F341 F342 F343 F344 F345 F346 F347 F349 F350 F351 F352 F353 F354 F358 F359 F360 F364 F365 F366 F367 F368 F371 F372 F377 F378 F379 F380 F381 F382 F384 F385 F386 F387 F388 F389 F390 F391 F394 F395 F396 F397 F399 F400 F401 F402 F404 F405 F406 F407 F409 F410 F411 F412 F414 F415 F416 F417 F419 F421 F422 F423 F424 F425 F426 F427 F428 F429 F430 F431 F432 F433 F434 F435 F436 F437 F438 F439 F440 F441 F442 F443 F444 F445 F446 F447 F448 F449 F450 F451 F452 F453 F454 F455 F456 F457 F458 F459 F460 F461 F462 F463 F464 F466 F467 F468 F469 F471 F472 F473 F474 F475 F476 F477 F478 F480 F481 F482 F483 F485 F486 F487 F488 F489 F490 F491 F492 F493 F494 F495 F496 F497 F498 F499 F500 F501 F502 F503 F504 F505 F506 F507 F508 F510 F511 F512 F513 F515 F516 F517 F518 F519 F520 F521 F522 F524 F525 F526 F527 F529 F530 F531 F532 F534 F535 F536 F537 F539 F540 F541 F542 F544 F545 F546 F547 F549 F550 F552 F553 F574 F575
+copy: F269 F278 F285 F286 F290 F292 F296 F298 F299 F300 F301 F304 F305 F309 F310 F311 F315 F317 F318 F320 F321 F322 F323 F325 F326 F327 F328 F329 F330 F331 F332 F334 F335 F336 F337 F338 F339 F340 F349 F350 F351 F352 F353 F358 F359 F360 F364 F365 F366 F367 F368 F371 F372 F377 F378 F379 F380 F381 F382 F384 F385 F386 F387 F388 F389 F390 F391 F394 F395 F396 F397 F399 F400 F401 F402 F404 F405 F406 F407 F409 F410 F411 F412 F414 F415 F416 F417 F419 F421 F422 F423 F424 F425 F426 F427 F428 F429 F430 F431 F432 F433 F434 F435 F436 F437 F438 F439 F440 F441 F442 F443 F444 F445 F446 F447 F448 F449 F450 F451 F452 F453 F454 F455 F456 F457 F458 F459 F460 F461 F462 F463 F464 F466 F467 F468 F469 F471 F472 F473 F474 F475 F476 F477 F478 F480 F481 F482 F483 F485 F486 F487 F488 F489 F490 F491 F492 F493 F494 F495 F496 F497 F498 F499 F500 F501 F502 F503 F504 F505 F506 F507 F508 F510 F511 F512 F513 F515 F516 F517 F518 F519 F520 F521 F522 F524 F525 F526 F527 F529 F530 F531 F532 F534 F535 F536 F537 F539 F540 F541 F542 F544 F545 F546 F547 F549 F550 F552 F553 F574 F575 F669 F670 F671
 copy-field: F270 F271 F279 F281 F282 F283 F284 F314 F357 F363 F655 F656 F657 F658 F659 F660 F661 F662 V17 V18
-not-copy-body: F272 F274 F348 F355 F361 F362 F369 F370 F373 F374 F375 F383 F392 F393 F398 F403 F408 F413 F418 F420 F465 F470 F479 F484 F509 F514 F523 F528 F533 F538 F543 F548 F551 F554 F559 F560 F561 F562 F576
-not-copy-sealed: F273 F288 F289 F293 F294 F297 F303 F306 F307 F308 F316 F324
+not-copy-body: F272 F274 F333 F341 F342 F343 F344 F345 F346 F347 F348 F355 F361 F362 F369 F370 F373 F374 F375 F383 F392 F393 F398 F403 F408 F413 F418 F420 F465 F470 F479 F484 F509 F514 F523 F528 F533 F538 F543 F548 F551 F554 F559 F560 F561 F562 F576 F663 F664 F665 F666 F667 F668
+not-copy-sealed: F273 F288 F289 F293 F294 F297 F303 F306 F307 F308 F316 F324 F354
 not-copy-application: F280 F287 F291 F295 F302 F312 F313 F319
 statement-tables: Y1 Y2 Y3 Y4 Y5 Y6 Y7 Y8 Y9 Y10 Y11 Y12
 type-only: F275 F276 F277 F356'
@@ -1960,7 +1981,7 @@ row F329 CopyForm T.CopyForm.f329 copy T.CopyForm.Sia.a,T.CopyForm.Sia.q -
 row F330 CopyForm T.CopyForm.f330 copy T.CopyForm.Sin2.a,T.CopyForm.Sin2.q -
 row F331 CopyForm T.CopyForm.f331 copy T.CopyForm.Rda.a,T.CopyForm.Rda.q -
 row F332 CopyForm T.CopyForm.f332 copy T.CopyForm.Rnb.a,T.CopyForm.Rnb.q -
-row F333 CopyForm T.CopyForm.f333 copy T.CopyForm.Rgf.a,T.CopyForm.Rgf.q -
+row F333 CopyForm T.CopyForm.f333 not-copy-body T.CopyForm.Rgf.a -
 row F334 CopyForm T.CopyForm.f334 copy T.CopyForm.Rga.a,T.CopyForm.Rga.q -
 row F335 CopyForm T.CopyForm.f335 copy T.CopyForm.Rgb5.a,T.CopyForm.Rgb5.q -
 row F336 CopyForm T.CopyForm.f336 copy T.CopyForm.Ohn.R.a,T.CopyForm.Ohn.R.q -
@@ -1968,20 +1989,20 @@ row F337 CopyForm T.CopyForm.f337 copy T.CopyForm.Rn3.a,T.CopyForm.Rn3.q -
 row F338 CopyForm T.CopyForm.f338 copy T.CopyForm.Swn.a,T.CopyForm.Swn.q -
 row F339 CopyForm T.CopyForm.f339 copy T.CopyForm.Sna.q -
 row F340 CopyForm T.CopyForm.f340 copy T.CopyForm.Snn.q -
-row F341 CopyForm T.CopyForm.f341 copy T.CopyForm.Rgf2.a,T.CopyForm.Rgf2.q -
-row F342 CopyForm T.CopyForm.f342 copy T.CopyForm.Rguf.a,T.CopyForm.Rguf.q -
-row F343 CopyForm T.CopyForm.f343 copy T.CopyForm.Rgpp.a,T.CopyForm.Rgpp.q -
-row F344 CopyForm T.CopyForm.f344 copy T.CopyForm.Rgq.a,T.CopyForm.Rgq.q -
-row F345 CopyForm T.CopyForm.f345 copy T.CopyForm.Rhf.a,T.CopyForm.Rhf.q -
-row F346 CopyForm T.CopyForm.f346 copy T.CopyForm.Rdf.a,T.CopyForm.Rdf.q -
-row F347 CopyForm T.CopyForm.f347 copy T.CopyForm.Rko.a,T.CopyForm.Rko.q -
+row F341 CopyForm T.CopyForm.f341 not-copy-body T.CopyForm.Rgf2.a -
+row F342 CopyForm T.CopyForm.f342 not-copy-body T.CopyForm.Rguf.a -
+row F343 CopyForm T.CopyForm.f343 not-copy-body T.CopyForm.Rgpp.a -
+row F344 CopyForm T.CopyForm.f344 not-copy-body T.CopyForm.Rgq.a -
+row F345 CopyForm T.CopyForm.f345 not-copy-body T.CopyForm.Rhf.a -
+row F346 CopyForm T.CopyForm.f346 not-copy-body T.CopyForm.Rdf.a -
+row F347 CopyForm T.CopyForm.f347 not-copy-body T.CopyForm.Rko.a -
 row F348 CopyForm T.CopyForm.f348 not-copy-body T.CopyForm.Rgu0.a -
 row F349 CopyForm T.CopyForm.f349 copy T.CopyForm.Rfa.a,T.CopyForm.Rfa.q -
 row F350 CopyForm T.CopyForm.f350 copy T.CopyForm.Rfe.a,T.CopyForm.Rfe.q -
 row F351 CopyForm T.CopyForm.f351 copy T.CopyForm.Rfp.a,T.CopyForm.Rfp.q -
 row F352 CopyForm T.CopyForm.f352 copy T.CopyForm.Rfs.a,T.CopyForm.Rfs.q -
 row F353 CopyForm T.CopyForm.f353 copy T.CopyForm.Rfni.a,T.CopyForm.Rfni.q -
-row F354 CopyForm T.CopyForm.f354 copy T.CopyForm.Rpsf.a,T.CopyForm.Rpsf.q -
+row F354 CopyForm T.CopyForm.f354 not-copy-sealed T.CopyForm.Rpsf.a -
 row F355 CopyForm T.CopyForm.f355 not-copy-body - -
 row F356 CopyForm T.CopyForm.f356 type-only T.CopyForm.A0.q -
 row F357 CopyForm T.CopyForm.f357 copy-field T.CopyForm.A5.In.q -
@@ -2290,6 +2311,15 @@ row F659 CopyParam T.CopyParam.st copy-field T.CopyParam.W.R.t,T.CopyParam.Z.p -
 row F660 CopyParam T.CopyParam.sp copy-field T.CopyParam.W.R.plain -
 row F661 CopyParam T.CopyParam.sdt copy-field T.CopyParam.R2.t,T.CopyParam.Z.p -
 row F662 CopyParam T.CopyParam.sdp copy-field T.CopyParam.R2.plain -
+row F663 AscFun T.AscFun.sadd not-copy-body - indices-not-mattering:Corelib.Init.Logic.eq
+row F664 AscFun T.AscFun.sfind not-copy-body - -
+row F665 AscFun T.AscFun.sT not-copy-body - -
+row F666 AscFun T.AscFun.szero not-copy-body - indices-not-mattering:Corelib.Init.Logic.eq
+row F667 AscFun T.AscFun.thm not-copy-body - -
+row F668 AscFun T.AscFun.thma not-copy-body T.AscFun.Sa.a -
+row F669 AscFun T.AscFun.fcopy copy T.AscFun.Rgfi.a,T.AscFun.Rgfi.q -
+row F670 AscText T.AscText.fg copy T.AscText.Rg.q -
+row F671 AscText T.AscText.fg2 copy T.AscText.Rg2.q -
 row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
 row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
 row U5 Al T.Al.u5 outcome-1 - -
@@ -2555,7 +2585,7 @@ F=misc/statement_report_functor
 # in this order: T.Use requires T.Lib, T.Hide requires T.Sib, and T.Mixed
 # requires T.O3_0626147 and T.O3_0626247.
 flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide HidInd DeclFun Below DeclApp DeclMod X1_0000061 X1_0000121 X2_0000241 X2_0008993 PArgs PLocal PSelf PWrap PBody PMani S2_0017667 S4_23277468 AlSrc ArgInd HidDecl EnclFix S4_17535850 S4_29218047 M3_0027682 PAlFun EnclIn DeclLev PIn PAlOut POpq PInd PSelfD PAlU PHid2 Once DeclLevApp PFull EnclIn3 PFr PEnv PDL2 PDLm PTie4 PTie5 Fal FalArg FalInd AppIn AlArg SealIn Opq AlApp IdIn NestApp SubK TopZ OwnInd AlIn SealSub SealAl O2_0007299 O3_0649795 AppSeal AppBody SealBody AppSealW AlBody IdBody AppSealR SealFixBody SealW AlW AlSub IndK O3_0397546 Q2_0001199 Q2_0001200 IdSeal ScopeTwo GOut ImplSeal SubChain HidApp S3_0017700 M3_0019833 M2_0003761 M2_0003793 ArgSeal ArgAl ArgDecl ArgHid ArgSub M2_0000258 S4_2465020 S4_15741362 S4_15691184 ChnII PArgFix PArgAx POutFix POutAx PInWFix PInWAx PReadFix PReadAx PChainFix PChainAx PDeepFix PDeepAx PDeclFix PDeclAx PDeclSubFix PDeclSubAx RdAx RdFix RdAsm RdDecl RdOAx RdOFix RdOAsm RdODecl Z2 Z6 Z8 Z9 Z10 A2 A4 A6 X16 X17 X18 X19 X20 X32 A4Q Z2Q Z8Q Copy STsub P1 CopyForm OwnSub OwnView OwnViewAx OwnBind OwnBindAx OwnNest OwnNestAx OwnDecl NoApp MkHid TwoDecl TwoBody Manifest NestedId SigAl O3_0626147 O3_0235075 O3_0626247 Mixed ColdGate IdAlias IdGate DeclSub ClassProbe D3_0013301 D3_0013302 D3_0012824 D3_0012984 D3_0013144 D3_0013304 D3_0013464 D0_0001443 D0_0001444 D0_0001445 D0_0001446 D0_0001447 D0_0001448 D1_0003843 D1_0003844 D1_0003845 D1_0003846 D1_0003847 D1_0003848 D2_0001501 IdFbody DeclAppPrefix D0_0001441 D1_0003841 D2_0001441 D3_0003857 D1_0002241 DeclAppImpl FieldIndex DupLabel DeclImplApp AltView'
-flibs="$flibs CopyType CopyParam"
+flibs="$flibs CopyType CopyParam AscFun AscText"
 
 # shellcheck source=misc/rocqchk_summary_common.bash
 . misc/rocqchk_summary_common.bash
@@ -2633,12 +2663,9 @@ declare -A pa_pin=([F37]='T.Al.CB.a|-' [F38]='T.Al.EB.a|-'
   [F328]='T.CopyForm.Sin.a|-' [F329]='T.CopyForm.Sia.a|-' [F330]='T.CopyForm.Sin2.a|-'
   [F331]='T.CopyForm.Rda.a|-' [F332]='T.CopyForm.Rnb.a|-' [F334]='T.CopyForm.Rga.a|-'
   [F335]='T.CopyForm.Rgb5.a|-' [F336]='T.CopyForm.Ohn.R.a|-' [F337]='T.CopyForm.Rn3.a|-'
-  [F338]='T.CopyForm.Swn.a|-' [F339]='-|-' [F340]='-|-'
-  [F333]='T.CopyForm.Rgf.a|-' [F341]='T.CopyForm.Rgf2.a|-' [F342]='T.CopyForm.Rguf.a|-'
-  [F343]='T.CopyForm.Rgpp.a|-' [F344]='T.CopyForm.Rgq.a|-' [F345]='T.CopyForm.Rhf.a|-'
-  [F346]='T.CopyForm.Rdf.a|-' [F347]='T.CopyForm.Rko.a|-' [F349]='T.CopyForm.Rfa.a|-'
+  [F338]='T.CopyForm.Swn.a|-' [F339]='-|-' [F340]='-|-' [F349]='T.CopyForm.Rfa.a|-'
   [F350]='T.CopyForm.Rfe.a|-' [F351]='T.CopyForm.Rfp.a|-' [F352]='T.CopyForm.Rfs.a|-'
-  [F353]='T.CopyForm.Rfni.a|-' [F354]='T.CopyForm.Rpsf.a|-' [F357]='-|-'
+  [F353]='T.CopyForm.Rfni.a|-' [F357]='-|-'
   [F358]='T.CopyForm.Rdn.a|-' [F359]='T.CopyForm.Rg0.a|-' [F360]='T.CopyForm.Sl.a|-'
   [F363]='-|-' [F364]='-|-' [F365]='-|-' [F366]='-|-' [F367]='-|-' [F368]='-|-'
   [F371]='-|-' [F372]='T.CopyForm.Rxwa.a|-' [F376]='T.Al.C51.ax|-'
@@ -2691,6 +2718,7 @@ declare -A pa_pin=([F37]='T.Al.CB.a|-' [F38]='T.Al.EB.a|-'
   [F200]='T.S3_0017700.M3.M1.Sub0.x0,T.S3_0017700.M3.Sub3.p2|-'
   [F655]='-|-' [F656]='-|-' [F657]='-|-' [F658]='-|-'
   [F659]='-|-' [F660]='-|-' [F661]='T.CopyParam.Z.p|-' [F662]='-|-'
+  [F663]='-|-' [F666]='-|-' [F669]='T.AscFun.Rgfi.a|-'
   [U3]='T.Rep.M15.a|-' [U4]='T.Al.C.Sub.ax|unsafe-fixpoint:T.Al.C.Sub.loop' [U5]='-|-'
   [U6]='T.Al.C6.x|-' [U7]='-|-' [U8]='T.Al.E.x|-' [U9]='-|-')
 pa_required() { [[ $1 == F* ]] && [ -z "${pa_pin[$1]:-}" ]; }
@@ -2792,7 +2820,7 @@ declare -A app_pin=(
   [F330]='T.CopyForm.Sin2: a copy: the functor T.CopyForm.Na2.Sub.FF, below T.CopyForm.Na2.Sub, is read in the type of T.CopyForm.Na2, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou)'
   [F331]='T.CopyForm.Rda: a copy: the functor T.CopyForm.Da.E.Sub.FF, below T.CopyForm.Da.E.Sub, is read in the type of T.CopyForm.Da, a declared module'
   [F332]='T.CopyForm.Rnb: a copy: the functor T.CopyForm.Na2.Sub.FF, below T.CopyForm.Na2.Sub, is read in the type of T.CopyForm.Na2, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou)'
-  [F333]='T.CopyForm.Rgf: a copy: the functor T.CopyForm.Gf is a sealed owner (a functor alias or application ascribed a type), held only by its type'
+  [F333]='T.CopyForm.Rgf: not a copy: the functor T.CopyForm.Ou.Sub.FF, below T.CopyForm.Ou.Sub, a structure with no type of its own, is read in the environment'
   [F334]='T.CopyForm.Rga: a copy: the functor T.CopyForm.RGA.Na5.Sub.FF, below T.CopyForm.RGA.Na5.Sub, is read in the type of T.CopyForm.RGA.Na5, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou)'
   [F335]='T.CopyForm.Rgb5: a copy: the functor T.CopyForm.RGA.Ab5.Sub.FF, below T.CopyForm.RGA.Ab5.Sub, is read in the type of T.CopyForm.RGA.Ab5, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou)'
   [F336]='T.CopyForm.Ohn.R: a copy: the functor T.CopyForm.Ohn.Na6.Sub.FF, below T.CopyForm.Ohn.Na6.Sub, is read in the type of T.CopyForm.Ohn.Na6, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou)'
@@ -2800,20 +2828,20 @@ declare -A app_pin=(
   [F338]='T.CopyForm.Swn: a copy: the functor T.CopyForm.Wn.Na4.Sub.FF, below T.CopyForm.Wn.Na4.Sub, is read in the type of T.CopyForm.Wn.Na4, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ou)'
   [F339]='T.CopyForm.Sna: a copy: the functor T.CopyForm.Aidc.Sub.FF, below T.CopyForm.Aidc.Sub, is read in the type of T.CopyForm.Aidc, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ouc)'
   [F340]='T.CopyForm.Snn: a copy: the functor T.CopyForm.Na2c.Sub.FF, below T.CopyForm.Na2c.Sub, is read in the type of T.CopyForm.Na2c, a sealed owner (an ascribed alias or identity application of T.CopyForm.Ouc)'
-  [F341]='T.CopyForm.Rgf2: a copy: the functor T.CopyForm.Gf2 is a sealed owner (a functor alias or application ascribed a type), held only by its type'
-  [F342]='T.CopyForm.Rguf: a copy: the functor T.CopyForm.Gf is a sealed owner (a functor alias or application ascribed a type), held only by its type'
-  [F343]='T.CopyForm.Rgpp: a copy: the functor T.CopyForm.Gf2p is a sealed owner (a functor alias or application ascribed a type), held only by its type'
-  [F344]='T.CopyForm.Rgq: a copy: the functor T.CopyForm.Gq is a sealed owner (a functor alias or application ascribed a type), held only by its type'
-  [F345]='T.CopyForm.Rhf: a copy: the functor T.CopyForm.Hfz.Gf is a sealed owner (a functor alias or application ascribed a type), held only by its type'
-  [F346]='T.CopyForm.Rdf: a copy: the functor T.CopyForm.Df.Gf is a sealed owner (a functor alias or application ascribed a type), held only by its type'
-  [F347]='T.CopyForm.Rko: a copy: the functor T.CopyForm.Ou2.Gf is a sealed owner (a functor alias or application ascribed a type), held only by its type'
+  [F341]='T.CopyForm.Rgf2: not a copy: the functor T.CopyForm.Ou.Sub.FF, below T.CopyForm.Ou.Sub, a structure with no type of its own, is read in the environment'
+  [F342]='T.CopyForm.Rguf: not a copy: the functor T.CopyForm.Ou.Sub.FF, below T.CopyForm.Ou.Sub, a structure with no type of its own, is read in the environment'
+  [F343]='T.CopyForm.Rgpp: not a copy: the functor T.CopyForm.F2c, below T.CopyForm, a structure with no type of its own, is read in the environment'
+  [F344]='T.CopyForm.Rgq: not a copy: the functor T.CopyForm.F2c, below T.CopyForm, a structure with no type of its own, is read in the environment'
+  [F345]='T.CopyForm.Rhf: not a copy: the functor T.CopyForm.Ou.Sub.FF, below T.CopyForm.Ou.Sub, a structure with no type of its own, is read in the environment'
+  [F346]='T.CopyForm.Rdf: not a copy: the functor T.CopyForm.Ou.Sub.FF, below T.CopyForm.Ou.Sub, a structure with no type of its own, is read in the environment'
+  [F347]='T.CopyForm.Rko: not a copy: the functor T.CopyForm.Ou.Sub.FF, below T.CopyForm.Ou.Sub, a structure with no type of its own, is read in the environment'
   [F348]='T.CopyForm.Rgu0: not a copy: the functor T.CopyForm.Ou.Sub.FF, below T.CopyForm.Ou.Sub, a structure with no type of its own, is read in the environment'
   [F349]='T.CopyForm.Rfa: a copy: the functor T.CopyForm.Ofa.Sub.FF, below T.CopyForm.Ofa.Sub, is read in the type of T.CopyForm.Ofa, a sealed owner (a module ascribed a type)'
   [F350]='T.CopyForm.Rfe: a copy: the functor T.CopyForm.Ofe.Sub.FF, below T.CopyForm.Ofe.Sub, is read in the type of T.CopyForm.Ofe, a sealed owner (a module ascribed a type)'
   [F351]='T.CopyForm.Rfp: a copy: the functor T.CopyForm.Ofp.Sub.FF, below T.CopyForm.Ofp.Sub, is read in the type of T.CopyForm.Ofp, a sealed owner (a module ascribed a type)'
   [F352]='T.CopyForm.Rfs: a copy: the functor T.CopyForm.Ofs.Sub.FF, below T.CopyForm.Ofs.Sub, is read in the type of T.CopyForm.Ofs, a sealed owner (a module ascribed a type)'
   [F353]='T.CopyForm.Rfni: a copy: the functor T.CopyForm.Oi.Sub.FF, below T.CopyForm.Oi.Sub, is read in the type of T.CopyForm.Oi, a sealed owner (a module ascribed a type)'
-  [F354]='T.CopyForm.Rpsf: a copy: the functor T.CopyForm.Psf.FF is a sealed owner (a functor alias or application ascribed a type), held only by its type'
+  [F354]='T.CopyForm.Rpsf: not a copy: the functor T.CopyForm.F0c, below T.CopyForm, a structure with no type of its own, is read in the environment'
   [F355]='T.CopyForm.A3: not a copy: the functor T.CopyForm.O3.Sub.Sub2.FF, below T.CopyForm.O3.Sub.Sub2, a structure with no type of its own, is read in the environment'
   [F357]='T.CopyForm.A5: a copy: the functor T.CopyForm.O5.Sub.FF, below T.CopyForm.O5.Sub, is read in the type of T.CopyForm.O5, a sealed owner (a module ascribed a type)'
   [F358]='T.CopyForm.Rdn: a copy: the functor T.CopyForm.Oi.Sub.FF, below T.CopyForm.Oi.Sub, is read in the type of T.CopyForm.Oi, a sealed owner (a module ascribed a type)'
@@ -2837,7 +2865,13 @@ declare -A app_pin=(
   [F422]='T.OwnView.KKo.R: a copy: the functor T.OwnView.Nh1.Sub.FF, below T.OwnView.Nh1.Sub, is read in the type of T.OwnView.Nh1, a sealed owner (a module ascribed a type)'
   [F440]='T.OwnViewAx.Npp.R: a copy: the functor T.OwnViewAx.Npp.Sub.FF, below T.OwnViewAx.Npp.Sub, is read in the type of T.OwnViewAx.Npp, a sealed owner (a module ascribed a type)'
   [F559]='T.MkHid.RR: not a copy: the functor T.MkHid.Na.Hid.FF, below T.MkHid.Na.Hid, an alias or identity application of T.MkHid.Ou.Sub, a structure with no type of its own, is read in the implementation of T.MkHid.Na.Hid that the walk read'
-  [F560]='T.MkHid.RRb: not a copy: the functor T.MkHid.Nb.Hid.FF, below T.MkHid.Nb.Hid, a structure with no type of its own, is read in the implementation of T.MkHid.Nb that the walk read')
+  [F560]='T.MkHid.RRb: not a copy: the functor T.MkHid.Nb.Hid.FF, below T.MkHid.Nb.Hid, a structure with no type of its own, is read in the implementation of T.MkHid.Nb that the walk read'
+  [F663]='T.AscFun.SetNat: not a copy: the functor T.AscFun.FuncDict, below T.AscFun, a structure with no type of its own, is read in the environment'
+  [F667]='T.AscFun.S: not a copy: the functor T.AscFun.Impl, below T.AscFun, a structure with no type of its own, is read in the environment'
+  [F668]='T.AscFun.Sa: not a copy: the functor T.AscFun.Impla, below T.AscFun, a structure with no type of its own, is read in the environment'
+  [F669]='T.AscFun.Rgfi: a copy: the functor T.AscFun.Oi.Sub.FF, below T.AscFun.Oi.Sub, is read in the type of T.AscFun.Oi, a sealed owner (a module ascribed a type)'
+  [F670]='T.AscText.Rg: a copy: the functor T.AscText.Og.Sub.G, below T.AscText.Og.Sub, is read in the type of T.AscText.Og, a sealed owner (a module ascribed a type)'
+  [F671]='T.AscText.Rg2: a copy: the functor T.AscText.Og2.Sub.G, below T.AscText.Og2.Sub, is read in the type of T.AscText.Og2, a sealed owner (a module ascribed a type)')
 
 # A log, indented, so that none of its lines reads as one of this test's.
 show() { sed -n '1,60s/^/    | /p' "$1"; }
