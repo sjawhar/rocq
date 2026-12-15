@@ -470,10 +470,36 @@ END STATEMENT REPORT
     alias as it holds it (row F598); the rule is decided for each alias,
     so one closure can read both ways (row F599).
 
+    The base is the reading that does not enter functor applications
+    ([Earlier]). r-same keeps the base's report where the statement's
+    closure, as the base reads it, goes through no functor application: the
+    base tries none, and reads no object of a module that the environment
+    holds as an application. A try counts wherever it is and however it
+    ends, an identity application included, and one the reading gives up
+    on, taking the module from the environment, included. It is decided
+    once for each statement ([Earlier.reads_application] of each object
+    that closure reaches), and every gate of the head's reading uses that
+    one flag: in [Module F (X : ELT). Definition k := D.Sub.c. End F.]
+    with [R := F A], the base's closure of [R.k] reads an object of [R],
+    which the environment holds as the application [F A], so r-same does
+    not bind there, and the report names [D.Sub.c] beside what the
+    manifest [Sub : MT := Y] of [D]'s type reaches (row F741). In
+    [Module Type UD. Module Sub := Id Y. Module K : MT := Y2. End UD.],
+    the base's closure of [(D.Sub.c, D.K.c)] reads an object of [D.Sub],
+    which the environment holds as the application [Id Y], linked by the
+    kernel or not, so the report names [D.K.c] beside what [Y2] reaches
+    (row F747). Where the flag is clear, every gate of the head's reading
+    that takes the flag reads as the base does: an unchecked manifest of a
+    declared module's own type leads to its target
+    ([Module_reading.leads]) and adds no parameter, so the report is the
+    base's (row F699), and a walk that stops still names the sealed
+    parameter at the stop (rows S1 to S4), which the earlier reading's
+    guard does not name.
+
     Off copy routes the closure keeps, on purpose, two omissions of the
-    reading that does not enter functor applications. In each, the
-    declaration that the closure reads gives a field a ground definition,
-    one that names no constant, while the declaration that [Print
+    reading that does not enter functor applications. In
+    each, the declaration that the closure reads gives a field a ground
+    definition, one that names no constant, while the declaration that [Print
     Assumptions] reads defines the field from an axiom. [Print Assumptions]
     then names that axiom, and the closure and [rocqchk -compare] name none.
     The rows of misc/statement_report_functor.sh are F51 and F162. F51 reads

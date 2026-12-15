@@ -222,6 +222,21 @@ let anchor typing p =
   in
   up p
 
+(* The index of the structure [struc] read at [q], kept for [q] with the
+   structure it indexes ([st.indexes]), compared physically: a reading asks
+   again for the structure of the module whose field it read before, once
+   for each field of that module and for each module a term of which it
+   reads, and rebuilding the index each time would make the closure
+   quadratic in the module's fields. A structure read at [q] anew, as a
+   strengthened one is, takes the place of the one kept. *)
+let indexed st q struc =
+  match ModPath.Map.find_opt q st.indexes with
+  | Some (kept, index) when kept == struc -> index
+  | Some _ | None ->
+    let index = index_fields struc in
+    st.indexes <- ModPath.Map.add q (struc, index) st.indexes;
+    index
+
 (* The declaration in scope, for a term typed inside the modules [typing],
    of the module at [q], which the structure above it gives as [mb]: its
    fields, and whether they are again an implementation ([implemented]
@@ -241,7 +256,7 @@ let anchor typing p =
 let rec scope_declaration st typing followed implemented q mb =
   match mod_type mb, mod_expr mb with
   | MoreFunctor _, _ -> None
-  | NoFunctor struc, FullStruct -> Some (index_fields struc, implemented)
+  | NoFunctor struc, FullStruct -> Some (indexed st q struc, implemented)
   | NoFunctor struc, Algebraic (MENoFunctor (MEapply _)) when implemented ->
     (match resolution st q with
      | Mod_impl.Module s ->
@@ -251,8 +266,8 @@ let rec scope_declaration st typing followed implemented q mb =
              match mod_type (Modops.strengthen_and_subst_module_body s mb q false) with
              | NoFunctor struc -> Some (index_fields struc, false)
              | MoreFunctor _ -> None)
-     | Mod_impl.Functor_body _ | Mod_impl.No_body -> Some (index_fields struc, false))
-  | NoFunctor struc, (Struct _ | Abstract | Algebraic _) -> Some (index_fields struc, false)
+     | Mod_impl.Functor_body _ | Mod_impl.No_body -> Some (indexed st q struc, false))
+  | NoFunctor struc, (Struct _ | Abstract | Algebraic _) -> Some (indexed st q struc, false)
 
 (* The module at [s] as its own declaration gives it in scope: as the
    module above it declares it in scope ([scope_walk]), where a module on
@@ -319,14 +334,15 @@ let parameter_fields st m p =
             (fun mb -> match mod_type mb with
                | MoreFunctor _ -> None
                | NoFunctor struc ->
-                 let rec down fields = function
+                 let rec down fields q = function
                    | [] -> Some fields
                    | lab :: labs ->
+                     let q = MPdot (q, lab) in
                      Option.bind (find_module fields lab) (fun mb -> match mod_type mb with
-                         | NoFunctor struc -> down (index_fields struc) labs
+                         | NoFunctor struc -> down (indexed st q struc) q labs
                          | MoreFunctor _ -> None)
                  in
-                 down (index_fields struc) labs))
+                 down (indexed st arg struc) arg labs))
         (labels_below arg p))
     arguments
 

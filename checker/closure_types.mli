@@ -100,6 +100,20 @@ type state = {
      [Module_reading.fields_of_mp] looked up so far, [None] where they cannot
      be read, each kept only where no taint counted while it was computed
      ([Module_gate.keep_unless_tainted]) *)
+  mutable earlier_attempts : ModPath.t ModPath.Map.t;
+  (* for the state [Earlier] reads with, each module path whose fields it
+     computed, or tried to and gave up on, where that computation applied a
+     functor, an identity functor included, itself or in a computation
+     nested in it ([Earlier.reading_fields]), with the first functor it
+     applied: a function of the environment and the path, since a
+     computation that gives up is never kept and runs again in full *)
+  mutable held_applications : string option ModPath.Map.t;
+  (* for the state [Earlier] reads with, each module path that
+     [Earlier.reads_application] asked about, with the first module on it,
+     itself or an enclosing one, that the environment holds as implemented
+     by a functor application, printed as the reason ([None] where there
+     is none): a function of the environment and the path, kept so that
+     each path is looked up once for all statements *)
   mutable earlier_fields : (field_index * provenance) ModPath.Map.t;
   (* for the state [Earlier] reads with, the indexed fields of each module
      it read and what it keeps beside them ([Earlier.fields_of_mp]), each
@@ -154,6 +168,16 @@ type state = {
      modules whose links were followed from there, kept only where no taint
      counted while it was computed and its links met no module twice, which
      only the state that has an [earlier] state fills, as [resolutions] *)
+  mutable manifest_reached : (ModPath.t * field_index option list) ModPath.Map.t;
+  (* [Module_reading.manifest_reached]'s reading of each module path asked
+     about so far: the path its links lead to and the declared types of the
+     unchecked manifests of declared modules' own types it passed on the
+     way, each read down to the path and indexed ([None] where it declares
+     no such module or is a functor's), kept only where no taint counted
+     while it was computed *)
+  mutable manifest_targets : ModPath.t option ModPath.Map.t;
+  (* [Module_reading.manifest_target]'s answer for each module path asked
+     about so far, kept only where no taint counted while it was computed *)
   mutable typed_insides : (bool * ModPath.Set.t) Map.Make(ModPath.Set).t ModPath.Map.t;
   (* [View_rule.typed_inside]'s answer for each module path its reading
      asked about so far, beside the modules the term was typed inside and
@@ -174,6 +198,12 @@ type state = {
      ([View_rule.scoped]), kept only where no taint counted while
      they were computed, which only the state that has an [earlier] state
      fills, as [resolutions] *)
+  mutable indexes : (Mod_declarations.structure_body * field_index) ModPath.Map.t;
+  (* for each module path [View_rule] read a structure at so far, the last
+     structure it read there and that structure's index, so that a reading
+     that asks again for the structure of a module whose field it read
+     before, once for each field and for each module a term of which it
+     reads, indexes it once *)
   mutable public_nodes : node GlobRef.Map_env.t;
   mutable implementation_nodes : node GlobRef.Map_env.t;
   mutable scope_nodes : node GlobRef.Map_env.t ModPath.Map.t;
@@ -185,6 +215,12 @@ type state = {
   (* the state of the reading that does not enter functor applications
      ([Earlier]), whose fields and nodes are those that reading gives; [None]
      for that state itself *)
+  reads_application : bool;
+  (* whether the reading that does not enter functor applications reads a
+     functor application, an identity application included, in the closure
+     of the statements this state serves ([Earlier.reads_application]), the
+     one flag every gate of r-same takes; [false] in the earlier state, whose
+     nodes are that reading's own *)
   reading : reading;
   (* what [Earlier] is reading, for its guards: [Earlier] changes its
      fields in place, only in the earlier state, the one it reads with *)
@@ -215,6 +251,10 @@ and reading = {
   mutable run_steps : int;
   (* the steps ([Mod_impl.step_cost]) of those reads that take arguments,
      one inside the other, since the innermost read that takes none *)
+  mutable applied : ModPath.t option;
+  (* the first functor the current computation of fields applied, whether
+     that read ended with fields or not, itself or in a computation nested
+     in it *)
 }
 (* A reading is changed in place by [Earlier]'s guards, and
    [Earlier.reading_fields] gives back the whole of it on every exit of a

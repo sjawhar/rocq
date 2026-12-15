@@ -52,3 +52,14 @@ val lookup_mind :
   (Closure_types.view * Declarations.mutual_inductive_body) option
 (** As [lookup_constant], for an inductive block: in the public view, the
     environment's where it holds the block. Raises [Guarded]. *)
+
+val reads_application :
+  Closure_types.state -> Closure_types.view -> Names.GlobRef.t -> string option
+(** Where the statement's closure, as this reading reads it, goes through
+    a functor application at the lookup of the object in the view, an
+    identity application included, and how: where the lookup reads the
+    fields of the object's module, that reading applied a functor, whether
+    it ended with fields or gave up; or the object's module or one
+    enclosing it is one that the environment holds as implemented by an
+    application. [None] where it goes through none. Read after the
+    object's node, so that its lookup has run. *)

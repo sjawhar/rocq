@@ -190,12 +190,26 @@ let constant_node st view kn =
   | None -> unresolved
   | Some (declaration_view, cb) ->
     let n = declaration_node st view kn declaration_view cb in
-    match copied st declaration_view kn with
-    | None -> n
-    | Some typ ->
-      let refs = walk st (fresh_gen st) GlobRef.Set_env.empty [typ] in
-      let refs = View_rule.reference_views st Public (Constant.modpath kn) refs in
-      { n with axiom = true; refs = List.rev_append refs n.refs }
+    let n = match copied st declaration_view kn with
+      | None -> n
+      | Some typ ->
+        let refs = walk st (fresh_gen st) GlobRef.Set_env.empty [typ] in
+        let refs = View_rule.reference_views st Public (Constant.modpath kn) refs in
+        { n with axiom = true; refs = List.rev_append refs n.refs }
+    in
+    (* An unchecked manifest of a declared module's own type that the
+       reading passes, or that stands on [kn]'s path, binds no
+       implementation: the constant is the parameter its type declares, named
+       beside what the manifest reaches ([Module_reading.passes_manifest],
+       [Module_reading.manifest_field]), where the base's closure of the
+       statement reads a functor application; the earlier state's flag is
+       false, so its nodes are the base's. *)
+    let n =
+      if n.axiom || not (Module_reading.passes_manifest st kn) then n else { n with axiom = true } in
+    if not n.axiom then n
+    else match Module_reading.manifest_field st kn with
+      | Some c -> { n with refs = (Implementation, GlobRef.ConstRef c) :: n.refs }
+      | None -> n
 
 let mind_node st view mind =
   match View_rule.lookup_mind st view mind with
@@ -270,10 +284,12 @@ let add_seen seen view obj = match view with
     asks it of each constant it reaches, with the view that reached it:
     where it answers a node, that node stands for the constant's in this
     state, and the walk goes on from its references; the node caches do not
-    hold it. A node that a guard of [Earlier] ends ([Earlier.Guarded]),
+    hold it. [reached] is told each object the walk reaches, with its view,
+    once for each view, after its node is read. A node that a guard of
+    [Earlier] ends ([Earlier.Guarded]),
     which only the earlier state's lookups meet, is read as none: no axiom,
     flag or reference. *)
-let closure ?stop st root =
+let closure ?stop ?(reached = fun _ _ -> ()) st root =
   let node_of view obj = match obj, stop with
     | GlobRef.ConstRef c, Some stop ->
       (match stop view c with Some n -> n | None -> node st view obj)
@@ -287,6 +303,7 @@ let closure ?stop st root =
       else
         let n =
           try node_of view obj with Earlier.Guarded -> { refs = []; axiom = false; flags = [] } in
+        reached view obj;
         if n.axiom || not (List.is_empty n.flags) then Printed_names.check_printed_name obj;
         let axioms = if n.axiom then GlobRef.Set_env.add obj axioms else axioms in
         let flags =
@@ -298,6 +315,34 @@ let closure ?stop st root =
     seen_scope = ModPath.Map.empty;
   } in
   loop seen GlobRef.Set_env.empty Printed_names.FlagSet.empty [Public, root]
+
+(* The closure of [root] in the earlier state [e], the base's, with whether
+   the statement's closure, as the base reads it, goes through a functor
+   application: whether the lookup of an object that closure reaches goes
+   through one ([Earlier.reads_application]). With
+   [-d statement-report-walk], the first such object's module is printed
+   with the reason. r-same keeps the base's names where it goes through
+   none (check_closure.mli); elsewhere every gate of the head's reading
+   takes that one answer for the statement, as its state's
+   [reads_application] ([for_statement]). *)
+let base_closure e root =
+  let reads = ref false in
+  let reached view obj =
+    if not !reads then
+      let why = Earlier.reads_application e view obj in
+      Option.iter (fun why ->
+          reads := true;
+          let mp = match obj with
+            | GlobRef.ConstRef c -> KerName.modpath (Constant.user c)
+            | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) ->
+              KerName.modpath (MutInd.user mind)
+            | GlobRef.VarRef _ -> ModPath.dummy
+          in
+          Mod_impl.debug_line "base" mp (fun () -> "reads a functor application: " ^ why))
+        why
+  in
+  let base = closure ~reached e root in
+  base, !reads
 
 (* The union guard: the axioms and flags of [closure] together with every
    axiom, assumption and flag that the reading that does not enter functor
@@ -491,8 +536,17 @@ let test_fault () =
   | Some "1" -> CErrors.user_err Pp.(str "test statement-report failure")
   | None | Some _ -> ()
 
-(* A state with every cache empty, and its [earlier] state, which shares
-   its environment, its opaque accessor and [shared]. *)
+(* The states of a run: the earlier state, the base's, and a head state for
+   each answer of [base_closure]'s flag, so that no cache of the head's
+   reading, every one of which can rest on a gate of r-same, serves a
+   statement whose flag differs from its own. All three share the
+   environment, the opaque accessor and [shared]. *)
+type closure_state = {
+  earlier_state : state;
+  without_application : state;
+  with_application : state;
+}
+
 let closure_state env access =
   let shared = {
     gen = 0; keys = Array.make cache_size Constr.mkProp; gens = Array.make cache_size (-1);
@@ -504,24 +558,33 @@ let closure_state env access =
     refused = None;
   }
   in
-  let empty earlier = {
+  let empty earlier reads_application = {
     env; access; fields = ModPath.Map.empty; earlier_fields = ModPath.Map.empty;
+    earlier_attempts = ModPath.Map.empty; held_applications = ModPath.Map.empty;
     admissions = ModPath.Map.empty; computing = ModPath.Set.empty;
     resolutions = ModPath.Map.empty;
     statement_resolutions = ModPath.Map.empty; statement_fields = ModPath.Map.empty;
     field_probes = None;
     resolving = ModPath.Set.empty;
     bodies = ModPath.Map.empty; applications = ModPath.Map.empty; link_ends = ModPath.Map.empty;
+    manifest_reached = ModPath.Map.empty; manifest_targets = ModPath.Map.empty;
     typed_insides = ModPath.Map.empty; declared = ModPath.Map.empty;
-    scopes = ModPath.Map.empty;
+    scopes = ModPath.Map.empty; indexes = ModPath.Map.empty;
     public_nodes = GlobRef.Map_env.empty; implementation_nodes = GlobRef.Map_env.empty;
     scope_nodes = ModPath.Map.empty;
     earlier;
+    reads_application;
     reading = Earlier.fresh_reading ();
     shared;
   }
   in
-  empty (Some (empty None))
+  let e = empty None false in
+  { earlier_state = e; without_application = empty (Some e) false;
+    with_application = empty (Some e) true }
+
+(* The head state of a statement whose base closure reads a functor
+   application where [reads] holds ([base_closure]). *)
+let for_statement sts reads = if reads then sts.with_application else sts.without_application
 
 (* The run-wide caches last the whole run; tainted answers are reused only
    within one request or comparison theorem. *)
@@ -535,22 +598,24 @@ let print env access requests =
     Environ.fold_constants (fun c _ acc -> CString.Map.add (Constant.to_string c) c acc)
       env CString.Map.empty
   in
-  let st = closure_state env access in
+  let sts = closure_state env access in
   line "STATEMENT REPORT";
   test_fault ();
 
   List.iter (fun { Statement_requests.req_name; req_model; req_trusted } ->
-      clear_statement_tables st;
       let trusted = Option.default "-" req_trusted in
       match CString.Map.find_opt req_model index with
       | None -> line "statement %s %s %s model-missing 0 0" req_name req_model trusted
       | Some model ->
         let root = GlobRef.ConstRef model in
-        let base = match st.earlier with
-          | Some e -> closure e root
-          | None ->
-            CErrors.anomaly (Pp.str "the report runs on a state that has no earlier reading")
-        in
+        let base, reads = base_closure sts.earlier_state root in
+        let st = for_statement sts reads in
+        clear_statement_tables st;
+        (* Every statement reports the union of the head's closure and the
+           base's. Where the flag is clear, the gates of [st]'s reading that
+           take the flag read as the base does, so the report is the base's
+           but where a walk stops: there the head names the sealed parameter
+           at the stop (rows S1 to S4), which the base's guard does not. *)
         let axioms, flags = named_once st ~base (union_closure st ~base root) in
         let axioms = Printed_names.axiom_names axioms and flags = Printed_names.flag_names flags in
         let verdict = match req_trusted with
@@ -571,9 +636,7 @@ let print env access requests =
 
 (* The comparator needs the axioms and flags of a constant, not the report's
    text, and it asks for several constants in one run, so the walk's caches
-   are built once and kept. *)
-
-type closure_state = state
+   are built once and kept ([closure_state]). *)
 
 (* The stop with [permitted] is the one [Check_closure.axioms_and_flags]
    states (check_closure.mli). The first refusal the theorem's closures
@@ -588,17 +651,13 @@ type closure_state = state
    reader's refusal. The tables are cleared for each theorem; the debug
    follow-ups themselves restore the record they found
    ([Module_reading.resolution]). *)
-let axioms_and_flags st ?permitted kn =
+let axioms_and_flags sts ?permitted kn =
   let root = GlobRef.ConstRef kn in
-  let e = match st.earlier with
-    | Some e -> e
-    | None ->
-      CErrors.anomaly
-        (Pp.str "the comparator closure runs on a state that has no earlier reading")
-  in
-  st.shared.refused <- None;
+  let e = sts.earlier_state in
+  e.shared.refused <- None;
+  let base, reads = base_closure e root in
+  let st = for_statement sts reads in
   clear_statement_tables st;
-  let base = closure e root in
   let stop = Option.map (fun permitted ->
       let earlier_axioms, _ = base in
       (* The earlier state's node for [c] in [view], each of its
@@ -667,6 +726,8 @@ let axioms_and_flags st ?permitted kn =
                 | None | exception Earlier.Guarded -> Some (bodyless ())))
       permitted
   in
+  (* the union that [print] reports, so that -compare names what the report
+     names *)
   let axioms, flags = named_once st ~base (union_closure st ?stop ~base root) in
   let axioms =
     List.map (fun obj -> Printed_names.name_of obj, obj) (GlobRef.Set_env.elements axioms) in

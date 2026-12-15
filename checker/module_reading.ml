@@ -174,17 +174,19 @@ let rec being_computed st p =
 (* Whether the walk [w] answers a module, or answers no body without
    stopping, and took no step. A zero-step [No_body] reached without
    stopping can leave an alias that [held_chain] reads; it is also plain
-   as a prefix of a deeper path, including below a declared module whose
-   type writes an application (rows of misc/statement_report_functor.sh):
-   the walks of DA.Sub and DB.Sub in F626 to F629 answer [No_body] in zero
-   steps, since [Mod_impl.resolve] reads the path it is given through
-   [Mod_impl.module_at] alone, which finds nothing below the declared DA
-   and DB; the walks of XS and XBS in F635 and F636, and of X and XB in
-   F637 and F638, take none either, since on a walk that has taken no step
-   when the lookup starts the declared fallback reads no application
-   that a declared type writes (its rule is stated at
-   [Mod_impl.declared_link_at]). The chain then followed is the alias that
-   the kernel's strengthening or the type holds. A stopped walk
+   as a prefix of a deeper path. An application that a declared module's
+   type writes and the kernel does not check is not (rows of
+   misc/statement_report_functor.sh):
+   the walk of DA.Sub in F626 and F627 reads the identity application
+   DA's type writes there, which reaches a module, and answers [No_body]
+   in the steps it took ([Mod_impl.manifest_copy]); DB.Sub (F628, F629) is
+   an application of a functor with a body, which the walk reads as a
+   copy. So the held chains of XS and XBS (F635, F636) pass through
+   neither. The walks of X and XB in F637 and F638 take no step, since on
+   a walk that has taken no step when the lookup starts the declared
+   fallback reads no application that a declared type writes (its rule is
+   stated at [Mod_impl.declared_link_at]). The chain then followed is the
+   alias that the kernel's strengthening or the type holds. A stopped walk
    supplies no declaration evidence, even at zero steps. No application the
    walk reads, an identity application included, is plain:
    [Mod_impl.resolve] takes a step when it applies a functor. *)
@@ -302,20 +304,18 @@ and resolve_in st pass mp =
    itself. [body_fields]'s M0 would instead be a module of its own,
    strengthened into Sub as the source of an alias, which names M0's
    objects otherwise: rows F69 and F72 would change.
-   Beside the module, its origin ([Mod_impl.origin]), forced where a
-   reading asks for the module's link ([link_of]) or follows an alias it
-   writes ([alias_end]): the environment's entry has the origin that
-   [Mod_impl.environment_origin] gives, [Text] below a seal, where it is
-   the sealing type's text, and this reading takes it where it cannot read
-   the implementation; one that [body_fields] gives is an implementation
-   the walk read; and one that the parent's fields declare has the origin
-   of those fields: for a parent implemented by an expression, that of the
-   walk's answer ([Mod_impl.resolve]), the origin of the module it reaches,
-   [Text] for the hidden body of a copy (which stands for no implementation
-   of a module below the copy; a link the kernel records in it is still
-   followed, [Mod_impl.alias_leads]) and where the walk reads no body, and
-   [Implementation] for a body it reads; else the parent's origin, whose
-   structure or type they are.
+   Beside the module, its origin ([Mod_impl.origin]), forced only where a
+   reading needs it: the module's link ([link_of]), an alias it writes
+   ([alias_end]), the manifest above a constant ([manifest_field]) and the
+   origin of a module below it ([answer_origin]); it decides whether an
+   alias leads ([Mod_impl.alias_leads]): an entry that a reading of an
+   implementation gives is trusted; the sealing type's text, which the
+   environment holds below a seal, stands for no implementation; a declared
+   module's own type, also the result type of a functor declared with no
+   body that a parent applies, is trusted but its unchecked manifests bind
+   nothing, its entries having the origin [Declared] as Mod_impl gives them
+   ([Mod_impl.entry_origin]); and below a copy, the hidden body stands for
+   no implementation of a module below it.
    Where the environment holds an entry at [mp] and it is such a text, the
    module that a declared module's own type gives there, where the walk
    reaches that declared module through an implementation
@@ -331,21 +331,15 @@ and lookup_module_in_impl st mp = match mp with
       | fields ->
         let origin = lazy (let parent, origin = lookup_module_in_impl st mp' in
                            match mod_expr parent with
-                           | Algebraic _ ->
-                             (match resolution st mp' with
-                              | Mod_impl.Module s ->
-                                (match lookup_module_in_impl st s with
-                                 | _, origin -> Lazy.force origin
-                                 | exception Not_found -> Mod_impl.Text)
-                              | Mod_impl.Functor_body { copy = None; _ } -> Mod_impl.Implementation
-                              | Mod_impl.Functor_body { copy = Some _; _ } | Mod_impl.No_body ->
-                                Mod_impl.Text)
-                           | Struct _ | FullStruct | Abstract -> Lazy.force origin)
+                           | Algebraic _ -> answer_origin st mp' ~no_body:Mod_impl.Text
+                           | Struct _ | FullStruct | Abstract ->
+                             Mod_impl.entry_origin (Lazy.force origin) parent)
         in
         Option.map (fun mb -> mb, origin) (find_module fields lab)
       | exception Not_found ->
+        let origin = lazy (answer_origin st mp' ~no_body:Mod_impl.Declared) in
         Option.bind (body_fields st mp') (fun fields ->
-            Option.map (fun mb -> mb, Lazy.from_val Mod_impl.Implementation) (find_module fields lab))
+            Option.map (fun mb -> mb, origin) (find_module fields lab))
     in
     (match found with
      | Some found -> found
@@ -354,12 +348,31 @@ and lookup_module_in_impl st mp = match mp with
        | Mod_impl.Text ->
          let text = Environ.lookup_module mp st.env in
          (match Mod_impl.declared_entry st.env mp with
-          | Some (mb, subst, origin) ->
-            Mod_declarations.subst_module Mod_declarations.subst_dom_codom subst mp mb,
-            Lazy.from_val origin
+          | Some (mb, origin) -> mb, Lazy.from_val origin
           | None -> text, Lazy.from_val Mod_impl.Text)
        | (Mod_impl.Implementation | Mod_impl.Declared) as origin ->
          Environ.lookup_module mp st.env, Lazy.from_val origin)
+
+(* The origin of a module below [p] that the walk's answer for [p] gives,
+   for a parent implemented by an expression and wherever [body_fields]
+   reads [p]'s fields: that of the module an
+   alias or an identity application reaches, a read implementation for a
+   functor's body, and a type's text below a copy. Where the walk reads no
+   body, the module below is the environment's text ([no_body] [Text]),
+   or, where [body_fields] reads it, the result type of the functor
+   declared with no body that [p] applies ([Declared]). The recursion
+   follows answers, each a module that the kernel checked before the one
+   whose expression names it, so a library rocqchk checked holds no cycle
+   of them. *)
+and answer_origin st p ~no_body =
+  match resolution st p with
+  | Mod_impl.Module s ->
+    (match lookup_module_in_impl st s with
+     | _, origin -> Lazy.force origin
+     | exception Not_found -> Mod_impl.Text)
+  | Mod_impl.Functor_body { copy = None; _ } -> Mod_impl.Implementation
+  | Mod_impl.Functor_body { copy = Some _; _ } -> Mod_impl.Text
+  | Mod_impl.No_body -> no_body
 
 (* The fields of the implementation of the module at [mp]. A module
    implemented by an expression is read by [Mod_impl.resolve], whose walk
@@ -527,7 +540,8 @@ and plain_prefixes st = function
 and chain_source st mp w source =
   let (source_mb, _) as entry = lookup_module_in_impl st source in
   if plain_walk w && plain_prefixes st mp && plain_prefixes st source then
-    Option.default (source, source_mb) (alias_end st (ModPath.Set.singleton source) source entry)
+    Option.default (source, source_mb)
+      (alias_end st (ModPath.Set.singleton source) source entry)
   else source, source_mb
 
 (* The fields of [mp], implemented by the expression of its [entry], whose
@@ -548,6 +562,17 @@ and held_chain st mp w entry =
     fields_of_signature (mod_type alias)
   | None -> raise Not_found
 
+(* Whether the alias that the entry [mb] of the module at [p], of origin
+   [origin], writes leads to its target ([Mod_impl.alias_leads]), and also
+   where it is an unchecked manifest of a declared module's own type
+   ([Mod_impl.manifest_target]) and [route] is false: the base's closure of
+   the statement the reading serves reads no functor application
+   ([state.reads_application]), so r-same keeps the base's report, and the
+   base follows the alias. *)
+and leads ~route origin p mb =
+  Mod_impl.alias_leads origin p mb
+  || (not route && Option.has_some (Mod_impl.manifest_target origin p mb))
+
 (* The end of the chain of aliases that implements the module at [p], whose
    entry and origin [lookup_module_in_impl] gives, with its module, as
    [lookup_module_in_impl] gives each module of the chain, and as [Earlier]
@@ -555,8 +580,7 @@ and held_chain st mp w entry =
    leads to a path met nowhere before on the chain ([seen]), whose prefixes
    read no application ([plain_prefixes]) and where a module that is not a
    functor is found. A link of a type's text is followed only where the
-   kernel links it ([Mod_impl.alias_leads]). A link to a path that is, or
-   lies below, a module
+   alias leads ([leads]). A link to a path that is, or lies below, a module
    whose fields are being computed ([being_computed]) is not followed: it
    leads back into a module being read, which only a crafted library
    holds, and its lookup would refuse that module. Leaving that link
@@ -571,7 +595,8 @@ and held_chain st mp w entry =
 and alias_end st seen p (mb, origin) =
   match mod_expr mb with
   | Algebraic (MENoFunctor (MEident target))
-    when not (ModPath.Set.mem target seen) && Mod_impl.alias_leads (Lazy.force origin) p mb ->
+    when not (ModPath.Set.mem target seen)
+         && leads ~route:st.reads_application (Lazy.force origin) p mb ->
     probe st target;
     if being_computed st target then begin
       Module_gate.stack_dependent st; None
@@ -678,8 +703,8 @@ and declared_under_application st source =
    it, [p] taken as [lookup_module_in_impl] gives it, with its [origin]: an
    alias leads to the path it names, which the walk can follow further to a
    module outside every application, as [Sub := A] in a functor's body
-   leads [C := R.Sub] to the argument of [R], where the entry's origin is
-   trusted or the kernel links it ([Mod_impl.alias_leads]); an application,
+   leads [C := R.Sub] to the argument of [R], where the alias leads
+   ([leads]); an application,
    and an alias of a type's text that the kernel does not link, which says
    nothing of the implementation there, to the module [Mod_impl.resolve]
    says it reaches ([Source]), or is one where [Mod_impl.resolve] answers
@@ -687,9 +712,9 @@ and declared_under_application st source =
    no expression implements, or that is not found, leads nowhere. *)
 type link = Source of ModPath.t | Application | No_link
 
-let link_of st p ~origin mb =
+let link_of st ~route p ~origin mb =
   match mod_expr mb with
-  | Algebraic (MENoFunctor (MEident target)) when Mod_impl.alias_leads origin p mb -> Source target
+  | Algebraic (MENoFunctor (MEident target)) when leads ~route origin p mb -> Source target
   | Algebraic _ ->
     (match resolution st p with
      | Mod_impl.Module s -> Source s
@@ -699,7 +724,7 @@ let link_of st p ~origin mb =
 let link st p =
   try
     let mb, origin = lookup_module_in_impl st p in
-    link_of st p ~origin:(Lazy.force origin) mb
+    link_of st ~route:st.reads_application p ~origin:(Lazy.force origin) mb
   with Not_found -> No_link
 
 (* What [through_application] still has to do with the answer of the module
@@ -793,6 +818,115 @@ let copied_field st kn =
       match found with Some _ -> found | None -> up (l :: labs) enclosing
   in
   up [] mp
+
+(* The module that the manifest at [p] reaches, where the entry of [p], as
+   [lookup_module_in_impl] gives it, is an unchecked manifest of a declared
+   module's own type ([Mod_impl.manifest_module]), kept for each module
+   path ([st.manifest_targets]) unless a taint counted, so that the
+   constants of a module read it once. *)
+let manifest_target st p =
+  match ModPath.Map.find_opt p st.manifest_targets with
+  | Some target -> target
+  | None ->
+    Module_gate.keep_unless_tainted st (fun () ->
+        match let mb, origin = lookup_module_in_impl st p in
+          Mod_impl.manifest_module st.env (Lazy.force origin) p mb with
+        | found -> Option.map fst found
+        | exception Not_found -> None)
+      (fun target -> st.manifest_targets <- ModPath.Map.add p target st.manifest_targets)
+
+(* The constant [kn] read at what the nearest manifest on its module's path
+   reaches ([manifest_target]): [Y.K.c] for [P.M.K.c] where [P.M] is the
+   manifest [M : MT := Y] or [M : MT := Id Y]; none where the base's closure
+   of the statement reads no functor application ([reads_application] of
+   the state), where r-same keeps the base's report. *)
+let manifest_field st kn =
+  let mp, lab = KerName.repr (Constant.user kn) in
+  let rec up rest = function
+    | MPfile _ | MPbound _ -> None
+    | MPdot (enclosing, l) as p ->
+      match manifest_target st p with
+      | Some target -> Some (Constant.make1 (KerName.make (extend_path target rest) lab))
+      | None -> up (l :: rest) enclosing
+  in
+  if st.reads_application then up [] mp else None
+
+(* The index of the signature [sign], [None] for a functor's. *)
+let signature_index = function
+  | NoFunctor struc -> Some (index_fields struc)
+  | MoreFunctor _ -> None
+
+(* The index of the type that the indexed signature [sign] declares its
+   submodule [l] with. *)
+let submodule_index sign l =
+  Option.bind (find_module sign l) (fun mb -> signature_index (mod_type mb))
+
+(* Whether the indexed signature [sign] leaves its constant [lab] without a
+   body, or does not declare it. *)
+let leaves_bodiless sign lab = match find_constant sign lab with
+  | Some cb -> not (Declareops.constant_has_body cb)
+  | None -> true
+
+(* The reading of the module path [mp] as [passes_manifest] follows it: the
+   path its links lead to, the kernel's included, and, for each unchecked
+   manifest of a declared module's own type that it passes on the way
+   ([Mod_impl.manifest_module]), the type that manifest declares, read down
+   to [mp] and indexed ([submodule_index]; [None] where that type declares
+   no such submodule or is a functor's). The reading follows each such
+   manifest to what it reaches,
+   as [R.Sub.N] with [Sub := D2.K] or [Sub := Id D2.K] reaches [D2.K] where
+   [D2]'s type writes [K : MT := Y], and goes on in [Y] with [MT]'s [N]. It
+   is kept for each module path ([st.manifest_reached]) unless a taint
+   counted, so that the constants of a module, and the modules along one
+   chain of aliases, are read once. *)
+let rec manifest_reached st seen mp =
+  match ModPath.Map.find_opt mp st.manifest_reached with
+  | Some reached -> reached
+  | None ->
+    match mp with
+    | MPfile _ | MPbound _ -> mp, []
+    | MPdot (parent, l) ->
+      Module_gate.keep_unless_tainted st (fun () ->
+          let p, types = manifest_reached st seen parent in
+          let q = MPdot (p, l) in
+          let types = List.map (fun t -> Option.bind t (fun sign -> submodule_index sign l)) types in
+          match lookup_module_in_impl st q with
+          | exception Not_found -> q, types
+          | mb, origin ->
+            let origin = Lazy.force origin in
+            let manifest = Mod_impl.manifest_module st.env origin q mb in
+            let types = match manifest with
+              | Some (_, sign) -> signature_index sign :: types
+              | None -> types
+            in
+            let target = match manifest with
+              | Some (t, _) -> Some t
+              | None ->
+                match link_of st ~route:false q ~origin mb with
+                | Source t -> Some t
+                | Application | No_link ->
+                  if Mod_subst.mp_is_alias (mod_delta mb) q
+                  then Some (Mod_subst.mp_of_delta (mod_delta mb) q) else None
+            in
+            match target with
+            | Some t when not (ModPath.Set.mem t seen) ->
+              let t, reached = manifest_reached st (ModPath.Set.add t seen) t in
+              t, List.rev_append reached types
+            | Some _ | None -> q, types)
+        (fun reached -> st.manifest_reached <- ModPath.Map.add mp reached st.manifest_reached)
+
+(* Whether the reading of the constant [kn] passes an unchecked manifest of
+   a declared module's own type whose declared type leaves [kn]'s field
+   without a body ([manifest_reached]), where the base's closure of the
+   statement reads a functor application: the kernel's term rests on that
+   type's parameter, which [Check_closure] names beside what the reading
+   reaches. A field that the type defines is no parameter: the kernel
+   checks that body against every implementation. *)
+let passes_manifest st kn =
+  let mp, lab = KerName.repr (Constant.user kn) in
+  st.reads_application
+  && List.exists (function None -> true | Some sign -> leaves_bodiless sign lab)
+    (snd (manifest_reached st ModPath.Set.empty mp))
 
 (* [Mod_impl.declared] at [q], cached for the state; [Absent], kept for no
    state, where [q] is refused ([Module_gate.refused]). *)

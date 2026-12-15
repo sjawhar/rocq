@@ -77,16 +77,21 @@ let entry_budget env =
 (* The reading before any entry, a fresh one for each state, since a
    reading is changed in place: no fields computed, no expression read. *)
 let fresh_reading () =
-  { fields_computed = ModPath.Set.empty; expressions_read = Expressions.create 17; run_steps = 0 }
+  { fields_computed = ModPath.Set.empty; expressions_read = Expressions.create 17; run_steps = 0;
+    applied = None }
 
 (* [f ()] while the fields of the module at [mp] are being computed, and
    [Guarded] where they already are, a cycle of modules, which only a
    crafted library holds. The computation has a budget of its own for its
-   frames and reads that take no arguments ([spend]), and reads each
-   expression anew ([expressions_read]): both are set for it, and given
-   back to the computation around it once it ends, however it ends, with
-   the step count of the reads that take arguments ([run_steps]), so that
-   what it reads does not depend on the computation it lies in. So each
+   frames and reads that take no arguments ([spend]), reads each
+   expression anew ([expressions_read]) and notes, starting from no, whether
+   it applies a functor ([applied]): these are set for it, and given back to
+   the computation around it once it ends, however it ends, with the step
+   count of the reads that take arguments ([run_steps]), so that what it
+   reads does not depend on the computation it lies in. A computation that
+   applied a functor, whether it ends with fields or gives up, puts [mp] in
+   [st.earlier_attempts] and hands its [applied] on to the computation
+   around it, as a kept answer does ([fields_of_mp]). So each
    computation ends: each read lies in a frame, and the reads that take
    arguments since the innermost one that takes none cost at most
    [Mod_impl.max_steps] steps ([reading_expression]); a computation runs
@@ -117,14 +122,21 @@ let reading_fields st mp f =
   if ModPath.Set.mem mp r.fields_computed then raise Guarded;
   let s = st.shared in
   let left = s.entry_left and computed = r.fields_computed and read = r.expressions_read
-  and steps = r.run_steps in
+  and steps = r.run_steps and applied = r.applied in
   s.entry_left <- s.entry_budget;
   Fun.protect
     ~finally:(fun () ->
+        let nested = r.applied in
+        Option.iter (fun f ->
+            if not (ModPath.Map.mem mp st.earlier_attempts) then
+              st.earlier_attempts <- ModPath.Map.add mp f st.earlier_attempts)
+          nested;
         r.fields_computed <- computed; r.expressions_read <- read; r.run_steps <- steps;
+        r.applied <- (match applied with Some _ -> applied | None -> nested);
         s.entry_left <- left)
   @@ fun () ->
   spend st;
+  r.applied <- None;
   r.fields_computed <- ModPath.Set.add mp computed;
   r.expressions_read <- Expressions.create 17;
   f ()
@@ -242,7 +254,14 @@ let rec lookup_module_in_impl st mp =
    stored modules. *)
 and fields_of_mp st mp =
   match ModPath.Map.find_opt mp st.earlier_fields with
-  | Some found -> found
+  | Some found ->
+    (* handed on only to a computation around this read: outside every one
+       ([fields_computed] empty) nothing would give the reading back *)
+    (match ModPath.Map.find_opt mp st.earlier_attempts, st.reading.applied with
+     | Some f, None when not (ModPath.Set.is_empty st.reading.fields_computed) ->
+       st.reading.applied <- Some f
+     | (Some _ | None), _ -> ());
+    found
   | None ->
     Module_gate.keep_unless_tainted st (fun () ->
         reading_fields st mp @@ fun () ->
@@ -275,7 +294,8 @@ and fields_of_mp st mp =
             in
             Modops.subst_structure subs mp raw_fields, Mod_impl.stored_modules reached
         in
-        index_fields fields, { reached = (mp, reached) :: run; origins })
+        index_fields fields,
+        { reached = (mp, reached) :: run; origins })
       (fun found -> st.earlier_fields <- ModPath.Map.add mp found st.earlier_fields)
 
 (* The fields that the module [mb] at [mp], read from the stored module
@@ -301,7 +321,11 @@ and fields_of_mp st mp =
      count only to a computation that drops them; the handlers of
      [Not_found] in [lookup_module_in_impl] and [in_impl] catch it only
      out of a whole [fields_of_mp]. *)
-and fields_of_mb st subs mp mb origin args = match mod_expr mb with
+and fields_of_mb st subs mp mb origin args =
+  (match args, st.reading.applied with
+   | _ :: _, None -> st.reading.applied <- Some mp
+   | _, _ -> ());
+  match mod_expr mb with
   | Algebraic me ->
     reading_expression st mp me (mod_type mb) args;
     fields_of_functor (fields_of_expr st) subs mp args
@@ -384,3 +408,62 @@ let lookup_mind st view mind =
     | None ->
       if Environ.mem_mind mind st.env then Some (Public, Environ.lookup_mind mind st.env)
       else None
+
+(* Where the statement's closure, as this reading reads it, goes through a
+   functor application at the lookup of the object [obj] in the view
+   [view], an identity application included, and how. Where the lookup
+   reads the fields of the object's module ([lookup_constant],
+   [lookup_mind]: in the public view only where the environment gives the
+   object no body), it goes through one where that reading applied a
+   functor, whether it ended with fields or gave up and took the module
+   from the environment ([st.earlier_attempts]): through [Id Q], an alias
+   it follows to [R.Sub] with [R := F A], or [Q := Hq B] below
+   [Sub : MT := Q], where it then names [Sub]'s parameter. Whatever the
+   lookup reads, it goes through one where it reads an object of a module
+   that the environment holds as implemented by one, the object's module
+   or one enclosing it ([st.held_applications]): [R := F A] for [R.k], or,
+   in a declared module's type, [Sub : MT := Id Y], and [Sub := Id Y],
+   linked by the kernel or not. [None] where it goes through none. *)
+let reads_application st view obj =
+  let reads_fields, mp = match obj with
+    | GlobRef.ConstRef c ->
+      (match view with
+       | Public ->
+         not (Environ.mem_constant c st.env
+              && Declareops.constant_has_body (Environ.lookup_constant c st.env))
+       | Implementation | Scope _ -> true),
+      Some (KerName.modpath (Constant.user c))
+    | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) ->
+      (match view with
+       | Public -> not (Environ.mem_mind mind st.env)
+       | Implementation | Scope _ -> true),
+      Some (KerName.modpath (MutInd.user mind))
+    | GlobRef.VarRef _ -> false, None
+  in
+  let rec on_path p = match p with
+    | MPfile _ | MPbound _ -> None
+    | MPdot (enclosing, _) ->
+      match ModPath.Map.find_opt p st.held_applications with
+      | Some held -> held
+      | None ->
+        let implemented = match Environ.lookup_module p st.env with
+          | mb ->
+            (match mod_expr mb with
+             | Algebraic (MENoFunctor (MEapply _)) -> true
+             | Algebraic _ | Struct _ | FullStruct | Abstract -> false)
+          | exception Not_found -> false
+        in
+        let held =
+          if implemented then
+            Some ("the environment holds the module " ^ ModPath.to_string p ^ " as one")
+          else on_path enclosing
+        in
+        st.held_applications <- ModPath.Map.add p held st.held_applications;
+        held
+  in
+  match mp with
+  | None -> None
+  | Some mp when reads_fields && ModPath.Map.mem mp st.earlier_attempts ->
+    Some ("its reading of the fields of " ^ ModPath.to_string mp ^ " applied the functor "
+          ^ ModPath.to_string (ModPath.Map.find mp st.earlier_attempts))
+  | Some mp -> on_path mp

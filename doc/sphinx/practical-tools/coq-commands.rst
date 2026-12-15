@@ -1032,9 +1032,40 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   module, or in an application of a copy or of a functor whose body the
   walk does not read is a copy, unless the text gives it as an alias
   (``Module G := Fs`` or ``Module G : FUN := Fs``) and the walk reads that
-  same alias as its implementation, in an implementation or in a declared
-  module's type, as below a declared module: then ``Fs``'s path is
-  tested instead. Each entry the walk reads has an origin: an
+  same alias as its implementation, in an implementation: then ``Fs``'s
+  path is tested instead. A manifest that a declared module's own type
+  writes and that the kernel does not check against every implementation
+  of that type binds none: a functor alias, typed or not, makes each
+  application of the functor a copy of the declared functor's type; an
+  application (``Module Sub : MT := F A`` or ``Module Sub := F A``) that
+  reaches a functor's body is a copy of its own type, and one that reaches
+  a module, as ``Module Sub : MT := Id Y`` does, is read in its own type,
+  so the report lists ``D.Sub.c`` beside what ``Y`` reaches; a typed module
+  manifest (``Module K : KT := Y``) leaves each field of ``K`` that ``KT``
+  declares without a body a parameter; and a functor applied below any of
+  them, at any depth, through sealed structures, aliases and applications
+  of the target, is a copy of its declaration in the type, whose text links
+  confirm nothing there. Each is listed beside what the manifest's
+  expression reaches; a field that the manifest's type defines is no
+  parameter. A declared module that an identity application reaches
+  (``Module R := IdU D``) is read in its own type. A statement report
+  keeps the report of the reading that does not enter functor
+  applications where the statement's closure, as that reading reads it,
+  goes through no functor application: that reading tries none, and reads
+  no object of a module that the environment holds as an application,
+  though the report can name less than ``Print Assumptions`` there. A try
+  counts wherever it is and however it ends, an identity application and
+  one the reading gives up on included: with
+  ``Module F (X : ELT). Definition k := D.Sub.c. End F.`` and
+  ``Module R := F A``, the closure of ``R.k`` reads an object of ``R``,
+  which the environment holds as the application ``F A``, and the report
+  lists ``D.Sub.c`` beside what the manifest reaches. An untyped module
+  alias, which the kernel checks, and an untyped identity application,
+  which it links, decide the module;
+  an identity application whose argument is such a manifest
+  (``Module Sub := Id D2.K``) or a module implemented by an application
+  (``Module Sub : MT := Id Q`` with ``Module Q := Hq B``) is read as that
+  manifest or that application. Each entry the walk reads has an origin: an
   implementation it read, a declared module's own type, or a type's text
   where it read no implementation. Only the first two, and a link the
   kernel records, are trusted, and each entry below one of a type's text

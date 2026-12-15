@@ -53,8 +53,11 @@ type owner = Own | Follow of ModPath.t * ModPath.t | Descend
 (* Each signature's fields by kind and label ([Field_index]), kept for the
    module path at which [owner] reads that signature, with the structure
    body it was built from: an entry serves only the body it was built from,
-   compared by identity, and a body read at that path that is not that one
-   builds the index again and replaces the entry. The index is a pure
+   compared by identity, and a body read at that path that is none of those
+   kept builds the index and is kept beside them. [resolve_path] can meet
+   one path in several bodies, in turn for each constant: keeping one alone
+   built 12002 indexes of 8 million fields in all for the wide table's 2000
+   constants of one module, about six for each constant. The index is a pure
    function of the body, so it depends on no taint. Keying the table on the
    environment by identity bounds its lifetime to one environment, as
    [Mod_impl.kept_for] bounds its maps. The key is the path, not the body:
@@ -70,7 +73,7 @@ type owner = Own | Follow of ModPath.t * ModPath.t | Descend
 module Paths = Hashtbl.Make (ModPath)
 
 let labels_memo :
-  (Environ.env * (structure_body * Field_index.field_index) Paths.t) option ref = ref None
+  (Environ.env * (structure_body * Field_index.field_index) list Paths.t) option ref = ref None
 
 let labels env path struc =
   let table = match !labels_memo with
@@ -80,11 +83,12 @@ let labels env path struc =
       labels_memo := Some (env, table);
       table
   in
-  match Paths.find_opt table path with
-  | Some (struc', index) when struc' == struc -> index
-  | Some _ | None ->
+  let kept = Option.default [] (Paths.find_opt table path) in
+  match List.assq_opt struc kept with
+  | Some index -> index
+  | None ->
     let index = Field_index.index_fields struc in
-    Paths.replace table path (struc, index);
+    Paths.replace table path ((struc, index) :: kept);
     index
 
 let owner env mb p t tail lab ~block =
@@ -161,8 +165,11 @@ let owner env mb p t tail lab ~block =
 (* field_owner.mli states what this gives. [path] is the path the reading
    has reached, and [walk] reads it from its root down, with the [owner] of
    each module. [seen] holds the modules whose links the reading
-   followed. *)
+   followed. Each link is read with the statement's flag, whether its base
+   closure reads a functor application ([reads_application] of the state),
+   as every gate of r-same reads it. *)
 let resolve_path st ~block mp lab =
+  let route = st.Closure_types.reads_application in
   let rec resolve seen path =
     let rec walk p = function
       | [] -> path
@@ -171,7 +178,7 @@ let resolve_path st ~block mp lab =
         match Module_reading.lookup_module_in_impl st p with
         | exception Not_found -> walk p tail
         | mb, origin ->
-          let t = match Module_reading.link_of st p ~origin:(Lazy.force origin) mb with
+          let t = match Module_reading.link_of st ~route p ~origin:(Lazy.force origin) mb with
             | Module_reading.Source t -> Some t
             | Module_reading.Application | Module_reading.No_link -> None
           in

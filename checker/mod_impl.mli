@@ -76,12 +76,48 @@ val root_origin : Names.ModPath.t -> origin
 (** The origin of the entry at a path's root: [Declared] for a functor
     parameter, [Implementation] for a library. *)
 
+val entry_origin : origin -> Mod_declarations.module_body -> origin
+(** [entry_origin origin mb]: the origin of an entry of the structure that
+    the module [mb], of origin [origin], declares, where [mb] is no
+    expression: [Declared] for a declared module's entries, unless
+    [origin] is [Text]; [origin] for a structure's. Both readings
+    (mod_impl.ml and module_reading.ml) give entries their origin by it. *)
+
+val manifest_target :
+  origin -> Names.ModPath.t -> Mod_declarations.module_body -> Names.ModPath.t option
+(** [manifest_target origin p mb]: the target [Y] where the entry [mb] of
+    the module at [p] is a manifest of a declared module's own type (origin
+    [Declared]) that the kernel does not link: an alias that is not a
+    functor, written with a type, as [Module K : KT := Y] in the result
+    type [UD] of [Declare Module DF (Z : ELT) : UD]. The kernel compares an
+    implementation of [UD] with it by module type alone
+    (kernel/subtyping.ml), so it ties no implementation's [K] to [Y]: a
+    field of [K] that [KT] leaves without a body stays a parameter. Where
+    the base's closure of the statement reads no functor application, the
+    reading follows the manifest as the base does ([Module_reading.leads]),
+    so that r-same keeps the base's report; elsewhere the manifest decides
+    no module below it, and the closure names that parameter beside what
+    [Y]'s field reaches, as Print Assumptions reads it
+    ([Module_reading.manifest_field], [Module_reading.passes_manifest]). *)
+
+val manifest_module :
+  Environ.env -> origin -> Names.ModPath.t -> Mod_declarations.module_body ->
+  (Names.ModPath.t * Mod_declarations.module_signature) option
+(** [manifest_module env origin p mb]: what the entry [mb] of the module at
+    [p] reaches where it is a manifest of a declared module's own type that
+    the kernel does not check: [manifest_target]'s target, or the module that
+    an application such a manifest writes reaches, as [Sub : MT := Id Y]
+    reaches [Y], where it reaches a module and no functor's body (one that
+    reaches a body is a copy); with the type the manifest declares, the
+    module type's own text where the environment holds it by its name. *)
+
 val alias_leads : origin -> Names.ModPath.t -> Mod_declarations.module_body -> bool
 (** [alias_leads origin p mb]: whether the alias that the entry [mb] of the
     module at [p], of that origin, writes leads to its target: where the
-    origin is not [Text], or where the kernel links it (an alias whose
-    resolver makes [p] another name for its target, with no type or the
-    type strengthening keeps; a functor that an alias names). *)
+    origin is not [Text] and the entry is no manifest of a declared
+    module's own type ([manifest_target]), or where the kernel links it (an
+    alias whose resolver makes [p] another name for its target, with no
+    type or the type strengthening keeps; a functor that an alias names). *)
 
 val environment_origin : Environ.env -> Names.ModPath.t -> origin
 (** The origin of the environment's entry at the path, which the
@@ -229,9 +265,38 @@ type resolution =
       entry holds, unless the text gives it as an alias, with a type or
       without one, [Module G := Fs] or [Module G : FUN := Fs], and the walk
       reads that same alias as the functor's implementation, in an
-      implementation or in a declared module's type, as below a declared
-      module, which has none: the text then links it to [Fs], whose path
-      the walk tests.
+      implementation: the text then links it to [Fs], whose path the walk
+      tests. A manifest that a declared module's own type writes and that
+      the kernel does not check against every implementation of that type
+      (kernel/subtyping.ml compares module types alone) binds none: a
+      functor alias, typed or not, makes each application of the functor a
+      copy of the declared functor's type; an application, [Module Sub :
+      MT := F A] or [Module Sub := F A], whose type no module path
+      strengthens, is a copy of that type where it reaches a functor's body
+      and is read in that type where it reaches a module, through aliases
+      and identity applications, as [Module Sub : MT := Id Y] does
+      (mod_impl.ml, [manifest_copy] and [application_module]); a typed
+      module manifest [Module K : KT := Y] leaves each field of [K] that
+      [KT] declares without a body a parameter ([manifest_target]); and a
+      functor applied below any of them, at any depth, through sealed
+      structures, aliases and applications of the target, is a copy of its
+      declaration in the type, whose text links confirm nothing there. Each
+      is named beside what the manifest's expression reaches
+      ([manifest_module]). The base is the reading that does not enter
+      functor applications ([Earlier]'s); r-same (check_closure.mli) keeps
+      the base's report where the statement's closure, as the base reads
+      it, goes through no functor application: the base tries none, and
+      reads no object of a module that the environment holds as an
+      application. A try it gives up on and an identity application count;
+      there the report is the base's, though it can name less than Print
+      Assumptions. An untyped module alias,
+      which the kernel checks field by field, and an untyped identity
+      application, which it links, decide the module, in a declared
+      module's own type too; an identity application whose argument is such
+      a manifest ([Sub := Id D2.K]) or a module implemented by an
+      application ([Sub : MT := Id Q], [Q := Hq B]) is read as that manifest
+      or that application. In the copy decision an unchecked manifest of a
+      declared module's own type is read as a type's text, as below a copy.
       Each entry the walk reads carries where it took it ([origin]): an
       implementation the walk read, a declared module's own type, or a
       type's text where the walk read no implementation. The first two are
@@ -519,16 +584,16 @@ val stored_type_modules : stored -> stored Names.Id.Map.t
 
 val declared_entry :
   Environ.env -> Names.ModPath.t ->
-  (Mod_declarations.module_body * Mod_subst.substitution * origin) option
+  (Mod_declarations.module_body * origin) option
 (** The module that the type of a declared module gives at this path, where
     the walk reaches that declared module through an implementation it
     read, such as [Outer.D.Sub.In] with [Outer : OuterT] whose
     implementation writes [Declare Module D : DT]: that type is the declared
     module's own type ([Declared]), while the environment holds [OuterT]'s
     text there. The alias or the application that type writes is read on as
-    the walk reads it. Its entry, not substituted, the substitution of the
-    structure that declares it and its origin, in a walk of its own; [None]
-    where the walk finds none there or stops. *)
+    the walk reads it. Its entry, under the substitution of the structure
+    that declares it, and its origin, in a walk of its own; [None] where the
+    walk finds none there or stops. *)
 
 val node : Environ.env -> Names.ModPath.t -> (stored * stored list) option
 (** The module the walk reads at this path, in a walk of its own that reads
