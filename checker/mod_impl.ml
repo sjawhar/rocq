@@ -625,22 +625,22 @@ let seals raw mb =
    the module whose entry decided it. [impl] is the functor's entry where the
    walk read its implementation, declared where [impl_ctx] says, and
    [impl_read] says that the walk read it in an implementation or in a
-   declared module's type, not in the environment alone. The
-   decision walks [fr]'s path once, from its root down, reading each
-   module's entry in the scope the one above it gives; a functor whose entry
-   there is a type's text is a copy, unless that text links it to the
-   functor an alias names ([functor_link]), [impl] is an alias of that
-   same functor, the two targets read where the walk reads them, and
-   [impl_read] holds, so that the
+   declared module's type, not in the environment alone. The decision walks
+   [fr]'s path once, from its root down, reading each module's entry in the
+   scope the one above it gives; a functor whose entry there is a type's text
+   is a copy, unless the module above it is a sealed owner whose own entry the
+   walk read in the environment or in an implementation (the functor is that
+   owner's direct field), or unless that text links it to the functor an alias
+   names ([functor_link]), [impl] is an alias of that same functor, the two
+   targets read where the walk reads them, and [impl_read] holds, so that the
    walk decides at that functor, the next on its chain. A functor ascribed a
-   type and implemented by an alias or an application is decided so too,
-   where it is declared; where it is no copy, the walk decides again at the
-   functor its expression reaches ([applied]). [fr] is the path the
-   walk reached the functor's declaration at, as its [sealed] context maps
-   it: it keeps each sealed owner that is not a functor whose own expression
-   the walk followed on the way, an alias or an application, also where an
-   application reaches that module, so that module is on the path as a
-   sealed owner.
+   type and implemented by an alias or an application is decided so too, where
+   it is declared; where it is no copy, the walk decides again at the functor
+   its expression reaches ([applied]). [fr] is the path the walk reached the
+   functor's declaration at, as its [sealed] context maps it: it keeps each
+   sealed owner that is not a functor whose own expression the walk followed
+   on the way, an alias or an application, also where an application reaches
+   that module, so that module is on the path as a sealed owner.
    [resolved] is the caller's answer for each module path: the walk asks it
    of each expression on the path that it reads in the environment or in
    an implementation, of each module on the path whose entry in a type's

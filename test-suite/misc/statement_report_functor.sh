@@ -479,7 +479,8 @@
 #       a partial application of an ascribed alias, F344 an ascribed partial
 #       application, F345 in a functor's body, F346 in a declared module's
 #       type, whose text links it, F347 under an alias of its module, and
-#       F663 to F668, AscFun.v's FuncDict and Impl, Przyklad.v's shape; F355,
+#       F663 to F666, Przyklad.v's shape through FuncDict, and F667 and
+#       F668 through Impl and Impla (AscFun.v); F355,
 #       where an alias the kernel's strengthening makes
 #       is linked to its target and is no owner, and F361 and F362, where a
 #       type's text links Sub to Ou.Sub with Module Sub := Ou.Sub and the
@@ -834,11 +835,12 @@
 #       Rgfi := Gfi N with Gfi : FUN := Oi.Sub.FF and Oi : UT sealed: the
 #       alias reaches a copy, so it names Rgfi.q beside Rgfi.a, where Print
 #       Assumptions names Rgfi.a (pinned). F670 and F671 (AscText.v) read
-#       Og.Sub.G N, where Og's type gives G as an alias of X0, with a type
-#       and without one, and Og's Sub is an application of a declared
-#       functor whose type declares G with no body: the walk finds G in the
-#       environment alone, which confirms no link, so each is a copy that
-#       names its q, as Print Assumptions does.
+#       Og.Sub.G N and Og2.Sub.G N, where the owner's type gives G as an
+#       alias of X0, with a type (Og) and without one (Og2), and the owner's
+#       Sub is an application of a declared functor whose type declares G
+#       with no body: the walk finds G in the environment alone, which
+#       confirms no link, so each is a copy that names its q, as Print
+#       Assumptions does.
 #       An F row and U4 to U9 also need, at each width, rocqchk -compare on
 #       a theorem thm_<id> : nat proved by the statement to record exactly
 #       the axioms and flags of the row's report block, with the verdict pass

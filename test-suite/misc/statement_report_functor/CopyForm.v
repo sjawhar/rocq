@@ -266,8 +266,8 @@
    - F321 to F323 (a copy, an ascribed alias or identity application of a
      module that is not sealed): Na2 : UT := Ou and Aid : UT := IdO Ou are
      ascribed the type UT, so each is a sealed owner, though the
-     environment records Ou as its implementation, and the walk keeps it
-     on the path though it reaches FF's declaration as
+     environment records Ou or IdO Ou as its implementation, and the walk
+     keeps it on the path though it reaches FF's declaration as
      Ou.Sub.FF: Rna := Na2.Sub.FF Z (F321), Rnn := Nna.FF Z with
      Nna := Na2.Sub (F322) and Raid := Aid.Sub.FF Z (F323) name the field q
      and the axiom a; Print Assumptions names a (pinned).

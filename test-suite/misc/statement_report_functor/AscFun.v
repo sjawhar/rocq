@@ -1,9 +1,9 @@
 (* Rows F663 to F669: an application of a functor that is itself ascribed a
    functor type, an alias such as Module F : SET := FuncDict. The kernel
    records the alias as F's implementation (kernel/mod_typing.ml,
-   finalize_module_alg), and Print Assumptions follows it. A functor
-   ascribed a type is no sealed owner: the walk decides at the functor that
-   its expression reaches, which is a copy only where that functor is one.
+   finalize_module_alg), and Print Assumptions follows it. A functor ascribed
+   a type is no sealed owner: the walk decides where it is declared, then at
+   the functor its expression reaches, a copy only where that functor is one.
    Each statement is a nat, as the test's -compare theorems need.
    - F663 to F666, the shape of test-suite/modules/Przyklad.v: SetNat :=
      F Nat reads FuncDict's body. sadd, sfind, sT and szero, which reach
