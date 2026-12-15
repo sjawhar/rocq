@@ -12,6 +12,9 @@
      self-identity   Cyc.vo, row S10: R := Id Z becomes R := Id R.
      identity-cycle  Cyc.vo, row S11: Ping := Id Z becomes Ping := Id Pong,
                      where Pong := Id Ping.
+     seal-stop       SealStop.vo (row S62), SealStopIn.vo (row V28) and
+                     SealStopId.vo (rows V33 to V36): Rs := Id Z becomes
+                     Rs := Id Rs.
      declared-alias-cycle
                      Cyc.vo, row S13: the alias E := X in the type of the
                      declared module D becomes E := D.E.
@@ -115,6 +118,10 @@
                      keeping its type. P's type is a functor's, so the
                      fields of Z, where the end of its chain is being
                      computed, are none, not P's strengthened into Z.
+     declared-no-g   SealFb.vo (rows V24 to V27) and SealFbO.vo (rows V29
+                     to V32): the result of the stored type of the declared
+                     functor DF loses its field G, so no implementation and
+                     no declared type gives O.G, where O : USG := DF N.
 
    The helpers, and the value layouts they rely on, module expressions
    included, are those of misc/rocqchk_forge_lib.ml; FTh's implementation
@@ -492,6 +499,19 @@ let memo_le_cycle root =
   let root = declared_alias_in root ~decl:"D1" ~name:"P" ~was:"SeedP" ~target:[ "D2"; "Q" ] in
   declared_alias_in root ~decl:"D2" ~name:"Q" ~was:"SeedQ" ~target:[ "D1"; "P" ]
 
+(* The declared functor [name], whose stored type is a functor's whose
+   result declares [label], made one whose result does not: the fields 0 of
+   SFBmodule and 1 of [name]'s module_body, its type, MoreFunctor of the
+   parameter, its type and the result, NoFunctor of the structure. *)
+let declared_without root ~name ~label =
+  let mb = module_of root name in
+  let i = impl_of mb in
+  if not (Obj.is_int i && to_int i = 0) then fail "%s's implementation is %s, not Abstract" name (impl_kind i);
+  let sign = field mb 1 in
+  expect ~size:3 (name ^ "'s type (MoreFunctor)") 1 sign;
+  let res = nofunctor ("the result of " ^ name ^ "'s type") (field sign 2) in
+  struc_update root name (upd 0 (set 1 (set 2 (block 0 [| without res label |]) sign)))
+
 let memo_seen disk root =
   let lib_mp = lib_path disk in
   let impl = impl_of (module_of root "B") in
@@ -529,6 +549,7 @@ let forge shape disk =
     | "empty-body" -> say "forge: the body of FTh has no field q"; empty_body root
     | "self-identity" -> say "forge: R := Id R"; identity_of root "R" "R"
     | "identity-cycle" -> say "forge: Ping := Id Pong"; identity_of root "Ping" "Pong"
+    | "seal-stop" -> say "forge: Rs := Id Rs"; identity_of root "Rs" "Rs"
     | "declared-alias-cycle" ->
       say "forge: D.E := D.E"; declared_alias root ~name:"E" ~was:"X" ~target:[ "D"; "E" ]
     | "module-alias-delta" -> say "forge: X's resolver maps X to R"; module_alias_delta disk root
@@ -563,6 +584,7 @@ let forge shape disk =
       say "forge: M's resolver maps M to Q, N's maps N to P, Mz's maps Mz to Zz, and D.X := Q.R.V";
       table_reject disk root
     | "memo-le-cycle" -> say "forge: D1.P := D2.Q and D2.Q := D1.P"; memo_le_cycle root
+    | "declared-no-g" -> say "forge: DF's type declares no G"; declared_without root ~name:"DF" ~label:"G"
     | "memo-seen" -> memo_seen disk root
     | "memo-taint-le" -> memo_taint_le disk root
     | "none-stack" -> none_stack disk root

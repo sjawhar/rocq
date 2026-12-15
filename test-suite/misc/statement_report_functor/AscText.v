@@ -2,10 +2,9 @@
    of X0, with a type (Module G : FUN := X0, F670) or without one
    (Module G := X0, F671), while the owner's Sub is an application of the
    declared functor DF, whose type USD declares G with no body. The walk
-   reads no implementation of Og.Sub.G and finds it in the environment
-   alone, which holds the owner's type: that entry confirms no link to X0,
-   so the application is a copy and fg names Rg.q, as Print Assumptions
-   does through DF's type. *)
+   reads Og.Sub through DF's result type, not through the owner's type, so
+   Og.Sub.G is a functor with no body and fg names Rg.q, as Print
+   Assumptions does through DF's type. *)
 Set Printing Fully Qualified.
 Module Type ELT. Parameter t : nat. End ELT.
 Module Type ST. Parameter q : nat. End ST.
