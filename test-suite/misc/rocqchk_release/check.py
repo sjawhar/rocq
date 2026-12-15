@@ -485,6 +485,7 @@ VM_CONFIG_LINES = (('version','4.14.2'),('word_size','64'),('flambda','true'),('
 # The one review-pin pre-command input of a VM-selecting C run: '<comment id> <raw-body sha256>\n'.
 VM_REVIEW_PIN = 'vm-audit-review.pin'
 VM_REVIEW_PIN_GRAMMAR = re.compile(rb'[A-Za-z0-9][A-Za-z0-9-]* [0-9a-f]{64}\n')
+# raw.vm_audit_review's one native read is `dispatch api --path <VM_REVIEW_ROUTE><the read comment's own id>`.
 VM_REVIEW_ROUTE = '/api/v1/comments/'
 # Root record types v5: the five k1 roots and their one existing purpose each; the two further k2 roots are release-read.
 VM_K1_ROOTS = {'vm_source':'candidate-build','vm_source_controls':'candidate-build','vm_runtime':'candidate',

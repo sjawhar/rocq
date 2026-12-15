@@ -11948,7 +11948,10 @@ class ReleaseCheckTests(unittest.TestCase):
                 ("vm-root-undeclared-purpose-review-other-executable", lambda h, c: c["vm-review"]["record"]["argv"]
                  .__setitem__(0, "/inert/not-dispatch"), not_api),
                 ("vm-root-undeclared-purpose-review-extra-argument", lambda h, c: c["vm-review"]["record"]["argv"]
-                 .append("--dry-run"), not_api),
+                 .append("--verbose"), not_api),
+                ("vm-root-undeclared-purpose-review-path-equals-spelling", lambda h, c: c["vm-review"]["record"].update(
+                    argv=["dispatch", "api", "--path=/api/v1/comments/c0ffee00-0000-4000-8000-0000000000a2",
+                          "/api/v1/comments/" + VM_INERT_REVIEW_ID]), not_api),
                 ("vm-root-undeclared-purpose-review-other-route", lambda h, c: c["vm-review"]["record"].update(
                     argv=["dispatch", "api", "--path", "/inert/review"]),
                  "^vm-root-undeclared-purpose raw.vm_audit_review reads /inert/review, not its own comment"),
@@ -11965,6 +11968,11 @@ class ReleaseCheckTests(unittest.TestCase):
                                        "replies": []}).encode()),
                  "^vm-root-undeclared-purpose raw.vm_audit_review reads /api/v1/comments/" + VM_INERT_REVIEW_ID +
                  ", not its own comment None"),
+                ("vm-root-undeclared-purpose-review-comment-id-not-a-string", lambda h, c: c["vm-review"].update(
+                    stdout=json.dumps({"comment": {"id": 1, "issue_key": "BET-2522",
+                                                   "body": VM_INERT_REVIEW_BODY.decode()}, "replies": []}).encode()),
+                 "^vm-root-undeclared-purpose raw.vm_audit_review reads /api/v1/comments/" + VM_INERT_REVIEW_ID +
+                 ", not its own comment 1$"),
                 ("vm-root-undeclared-purpose-not-release-read", lambda h, c: c["vm-review"].update(purpose="candidate"),
                  "^vm-root-undeclared-purpose raw.vm_audit_review purpose candidate"),
                 ("vm-root-tool-failure-review", lambda h, c: c["vm-review"]["record"].update(exit=1),
