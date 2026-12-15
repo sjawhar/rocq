@@ -6,9 +6,10 @@
    H : FH with no link, so Rh := Rg2.H N is held only by FH too, although
    X0's body and its type ST both write H as an alias of Fh, whose c is 0:
    fh names Rh.c, as Print Assumptions does (F672, ST writes
-   H : FH := Fh; F673, H := Fh). F674 goes one application further down:
-   FH declares K : FK with no link while Fh's body and its type KT alias
-   K to Fk, and fk names Rk.c. *)
+   H : FH := Fh; F673, H := Fh). F674 goes one application further down,
+   through DFk: FHK, the type FUNk gives H, declares K : FK with no link
+   while Fhk's body and its type KT alias K to Fk, and fk names Rk.c,
+   where Rk := Rhk.K N. *)
 Set Printing Fully Qualified.
 Module Type ELT. Parameter t : nat. End ELT.
 Module Type CT. Parameter c : nat. End CT.

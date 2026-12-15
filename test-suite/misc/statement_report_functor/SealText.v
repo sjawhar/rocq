@@ -1,7 +1,8 @@
-(* Rows F675 to F678: a module sealed by ascribing an application of the
-   declared functor DF, whose type USD declares G with no body, while the
-   sealing type's text gives G otherwise. Print Assumptions reads O := DF N
-   through DF's type and names R.q. The sealing text aliases G to X0, whose
+(* Rows F675 to F678: a module sealed by ascribing an application of a
+   declared functor (DF, whose type USD declares G with no body; for F678
+   DH, below), while the sealing type's text gives G otherwise. Print
+   Assumptions reads O := DF N through DF's type and names R.q. The sealing
+   text aliases G to X0, whose
    q is an opaque proof (F675, f); gives G a body whose q is opaque
    (F676, fb); or declares G with a type GT whose q is opaque (F677, fc):
    the kernel compares an opaque q by its type alone, so none of these ties

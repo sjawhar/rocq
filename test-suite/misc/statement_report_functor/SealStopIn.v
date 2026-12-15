@@ -2,11 +2,10 @@
    T.SealStopIn, compiled with -noinit, which forge.ml of this directory
    (shape seal-stop) turns into a library coqc refuses to write:
    Rs := Id Rs. S62's shape with U's Sub written as a structure that holds
-   the alias Inner : SC := X: the walk of Na's implementation stops, and
-   the module that U's text declares stands for no implementation, nor
-   does anything below it, so s := Na.Sub.Inner.c names the sealed
-   parameter Na.Sub.Inner.c, and is neither closed through X.c nor names
-   anything of X. *)
+   the alias Inner : SC := X: the walk of Na's implementation stops, so
+   s := Na.Sub.Inner.c names the sealed parameter Na.Sub.Inner.c; the
+   module that U's text declares, and its alias Inner : SC := X, stand for
+   no implementation. *)
 Inductive unit : Set := tt.
 Module Type SC. Parameter c : unit. End SC.
 Module Type IT. Declare Module Inner : SC. End IT.

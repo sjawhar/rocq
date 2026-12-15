@@ -5,10 +5,10 @@
    implementation and no declared type that gives O.G, so the walk reaches
    the environment's entry for O.G, USG's text, which aliases G to X0. That
    text ties O.G to X0 in nothing the kernel records, so it stands for no
-   implementation, at O.G or below it: R := O.G N and each application read
+   implementation, at O.G or below it: R := O.G N and the applications read
    through R's type ST name their sealed parameter (f: R.q, fh: Rh.c,
-   fk: Rk.c, fp: Rp.c), and none is closed by X0's, Fh's, XK.F's or
-   Mk N's bodies. *)
+   fk: Rk.c), and none is closed by X0's, Fh's or XK.F's bodies. fp also
+   names Rp.c, the application Rp := R.P.F N of Mk N's F. *)
 Inductive unit : Set := tt.
 Module Type ELT. Parameter t : unit. End ELT.
 Module Type CT. Parameter c : unit. End CT.

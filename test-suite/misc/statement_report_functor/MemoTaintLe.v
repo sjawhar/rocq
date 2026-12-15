@@ -7,6 +7,9 @@ Module Type BT. End BT.
 Module SeedB. End SeedB.
 Module B.
   Module K : BT := SeedB.
+  Module F (X : E).
+    Definition x : Type := Z.z.
+  End F.
 End B.
 Module Type MT.
   Module F (X : E).
@@ -19,7 +22,9 @@ Module SeedM.
   End F.
 End SeedM.
 Module M : MT := SeedM.
-Module Q1 : OUT := M.F A.
-Module Q2 : OUT := M.F A.
+Module Id (Y : MT) := Y.
+Module Mi := Id M.
+Module Q1 : OUT := Mi.F A.
+Module Q2 : OUT := Mi.F A.
 Definition read_at : Type := Q1.x.
 Definition read_ba : Type := Q2.x.

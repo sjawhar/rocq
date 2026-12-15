@@ -4,11 +4,11 @@
    Rs := Id Rs. S62's and V28's shapes where Na is an ascribed identity
    application of Rs, Na : U := Id Rs, so the reading of Na's own link stops
    with Rs's walk and goes down to Na.Sub, where the environment's entry is
-   U's text: its aliases Sub : SC := X and Sub2.Inner : SC := X stand for no
-   implementation, so s names Na.Sub.c and si names Na.Sub2.Inner.c, and
-   neither is closed through X.c. The report keeps one name per declaration,
-   so s2 and si2, which also use the axiom X.c, name both: a reading that
-   followed the text's alias would take Na.Sub.c for X.c and name one. *)
+   U's text, so s names Na.Sub.c and si names Na.Sub2.Inner.c, the sealed
+   parameters past the stop. The report keeps one name per declaration, so
+   s2 and si2, which also use the axiom X.c, name both: the text's aliases
+   Sub : SC := X and Sub2.Inner : SC := X stand for no implementation, and
+   a reading that followed them would take Na.Sub.c for X.c and name one. *)
 Inductive unit : Set := tt.
 Inductive pair : Set := mk (a b : unit).
 Module Type SC. Parameter c : unit. End SC.

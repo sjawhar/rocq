@@ -16,7 +16,7 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F681, U3 to U9, E1
+#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F689, U3 to U9, E1
 #       rocqchk -silent -statement-report on the statement alone, at -j 1
 #       and at -j 2, each run under timeout 60.
 #       A row passes when, at both widths, the run exits 0 and prints
@@ -848,22 +848,42 @@
 #       Rg2.H N, where FUN, the type DF's result type gives G, declares H
 #       with no link while X0's body and its own type alias H to Fh, whose c
 #       is 0 (F672 with a type, F673 without one), and, one application
-#       further down, Rk := Rh.K N (F674). Each is read in the type its
-#       functor is declared with, and names its c, as Print Assumptions
-#       does. F675 to F678 (SealText.v) seal a module by ascribing an
-#       application of a declared functor DF whose type declares G with no
-#       body, while the sealing type's text aliases G to X0, whose q is
-#       opaque (F675), gives G a body whose q is opaque (F676), or declares
-#       G with a type whose q is opaque (F677); F678 aliases H to X1 there,
-#       whose body aliases G. The walk reads G through DF's type, not
-#       through that text, and each names the sealed parameter q, as Print
+#       further down, Rk := Rhk.K N, where FHK declares K with no link while
+#       Fhk's body and its type KT alias K to Fk (F674). Each is read in the
+#       type its functor is declared with, and names its c, as Print
+#       Assumptions does. F675 to F677 (SealText.v) seal a module by
+#       ascribing an application of a declared functor DF whose type
+#       declares G with no body, while the sealing type's text aliases G to
+#       X0, whose q is opaque (F675), gives G a body whose q is opaque
+#       (F676), or declares G with a type whose q is opaque (F677); F678
+#       seals O2 := DH N by U, whose text aliases H to X1, whose body aliases
+#       G, while DH's type declares H : FD. The walk reads G through the
+#       declared functor's type (DF's; for F678, DH's H : FD), not through
+#       that text, and each names the sealed parameter q, as Print
 #       Assumptions does. F679 to F681
 #       (CopyBelow.v) apply G below R := O.Sub.FF N, a copy whose type FT
 #       and whose hidden body both write G := X0: nothing found for R
 #       stands for an implementation below it, so R2 := R.G N is a copy
 #       that names R2.q (F679), also through the alias Ra := R (F680) and
 #       the identity application Ri := Id R (F681), where Print
-#       Assumptions, which reads X0's body, is closed (pinned).
+#       Assumptions, which reads X0's body, is closed (pinned). F682 to
+#       F685 read y below Outer : OuterT, whose implementation writes
+#       Declare Module D : DT, DT writing Sub : ST := Id P: the walk reaches
+#       D through that implementation, so DT is D's own type and decides,
+#       not OuterT's text (SealOut.v F682; F683 one structure deeper,
+#       SealOutD.v; F684 through a functor parameter typed by OuterT,
+#       SealOutF.v), closed as Print Assumptions finds it; F685
+#       (SealOutR.v) gives OuterT's D another Sub, Id Q with y := 0, while
+#       DT's Id P makes y an axiom: the report names the axiom, under two
+#       names, as Print Assumptions names it under the first (pinned).
+#       F686 to F689 (CopyHid.v, CopyHid0.v, the tester's P7a and P7z)
+#       read below R := O.Sub.G N, a copy whose hidden body X0 writes
+#       Module K := Q while its text ST declares K : QT: RK := R.K.FF N is
+#       decided on the path the application names, below the copy, a copy
+#       of QT's FF, so f names RK.c, beside the axiom RK.qa the hidden body
+#       reaches through Q.FF (F686), where Print Assumptions names RK.qa,
+#       and alone (F687), where it is closed; g names the copy's field R.d
+#       (F688, F689), where Print Assumptions is closed (all pinned).
 #       An F row and U4 to U9 also need, at each width, rocqchk -compare on
 #       a theorem thm_<id> : nat proved by the statement to record exactly
 #       the axioms and flags of the row's report block, with the verdict pass
@@ -992,9 +1012,10 @@
 #       Rs := Id Rs, so the walk of the sealed Na : U, implemented by Rs,
 #       stops, while U's text writes Sub : SC := X, which ties Na's Sub to
 #       X in nothing the kernel records. s62 := Na.Sub.c names the sealed
-#       parameter Na.Sub.c: the text's alias, past the stop, stands for no
-#       implementation (mod_impl.mli), so it neither closes s62 through
-#       X.c nor names X. Run as S1 is.
+#       parameter Na.Sub.c: past the stop the walk reads no implementation
+#       of Na.Sub, and the text's alias, which stands for no implementation
+#       (mod_impl.mli), does not make Na.Sub.c a name of X.c (V35 checks
+#       that). Run as S1 is.
 #   W2, W2b  W2.v, forged by this test's forge.ml (shape w2, growth's
 #       forge), whose X : AT := B.A, G (Y : AT) := X and Z : AT :=
 #       G Placeholder read B.A through an alias and through a functor's
@@ -1038,9 +1059,14 @@
 #       lines in every order, at both widths and in both debug modes.
 #       As on Y7, the table pins no axiom set; this row asserts r-same.
 #   V21 MemoTaintLe.v, forged with memo-taint-le: B.K := B and
-#       M : MT := B.K.K.K, where MT defines functor F whose body holds
-#       closed x := Z.z, applied in Q1 and Q2. Each statement's only route
-#       to B.K.K's refusal is link_end on M from typing_modules.
+#       M : MT := B.K.K.K, read through the identity application
+#       Mi := Id M in Q1 := Mi.F A and Q2 := Mi.F A. B, the structure
+#       the walk reads as Mi's implementation, declares the functor F
+#       whose body holds closed x := Z.z, so Mi, which encloses F's
+#       declaration there, is among the modules the terms of Q1 and Q2 were
+#       typed inside, and link_end on Mi follows Mi's link to M and M's
+#       to B.K.K.K, whose reading refuses B.K.K. Each statement's only
+#       route to that refusal is that link_end, from typing_modules.
 #       rocqchk -compare on [read_at], [read_ba], [read_at; read_ba] and
 #       [read_ba; read_at], nothing permitted, at j1, j2, d1 and d2: each
 #       statement must keep its standalone complete record in every order.
@@ -1066,8 +1092,8 @@
 #       That text stands for no implementation, at O.G or below it
 #       (mod_impl.mli), so R := O.G N names R.q (V24, f), and the
 #       applications read through R's type ST name their c: Rh := R.H N
-#       (V25, fh), Rk := R.K.F N (V26, fk) and Rp := R.P.F N (V27, fp),
-#       though ST aliases H, K and P to modules whose bodies give c.
+#       (V25, fh) and Rk := R.K.F N (V26, fk), though ST aliases H and K to
+#       modules whose bodies give c; Rp := R.P.F N names Rp.c too (V27, fp).
 #   V28 SealStopIn.v, forged with seal-stop: S62's shape, U's Sub a
 #       structure in U's text that holds Inner : SC := X. s names the
 #       sealed parameter Na.Sub.Inner.c, past the stop.
@@ -1097,7 +1123,8 @@
 #       functor as an alias (G6), a body with an opaque field (G7) or a
 #       declared module with one (G8). G9 reaches G6's shape through a
 #       functor's parameter typed by the sealing type (maker op). Each
-#       statement f is read alone at -j 1; the row fails only where Print
+#       statement f is read alone at -j 1; apart from a run that does not
+#       exit 0 with one report block, the row fails only where Print
 #       Assumptions names a label the report lacks (bar_row), so a later
 #       reading that names more on a copy route keeps it passing.
 #   V9  ColdGate.v (T.ColdGate, no functor application read): M : OT := D.N,
@@ -1662,7 +1689,7 @@ F567 F568 F569 F570 F571 F572 F573 F574 F575 F576 F577 F578 F579 F580 F581 F582 
 F590 F591 F592 F593 F594 F595 F596 F597 F598 F599 F600 F601 F602 F603 F604 F605 F606 F607 F608 F609 F610 F611 F612 F613 F614 F615 F616 F617 F618 F619 F620 F621 F622 F623 F624 F625 F626 F627 F628 F629
 F630 F631 F632 F633 F634 F635 F636 F637 F638 F639 F640 F641 F642 F643 F644 F645 F646 F647 F648 F649 F650 F651 F652 F653 F654
 F655 F656 F657 F658 F659 F660 F661 F662 F663 F664 F665 F666 F667 F668 F669 F670 F671
-F672 F673 F674 F675 F676 F677 F678 F679 F680 F681
+F672 F673 F674 F675 F676 F677 F678 F679 F680 F681 F682 F683 F684 F685 F686 F687 F688 F689
 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19
 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 S62 B1 B2 B3 B4 B5 B6
 E1 E2 E3 X1 L2 L3 D1 Q1 Q2 Q3 W1 W2 W2b W5 W6 W7 W8 V1 V3 V7 V8 V9 V10 V11 V12 V13 V14 V15 V16 V17 V18 V19 V20 V21 V22 V23 V24 V25 V26 V27 V28 V29 V30 V31 V32 V33 V34 V35 V36 H1 H2 H3 H4 H5 H6 H7 K1 K2 K3 K4 K5 K6 K7 K8 K8b
@@ -1677,7 +1704,7 @@ P59 P59b'
 # U2 are statement_report_view.sh's rows of outcome-1 (alias_module and
 # fun_alias): the map names them, and this script does not run or count them.
 paths='not-algebraic: U3 F162 F190 F566
-outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 F147 F148 F148b F150 F154 F155 F156 F157 F163 F164 F165 F166 F169 F175 F176 F191 F196 F197 F198 F201 F202 F203 F204 F205 F206 F207 F208 F209 F210 F211 F212 F213 F238 F239 F240 F241 F242 F243 F244 F245 F247 F248 F249 F250 F252 F254 F256 F258 F267 F268 F376 F555 F556 F557 F558 F564 F596 F597 F598 F599 F600 F601 F602 F603 F604 F605 F606 F607 F608 F609 F610 F611 F612 F613 F614 F615 F616 F617 F618 F619 F620 F621 F622 F623 F624 F625 F626 F627 F628 F629 F630 F631 F632 F633 F634 F635 F636 F637 F638 F639 F640 F641 F642 F643 F644 F647 F648 F649 F650 F651 F652 F653 F654 U4 U5 U6 U7 U8 U9 V9 V10 V11 V13 V15
+outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 F147 F148 F148b F150 F154 F155 F156 F157 F163 F164 F165 F166 F169 F175 F176 F191 F196 F197 F198 F201 F202 F203 F204 F205 F206 F207 F208 F209 F210 F211 F212 F213 F238 F239 F240 F241 F242 F243 F244 F245 F247 F248 F249 F250 F252 F254 F256 F258 F267 F268 F376 F555 F556 F557 F558 F564 F596 F597 F598 F599 F600 F601 F602 F603 F604 F605 F606 F607 F608 F609 F610 F611 F612 F613 F614 F615 F616 F617 F618 F619 F620 F621 F622 F623 F624 F625 F626 F627 F628 F629 F630 F631 F632 F633 F634 F635 F636 F637 F638 F639 F640 F641 F642 F643 F644 F647 F648 F649 F650 F651 F652 F653 F654 F682 F683 F684 F685 U4 U5 U6 U7 U8 U9 V9 V10 V11 V13 V15
 outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 F101 F104 F111 F112 F115 F118 F122 F123 F130 F131 F132 F139 F149 F151 F152 F153 F158 F159 F160 F161 F167 F168 F170 F171 F172 F173 F174 F177 F178 F179 F180 F181 F182 F183 F184 F185 F186 F187 F188 F189 F192 F193 F194 F195 F199 F214 F215 F216 F217 F218 F219 F220 F221 F222 F223 F224 F225 F226 F227 F228 F229 F230 F231 F232 F233 F234 F235 F236 F237 F246 F251 F253 F255 F257 F259 F260 F261 F262 F263 F264 F265 F266 F563 F565 F567 F568 F569 F570 F571 F572 F573 F577 F578 F579 F580 F581 F582 F583 F584 F585 F586 F587 F588 F589 F590 F591 F592 F593 F594 F595 F645 F646 B1 B2 B4 B5 E1 E2 X1 V16
 no-body: F17 F34 F35 F79 F80 F86 F87 F88 F89 F90 F91 F92 F93 F94 F95 F96 F97 F98 F99 F100 F102 F103 F105 F106 F113 F114 F119 F120 F124 F125 F133 F137 F138 F140 F142 F143 F144 F145 F146 F200 F670 F671 F672 F673 F674 F675 F676 F677 F678
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 S62 Q1 W2 W2b V3 V7 V8 V12 V14 V28 V33 V34 V35 V36 L2 L3 B3 B6
@@ -1686,7 +1713,7 @@ memo-guards: V19 V20 V21 V22 V23
 compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45 C48 C49 C55 C56 C60 P59 P59b K1 K2 K4 K5 K6 K7 C97
 compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 E3 K3 K8 K8b
 fresh-walk: D1
-copy: F269 F278 F285 F286 F290 F292 F296 F298 F299 F300 F301 F304 F305 F309 F310 F311 F315 F317 F318 F320 F321 F322 F323 F325 F326 F327 F328 F329 F330 F331 F332 F334 F335 F336 F337 F338 F339 F340 F349 F350 F351 F352 F353 F358 F359 F360 F364 F365 F366 F367 F368 F371 F372 F377 F378 F379 F380 F381 F382 F384 F385 F386 F387 F388 F389 F390 F391 F394 F395 F396 F397 F399 F400 F401 F402 F404 F405 F406 F407 F409 F410 F411 F412 F414 F415 F416 F417 F419 F421 F422 F423 F424 F425 F426 F427 F428 F429 F430 F431 F432 F433 F434 F435 F436 F437 F438 F439 F440 F441 F442 F443 F444 F445 F446 F447 F448 F449 F450 F451 F452 F453 F454 F455 F456 F457 F458 F459 F460 F461 F462 F463 F464 F466 F467 F468 F469 F471 F472 F473 F474 F475 F476 F477 F478 F480 F481 F482 F483 F485 F486 F487 F488 F489 F490 F491 F492 F493 F494 F495 F496 F497 F498 F499 F500 F501 F502 F503 F504 F505 F506 F507 F508 F510 F511 F512 F513 F515 F516 F517 F518 F519 F520 F521 F522 F524 F525 F526 F527 F529 F530 F531 F532 F534 F535 F536 F537 F539 F540 F541 F542 F544 F545 F546 F547 F549 F550 F552 F553 F574 F575 F669 F679 F680 F681
+copy: F269 F278 F285 F286 F290 F292 F296 F298 F299 F300 F301 F304 F305 F309 F310 F311 F315 F317 F318 F320 F321 F322 F323 F325 F326 F327 F328 F329 F330 F331 F332 F334 F335 F336 F337 F338 F339 F340 F349 F350 F351 F352 F353 F358 F359 F360 F364 F365 F366 F367 F368 F371 F372 F377 F378 F379 F380 F381 F382 F384 F385 F386 F387 F388 F389 F390 F391 F394 F395 F396 F397 F399 F400 F401 F402 F404 F405 F406 F407 F409 F410 F411 F412 F414 F415 F416 F417 F419 F421 F422 F423 F424 F425 F426 F427 F428 F429 F430 F431 F432 F433 F434 F435 F436 F437 F438 F439 F440 F441 F442 F443 F444 F445 F446 F447 F448 F449 F450 F451 F452 F453 F454 F455 F456 F457 F458 F459 F460 F461 F462 F463 F464 F466 F467 F468 F469 F471 F472 F473 F474 F475 F476 F477 F478 F480 F481 F482 F483 F485 F486 F487 F488 F489 F490 F491 F492 F493 F494 F495 F496 F497 F498 F499 F500 F501 F502 F503 F504 F505 F506 F507 F508 F510 F511 F512 F513 F515 F516 F517 F518 F519 F520 F521 F522 F524 F525 F526 F527 F529 F530 F531 F532 F534 F535 F536 F537 F539 F540 F541 F542 F544 F545 F546 F547 F549 F550 F552 F553 F574 F575 F669 F679 F680 F681 F686 F687 F688 F689
 copy-field: F270 F271 F279 F281 F282 F283 F284 F314 F357 F363 F655 F656 F657 F658 F659 F660 F661 F662 V17 V18
 not-copy-body: F272 F274 F333 F341 F342 F343 F344 F345 F346 F347 F348 F355 F361 F362 F369 F370 F373 F374 F375 F383 F392 F393 F398 F403 F408 F413 F418 F420 F465 F470 F479 F484 F509 F514 F523 F528 F533 F538 F543 F548 F551 F554 F559 F560 F561 F562 F576 F663 F664 F665 F666 F667 F668
 not-copy-sealed: F273 F288 F289 F293 F294 F297 F303 F306 F307 F308 F316 F324 F354
@@ -2406,6 +2433,14 @@ row F678 SealText T.SealText.f2 no-body T.SealText.Rg.q -
 row F679 CopyBelow T.CopyBelow.f copy T.CopyBelow.R2.q -
 row F680 CopyBelow T.CopyBelow.fa copy T.CopyBelow.R2a.q -
 row F681 CopyBelow T.CopyBelow.fi copy T.CopyBelow.R2i.q -
+row F682 SealOut T.SealOut.q outcome-1 - -
+row F683 SealOutD T.SealOutD.q outcome-1 - -
+row F684 SealOutF T.SealOutF.q outcome-1 - -
+row F685 SealOutR T.SealOutR.q outcome-1 T.SealOutR.Outer.D.Sub.In.y,T.SealOutR.P0.In.y -
+row F686 CopyHid T.CopyHid.f copy T.CopyHid.RK.c,T.CopyHid.RK.qa -
+row F687 CopyHid0 T.CopyHid0.f copy T.CopyHid0.RK.c -
+row F688 CopyHid T.CopyHid.g copy T.CopyHid.R.d -
+row F689 CopyHid0 T.CopyHid0.g copy T.CopyHid0.R.d -
 row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
 row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
 row U5 Al T.Al.u5 outcome-1 - -
@@ -2695,6 +2730,7 @@ F=misc/statement_report_functor
 # requires T.O3_0626147 and T.O3_0626247.
 flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide HidInd DeclFun Below DeclApp DeclMod X1_0000061 X1_0000121 X2_0000241 X2_0008993 PArgs PLocal PSelf PWrap PBody PMani S2_0017667 S4_23277468 AlSrc ArgInd HidDecl EnclFix S4_17535850 S4_29218047 M3_0027682 PAlFun EnclIn DeclLev PIn PAlOut POpq PInd PSelfD PAlU PHid2 Once DeclLevApp PFull EnclIn3 PFr PEnv PDL2 PDLm PTie4 PTie5 Fal FalArg FalInd AppIn AlArg SealIn Opq AlApp IdIn NestApp SubK TopZ OwnInd AlIn SealSub SealAl O2_0007299 O3_0649795 AppSeal AppBody SealBody AppSealW AlBody IdBody AppSealR SealFixBody SealW AlW AlSub IndK O3_0397546 Q2_0001199 Q2_0001200 IdSeal ScopeTwo GOut ImplSeal SubChain HidApp S3_0017700 M3_0019833 M2_0003761 M2_0003793 ArgSeal ArgAl ArgDecl ArgHid ArgSub M2_0000258 S4_2465020 S4_15741362 S4_15691184 ChnII PArgFix PArgAx POutFix POutAx PInWFix PInWAx PReadFix PReadAx PChainFix PChainAx PDeepFix PDeepAx PDeclFix PDeclAx PDeclSubFix PDeclSubAx RdAx RdFix RdAsm RdDecl RdOAx RdOFix RdOAsm RdODecl Z2 Z6 Z8 Z9 Z10 A2 A4 A6 X16 X17 X18 X19 X20 X32 A4Q Z2Q Z8Q Copy STsub P1 CopyForm OwnSub OwnView OwnViewAx OwnBind OwnBindAx OwnNest OwnNestAx OwnDecl NoApp MkHid TwoDecl TwoBody Manifest NestedId SigAl O3_0626147 O3_0235075 O3_0626247 Mixed ColdGate IdAlias IdGate DeclSub ClassProbe D3_0013301 D3_0013302 D3_0012824 D3_0012984 D3_0013144 D3_0013304 D3_0013464 D0_0001443 D0_0001444 D0_0001445 D0_0001446 D0_0001447 D0_0001448 D1_0003843 D1_0003844 D1_0003845 D1_0003846 D1_0003847 D1_0003848 D2_0001501 IdFbody DeclAppPrefix D0_0001441 D1_0003841 D2_0001441 D3_0003857 D1_0002241 DeclAppImpl FieldIndex DupLabel DeclImplApp AltView'
 flibs="$flibs CopyType CopyParam AscFun AscText BelowCopy SealText CopyBelow"
+flibs="$flibs SealOut SealOutD SealOutF SealOutR CopyHid CopyHid0"
 flibs="$flibs G_d1a_ea G_d1b_op G_d1n_aa2 G_d2_oa G_d3_ps G_alias_nc G_body_ob G_declared_cp G_alias_op"
 
 # shellcheck source=misc/rocqchk_summary_common.bash
@@ -2830,6 +2866,8 @@ declare -A pa_pin=([F37]='T.Al.CB.a|-' [F38]='T.Al.EB.a|-'
   [F659]='-|-' [F660]='-|-' [F661]='T.CopyParam.Z.p|-' [F662]='-|-'
   [F663]='-|-' [F666]='-|-' [F669]='T.AscFun.Rgfi.a|-'
   [F679]='-|-' [F680]='-|-' [F681]='-|-'
+  [F685]='T.SealOutR.Outer.D.Sub.In.y|-' [F686]='T.CopyHid.RK.qa|-' [F687]='-|-'
+  [F688]='-|-' [F689]='-|-'
   [U3]='T.Rep.M15.a|-' [U4]='T.Al.C.Sub.ax|unsafe-fixpoint:T.Al.C.Sub.loop' [U5]='-|-'
   [U6]='T.Al.C6.x|-' [U7]='-|-' [U8]='T.Al.E.x|-' [U9]='-|-')
 pa_required() { [[ $1 == F* ]] && [ -z "${pa_pin[$1]:-}" ]; }
@@ -6197,11 +6235,12 @@ forged_row() {
   end_row "$id" "$why"
 }
 
-# bar_row <id>: a G row, a statement of a library of the seeded slice of the
-# generator's depth and seal axes. rocqchk -statement-report on the statement
-# at -j 1, under timeout 60, must exit 0 with one report block whose sets
-# name every label Print Assumptions names (pa_bar). Unlike an F row's, the
-# report may name more, as on a copy route it names the hidden reach.
+# bar_row <id>: a G row, a statement of a library of the generator's depth
+# and seal axes (G1 to G8 its seeded slice). rocqchk -statement-report on
+# the statement at -j 1, under timeout 60, must exit 0 with one report
+# block whose sets name every label Print Assumptions names (pa_bar).
+# Unlike an F row's, the report may name more, as on a copy route it names
+# the hidden reach.
 bar_row() {
   local id=$1 l=${t_lib[$1]} out=$w/out/$1 ax fl why=
   if [ -n "${broken[$l]:-}" ]; then fail_row "$id" "${broken[$l]}"; return; fi
