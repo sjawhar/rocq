@@ -11575,8 +11575,8 @@ class ReleaseCheckTests(unittest.TestCase):
 
     def vm_native_k2(self, check):
         """INERT native k2 VM roots: the native `dispatch api --path /api/v1/comments/<id>` reads of the review comment
-        and of the applicability record's comment, and the standing k1 result whose retained bundle is the INERT k1 VM
-        header of vm_native_bundle. Returns (root, header, purposes, expected)."""
+        and of the applicability record's comment (each answer the API's {comment, replies}), and the standing k1 result
+        whose retained bundle is the INERT k1 VM header of vm_native_bundle. Returns (root, header, purposes, expected)."""
         _, k1_header, _ = self.vm_native_bundle(check)
         k1_raw = json.dumps(k1_header, sort_keys=True).encode()
         root, retained, h, c = self.tmpdir(), {}, "1" * 40, "2" * 40
@@ -11597,10 +11597,10 @@ class ReleaseCheckTests(unittest.TestCase):
                         run="rocq release bundle " + expected["k1_bundle"]["ref"] + " sha256:" + sha256(k1_raw))
         self.vm_capture(root, header, retained, "standing", json.dumps(standing).encode(),
                         ["dispatch", "api", "--path", "/inert/standing-k1"], ["/inert/k1.json"], {})
-        review = {"id": VM_INERT_REVIEW_ID, "issue_key": "BET-2522",
-                  "author": {"kind": "session", "id": "inert-independent-vm-auditor"},
-                  "body": VM_INERT_REVIEW_BODY.decode(), "created_at": VM_REVIEW_CREATED,
-                  "edited_at": None, "deleted_at": None, "deleted_by": None}
+        review = {"comment": {"id": VM_INERT_REVIEW_ID, "issue_key": "BET-2522",
+                              "author": {"kind": "session", "id": "inert-independent-vm-auditor"},
+                              "body": VM_INERT_REVIEW_BODY.decode(), "created_at": VM_REVIEW_CREATED,
+                              "edited_at": None, "deleted_at": None, "deleted_by": None}, "replies": []}
         self.vm_capture(root, header, retained, "vm-review", json.dumps(review).encode(),
                         ["dispatch", "api", "--path", "/api/v1/comments/" + VM_INERT_REVIEW_ID], [], {})
         captures = {key: {"id": k1_header["raw"][key],
@@ -11617,7 +11617,7 @@ class ReleaseCheckTests(unittest.TestCase):
                    "author": {"kind": "session", "id": "inert-independent-vm-reader"},
                    "body": "```rocq-release-vm-applicability\n" + json.dumps(record, sort_keys=True) + "\n```",
                    "created_at": "2000-01-02T00:00:00+00:00", "edited_at": None, "deleted_at": None}
-        self.vm_capture(root, header, retained, "vm-applicability", json.dumps(comment).encode(),
+        self.vm_capture(root, header, retained, "vm-applicability", json.dumps({"comment": comment, "replies": []}).encode(),
                         ["dispatch", "api", "--path", "/api/v1/comments/" + comment["id"]], [], {})
         header["files"] = {path.relative_to(root).as_posix(): dict(bytes=path.stat().st_size, sha256=sha256(path.read_bytes()))
                            for path in root.rglob("*") if path.is_file()}
@@ -11961,7 +11961,8 @@ class ReleaseCheckTests(unittest.TestCase):
                  "^vm-root-undeclared-purpose raw.vm_audit_review reads /api/v1/comments/" + VM_INERT_REVIEW_ID +
                  r"\?history=1, not its own comment"),
                 ("vm-root-undeclared-purpose-review-comment-without-id", lambda h, c: c["vm-review"].update(
-                    stdout=json.dumps({"issue_key": "BET-2522", "body": VM_INERT_REVIEW_BODY.decode()}).encode()),
+                    stdout=json.dumps({"comment": {"issue_key": "BET-2522", "body": VM_INERT_REVIEW_BODY.decode()},
+                                       "replies": []}).encode()),
                  "^vm-root-undeclared-purpose raw.vm_audit_review reads /api/v1/comments/" + VM_INERT_REVIEW_ID +
                  ", not its own comment None"),
                 ("vm-root-undeclared-purpose-not-release-read", lambda h, c: c["vm-review"].update(purpose="candidate"),
