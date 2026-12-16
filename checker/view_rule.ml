@@ -197,7 +197,7 @@ let typed_inside st typing p =
         | Mod_impl.Alias target -> leads target
         | Mod_impl.Expression ->
           (match resolution st q with
-           | Mod_impl.Module s -> leads s
+           | Mod_impl.Module { path = s; _ } -> leads s
            | Mod_impl.Functor_body _ | Mod_impl.No_body -> false)
         | Mod_impl.Sealed -> false
   in
@@ -254,12 +254,12 @@ let indexed st q struc =
    module an application reaches cannot be placed or leads back to one
    already followed ([followed]). *)
 let rec scope_declaration st typing followed implemented q mb =
-  match mod_type mb, mod_expr mb with
+  match mod_type mb, Mod_impl.read_entry mb with
   | MoreFunctor _, _ -> None
-  | NoFunctor struc, FullStruct -> Some (indexed st q struc, implemented)
-  | NoFunctor struc, Algebraic (MENoFunctor (MEapply _)) when implemented ->
+  | NoFunctor struc, Mod_impl.Plain _ -> Some (indexed st q struc, implemented)
+  | NoFunctor struc, Mod_impl.Expr (MENoFunctor (MEapply _)) when implemented ->
     (match resolution st q with
-     | Mod_impl.Module s ->
+     | Mod_impl.Module { path = s; _ } ->
        if ModPath.Set.mem s followed then None
        else
          Option.bind (scope_module st typing (ModPath.Set.add s followed) s) (fun mb ->
@@ -267,7 +267,8 @@ let rec scope_declaration st typing followed implemented q mb =
              | NoFunctor struc -> Some (index_fields struc, false)
              | MoreFunctor _ -> None)
      | Mod_impl.Functor_body _ | Mod_impl.No_body -> Some (indexed st q struc, false))
-  | NoFunctor struc, (Struct _ | Abstract | Algebraic _) -> Some (indexed st q struc, false)
+  | NoFunctor struc, (Mod_impl.Ascribed _ | Mod_impl.Declared_module | Mod_impl.Expr _) ->
+    Some (indexed st q struc, false)
 
 (* The module at [s] as its own declaration gives it in scope: as the
    module above it declares it in scope ([scope_walk]), where a module on
@@ -419,7 +420,7 @@ let manifest_source st kn =
   let mp, lab = KerName.repr kn in
   if not (algebraic st mp) then None
   else match resolution st mp with
-    | Mod_impl.Module source
+    | Mod_impl.Module { path = source; _ }
       when not (ModPath.equal source mp) && not (through_application st source) ->
       (match fields_of_mp st source with
        | fields -> find_constant fields lab

@@ -156,9 +156,9 @@ let owner env mb p t tail lab ~block =
              else Follow (cur, Module_reading.extend_path u rest))
       | None -> open_step
   in
-  match mod_expr mb with
-  | FullStruct -> Descend
-  | Algebraic _ | Struct _ | Abstract ->
+  match Mod_impl.read_entry mb with
+  | Mod_impl.Plain _ -> Descend
+  | Mod_impl.Expr _ | Mod_impl.Ascribed _ | Mod_impl.Declared_module ->
     if Mod_subst.mp_is_alias (mod_delta mb) p then open_step
     else down p t (mod_delta mb) (mod_type mb) tail
 
@@ -178,7 +178,7 @@ let resolve_path st ~block mp lab =
         match Module_reading.lookup_module_in_impl st p with
         | exception Not_found -> walk p tail
         | mb, origin ->
-          let t = match Module_reading.link_of st ~route p ~origin:(Lazy.force origin) mb with
+          let t = match Module_reading.link_of st ~route p ~origin mb with
             | Module_reading.Source t -> Some t
             | Module_reading.Application | Module_reading.No_link -> None
           in

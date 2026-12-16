@@ -77,13 +77,14 @@ val labels_below : Names.ModPath.t -> Names.ModPath.t -> Names.Id.t list option
     lies below it. *)
 
 val lookup_module_in_impl :
-  Closure_types.state -> Names.ModPath.t -> Mod_declarations.module_body * Mod_impl.origin Lazy.t
+  Closure_types.state -> Names.ModPath.t -> Mod_declarations.module_body * Mod_impl.origin
 (** The module at the path as this reading reads it: the module the fields
     of its parent declare, else, where those cannot be read, the one the
     walk reads inside an application, else the environment's; beside it,
-    where that entry came from ([Mod_impl.origin]): the environment's entry
-    has [Mod_impl.environment_origin]'s, a type's text ([Text]) below a
-    seal. Raises [Not_found] where none holds it. *)
+    where that entry came from ([Mod_impl.origin]), as [Mod_impl] gives
+    it: the origin the parent's fields were read under, that of the
+    implementation the walk reads, or [Mod_impl.environment_entry]'s.
+    Raises [Not_found] where none holds it. *)
 
 (** One link of the reading of a module, as its expression names it: an
     alias leads to the path it names, where its entry is the module's own

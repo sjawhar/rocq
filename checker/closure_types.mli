@@ -82,8 +82,13 @@ type walked = { answer : Mod_impl.resolution; applied : bool; halted : bool }
    Every hit taints the reading and replays its first refusal, if any. *)
 type resolution_entry = { walk : walked; walk_refusal : refusal option }
 
+(* The fields of a module as [Module_reading.fields_of_mp] reads them, and
+   the origin of each module they declare ([below]), which [Mod_impl]
+   gives: one answer, kept whole. *)
+type fields_read = { index : field_index; below : Mod_impl.origin }
+
 type fields_entry = {
-  index : field_index option;
+  read : fields_read option;
   fields_refusal : refusal option;
   probes : ModPath.Set.t;
 }
@@ -95,10 +100,11 @@ type fields_entry = {
 type state = {
   env : Environ.env;
   access : Opaqueproof.opaque -> Opaqueproof.opaque_proofterm;
-  mutable fields : field_index option ModPath.Map.t;
+  mutable fields : fields_read option ModPath.Map.t;
   (* the indexed fields of the implementation of each module
-     [Module_reading.fields_of_mp] looked up so far, [None] where they cannot
-     be read, each kept only where no taint counted while it was computed
+     [Module_reading.fields_of_mp] looked up so far, with the origin of the
+     modules they declare, [None] where they cannot be read, each kept only
+     where no taint counted while it was computed
      ([Module_gate.keep_unless_tainted]) *)
   mutable earlier_attempts : ModPath.t ModPath.Map.t;
   (* for the state [Earlier] reads with, each module path whose fields it
@@ -151,11 +157,12 @@ type state = {
   (* [Mod_impl.implementation]'s answer for each module path it was asked
      about so far: the structure it reads there inside an application,
      indexed ([body_fields]), the modules the terms read there were typed
-     inside ([View_rule.typed_inside]), and each argument bound to a
-     non-functor parameter they were typed against ([arguments]), which
-     only the state that has an [earlier] state fills, as [resolutions]; a
-     function of the environment and the path, asked after the gate, so a
-     refused path has no entry *)
+     inside ([View_rule.typed_inside]), each argument bound to a
+     non-functor parameter they were typed against ([arguments]), and the
+     origin of what it reads, which only the state that has an [earlier]
+     state fills, as [resolutions]; a function of the environment, the path
+     and this state's resolutions, kept only where no taint counted while it
+     was computed, asked after the gate, so a refused path has no entry *)
   mutable applications : bool ModPath.Map.t;
   (* whether the implementation of each module path asked about so far is
      read through a functor application, kept only from a computation for

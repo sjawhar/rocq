@@ -132,7 +132,10 @@ let reading_fields st mp f =
               st.earlier_attempts <- ModPath.Map.add mp f st.earlier_attempts)
           nested;
         r.fields_computed <- computed; r.expressions_read <- read; r.run_steps <- steps;
-        r.applied <- (match applied with Some _ -> applied | None -> nested);
+        r.applied <- (match applied with
+            | Some _ -> applied
+            | None when ModPath.Set.is_empty computed -> None
+            | None -> nested);
         s.entry_left <- left)
   @@ fun () ->
   spend st;

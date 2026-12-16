@@ -246,7 +246,11 @@
   a module, as ``Module Sub : MT := Id Y`` does, is read in its own type,
   so the report lists ``D.Sub.c`` beside what ``Y`` reaches; a typed module
   manifest (``Module K : KT := Y``) leaves each field of ``K`` that ``KT``
-  declares without a body a parameter; and a functor applied below any of
+  declares without a body a parameter; a structure ascribed a type with a
+  body of its own (``Module E : ET. ... End E.``), whose body the kernel
+  does not compare with an implementation's, leaves each field of ``E``
+  that ``ET`` declares without a body a parameter, its body read for what
+  it reaches; and a functor applied below any of
   them, at any depth, through sealed structures, aliases and applications
   of the target, is a copy of its declaration in the type, whose text links
   confirm nothing there. Each is listed beside what the manifest's
@@ -270,10 +274,12 @@
   (``Module Sub := Id D2.K``) or a module implemented by an application
   (``Module Sub : MT := Id Q`` with ``Module Q := Hq B``) is read as that
   manifest or that application. Each entry the walk reads has an origin: an
-  implementation it read, a declared module's own type, or a type's text
-  where it read no implementation; only the first two, and a link the
-  kernel records, are trusted, and each entry below one of a type's text
-  is one too. So once the walk decides that an application is a copy,
+  implementation it read, a declared module's own type, the kernel's own
+  text of a type where it read no implementation, or what it found below
+  a copy; only the first two, and a link the kernel records, are trusted,
+  each entry below an untrusted one is untrusted too, and a link that what
+  the walk found below a copy writes is never the kernel's. So once the
+  walk decides that an application is a copy,
   nothing it found for that application, at any depth below it, confirms
   a link or stands for an implementation; a functor reached through an
   application of a functor declared with no body is read in that

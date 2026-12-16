@@ -56,40 +56,76 @@ val application_axioms :
     needs (mod_impl.ml says where). *)
 
 (** Where a reading took a module's entry, which says what it may stand
-    for ([Functor_body]'s [copy] states the rule). *)
-type origin =
-  | Implementation
-  (** an implementation the walk read, or the environment's entry where no
-      seal is above it *)
-  | Declared
-  (** a declared module's own type, the only entry it has, which Print
-      Assumptions reads too: the type of a module or a functor declared
-      with no implementation, that functor's result type read as its
-      application's implementation, and a functor parameter's type *)
-  | Text
-  (** a type's text where the walk read no implementation: the
-      environment's entry below a seal, which is the sealing type's text,
-      and what the walk found for an application that is a copy and for
-      each module below it; it stands for no implementation *)
+    for ([Functor_body]'s [copy] states the rule). It is made here alone,
+    by the functions below, so every reader of the statement report takes
+    the one origin [Mod_impl] gives an entry. There are four: an
+    implementation the walk read, or the environment's entry where no seal
+    is above it; a declared module's own type, the only entry it has, which
+    Print Assumptions reads too (the type of a module or a functor declared
+    with no implementation, that functor's result type read as its
+    application's implementation, and a functor parameter's type); the
+    kernel's own text of a type where the walk read no implementation (the
+    environment's entry below a seal or below a functor parameter), whose
+    links are those the kernel made for that very path; and what the walk
+    found for an application that is a copy and every entry below it, with
+    an unchecked manifest of a declared module's own type in the copy
+    decision, whose links are not the kernel's for the path it is read at.
+    The first two are trusted; the kernel's own text stands for no
+    implementation; what the walk found below a copy stands for no
+    implementation of a module below it and confirms no link, but is read
+    to add what it reaches. *)
+type origin
 
 val root_origin : Names.ModPath.t -> origin
-(** The origin of the entry at a path's root: [Declared] for a functor
-    parameter, [Implementation] for a library. *)
+(** The origin of the entry at a path's root: a functor parameter's type
+    for a functor parameter, an implementation for a library. *)
 
 val entry_origin : origin -> Mod_declarations.module_body -> origin
 (** [entry_origin origin mb]: the origin of an entry of the structure that
     the module [mb], of origin [origin], declares, where [mb] is no
-    expression: [Declared] for a declared module's entries, unless
-    [origin] is [Text]; [origin] for a structure's. Both readings
-    (mod_impl.ml and module_reading.ml) give entries their origin by it. *)
+    expression: a declared module's own type for a declared module's
+    entries, unless [origin] is untrusted; [origin] for a structure's. Both
+    readings (mod_impl.ml and module_reading.ml) give entries their origin
+    by it. *)
+
+(** A structure ascribed a type, whose body [sealed_body] alone gives. *)
+type sealed
+
+(** What an entry is, read by its constructor ([read_entry]): an expression
+    (an alias, an application, or a functor's expression), a structure with
+    no type of its own, whose type is its implementation ([Plain]: a
+    functor's result type for a functor), a structure ascribed a type
+    ([Ascribed]), or a module declared with no implementation. *)
+type entry =
+  | Expr of Declarations.module_expression
+  | Plain of Mod_declarations.structure_body
+  | Ascribed of sealed
+  | Declared_module
+
+val read_entry : Mod_declarations.module_body -> entry
+(** The one place of the statement report's readers that reads an entry's
+    implementation ([Mod_declarations.mod_expr]): every reader that turns an
+    entry into fields or a target reads it here. [Earlier]'s base reading,
+    which takes no origin, and the rewrite-rule scan of [-compare]
+    (check_compare.ml), which reads an expression without following it,
+    read it themselves. *)
+
+val sealed_body : origin -> sealed -> Mod_declarations.structure_body option
+(** The body of a structure ascribed a type, for an entry of that origin:
+    none for the kernel's own text of a seal, whose body the kernel never
+    compared with an implementation, so a reader reads its type instead; the
+    body for every other origin, which, below a copy, only adds what it
+    reaches. A declared module's own type that writes one is an unchecked
+    manifest ([manifest_module]): its body is read to add what it reaches,
+    and the closure names the parameter its type leaves without a body. *)
 
 val manifest_target :
   origin -> Names.ModPath.t -> Mod_declarations.module_body -> Names.ModPath.t option
 (** [manifest_target origin p mb]: the target [Y] where the entry [mb] of
-    the module at [p] is a manifest of a declared module's own type (origin
-    [Declared]) that the kernel does not link: an alias that is not a
-    functor, written with a type, as [Module K : KT := Y] in the result
-    type [UD] of [Declare Module DF (Z : ELT) : UD]. The kernel compares an
+    the module at [p] is a manifest of a declared module's own type that
+    the kernel does not link: an alias that is not a functor, written with
+    a type, as [Module K : KT := Y] in the result type [UD] of
+    [Declare Module DF (Z : ELT) : UD]. The kernel compares an
     implementation of [UD] with it by module type alone
     (kernel/subtyping.ml), so it ties no implementation's [K] to [Y]: a
     field of [K] that [KT] leaves without a body stays a parameter. Where
@@ -102,33 +138,48 @@ val manifest_target :
 
 val manifest_module :
   Environ.env -> origin -> Names.ModPath.t -> Mod_declarations.module_body ->
-  (Names.ModPath.t * Mod_declarations.module_signature) option
+  (Names.ModPath.t option * Mod_declarations.module_signature) option
 (** [manifest_module env origin p mb]: what the entry [mb] of the module at
     [p] reaches where it is a manifest of a declared module's own type that
-    the kernel does not check: [manifest_target]'s target, or the module that
+    the kernel does not check: [manifest_target]'s target, the module that
     an application such a manifest writes reaches, as [Sub : MT := Id Y]
     reaches [Y], where it reaches a module and no functor's body (one that
-    reaches a body is a copy); with the type the manifest declares, the
-    module type's own text where the environment holds it by its name. *)
+    reaches a body is a copy), or none for a structure ascribed a type with
+    a body of its own, [Module E : ET. ... End E.], whose body the kernel
+    does not check either and which is read in place; with the type the
+    manifest declares, the module type's own text where the environment
+    holds it by its name. *)
 
 val alias_leads : origin -> Names.ModPath.t -> Mod_declarations.module_body -> bool
 (** [alias_leads origin p mb]: whether the alias that the entry [mb] of the
     module at [p], of that origin, writes leads to its target: where the
-    origin is not [Text] and the entry is no manifest of a declared
-    module's own type ([manifest_target]), or where the kernel links it (an
-    alias whose resolver makes [p] another name for its target, with no
-    type or the type strengthening keeps; a functor that an alias names). *)
+    origin is trusted and the entry is no manifest of a declared module's
+    own type ([manifest_target]), or where the kernel links it (an alias
+    whose resolver makes [p] another name for its target, with no type or
+    the type strengthening keeps; a functor that an alias names); never for
+    an entry found below a copy, whose resolver is the copied functor's. *)
 
 val environment_origin : Environ.env -> Names.ModPath.t -> origin
 (** The origin of the environment's entry at the path, which the
-    environment takes from the types of the modules above it: [Text] below
-    a module whose implementation a type hides (a structure ascribed a
-    type, an alias or an application that the kernel does not link) and
-    below a functor parameter (its type is the text the argument was
-    checked against); below a module the kernel links to another, as below
-    that other one; [Declared] below a module declared with no
-    implementation; [Implementation] below a library. At a root, its
-    [root_origin]. *)
+    environment takes from the types of the modules above it: the kernel's
+    own text below a module whose implementation a type hides (a structure
+    ascribed a type, an alias or an application that the kernel does not
+    link) and below a functor parameter (its type is the text the argument
+    was checked against); below a module the kernel links to another, as
+    below that other one; a declared module's own type below a module
+    declared with no implementation; an implementation below a library. At
+    a root, its [root_origin]. *)
+
+val environment_entry :
+  Environ.env -> Names.ModPath.t -> admitted:(unit -> bool) ->
+  Mod_declarations.module_body * origin
+(** The module the environment holds at the path, with
+    [environment_origin]'s origin, for a reading that finds the module in
+    no fields it read; where that origin is the kernel's own text of a
+    seal, the module that a declared module's own type gives there
+    ([declared_entry]), with its origin, if [admitted ()] holds, which the
+    statement report's same-module rule decides ([Module_gate]). Raises
+    [Not_found] where the environment holds none. *)
 
 (** The text of a copied type ([Functor_body]'s [copy]), indexed once. *)
 type copied = {
@@ -142,30 +193,38 @@ type copied = {
     application reads it ([subst]); [Functor_body]'s [copy] says which. *)
 type copy = { text : copied; subst : Mod_subst.substitution }
 
-(** What the expression that implements a module reaches ([resolve]). *)
+(** What the expression that implements a module reaches ([resolve]). Each
+    answer carries the origin of what the walk reached ([answer_origin]),
+    so that a reader takes it from the answer and decides it by no rule of
+    its own. *)
 type resolution =
-  | Module of Names.ModPath.t
-  (** A module that is not a functor, whose fields the answer does not
-      give: the target of an alias, followed through a chain of aliases to
-      the first module that is not an alias or to the first target that no
-      implementation leads to (where a declared module's type holds a
-      linked alias at that target, the walk reads that alias too, so that a
-      cycle through it is a stop, and still answers the target); the first
-      module that is not a functor that an application reaches with no
-      argument left for it, such as the argument of an identity functor,
-      whether an implementation leads to it or not (the walk reads that
-      module's own expression too, an alias or an application, so that a
-      cycle through it is a stop); or, for a
+  | Module of { path : Names.ModPath.t; origin : origin; linked : bool }
+  (** A module that is not a functor, at [path], whose fields the answer
+      does not give: the target of an alias, followed through a chain of
+      aliases to the first module that is not an alias or to the first
+      target that no implementation leads to (where a declared module's
+      type holds a linked alias at that target, the walk reads that alias
+      too, so that a cycle through it is a stop, and still answers the
+      target); the first module that is not a functor that an application
+      reaches with no argument left for it, such as the argument of an
+      identity functor, whether an implementation leads to it or not (the
+      walk reads that module's own expression too, an alias or an
+      application, so that a cycle through it is a stop); or, for a
       module that is not implemented by an expression and that the walk
       finds declared at another path than the one [resolve] was given, such
       as a submodule of an alias's target or of the module an identity
       functor is applied to, that path. Its path is the one the expression
       or the declaration denotes where it is read, not renamed to an
-      application that reaches it. *)
+      application that reaches it. [origin] is that of the module's own
+      entry where the walk reads it, or of the environment's entry where
+      the walk finds none; [linked] says whether the kernel links each alias
+      and identity application the walk followed to it
+      ([Mod_subst.mp_is_alias] at the path it is declared at). *)
   | Functor_body of {
       structure : Mod_declarations.structure_body;
       subst : Mod_subst.substitution;
       copy : copy option;
+      origin : origin;
     }
   (** The body of the functor an application reaches, followed through
       functor aliases, partial applications and functors an expression
@@ -277,7 +336,12 @@ type resolution =
       and identity applications, as [Module Sub : MT := Id Y] does
       (mod_impl.ml, [manifest_copy] and [application_module]); a typed
       module manifest [Module K : KT := Y] leaves each field of [K] that
-      [KT] declares without a body a parameter ([manifest_target]); and a
+      [KT] declares without a body a parameter ([manifest_target]); a
+      structure ascribed a type with a body of its own,
+      [Module E : ET. ... End E.], whose body the kernel does not compare
+      with an implementation's, leaves each field of [E] that [ET] declares
+      without a body a parameter, its body read for what it reaches
+      ([sealed_body]); and a
       functor applied below any of them, at any depth, through sealed
       structures, aliases and applications of the target, is a copy of its
       declaration in the type, whose text links confirm nothing there. Each
@@ -296,12 +360,13 @@ type resolution =
       a manifest ([Sub := Id D2.K]) or a module implemented by an
       application ([Sub : MT := Id Q], [Q := Hq B]) is read as that manifest
       or that application. In the copy decision an unchecked manifest of a
-      declared module's own type is read as a type's text, as below a copy.
+      declared module's own type is read as the text below a copy is.
       Each entry the walk reads carries where it took it ([origin]): an
-      implementation the walk read, a declared module's own type, or a
-      type's text where the walk read no implementation. The first two are
-      trusted, as a link the kernel records is; an entry of a type's text
-      stands for no implementation, and each entry below it is one too:
+      implementation the walk read, a declared module's own type, the
+      kernel's own text of a type where the walk read no implementation, or
+      what it found below a copy. The first two are trusted, as a link the
+      kernel records is; the other two stand for no implementation, and each
+      entry below one stands for none either:
       - Once the walk decides that an application is a copy, nothing it
         found for that application, at any depth below it, confirms a link
         or stands for the implementation of a module below it: the walk
@@ -427,6 +492,12 @@ type resolution =
       of a module declared so, or one that no implementation and no such
       type leads to. *)
 
+val answer_origin : resolution -> origin
+(** The origin of a module below the module an answer is for, whose fields
+    the answer gives: the origin the answer carries, and, where the walk
+    reads no body, the kernel's own text, which the environment holds
+    there. *)
+
 val resolve :
   (Names.ModPath.t -> resolution) -> Environ.env -> Names.ModPath.t -> resolution * int
 (** [resolve resolved env mp]: what the expression that implements the
@@ -475,16 +546,21 @@ val resolve :
 (** What [implementation] reads at a module path, as its documentation
     below describes: the structure it reads as the implementation there
     ([struc]), the modules the terms read there were typed inside
-    ([inside]), and each argument bound to a non-functor parameter they
-    were typed against ([arguments]). *)
+    ([inside]), each argument bound to a non-functor parameter they were
+    typed against ([arguments]), and the origin of what it reads
+    ([origin]). *)
 type 'a implementation = {
   struc : 'a;
   inside : Names.ModPath.t list;
   arguments : Names.ModPath.t list;
+  origin : origin;
 }
 
+val no_implementation : 'a option implementation
+(** What [implementation] answers where the walk reads nothing. *)
+
 val implementation :
-  Environ.env -> Names.ModPath.t ->
+  (Names.ModPath.t -> resolution) -> Environ.env -> Names.ModPath.t ->
   (Mod_declarations.structure_body * Mod_subst.substitution) option implementation
 (** The structure the walk reads as the implementation of the module at
     this path, with the substitution it reads it under, as [Functor_body]
@@ -505,10 +581,15 @@ val implementation :
     no implementation, such as a declared module or one below it, is not
     followed there), with each of its parameters bound to its argument and
     its path mapped to the application's; never the environment's entry of
-    a functor below a seal, a type's text that stands for no implementation
-    ([origin]); a functor such a declared type declares with a body or an
-    expression, such as an alias of a functor, is read as one the walk
-    finds is. [None] elsewhere.
+    a functor below a seal, the kernel's own text of a type, which stands
+    for no implementation ([origin]); a functor such a declared type
+    declares with a body or an expression, such as an alias of a functor,
+    is read as one the walk finds is. [None] elsewhere. Its origin is that
+    of what the walk read, a functor's declared result type being a
+    declared module's own type, and an entry below a copy being what the
+    walk found below a copy: the walk takes the copy decisions of the
+    caller's answers ([resolved], as [resolve] does), in every reading of
+    an application it makes.
     Beside it, at every depth, the modules whose implementation the terms
     of the structure the walk reads at this path were typed inside, as
     those terms name them, found where the walk finds that structure
@@ -533,10 +614,9 @@ val implementation :
     parameter of a functor whose body or result type the walk reads that
     structure in, at this level or an outer one, as denoted where it is
     read, such as [M3.M1] for [X2 : TM0] in [M3.Sub3 := F2 M1]; none outside
-    every application. It
-    reads with a walk of its own, as [resolve] does, so its answer depends
-    on the environment and the path alone. Raises [Stop] where the walk
-    stops. *)
+    every application. It reads with a walk of its own, as [resolve] does,
+    so its answer depends on the environment, the path and [resolved]
+    alone. Raises [Stop] where the walk stops. *)
 
 (** How an implementation declares a module. *)
 type declared =
@@ -576,24 +656,12 @@ val stored_in_env : Environ.env -> Names.ModPath.t -> stored
 val stored_modules : stored -> stored Names.Id.Map.t
 (** The modules, by label, of the structure that a reading of the stored
     module reads: its implementation for a sealed structure, its type
-    otherwise; the last of a label where the structure repeats one. *)
+    otherwise; the first of a label where the structure repeats one, as
+    Print Assumptions reads it. *)
 
 val stored_type_modules : stored -> stored Names.Id.Map.t
 (** The modules, by label, of the stored module's type (the result type of
-    a functor), the last of a label where it repeats one. *)
-
-val declared_entry :
-  Environ.env -> Names.ModPath.t ->
-  (Mod_declarations.module_body * origin) option
-(** The module that the type of a declared module gives at this path, where
-    the walk reaches that declared module through an implementation it
-    read, such as [Outer.D.Sub.In] with [Outer : OuterT] whose
-    implementation writes [Declare Module D : DT]: that type is the declared
-    module's own type ([Declared]), while the environment holds [OuterT]'s
-    text there. The alias or the application that type writes is read on as
-    the walk reads it. Its entry, under the substitution of the structure
-    that declares it, and its origin, in a walk of its own; [None] where the
-    walk finds none there or stops. *)
+    a functor), the first of a label where it repeats one. *)
 
 val node : Environ.env -> Names.ModPath.t -> (stored * stored list) option
 (** The module the walk reads at this path, in a walk of its own that reads
