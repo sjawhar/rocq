@@ -16,7 +16,8 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F754, U3 to U9, E1
+#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F754, F757, F758,
+#   F801 to F803, F806, F808 to F822, U3 to U9, E1
 #       rocqchk -silent -statement-report on the statement alone, at -j 1
 #       and at -j 2, each run under timeout 60.
 #       A row passes when, at both widths, the run exits 0 and prints
@@ -998,6 +999,23 @@
 #       D.K.c beside yax, where Print Assumptions names yax (F753, pinned),
 #       and read directly, with no application, the report is the base's,
 #       yax (F754).
+#       F757 and F758 (PRcBr.v) read D.E.c, where the declared D's own
+#       type writes the sealed structure E : ET with c := ax3: through
+#       R := F A0 the report names ET's parameter D.E.c beside ax3 (F757,
+#       pinned), and directly it is the base's, ax3 (F758).
+#       F801 to F803, F806 and F808 to F810 (GapW.v) read through a functor
+#       application an object that Print Assumptions names, or, on F809 and
+#       F810, a field that rule 4 names where Print Assumptions is closed: a
+#       typed alias or a sealed identity application of a module that an
+#       application's result type writes as a structure (F801, F802) and the
+#       direct path (F803); a module that an unchecked manifest's own type
+#       declares with no manifest (F806); a typed alias of a module that
+#       lives only in a declared type (F808); and a declared type's sealed
+#       structure, whose body the kernel does not check, read through an
+#       application (F809, F810).
+#       F811 to F822 (TextRoute.v) read the routes on which an entry could
+#       come from a type's text, a declared module's own type or a module
+#       below an application. GapW.v and TextRoute.v say what each names.
 #       An F row and U4 to U9 also need, at each width, rocqchk -compare on
 #       a theorem thm_<id> : nat proved by the statement to record exactly
 #       the axioms and flags of the row's report block, with the verdict pass
@@ -1228,6 +1246,11 @@
 #       V24 to V36 run as an F row's report, at -j 1 and -j 2, with no
 #       Print Assumptions or -compare, which a forged library cannot feed
 #       (forged_row).
+#   V41, V42  IdChain66.v, compiled and not forged: F817's and F818's shape
+#       with 66 identity applications, on which Print Assumptions does not
+#       end. Each runs as an F row's report, at -j 1 and -j 2, with no Print
+#       Assumptions or -compare (forged_row): s names Ou.Sub.oa, the
+#       constant Print Assumptions names on F817, and sz nothing.
 #   G1 to G9  cases of BET-1404's cross generator, one library each,
 #       G_<axis>_<maker>.v, its header naming the generator's settings.
 #       G1 to G8 are its seeded slice (seed 1404): applications below a
@@ -1343,6 +1366,42 @@
 #       s and t in both orders and repeated, and u also in mixed requests.
 #       At -j 1 and -j 2, with the flag and without, the reports name both flags
 #       for s, B.N.loop for t and A.N.loop for u.
+#   V44 DupImpl.v, forged by this test's forge.ml (shape dup-label): M's
+#       implementation holds the label a twice, a := ax1 then a := ax2.
+#       s := M.a reads that implementation, and the report is the base's,
+#       which takes a label's first field: ax1. Run as V24 is.
+#   V45 every library of the F, G and V rows, each once, with all the
+#       statements its rows name in one request, at -j 1, with and without
+#       COQ_TEST_SUITE_STATEMENT_REPORT_SELFCHECK=1: both runs exit 0 and
+#       their report blocks are the same. Under the switch the checker
+#       compares each module's origin as each reader gives it and fails on
+#       a disagreement, on the normal route (no -d statement-report-walk).
+#   V46 SealCyc.v, forged by this test's forge.ml (shape self-identity):
+#       R := Id R, so the fields of the sealed O : U, implemented by R,
+#       cannot be read, while U's text writes Sub : US with c := tt.
+#       s := O.Sub.c is read past the cycle with no implementation of
+#       O.Sub, the text's body standing for none: the report names O.Sub.c.
+#       Run as V24 is.
+#   V43 CacheFlag.v: h and g read the unchecked typed manifest
+#       K : KT := Y of P.D and P.D2, where the sealed P's implementation
+#       holds Q := Id X and the aliases D := Q.D and D2 := Q.D2, so only
+#       the base's reading of P.Q's fields applies a functor; k reads it at
+#       X.D2, with no application. h and g alone each set their r-same
+#       flag through that application, and k's is clear; g after h finds
+#       P.Q's fields kept and must take the attempt kept with them. V43 is a
+#       regression row: a cache that drops that attempt clears g's flag, but
+#       g's report stays P.D2.K.c and ax, since the walk of P.D2 names the
+#       declared parameter whatever the flag. Each is tested alone, h and g in
+#       both orders, and k with g in both orders, at -j 1 and -j 2, with
+#       the flag and without.
+#   V60 RefText.v, forged by this test's forge.ml (shape refused-parent):
+#       in the structure B, which declares D : DT, the sealed
+#       K : KT := Placeholder becomes K := B, so the reading refuses B.K.K,
+#       whose prefix B.K holds the same module. s reads B.K.K.D.E.c, a child
+#       of that refused parent, which the environment holds as KT's text,
+#       E : CT with c bodiless, while D's own type gives E c := tt. The
+#       reading takes the text, not the declared module's entry, past the
+#       refusal, so the report names B.K.K.D.E.c. Run as V24 is.
 #   V17 CopyArity.v, CopyType.v's shape (F655, F657) forged by this test's
 #       forge.ml (shape copyarity): O's stored type U gives Sub.FF a second
 #       parameter, Declare Module FF (X Y : E) : ST, while O's hidden
@@ -1850,10 +1909,12 @@ F690 F691 F692 F693 F694 F695 F696 F697 F698 F699 F700 F701 F702 F703 F704 F705 
 F707 F708 F709 F710 F711 F712 F713 F714 F715 F716 F717 F718 F719 F720 F721
 F722 F723 F724 F725 F726 F727 F728 F729 F730 F731 F732 F733 F734
 F735 F736 F737 F738 F739 F740 F741 F742 F743 F744 F745 F746 F747 F748
-F749 F750 F751 F752 F753 F754
+F749 F750 F751 F752 F753 F754 F757 F758
+F801 F802 F803 F806 F808 F809 F810 F811 F812 F813 F814 F815 F816 F817 F818 F819 F820
+F821 F822
 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19
 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 S62 B1 B2 B3 B4 B5 B6
-E1 E2 E3 X1 L2 L3 D1 Q1 Q2 Q3 W1 W2 W2b W5 W6 W7 W8 V1 V3 V7 V8 V9 V10 V11 V12 V13 V14 V15 V16 V17 V18 V19 V20 V21 V22 V23 V24 V25 V26 V27 V28 V29 V30 V31 V32 V33 V34 V35 V36 H1 H2 H3 H4 H5 H6 H7 K1 K2 K3 K4 K5 K6 K7 K8 K8b
+E1 E2 E3 X1 L2 L3 D1 Q1 Q2 Q3 W1 W2 W2b W5 W6 W7 W8 V1 V3 V7 V8 V9 V10 V11 V12 V13 V14 V15 V16 V17 V18 V19 V20 V21 V22 V23 V24 V25 V26 V27 V28 V29 V30 V31 V32 V33 V34 V35 V36 V41 V42 V43 V44 V45 V46 V60 H1 H2 H3 H4 H5 H6 H7 K1 K2 K3 K4 K5 K6 K7 K8 K8b
 Y1 Y2 Y3 Y4 Y5 Y6 Y7 Y8 Y9 Y10 Y11 Y12
 G1 G2 G3 G4 G5 G6 G7 G8 G9 G10 G11 G12 G13 G14 G15 G16 G17 G18 G19 G20 G21 G22 G23 G24 G25 G26 G27 G28 G29 G30 G31 G32 G33 G34 G35
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
@@ -1865,11 +1926,11 @@ P59 P59b'
 # U2 are statement_report_view.sh's rows of outcome-1 (alias_module and
 # fun_alias): the map names them, and this script does not run or count them.
 paths='not-algebraic: U3 F162 F190 F566
-outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 F147 F148 F148b F150 F154 F155 F156 F157 F163 F164 F165 F166 F169 F175 F176 F191 F196 F197 F198 F201 F202 F203 F204 F205 F206 F207 F208 F209 F210 F211 F212 F213 F238 F239 F240 F241 F242 F243 F244 F245 F247 F248 F249 F250 F252 F254 F256 F258 F267 F268 F376 F555 F556 F557 F558 F564 F596 F597 F598 F599 F600 F601 F602 F603 F604 F605 F606 F607 F608 F609 F610 F611 F612 F613 F614 F615 F616 F617 F618 F619 F620 F621 F622 F623 F624 F625 F626 F627 F628 F629 F630 F631 F632 F633 F634 F635 F636 F637 F638 F639 F640 F641 F642 F643 F644 F647 F648 F649 F650 F651 F652 F653 F654 F682 F683 F684 F685 F690 F691 F692 F693 F694 F695 F696 F697 F698 F699 F703 F704 F705 F706 F712 F713 F716 F725 F726 F727 F728 F732 F733 F735 F736 F737 F738 F740 F741 F742 F743 F744 F745 F747 F748 F753 F754 U4 U5 U6 U7 U8 U9 V9 V10 V11 V13 V15
-outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 F101 F104 F111 F112 F115 F118 F122 F123 F130 F131 F132 F139 F149 F151 F152 F153 F158 F159 F160 F161 F167 F168 F170 F171 F172 F173 F174 F177 F178 F179 F180 F181 F182 F183 F184 F185 F186 F187 F188 F189 F192 F193 F194 F195 F199 F214 F215 F216 F217 F218 F219 F220 F221 F222 F223 F224 F225 F226 F227 F228 F229 F230 F231 F232 F233 F234 F235 F236 F237 F246 F251 F253 F255 F257 F259 F260 F261 F262 F263 F264 F265 F266 F563 F565 F567 F568 F569 F570 F571 F572 F573 F577 F578 F579 F580 F581 F582 F583 F584 F585 F586 F587 F588 F589 F590 F591 F592 F593 F594 F595 F645 F646 B1 B2 B4 B5 E1 E2 X1 V16
+outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 F147 F148 F148b F150 F154 F155 F156 F157 F163 F164 F165 F166 F169 F175 F176 F191 F196 F197 F198 F201 F202 F203 F204 F205 F206 F207 F208 F209 F210 F211 F212 F213 F238 F239 F240 F241 F242 F243 F244 F245 F247 F248 F249 F250 F252 F254 F256 F258 F267 F268 F376 F555 F556 F557 F558 F564 F596 F597 F598 F599 F600 F601 F602 F603 F604 F605 F606 F607 F608 F609 F610 F611 F612 F613 F614 F615 F616 F617 F618 F619 F620 F621 F622 F623 F624 F625 F626 F627 F628 F629 F630 F631 F632 F633 F634 F635 F636 F637 F638 F639 F640 F641 F642 F643 F644 F647 F648 F649 F650 F651 F652 F653 F654 F682 F683 F684 F685 F690 F691 F692 F693 F694 F695 F696 F697 F698 F699 F703 F704 F705 F706 F712 F713 F716 F725 F726 F727 F728 F732 F733 F735 F736 F737 F738 F740 F741 F742 F743 F744 F745 F747 F748 F753 F754 F757 F758 F801 F802 F806 F808 F809 F810 F811 F812 F813 F814 F815 F816 F817 F818 U4 U5 U6 U7 U8 U9 V9 V10 V11 V13 V15 V41 V42 V43 V44 V46 V60
+outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 F101 F104 F111 F112 F115 F118 F122 F123 F130 F131 F132 F139 F149 F151 F152 F153 F158 F159 F160 F161 F167 F168 F170 F171 F172 F173 F174 F177 F178 F179 F180 F181 F182 F183 F184 F185 F186 F187 F188 F189 F192 F193 F194 F195 F199 F214 F215 F216 F217 F218 F219 F220 F221 F222 F223 F224 F225 F226 F227 F228 F229 F230 F231 F232 F233 F234 F235 F236 F237 F246 F251 F253 F255 F257 F259 F260 F261 F262 F263 F264 F265 F266 F563 F565 F567 F568 F569 F570 F571 F572 F573 F577 F578 F579 F580 F581 F582 F583 F584 F585 F586 F587 F588 F589 F590 F591 F592 F593 F594 F595 F645 F646 F803 F819 F820 F821 F822 B1 B2 B4 B5 E1 E2 X1 V16
 no-body: F17 F34 F35 F79 F80 F86 F87 F88 F89 F90 F91 F92 F93 F94 F95 F96 F97 F98 F99 F100 F102 F103 F105 F106 F113 F114 F119 F124 F125 F133 F137 F138 F140 F142 F143 F144 F145 F146 F200 F670 F671 F672 F673 F674 F675 F676 F677 F678
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 S62 Q1 W2 W2b V3 V7 V8 V12 V14 V28 V33 V34 V35 V36 L2 L3 B3 B6
-no-refusal: V1 Q2 Q3 W1 W5 W6 W7 W8 H1 H2 H3 H4 H5 H6 H7
+no-refusal: V1 Q2 Q3 W1 W5 W6 W7 W8 H1 H2 H3 H4 H5 H6 H7 V45
 memo-guards: V19 V20 V21 V22 V23
 compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45 C48 C49 C55 C56 C60 P59 P59b K1 K2 K4 K5 K6 K7 C97
 compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 E3 K3 K8 K8b
@@ -2667,6 +2728,27 @@ row F751 CopyLink T.CopyLink.kg copy T.CopyLink.R.KG.L.d,T.CopyLink.gax -
 row F752 CopyLink T.CopyLink.kw copy T.CopyLink.W.R3.KG.L.d,T.CopyLink.gax -
 row F753 DeclId T.DeclId.s outcome-1 T.DeclId.D.K.c,T.DeclId.yax -
 row F754 DeclId T.DeclId.sd outcome-1 T.DeclId.yax -
+row F757 PRcBr T.PRcBr.s outcome-1 T.PRcBr.D.E.c,T.PRcBr.ax3 -
+row F758 PRcBr T.PRcBr.t outcome-1 T.PRcBr.ax3 -
+row F801 GapW T.GapW.RA.s outcome-1 T.GapW.RA.ax -
+row F802 GapW T.GapW.RA.s2 outcome-1 T.GapW.RA.ax -
+row F803 GapW T.GapW.RA.s0 outcome-2 T.GapW.RA.ax -
+row F806 GapW T.GapW.RF.s1 outcome-1 T.GapW.RF.D1.M.K.c,T.GapW.RF.ax -
+row F808 GapW T.GapW.RH.sa outcome-1 T.GapW.RH.D2.K.c,T.GapW.RH.Da.Sub.c,T.GapW.RH.ax -
+row F809 GapW T.GapW.RB.s outcome-1 T.GapW.RB.D.E.c -
+row F810 GapW T.GapW.RB0.s outcome-1 T.GapW.RB0.D.E.c -
+row F811 TextRoute T.TextRoute.P2a.s outcome-1 T.TextRoute.P2a.X.ax -
+row F812 TextRoute T.TextRoute.P2a.sz outcome-1 - -
+row F813 TextRoute T.TextRoute.P2b.s outcome-1 T.TextRoute.P2b.Ou.Sub.oa -
+row F814 TextRoute T.TextRoute.P2b.sz outcome-1 - -
+row F815 TextRoute T.TextRoute.P2c.s outcome-1 T.TextRoute.P2c.Ou.Sub.oa -
+row F816 TextRoute T.TextRoute.P2c.sz outcome-1 - -
+row F817 TextRoute T.TextRoute.P2e.s outcome-1 T.TextRoute.P2e.Ou.Sub.oa -
+row F818 TextRoute T.TextRoute.P2e.sz outcome-1 - -
+row F819 TextRoute T.TextRoute.P3.s outcome-2 T.TextRoute.P3.M.R.a2 -
+row F820 TextRoute T.TextRoute.P3.s0 outcome-2 - -
+row F821 TextRoute T.TextRoute.P4.s outcome-2 T.TextRoute.P4.E2.a -
+row F822 TextRoute T.TextRoute.P4.s2 outcome-2 T.TextRoute.P4.E2.a -
 row U3 Rep T.Rep.f15 not-algebraic T.Rep.M15.a -
 row U4 Al T.Al.u4 outcome-1 T.Al.A.Sub.ax unsafe-fixpoint:T.Al.C.Sub.loop
 row U5 Al T.Al.u5 outcome-1 - -
@@ -2760,6 +2842,8 @@ row V33 SealStopId s stop T.SealStopId.Na.Sub.c -
 row V34 SealStopId si stop T.SealStopId.Na.Sub2.Inner.c -
 row V35 SealStopId s2 stop T.SealStopId.Na.Sub.c,T.SealStopId.X.c -
 row V36 SealStopId si2 stop T.SealStopId.Na.Sub2.Inner.c,T.SealStopId.X.c -
+row V41 IdChain66 s outcome-1 T.IdChain66.Ou.Sub.oa -
+row V42 IdChain66 sz outcome-1 - -
 row V9 ColdGate M.x,wrapped outcome-1 -;- indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ColdGate.M.f;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ColdGate.M.f
 row V10 DeclSub s,s2 outcome-1 -;- indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.DeclSub.P0.f0;-
 row V11 ClassProbe s1,s2,s3,s4,s5,s6,s7,s8,s9,s10,s11,s12,s13,s14 outcome-1 -;-;-;-;-;-;-;-;-;-;-;-;-;- indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ClassProbe.P0.f0
@@ -2768,6 +2852,11 @@ row V13 ActiveSealed P.x,C.x outcome-1 -;- -;-
 row V14 IdCycle R.x,z stop T.IdCycle.R.x;- -;-
 row V15 FieldIndex v5,v6 outcome-1 T.FieldIndex.Box.Q0.ax;T.FieldIndex.Box.Q0.ax -;-
 row V16 AltView s,t,u outcome-2 -;-;- unsafe-fixpoint:T.AltView.A.N.loop,unsafe-fixpoint:T.AltView.B.N.loop;unsafe-fixpoint:T.AltView.B.N.loop;unsafe-fixpoint:T.AltView.A.N.loop
+row V43 CacheFlag h,g,k outcome-1 T.CacheFlag.P.D.K.c,T.CacheFlag.ax;T.CacheFlag.P.D2.K.c,T.CacheFlag.ax;T.CacheFlag.ax -;-;-
+row V44 DupImpl s outcome-1 T.DupImpl.ax1 -
+row V45 Lib - no-refusal - -
+row V46 SealCyc s outcome-1 T.SealCyc.O.Sub.c -
+row V60 RefText s outcome-1 T.RefText.B.K.K.D.E.c -
 row V17 CopyArity s,d copy-field T.CopyArity.W.R.helper,T.CopyArity.W.R.q;T.CopyArity.R2.helper,T.CopyArity.R2.q -;-
 row V18 CopyArityParam s,d copy-field - -
 row K1 Growth s_ok,s_ax,s_ax2,s_flag compare-stop - -
@@ -2982,14 +3071,14 @@ F=misc/statement_report_functor
 # requires T.O3_0626147 and T.O3_0626247.
 flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide HidInd DeclFun Below DeclApp DeclMod X1_0000061 X1_0000121 X2_0000241 X2_0008993 PArgs PLocal PSelf PWrap PBody PMani S2_0017667 S4_23277468 AlSrc ArgInd HidDecl EnclFix S4_17535850 S4_29218047 M3_0027682 PAlFun EnclIn DeclLev PIn PAlOut POpq PInd PSelfD PAlU PHid2 Once DeclLevApp PFull EnclIn3 PFr PEnv PDL2 PDLm PTie4 PTie5 Fal FalArg FalInd AppIn AlArg SealIn Opq AlApp IdIn NestApp SubK TopZ OwnInd AlIn SealSub SealAl O2_0007299 O3_0649795 AppSeal AppBody SealBody AppSealW AlBody IdBody AppSealR SealFixBody SealW AlW AlSub IndK O3_0397546 Q2_0001199 Q2_0001200 IdSeal ScopeTwo GOut ImplSeal SubChain HidApp S3_0017700 M3_0019833 M2_0003761 M2_0003793 ArgSeal ArgAl ArgDecl ArgHid ArgSub M2_0000258 S4_2465020 S4_15741362 S4_15691184 ChnII PArgFix PArgAx POutFix POutAx PInWFix PInWAx PReadFix PReadAx PChainFix PChainAx PDeepFix PDeepAx PDeclFix PDeclAx PDeclSubFix PDeclSubAx RdAx RdFix RdAsm RdDecl RdOAx RdOFix RdOAsm RdODecl Z2 Z6 Z8 Z9 Z10 A2 A4 A6 X16 X17 X18 X19 X20 X32 A4Q Z2Q Z8Q Copy STsub P1 CopyForm OwnSub OwnView OwnViewAx OwnBind OwnBindAx OwnNest OwnNestAx OwnDecl NoApp MkHid TwoDecl TwoBody Manifest NestedId SigAl O3_0626147 O3_0235075 O3_0626247 Mixed ColdGate IdAlias IdGate DeclSub ClassProbe D3_0013301 D3_0013302 D3_0012824 D3_0012984 D3_0013144 D3_0013304 D3_0013464 D0_0001443 D0_0001444 D0_0001445 D0_0001446 D0_0001447 D0_0001448 D1_0003843 D1_0003844 D1_0003845 D1_0003846 D1_0003847 D1_0003848 D2_0001501 IdFbody DeclAppPrefix D0_0001441 D1_0003841 D2_0001441 D3_0003857 D1_0002241 DeclAppImpl FieldIndex DupLabel DeclImplApp AltView'
 flibs="$flibs CopyType CopyParam AscFun AscText BelowCopy SealText CopyBelow"
-flibs="$flibs SealOut SealOutD SealOutF SealOutR CopyHid CopyHid0 DeclMan ManApp AxisMan CopyLink DeclId"
+flibs="$flibs SealOut SealOutD SealOutF SealOutR CopyHid CopyHid0 DeclMan ManApp AxisMan CopyLink DeclId CacheFlag PRcBr"
 flibs="$flibs G_d1a_ea G_d1b_op G_d1n_aa2 G_d2_oa G_d3_ps G_alias_nc G_body_ob G_declared_cp G_alias_op"
 flibs="$flibs G_man_ft_appl_d2f G_man_fu_appl_d1f G_man_mt_man_d1f G_man_at_str_d2m G_man_it_seal_d2f"
 flibs="$flibs G_man_au_str_d2m G_man_ft_seal_d1m G_man_fu_man_d1m G_man_it_appl_d0 G_man_it_appl_d2m_rn"
 flibs="$flibs G_man_it_man_d2f G_man_iu_man_d1f G_man_mt_appl_d1m_rn_rs G_man_mu_man_d1m_ctl G_man_it_man_d0_rn"
 flibs="$flibs G_man_fu_aappl_d2m G_man_it_iappl_d1m G_man_fu_appl_d1f_rf G_man_iu_str_d2f_ro G_man_at_str_d2f_ri"
 flibs="$flibs G_man_wm_man_d1p G_man_it_appl_d1a_rn G_man_ft_appl_d1s G_man_it_appl_d1p_rn G_man_ft_appl_dn_rn"
-flibs="$flibs G_man_mu_seal_d1p_rn"
+flibs="$flibs G_man_mu_seal_d1p_rn GapW TextRoute"
 
 # shellcheck source=misc/rocqchk_summary_common.bash
 . misc/rocqchk_summary_common.bash
@@ -3148,7 +3237,11 @@ declare -A pa_pin=([F37]='T.Al.CB.a|-' [F38]='T.Al.EB.a|-'
   [F746]='T.AxisMan.Ro.ax|-' [F747]='T.AxisMan.LI.ax,T.AxisMan.LI.ax2|-'
   [F748]='T.AxisMan.IdTwice.ax2|-'
   [F749]='T.CopyLink.qax|-' [F750]='T.CopyLink.qax|-' [F751]='T.CopyLink.gax|-'
-  [F752]='T.CopyLink.gax|-' [F753]='T.DeclId.yax|-'
+  [F752]='T.CopyLink.gax|-' [F753]='T.DeclId.yax|-' [F757]='T.PRcBr.ax3|-'
+  [F806]='T.GapW.RF.ax|-' [F808]='T.GapW.RH.ax|-' [F809]='-|-' [F810]='-|-'
+  [F811]='T.TextRoute.P2a.D.Sub.ax|-' [F813]='T.TextRoute.P2b.Na.Sub.oa|-'
+  [F815]='T.TextRoute.P2c.Na.Sub.oa|-' [F817]='T.TextRoute.P2e.Na.Sub.oa|-'
+  [F821]='T.TextRoute.P4.App.P.a|-'
   [U3]='T.Rep.M15.a|-' [U4]='T.Al.C.Sub.ax|unsafe-fixpoint:T.Al.C.Sub.loop' [U5]='-|-'
   [U6]='T.Al.C6.x|-' [U7]='-|-' [U8]='T.Al.E.x|-' [U9]='-|-')
 pa_required() { [[ $1 == F* ]] && [ -z "${pa_pin[$1]:-}" ]; }
@@ -3873,10 +3966,14 @@ forged_lib MemoSeen "$F/MemoSeen.v" "$F/forge.ml" memo-seen
 forged_lib MemoTaintLe "$F/MemoTaintLe.v" "$F/forge.ml" memo-taint-le
 forged_lib MemoTaintTi "$F/MemoTaintTi.v" "$F/forge.ml" c7
 forged_lib NoneStack "$F/NoneStack.v" "$F/forge.ml" none-stack
+forged_lib IdChain66 "$F/IdChain66.v" "$F/forge.ml" - init
+forged_lib DupImpl "$F/DupImpl.v" "$F/forge.ml" dup-label init
+forged_lib SealCyc "$F/SealCyc.v" "$F/forge.ml" self-identity
 forged_lib SealFb "$F/SealFb.v" "$F/forge.ml" declared-no-g
 forged_lib SealStopIn "$F/SealStopIn.v" "$F/forge.ml" seal-stop
 forged_lib SealFbO "$F/SealFbO.v" "$F/forge.ml" declared-no-g init
 forged_lib SealStopId "$F/SealStopId.v" "$F/forge.ml" seal-stop
+forged_lib RefText "$F/RefText.v" "$F/forge.ml" refused-parent
 
 # Statement-table inputs: the source shape of rows Y1 to Y6, forged by
 # this test's two shape. Each library has its own directory and checked T.Ok.
@@ -6549,6 +6646,54 @@ bar_row() {
   if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
 }
 
+# selfcheck_row <id>: row V45 (the header says what it asserts). A library
+# that a forge wrote ($w/<c>/<c>.vo) is admitted, any other read from $lib
+# beside its checked dependencies; a library already broken is left to its
+# own rows. Statement names without a T. prefix are the library's.
+selfcheck_row() {
+  local id=$1 rid l s n why= rc0 rc1 out0 out1
+  local -a args
+  local -A stmts=()
+  for rid in "${!t_lib[@]}"; do
+    case $rid in F*|G*|V*) ;; *) continue ;; esac
+    l=${t_lib[$rid]}
+    for s in ${t_stmt[$rid]//,/ }; do
+      [ "$s" != - ] || continue
+      case $s in T.*) ;; *) s=T.$l.$s ;; esac
+      [[ " ${stmts[$l]:-} " == *" $s "* ]] || stmts[$l]="${stmts[$l]:-} $s"
+    done
+  done
+  for l in "${!stmts[@]}"; do
+    [ -z "${broken[$l]:-}${cycle_why[$l]:-}" ] || continue
+    if [ -f "$w/$l/$l.vo" ]; then args=(-Q "$w/$l" T -admit "T.$l")
+    elif [ -f "$lib/$l.vo" ]; then args=(-Q "$lib" T -norec "T.$l")
+    else continue
+    fi
+    n=0; : > "$w/req/$id.$l"
+    for s in ${stmts[$l]}; do n=$((n + 1)); printf 'q%s %s -\n' "$n" "$s" >> "$w/req/$id.$l"; done
+    out0=$w/out/$id.$l.plain; out1=$w/out/$id.$l.check
+    rc0=0
+    # shellcheck disable=SC2086
+    env $chk_env timeout --foreground 600 "${BIN}rocqchk" -silent -j 1 \
+      -statement-report "$w/req/$id.$l" "${args[@]}" > "$out0" 2>&1 || rc0=$?
+    rc1=0
+    # shellcheck disable=SC2086
+    env $chk_env COQ_TEST_SUITE_STATEMENT_REPORT_SELFCHECK=1 timeout --foreground 600 "${BIN}rocqchk" -silent -j 1 \
+      -statement-report "$w/req/$id.$l" "${args[@]}" > "$out1" 2>&1 || rc1=$?
+    if [ "$rc1" != 0 ]; then
+      why="${why:+$why; }$l: exit $rc1 with the switch: $(grep -m1 'self-check' "$out1")"; show "$out1"
+    elif [ "$rc0" != 0 ]; then
+      why="${why:+$why; }$l: exit $rc0 without the switch"; show "$out0"
+    elif ! block_of "$out0"; then why="${why:+$why; }$l: $blk_why"
+    elif ! block_of "$out1"; then why="${why:+$why; }$l with the switch: $blk_why"
+    elif ! cmp -s "$out0.block" "$out1.block"; then
+      why="${why:+$why; }$l: the report blocks differ with the switch"
+    fi
+  done
+  echo "names $id: ${#stmts[@]} libraries, each run with and without the switch"
+  if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
+}
+
 for id in "${order[@]}"; do
   case $id in
     F*|U[3-9]|E1) report_row "$id" ;;
@@ -6584,12 +6729,14 @@ for id in "${order[@]}"; do
     V14) idcycle_row ;;
     V15) library_orders_row V15 ab=a:v5,b:v6 ba=b:v6,a:v5 b=b:v6 ;;
     V16) library_orders_row V16 s=s:s t=t:t u=u:u st=s:s,t:t ts=t:t,s:s ss=s:s,s2:s tt=t:t,t2:t uts=u:u,t:t,s:s rep=s:s,t:t,u:u,s2:s,t2:t ;;
+    V43) library_orders_row V43 h=h:h g=g:g k=k:k hg=h:h,g:g gh=g:g,h:h kg=k:k,g:g gk=g:g,k:k ;;
     V17) v17_row ;;
     V18) v18_row s=T.CopyArityParam.W.R.q,T.CopyArityParam.X.p d=T.CopyArityParam.R2.q,T.CopyArityParam.X.p ;;
     V19|V20) memo_orders_row "$id" ;;
     V21|V22) memo_compare_row "$id" ;;
     V23) v23_row ;;
-    V2[4-9]|V3[0-6]) forged_row "$id" ;;
+    V2[4-9]|V3[0-6]|V4[1246]|V60) forged_row "$id" ;;
+    V45) selfcheck_row "$id" ;;
     K1|K2) kp_row "$id" ;;
     K3) kc_row K3 "" \
           $'fail\tthe closure refused the module T.Outer.B.R.X.R, whose prefix T.Outer.B.R holds the same module' \

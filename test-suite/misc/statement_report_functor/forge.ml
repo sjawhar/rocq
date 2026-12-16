@@ -122,6 +122,15 @@
                      to V32): the result of the stored type of the declared
                      functor DF loses its field G, so no implementation and
                      no declared type gives O.G, where O : USG := DF N.
+     dup-label       DupImpl.vo, row V44: in the implementation of the
+                     sealed module M, whose type S declares a, the field b,
+                     defined after a, is renamed a, so one structure holds
+                     the label a twice: Definition a := ax1, then the
+                     former b := ax2.
+     refused-parent  RefText.vo, row V60: in the structure B, the sealed
+                     alias K : KT := Placeholder becomes K := B, keeping
+                     its type KT and resolver, so that the reading of
+                     B.K.K is refused while B also declares the module D.
 
    The helpers, and the value layouts they rely on, module expressions
    included, are those of misc/rocqchk_forge_lib.ml; FTh's implementation
@@ -542,6 +551,23 @@ let none_stack disk root =
   set_expression (set_expression root "Z" (me_no_functor (me_ident p))) "Q"
     (me_no_functor (me_ident zx))
 
+(* [dup-label]: M's implementation is Struct, whose structure is field 1;
+   the fields 0 of SFBmodule, of module_body and of the implementation
+   wrapper lead to it, as in [empty_body]. *)
+let dup_label root =
+  let impl = impl_of (module_of root "M") in
+  expect ~size:2 "M's implementation (Struct)" 1 impl;
+  let body = field impl 1 in
+  ignore (constant_of body "a");
+  ignore (constant_of body "b");
+  let body =
+    map_list (fun it ->
+        if String.equal (item_label it) "b" then block 0 [| Obj.repr "a"; item_field it |] else it)
+      body
+  in
+  say "forge: M's implementation holds a twice, the second the former b";
+  struc_update root "M" (upd 0 (upd 0 (upd 0 (set 1 body))))
+
 let forge shape disk =
   let root = root_struc disk in
   let root =
@@ -573,6 +599,7 @@ let forge shape disk =
     | "decl6wk" -> say "forge: D.X := W.K"; declared_alias root ~name:"X" ~was:"W0" ~target:[ "W"; "K" ]
     | "cacheseen" -> cacheseen ~cyclic:true disk root
     | "cacheseen_acyclic" -> cacheseen ~cyclic:false disk root
+    | "refused-parent" -> say "forge: B.K := B"; b_k_is_b disk root ~was:"Placeholder"
     | "active" ->
       say "forge: D.X := P.K and D.Y := C.K";
       let root = declared_alias root ~name:"X" ~was:"X0" ~target:[ "P"; "K" ] in
@@ -588,6 +615,7 @@ let forge shape disk =
     | "memo-seen" -> memo_seen disk root
     | "memo-taint-le" -> memo_taint_le disk root
     | "none-stack" -> none_stack disk root
+    | "dup-label" -> dup_label root
     | _ -> fail "unknown shape %s" shape
   in
   set_root_struc disk root;
