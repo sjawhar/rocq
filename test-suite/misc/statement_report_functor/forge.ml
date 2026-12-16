@@ -122,6 +122,13 @@
                      to V32): the result of the stored type of the declared
                      functor DF loses its field G, so no implementation and
                      no declared type gives O.G, where O : USG := DF N.
+     chain           Chain.vo, row S63 (written by the test, n in the
+                     thousands): for each i from 1 to n - 1, the delta
+                     resolver of the structure X<i>, which holds the functor
+                     FF and no constant, also maps X<i> to R<i+1>, where
+                     R<i> := X<i>.FF Z: module-alias-delta's entry n - 1
+                     times, so resolving R1 nests n resolutions, none a
+                     repeat.
      dup-label       DupImpl.vo, row V44: in the implementation of the
                      sealed module M, whose type S declares a, the field b,
                      defined after a, is renamed a, so one structure holds
@@ -181,18 +188,18 @@ let identity_of root name target =
   expect ~size:1 "the library's path (MPfile)" 0 file;
   set_expression root name (me_no_functor (me_apply head (dot file target)))
 
-(* The alias [name] := [was] in the type of the declared module D made the
-   alias of the path [target] below the library: D's type is field 1 of its
-   module_body, NoFunctor of the structure. *)
-let declared_alias root ~name ~was ~target =
-  let dsig = sig_struc root "D" in
-  let what = "D." ^ name ^ "'s expression" in
-  let x = ident what (no_functor what (expression ("D." ^ name) (module_of dsig name))) in
+(* The alias [name] := [was] in the type of the declared module [decl] made
+   the alias of the path [target] below the library: [decl]'s type is field 1
+   of its module_body, NoFunctor of the structure. *)
+let declared_alias root ~decl ~name ~was ~target =
+  let dsig = sig_struc root decl in
+  let what = decl ^ "." ^ name ^ "'s expression" in
+  let x = ident what (no_functor what (expression (decl ^ "." ^ name) (module_of dsig name))) in
   if not (mp_is_dot was x) then fail "%s is not the alias of %s" what was;
   let file = field x 0 in
   expect ~size:1 "the library's path (MPfile)" 0 file;
   let dsig = set_expression dsig name (me_no_functor (me_ident (List.fold_left dot file target))) in
-  set_sig_struc root "D" dsig
+  set_sig_struc root decl dsig
 
 (* The module [mb], named [what], whose implementation must be FullStruct. *)
 let expect_fullstruct what mb =
@@ -292,7 +299,7 @@ let table_reject disk root =
   check_application root lib "Zz" ~head:"Ida" ~arg:"C.S";
   let root = alias_delta lib_mp root ~name:"Mz" ~functor_label:"Id2" ~target:"Zz" in
   ignore (module_of (sig_struc ff_result "R") "V");
-  declared_alias root ~name:"X" ~was:"X0" ~target:[ "Q"; "R"; "V" ]
+  declared_alias root ~decl:"D" ~name:"X" ~was:"X0" ~target:[ "Q"; "R"; "V" ]
 
 (* The four forged entries of three (Three.v) and three_held (TableHeld.v):
    M (Id2) mapped to Q, N (FF) to A, K (G) to P, and L (H) to [l_target]. *)
@@ -494,19 +501,9 @@ let copyarity ?x_const root =
   let sub_struc = struc_update sub_struc "FF" (upd 0 (set 1 sign)) in
   set_sig_struc root "O" (set_sig_struc o_struc "Sub" sub_struc)
 
-let declared_alias_in root ~decl ~name ~was ~target =
-  let dsig = sig_struc root decl in
-  let what = decl ^ "." ^ name ^ "'s expression" in
-  let x = ident what (no_functor what (expression (decl ^ "." ^ name) (module_of dsig name))) in
-  if not (mp_is_dot was x) then fail "%s is not the alias of %s" what was;
-  let file = field x 0 in
-  expect ~size:1 "the library's path (MPfile)" 0 file;
-  let dsig = set_expression dsig name (me_no_functor (me_ident (List.fold_left dot file target))) in
-  set_sig_struc root decl dsig
-
 let memo_le_cycle root =
-  let root = declared_alias_in root ~decl:"D1" ~name:"P" ~was:"SeedP" ~target:[ "D2"; "Q" ] in
-  declared_alias_in root ~decl:"D2" ~name:"Q" ~was:"SeedQ" ~target:[ "D1"; "P" ]
+  let root = declared_alias root ~decl:"D1" ~name:"P" ~was:"SeedP" ~target:[ "D2"; "Q" ] in
+  declared_alias root ~decl:"D2" ~name:"Q" ~was:"SeedQ" ~target:[ "D1"; "P" ]
 
 (* The declared functor [name], whose stored type is a functor's whose
    result declares [label], made one whose result does not: the fields 0 of
@@ -545,11 +542,53 @@ let none_stack disk root =
   expect ~size:3 "Z.X's type (MoreFunctor)" 1 (field (module_of (sig_struc root "Z") "X") 1);
   expect_alias_of ~prefix:"" root [ "Z" ] (dot lib_mp "SeedZ");
   expect_alias_of ~prefix:"" root [ "Q" ] (dot lib_mp "SeedQ");
-  let root = declared_alias_in root ~decl:"D" ~name:"P" ~was:"FSeed" ~target:[ "Q"; "K" ] in
+  let root = declared_alias root ~decl:"D" ~name:"P" ~was:"FSeed" ~target:[ "Q"; "K" ] in
   say "forge: Z := %s, Q := %s and D.P := %s.Q.K" (mp_to_string p) (mp_to_string zx)
     (mp_to_string lib_mp);
   set_expression (set_expression root "Z" (me_no_functor (me_ident p))) "Q"
     (me_no_functor (me_ident zx))
+
+(* [chain]: n is the largest i of the library's modules X<i>, and every
+   forged module is checked as [alias_delta] checks X. One pass over the
+   structure, since n is in the thousands. *)
+let chain disk root =
+  let lib_mp = lib_path disk in
+  let lib = mp_to_string lib_mp in
+  let index l =
+    if String.length l > 1 && l.[0] = 'X' then int_of_string_opt (String.sub l 1 (String.length l - 1))
+    else None
+  in
+  let items = list_of root in
+  let n =
+    List.fold_left (fun n it -> match index (item_label it) with Some i -> max n i | None -> n) 0 items
+  in
+  if n < 2 then fail "the library holds no modules X1 and X2";
+  check_application root lib "R1" ~head:"X1.FF" ~arg:"Z";
+  check_application root lib (Printf.sprintf "R%d" n) ~head:(Printf.sprintf "X%d.FF" n) ~arg:"Z";
+  let forged = ref 0 in
+  let edit it =
+    let name = item_label it in
+    match index name with
+    | Some i when i >= 1 && i < n ->
+      let sfb = item_field it in
+      expect ~size:1 ("field " ^ name ^ " (a module)") 3 sfb;
+      let x = field sfb 0 in
+      expect_fullstruct name x;
+      let struc = nofunctor ("module " ^ name) (field x 1) in
+      List.iter (fun it ->
+          if tag (item_field it) = 0 then fail "%s declares the constant %s" name (item_label it))
+        (list_of struc);
+      expect ~size:3 (name ^ ".FF's signature (MoreFunctor)") 1 (field (module_of struc "FF") 1);
+      let target = dot lib_mp (Printf.sprintf "R%d" (i + 1)) in
+      let reso = map_in_resolver ~what:name (field x 3) ~from:(dot lib_mp name) ~to_:target in
+      incr forged;
+      upd 1 (upd 0 (set 3 reso)) it
+    | Some _ | None -> it
+  in
+  let root = List.fold_right (fun it tl -> block 0 [| edit it; tl |]) items empty in
+  if !forged <> n - 1 then fail "forged %d resolvers, not %d" !forged (n - 1);
+  say "forge: X<i>'s resolver maps X<i> to R<i+1>, for i from 1 to %d" (n - 1);
+  root
 
 (* [dup-label]: M's implementation is Struct, whose structure is field 1;
    the fields 0 of SFBmodule, of module_body and of the implementation
@@ -577,7 +616,7 @@ let forge shape disk =
     | "identity-cycle" -> say "forge: Ping := Id Pong"; identity_of root "Ping" "Pong"
     | "seal-stop" -> say "forge: Rs := Id Rs"; identity_of root "Rs" "Rs"
     | "declared-alias-cycle" ->
-      say "forge: D.E := D.E"; declared_alias root ~name:"E" ~was:"X" ~target:[ "D"; "E" ]
+      say "forge: D.E := D.E"; declared_alias root ~decl:"D" ~name:"E" ~was:"X" ~target:[ "D"; "E" ]
     | "module-alias-delta" -> say "forge: X's resolver maps X to R"; module_alias_delta disk root
     | "two" -> say "forge: M's resolver maps M to Q, N's maps N to P"; two disk root
     | "three" ->
@@ -595,16 +634,18 @@ let forge shape disk =
     | "resolve" -> growth_in_body ~k_alias:false disk root
     | "outer" | "back" -> outer disk root
     | "c7" -> c7 disk root
-    | "decl6w" -> say "forge: D.X := W"; declared_alias root ~name:"X" ~was:"W0" ~target:[ "W" ]
-    | "decl6wk" -> say "forge: D.X := W.K"; declared_alias root ~name:"X" ~was:"W0" ~target:[ "W"; "K" ]
+    | "decl6w" ->
+      say "forge: D.X := W"; declared_alias root ~decl:"D" ~name:"X" ~was:"W0" ~target:[ "W" ]
+    | "decl6wk" ->
+      say "forge: D.X := W.K"; declared_alias root ~decl:"D" ~name:"X" ~was:"W0" ~target:[ "W"; "K" ]
     | "cacheseen" -> cacheseen ~cyclic:true disk root
     | "cacheseen_acyclic" -> cacheseen ~cyclic:false disk root
     | "refused-parent" -> say "forge: B.K := B"; b_k_is_b disk root ~was:"Placeholder"
     | "active" ->
       say "forge: D.X := P.K and D.Y := C.K";
-      let root = declared_alias root ~name:"X" ~was:"X0" ~target:[ "P"; "K" ] in
-      declared_alias root ~name:"Y" ~was:"Y0" ~target:[ "C"; "K" ]
-    | "idcycle" -> say "forge: D.X := R"; declared_alias root ~name:"X" ~was:"X0" ~target:[ "R" ]
+      let root = declared_alias root ~decl:"D" ~name:"X" ~was:"X0" ~target:[ "P"; "K" ] in
+      declared_alias root ~decl:"D" ~name:"Y" ~was:"Y0" ~target:[ "C"; "K" ]
+    | "idcycle" -> say "forge: D.X := R"; declared_alias root ~decl:"D" ~name:"X" ~was:"X0" ~target:[ "R" ]
     | "copyarity" -> copyarity root
     | "copyarity_param" -> copyarity ~x_const:"p" root
     | "table_reject" ->
@@ -615,6 +656,7 @@ let forge shape disk =
     | "memo-seen" -> memo_seen disk root
     | "memo-taint-le" -> memo_taint_le disk root
     | "none-stack" -> none_stack disk root
+    | "chain" -> chain disk root
     | "dup-label" -> dup_label root
     | _ -> fail "unknown shape %s" shape
   in

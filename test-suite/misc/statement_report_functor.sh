@@ -16,8 +16,8 @@
 # with each name as the report prints it, several names separated by commas,
 # a flag written <kind>:<object>, and - for none. What a row runs:
 #
-#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F754, F757, F758,
-#   F801 to F803, F806, F808 to F822, U3 to U9, E1
+#   F1 to F35, F37 to F140, F142 to F148, F148b, F149 to F762, F801 to F822,
+#   U3 to U9, E1
 #       rocqchk -silent -statement-report on the statement alone, at -j 1
 #       and at -j 2, each run under timeout 60.
 #       A row passes when, at both widths, the run exits 0 and prints
@@ -40,7 +40,12 @@
 #       names also needs the walk line (-d statement-report-walk) of the
 #       module walk_pin gives it to give the answer and the step count
 #       pinned there, and a row app_pin names needs the application line
-#       that app_pin gives it, printed whole, its tag once.
+#       that app_pin gives it, printed whole, its tag once. A row rsame_pin
+#       names needs, with -d statement-report-walk, exactly one r-same line
+#       of its statement, "r-same <statement>: clear" or "r-same
+#       <statement>: set by <module>", as rsame_pin gives it, where <module>
+#       is the module that the run's first "base <module>: reads a functor
+#       application" line names.
 #       F37 to F49, F51 and U4 to U9 (Al.v) read a module that an alias or
 #       an identity functor names, which the report reads where it is
 #       declared; F39 and F40 do so inside a sealed functor's body, F41 to
@@ -800,13 +805,12 @@
 #       sealed C : IZ := B.Z, with B := IdT DA.Sub.InF: the walk of C takes
 #       12 steps (walk line of C pinned): the declared lookup of DA.Sub.InF
 #       reads no identity application that DA's type writes, since an
-#       unchecked one decides no module below it (it took 22 steps at
-#       5c4f9867's predecessors, reading Id P.Sub0 in each lookup), and
-#       finds no linked alias. The base's reading of C applies IdT, so the
-#       flag is set and C.y, whose reading passes DA's unchecked manifests,
-#       is the parameter they declare, as DA.Sub.InF.Z.y is: one
-#       declaration, named C.y, the first of its canonical names (v42 named
-#       DA.Sub.InF.Z.y), where Print Assumptions is closed (pinned).
+#       unchecked one decides no module below it, and finds no linked
+#       alias. The base's reading of C applies IdT, so the flag is set. C's
+#       expression reads B.Z below the application B, whose entry confirms
+#       no module, so the closure names C's own parameter C.y beside
+#       DA.Sub.InF.Z.y, the one declaration DA's unchecked manifests give;
+#       Print Assumptions is closed (pinned).
 #       F645 and F646 (DupLabel.v) read N.loop through
 #       B : S := A and B : S2 := A inside the sealed functors F1 and F2,
 #       where S declares the constant N before the module N and S2 after it,
@@ -999,20 +1003,35 @@
 #       D.K.c beside yax, where Print Assumptions names yax (F753, pinned),
 #       and read directly, with no application, the report is the base's,
 #       yax (F754).
+#       F755 and F756 (A10.v) read D.Sub.c below Sub : MT := Id D2.K of
+#       the declared D's own type, where D2 is another declared module and
+#       Y.c reaches ax2: where D2's type writes the typed K : MT := Y, both
+#       parameters are named beside ax2, D.Sub.c and D2.K.c (F755,
+#       pinned); where it writes the alias K := Y, D.Sub.c beside ax2
+#       (F756, pinned). Print Assumptions names ax2 in both.
 #       F757 and F758 (PRcBr.v) read D.E.c, where the declared D's own
 #       type writes the sealed structure E : ET with c := ax3: through
 #       R := F A0 the report names ET's parameter D.E.c beside ax3 (F757,
 #       pinned), and directly it is the base's, ax3 (F758).
-#       F801 to F803, F806 and F808 to F810 (GapW.v) read through a functor
-#       application an object that Print Assumptions names, or, on F809 and
-#       F810, a field that rule 4 names where Print Assumptions is closed: a
-#       typed alias or a sealed identity application of a module that an
-#       application's result type writes as a structure (F801, F802) and the
-#       direct path (F803); a module that an unchecked manifest's own type
-#       declares with no manifest (F806); a typed alias of a module that
-#       lives only in a declared type (F808); and a declared type's sealed
-#       structure, whose body the kernel does not check, read through an
-#       application (F809, F810).
+#       F759 to F762 (FlagChain.v) read O.D<n>.Sub.c, where the declared
+#       D<n>'s type is UD0 with Module Sub := <alias>, so the statement's
+#       constant is the c at the end of the alias chain: Sub := Q0 (F759),
+#       Sub := Q with Q := Q0 (F760) and Sub := Q2 with Q2 := Q1 and
+#       Q1 := Q0 (F761), Q0 := Hq B an application, set the r-same flag,
+#       since the base's reading reads an object of a module the
+#       environment holds as an application whatever chain names it; the
+#       same chain of three ending at the structure P0 (F762) leaves it
+#       clear. Each names ax, as Print Assumptions does (rsame_pin).
+#       F801 to F810 (GapW.v) read through a functor application an object
+#       that Print Assumptions names, or, on F809 and F810, a field that rule
+#       4 names where Print Assumptions is closed: a typed alias or a sealed identity
+#       application of a module that an application's result type writes as
+#       a structure (F801, F802) and the direct path (F803); a copy whose
+#       hidden body aliases K to a module another statement reaches (F804);
+#       a manifest in an unchecked manifest's own type (F805, F806); an
+#       application manifest whose argument lives only in a declared type
+#       (F807, F808); and a declared type's sealed structure, whose body the
+#       kernel does not check, read through an application (F809, F810).
 #       F811 to F822 (TextRoute.v) read the routes on which an entry could
 #       come from a type's text, a declared module's own type or a module
 #       below an application. GapW.v and TextRoute.v say what each names.
@@ -1148,6 +1167,12 @@
 #       of Na.Sub, and the text's alias, which stands for no implementation
 #       (mod_impl.mli), does not make Na.Sub.c a name of X.c (V35 checks
 #       that). Run as S1 is.
+#   S63  Chain.v, written by this test (R<i> := X<i>.FF Z for i = 1 to
+#       10000) and forged by its forge.ml (shape chain): X<i>'s delta
+#       resolver maps X<i> to R<i+1>, so resolving R1 nests 10000
+#       resolutions, none a repeat. [s; c] in one request, at -j 1, under
+#       the stack limit the test inherits (no ulimit here): rocqchk exits 0
+#       and s and c each name nothing.
 #   W2, W2b  W2.v, forged by this test's forge.ml (shape w2, growth's
 #       forge), whose X : AT := B.A, G (Y : AT) := X and Z : AT :=
 #       G Placeholder read B.A through an alias and through a functor's
@@ -1182,14 +1207,21 @@
 #       D1.P.b reading Z.z. Asking D1.P first poisons link_end of D2.Q if
 #       a cycled answer is kept, anchoring D1.P.Y in R's typing modules.
 #       Each statement must match its standalone lines in every order, at
-#       both widths and in both debug modes (r-same).
+#       both widths and in both debug modes (r-same), and give the table's
+#       sets: read_at names ax alone, since the link test reads the forged,
+#       unchecked D2.Q : QT := D1.P in its type QT, which defines
+#       a := D1.P.Y.v, so R.a has a body and the forged cycle is never
+#       entered; read_ba names nothing.
 #   V20 MemoSeen.v, forged with memo-seen: the sealed B's hidden K := Seed
 #       becomes K := B, keeping K's type. R's two fields read K.Y.c and
 #       K.K.Y.c in the same typing context. An answer for K.Y is first
 #       read with no seen module, then with K seen, or in the reverse
 #       order. Each statement's complete lines must equal its standalone
-#       lines in every order, at both widths and in both debug modes.
-#       As on Y7, the table pins no axiom set; this row asserts r-same.
+#       lines in every order, at both widths and in both debug modes, and
+#       give the table's sets: read_at names nothing, read_ba B.K.K.Y.c and
+#       ax: the same-module rule refuses B.K.K, and the reading does not go
+#       past that refusal into the declared type, so it names the kernel
+#       text's parameter B.K.K.Y.c.
 #   V21 MemoTaintLe.v, forged with memo-taint-le: B.K := B and
 #       M : MT := B.K.K.K, read through the identity application
 #       Mi := Id M in Q1 := Mi.F A and Q2 := Mi.F A. B, the structure
@@ -1201,14 +1233,16 @@
 #       route to that refusal is that link_end, from typing_modules.
 #       rocqchk -compare on [read_at], [read_ba], [read_at; read_ba] and
 #       [read_ba; read_at], nothing permitted, at j1, j2, d1 and d2: each
-#       statement must keep its standalone complete record in every order.
+#       statement must keep its standalone complete record in every order,
+#       the failure on B.K.K's refusal with no axiom or flag (memo_rec).
 #   V22 MemoTaintTi.v, forged with c7: B.K := B and R := B.K.K.FF Z with
 #       closed sort-only c : Type := Prop, read by Q.a and Q.b in Q := F E0.
 #       Each statement's only route to B.K.K's refusal is typed_inside on R
 #       with no seen hit. rocqchk -compare on [read_at], [read_ba],
 #       [read_at; read_ba] and [read_ba; read_at], nothing permitted, at
 #       j1, j2, d1 and d2: each statement must keep its standalone complete
-#       record in every order.
+#       record in every order, the failure on B.K.K's refusal with no axiom
+#       or flag (memo_rec).
 #   V23 NoneStack.v, forged with none-stack: Z := D.P, Q := Z.X and, in
 #       D's type, the functor alias P := Q.K. Read while Q's fields are
 #       computed, Z has none; read with nothing computed, its chain ends at
@@ -1216,7 +1250,7 @@
 #       computes Q, and Z under it, before Z.c is read; read_at reaches Z.c
 #       through R := F E0. order_rows at both widths and in both debug
 #       modes: each statement is closed, alone and after the other, so no
-#       run keeps or reuses Z's stack-dependent none (v23_row).
+#       run keeps or reuses Z's stack-dependent none (memo_orders_row).
 #   V24 to V27  SealFb.v, forged with declared-no-g: the stored type of the
 #       declared functor DF declares no G, so the walk finds O.G, where
 #       O : USG := DF N, in no implementation and no declared type, and
@@ -1246,6 +1280,17 @@
 #       V24 to V36 run as an F row's report, at -j 1 and -j 2, with no
 #       Print Assumptions or -compare, which a forged library cannot feed
 #       (forged_row).
+#   V37, V38  MemoCycT.v and MemoCycU.v, forged with memo-le-cycle: V19's
+#       cycle D1.P := D2.Q, D2.Q := D1.P with two declared types, KT1, which
+#       leaves c without a body, and KT2, which defines it (V37: P : KT1,
+#       Q : KT2; V38 the other way). read_at and read_ba read the cycle
+#       through Id, read_d and read_e directly. Each statement must match
+#       its standalone lines in every order, at both widths and in both
+#       debug modes, as on V19.
+#   V39, V40  the same libraries: rocqchk -compare on [read_at], [read_ba],
+#       [read_at; read_ba] and [read_ba; read_at], nothing permitted, at
+#       j1, j2, d1 and d2: each statement must keep its standalone complete
+#       record in every order, as on V21.
 #   V41, V42  IdChain66.v, compiled and not forged: F817's and F818's shape
 #       with 66 identity applications, on which Print Assumptions does not
 #       end. Each runs as an F row's report, at -j 1 and -j 2, with no Print
@@ -1264,7 +1309,7 @@
 #       exit 0 with one report block, the row fails only where Print
 #       Assumptions names a label the report lacks (bar_row), so a later
 #       reading that names more on a copy route keeps it passing.
-#   G10 to G35  cases of BET-1404's manifest axis (gen_copy.py CROSS_MAN,
+#   G10 to G53  cases of BET-1404's manifest axis (gen_copy.py CROSS_MAN,
 #       slice_man.py --seed 1404), one library each,
 #       G_man_<form>_<target>_<depth>.v, its header naming the case: a
 #       manifest that a declared module's own type writes, read below it.
@@ -1305,7 +1350,24 @@
 #       Y.Sb whose hidden N := Gn B the base's reading tries and gives up
 #       on, so r-same does not bind (architect, 0283f7da: a try counts) and
 #       the report names ax, as Print Assumptions does; the base named the
-#       sealed parameter Y.Sb.N.c alone.
+#       sealed parameter Y.Sb.N.c alone. G36 to G53 are the axis's typed
+#       identity manifests Sub : MT := Id D2.K, with D2's type writing
+#       K : MT := Y, one library each, G_<form>_<route>_<target>_<depth>_<variant>.v:
+#       each must name every label Print Assumptions names and the
+#       declared parameter its row lists, the statement's own constant
+#       (rule 4).
+#   G54 to G68  the seeded slice of BET-1404's class space (gen_copy.py CROSS_CLASS,
+#       slice_class.py --seed 1404): one library per case, G_cls_<case>.v or G_cyc_<typing>.v, its
+#       header naming the case. Together they hold each value the class space adds: a sealed structure
+#       with a body in a declared module's own type, targets that only a declared module's type holds,
+#       depths 3 and a manifest written in the manifest's own type, a declared module in an ascribed
+#       alias or application, a leaf reached through a sealed application or that is itself an axiom,
+#       and links in a copy's hidden body (each seal and link form) read at top level, in a functor body
+#       applied elsewhere, and through a typed alias or a sealed identity application of the copy.
+#       G54 to G64 run canon_row: Print Assumptions and the report compared as kernel
+#       constants, the r-same line of -d statement-report-walk, the parameter rule 4 or a copy's text
+#       asks for, and the statement's lines beside another statement in both orders. G65 to
+#       G68 run cyc_row on a cycle of typed manifests, one row per typing.
 #   V9  ColdGate.v (T.ColdGate, no functor application read): M : OT := D.N,
 #       where the declared module D's type writes N := Q.Sub and Q := B
 #       seals Sub's x through the external unsafe G.f while B.Sub's x uses
@@ -1394,6 +1456,20 @@
 #       declared parameter whatever the flag. Each is tested alone, h and g in
 #       both orders, and k with g in both orders, at -j 1 and -j 2, with
 #       the flag and without.
+#   V47 to V59  the class space's seven cases (gen_copy.py CROSS_CLASS=hb,
+#       variant xa) where C : MT := R.K or C2 := IdK R.K, read at top level,
+#       has a field whose implementation ends at an axiom, R a copy, one
+#       library each, G_cls_<case>.v: fl reads C.<path>.c and fi
+#       C2.<path>.c, constants of their own, since C and C2 are sealed
+#       owners. Print Assumptions names that constant, and the report must
+#       name it and, beside it, what R.K reaches: R.K.<path>.c, or
+#       Y.Sb.N.M.c below K := Id Y.Sb (V58, V59). One row per statement of
+#       the case that names R.K's constant alone: hb-so-in-str-d1m (V47,
+#       V48), hb-so-ta-str-d2m (V49, V50), hb-sp-ua-appl-d2m (V51, fl
+#       only: fi names C2's constant; G63 reads fl without R.K's reach),
+#       hb-sd-ua-decl-d0 (V52, V53), hb-sd-ia-appl-d0 (V54, V55),
+#       hb-sd-ga-appl-d0 (V56, V57) and hb-sn-ia-seal-d2m (V58, V59). Each
+#       runs canon_row, what R.K reaches as its parameter and f as its pair.
 #   V60 RefText.v, forged by this test's forge.ml (shape refused-parent):
 #       in the structure B, which declares D : DT, the sealed
 #       K : KT := Placeholder becomes K := B, so the reading refuses B.K.K,
@@ -1625,7 +1701,9 @@
 #       read_ba's and its axioms from the union, so mutant (e) must turn
 #       this row red. read_ba alone resolves O while the table is empty,
 #       as both would with read_ba visited first; the paired labels' order
-#       lets the row see the mutant.
+#       lets the row see the mutant, and the row asserts that order: the
+#       first walk line of each -d run of both is Q's, read_at's resolution
+#       coming before read_ba's of O (table_order_row).
 #   Y12 TableReject.v, forged with table_reject: Two.v's forged entries
 #       (P := M.Id2 Tm asks Q := N.FF Z, which asks P), with N.FF unsealed
 #       and holding R := Mz.Id2 Tv; the same forged entry on the structure
@@ -1650,8 +1728,9 @@
 #       T.TableReject.Tv.V.d and both's on the two. Y12 is a regression row
 #       for one record per statement, both's read_at verdict and reason, the
 #       union and those walks on a library whose debug runs refuse a kept
-#       fields entry; no assertion of the row shows that the refusal branch
-#       ran.
+#       fields entry: no line of the debug runs shows that the refusal
+#       branch ran, and a reading that takes the kept entry whatever its
+#       probes gives the same output.
 #   V1, H1 to H7  honest libraries that this test writes (the functions
 #       between "honest families" and "end of the honest families" say what
 #       each holds): V1, an honest input to the walk node's rule; H1, a
@@ -1909,14 +1988,17 @@ F690 F691 F692 F693 F694 F695 F696 F697 F698 F699 F700 F701 F702 F703 F704 F705 
 F707 F708 F709 F710 F711 F712 F713 F714 F715 F716 F717 F718 F719 F720 F721
 F722 F723 F724 F725 F726 F727 F728 F729 F730 F731 F732 F733 F734
 F735 F736 F737 F738 F739 F740 F741 F742 F743 F744 F745 F746 F747 F748
-F749 F750 F751 F752 F753 F754 F757 F758
-F801 F802 F803 F806 F808 F809 F810 F811 F812 F813 F814 F815 F816 F817 F818 F819 F820
+F749 F750 F751 F752 F753 F754 F755 F756 F757 F758 F759 F760 F761 F762
+F801 F802 F803 F804 F805 F806 F807 F808 F809 F810 F811 F812 F813 F814 F815 F816 F817 F818 F819 F820
 F821 F822
 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19
-S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 S62 B1 B2 B3 B4 B5 B6
-E1 E2 E3 X1 L2 L3 D1 Q1 Q2 Q3 W1 W2 W2b W5 W6 W7 W8 V1 V3 V7 V8 V9 V10 V11 V12 V13 V14 V15 V16 V17 V18 V19 V20 V21 V22 V23 V24 V25 V26 V27 V28 V29 V30 V31 V32 V33 V34 V35 V36 V41 V42 V43 V44 V45 V46 V60 H1 H2 H3 H4 H5 H6 H7 K1 K2 K3 K4 K5 K6 K7 K8 K8b
+S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 S62 S63 B1 B2 B3 B4 B5 B6
+E1 E2 E3 X1 L2 L3 D1 Q1 Q2 Q3 W1 W2 W2b W5 W6 W7 W8 V1 V3 V7 V8 V9 V10 V11 V12 V13 V14 V15 V16 V17 V18 V19 V20 V21 V22 V23 V24 V25 V26 V27 V28 V29 V30 V31 V32 V33 V34 V35 V36 V37 V38 V39 V40 V41 V42 V43 V44 V45 V46 H1 H2 H3 H4 H5 H6 H7 K1 K2 K3 K4 K5 K6 K7 K8 K8b
+V47 V48 V49 V50 V51 V52 V53 V54 V55 V56 V57 V58 V59 V60
 Y1 Y2 Y3 Y4 Y5 Y6 Y7 Y8 Y9 Y10 Y11 Y12
 G1 G2 G3 G4 G5 G6 G7 G8 G9 G10 G11 G12 G13 G14 G15 G16 G17 G18 G19 G20 G21 G22 G23 G24 G25 G26 G27 G28 G29 G30 G31 G32 G33 G34 G35
+G36 G37 G38 G39 G40 G41 G42 G43 G44 G45 G46 G47 G48 G49 G50 G51 G52 G53
+G54 G55 G56 G57 G58 G59 G60 G61 G62 G63 G64 G65 G66 G67 G68
 C1 C2 C3 C4 C5 C6 C7 C8 C9 C9b C9c C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 C24
 C25 C26 C27 C28 C29 C30 C30b C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C42 C43 C44 C45 C46 C47
 C48 C49 C50 C51 C52 C53 C54 C55 C56 C57 C58 C59 C60 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 C97
@@ -1926,23 +2008,25 @@ P59 P59b'
 # U2 are statement_report_view.sh's rows of outcome-1 (alias_module and
 # fun_alias): the map names them, and this script does not run or count them.
 paths='not-algebraic: U3 F162 F190 F566
-outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 F147 F148 F148b F150 F154 F155 F156 F157 F163 F164 F165 F166 F169 F175 F176 F191 F196 F197 F198 F201 F202 F203 F204 F205 F206 F207 F208 F209 F210 F211 F212 F213 F238 F239 F240 F241 F242 F243 F244 F245 F247 F248 F249 F250 F252 F254 F256 F258 F267 F268 F376 F555 F556 F557 F558 F564 F596 F597 F598 F599 F600 F601 F602 F603 F604 F605 F606 F607 F608 F609 F610 F611 F612 F613 F614 F615 F616 F617 F618 F619 F620 F621 F622 F623 F624 F625 F626 F627 F628 F629 F630 F631 F632 F633 F634 F635 F636 F637 F638 F639 F640 F641 F642 F643 F644 F647 F648 F649 F650 F651 F652 F653 F654 F682 F683 F684 F685 F690 F691 F692 F693 F694 F695 F696 F697 F698 F699 F703 F704 F705 F706 F712 F713 F716 F725 F726 F727 F728 F732 F733 F735 F736 F737 F738 F740 F741 F742 F743 F744 F745 F747 F748 F753 F754 F757 F758 F801 F802 F806 F808 F809 F810 F811 F812 F813 F814 F815 F816 F817 F818 U4 U5 U6 U7 U8 U9 V9 V10 V11 V13 V15 V41 V42 V43 V44 V46 V60
+outcome-1: F18 F24 F25 F26 F27 F37 F38 F39 F40 F41 F42 F43 F44 F45 F46 F47 F48 F49 F51 F59 F60 F61 F62 F63 F64 F65 F66 F67 F68 F69 F70 F71 F72 F73 F74 F75 F76 F77 F78 F81 F82 F83 F84 F85 F107 F108 F109 F110 F116 F117 F121 F126 F127 F128 F129 F134 F135 F136 F147 F148 F148b F150 F154 F155 F156 F157 F163 F164 F165 F166 F169 F175 F176 F191 F196 F197 F198 F201 F202 F203 F204 F205 F206 F207 F208 F209 F210 F211 F212 F213 F238 F239 F240 F241 F242 F243 F244 F245 F247 F248 F249 F250 F252 F254 F256 F258 F267 F268 F376 F555 F556 F557 F558 F564 F596 F597 F598 F599 F600 F601 F602 F603 F604 F605 F606 F607 F608 F609 F610 F611 F612 F613 F614 F615 F616 F617 F618 F619 F620 F621 F622 F623 F624 F625 F626 F627 F628 F629 F630 F631 F632 F633 F634 F635 F636 F637 F638 F639 F640 F641 F642 F643 F644 F647 F648 F649 F650 F651 F652 F653 F654 F682 F683 F684 F685 F690 F691 F692 F693 F694 F695 F696 F697 F698 F699 F703 F704 F705 F706 F712 F713 F716 F725 F726 F727 F728 F732 F733 F735 F736 F737 F738 F740 F741 F742 F743 F744 F745 F747 F748 F753 F754 F755 F756 F757 F758 F759 F760 F761 F762 F801 F802 F805 F806 F807 F808 F809 F810 F811 F812 F813 F814 F815 F816 F817 F818 U4 U5 U6 U7 U8 U9 V9 V10 V11 V13 V15 V41 V42 V43 V44 V46 V60
 outcome-2: F1 F2 F3 F4 F5 F6 F7 F8 F9 F10a F10b F11 F12 F13 F14 F15 F16 F19 F20 F21 F22 F23 F28 F29 F30 F31 F32 F33 F50 F52 F53 F54 F55 F56 F57 F58 F101 F104 F111 F112 F115 F118 F122 F123 F130 F131 F132 F139 F149 F151 F152 F153 F158 F159 F160 F161 F167 F168 F170 F171 F172 F173 F174 F177 F178 F179 F180 F181 F182 F183 F184 F185 F186 F187 F188 F189 F192 F193 F194 F195 F199 F214 F215 F216 F217 F218 F219 F220 F221 F222 F223 F224 F225 F226 F227 F228 F229 F230 F231 F232 F233 F234 F235 F236 F237 F246 F251 F253 F255 F257 F259 F260 F261 F262 F263 F264 F265 F266 F563 F565 F567 F568 F569 F570 F571 F572 F573 F577 F578 F579 F580 F581 F582 F583 F584 F585 F586 F587 F588 F589 F590 F591 F592 F593 F594 F595 F645 F646 F803 F819 F820 F821 F822 B1 B2 B4 B5 E1 E2 X1 V16
 no-body: F17 F34 F35 F79 F80 F86 F87 F88 F89 F90 F91 F92 F93 F94 F95 F96 F97 F98 F99 F100 F102 F103 F105 F106 F113 F114 F119 F124 F125 F133 F137 F138 F140 F142 F143 F144 F145 F146 F200 F670 F671 F672 F673 F674 F675 F676 F677 F678
 stop: S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42 S43 S44 S45 S46 S47 S48 S49 S50 S51 S52 S53 S54 S55 S56 S57 S58 S59 S60 S61 S62 Q1 W2 W2b V3 V7 V8 V12 V14 V28 V33 V34 V35 V36 L2 L3 B3 B6
-no-refusal: V1 Q2 Q3 W1 W5 W6 W7 W8 H1 H2 H3 H4 H5 H6 H7 V45
-memo-guards: V19 V20 V21 V22 V23
+no-refusal: V1 Q2 Q3 W1 W5 W6 W7 W8 H1 H2 H3 H4 H5 H6 H7 S63 V45
+memo-guards: V19 V20 V21 V22 V23 V37 V38 V39 V40
 compare-stop: C3 C7 C10 C11 C12 C15 C16 C17 C18 C19 C20 C21 C22 C25 C27 C28 C30 C31 C32 C33 C34 C35 C36 C37 C38 C39 C40 C41 C43 C45 C48 C49 C55 C56 C60 P59 P59b K1 K2 K4 K5 K6 K7 C97
 compare-walk: C1 C2 C4 C5 C6 C8 C9 C9b C9c C13 C14 C23 C24 C26 C29 C30b C42 C44 C46 C47 C50 C51 C52 C53 C54 C57 C58 C59 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C85 C86 C87 C88 C89 C90 C91 C92 C93 C94 C95 C96 E3 K3 K8 K8b
 fresh-walk: D1
-copy: F120 F269 F278 F285 F286 F290 F292 F296 F298 F299 F300 F301 F304 F305 F309 F310 F311 F315 F317 F318 F320 F321 F322 F323 F325 F326 F327 F328 F329 F330 F331 F332 F334 F335 F336 F337 F338 F339 F340 F346 F349 F350 F351 F352 F353 F358 F359 F360 F364 F365 F366 F367 F368 F371 F372 F377 F378 F379 F380 F381 F382 F384 F385 F386 F387 F388 F389 F390 F391 F394 F395 F396 F397 F399 F400 F401 F402 F404 F405 F406 F407 F409 F410 F411 F412 F414 F415 F416 F417 F419 F421 F422 F423 F424 F425 F426 F427 F428 F429 F430 F431 F432 F433 F434 F435 F436 F437 F438 F439 F440 F441 F442 F443 F444 F445 F446 F447 F448 F449 F450 F451 F452 F453 F454 F455 F456 F457 F458 F459 F460 F461 F462 F463 F464 F466 F467 F468 F469 F471 F472 F473 F474 F475 F476 F477 F478 F480 F481 F482 F483 F485 F486 F487 F488 F489 F490 F491 F492 F493 F494 F495 F496 F497 F498 F499 F500 F501 F502 F503 F504 F505 F506 F507 F508 F510 F511 F512 F513 F515 F516 F517 F518 F519 F520 F521 F522 F524 F525 F526 F527 F529 F530 F531 F532 F534 F535 F536 F537 F539 F540 F541 F542 F544 F545 F546 F547 F549 F550 F552 F553 F574 F575 F669 F679 F680 F681 F686 F687 F688 F689 F700 F701 F702 F707 F709 F710 F711 F714 F715 F717 F718 F719 F720 F721 F722 F723 F724 F729 F730 F731 F734 F749 F750 F751 F752
+copy: F120 F269 F278 F285 F286 F290 F292 F296 F298 F299 F300 F301 F304 F305 F309 F310 F311 F315 F317 F318 F320 F321 F322 F323 F325 F326 F327 F328 F329 F330 F331 F332 F334 F335 F336 F337 F338 F339 F340 F346 F349 F350 F351 F352 F353 F358 F359 F360 F364 F365 F366 F367 F368 F371 F372 F377 F378 F379 F380 F381 F382 F384 F385 F386 F387 F388 F389 F390 F391 F394 F395 F396 F397 F399 F400 F401 F402 F404 F405 F406 F407 F409 F410 F411 F412 F414 F415 F416 F417 F419 F421 F422 F423 F424 F425 F426 F427 F428 F429 F430 F431 F432 F433 F434 F435 F436 F437 F438 F439 F440 F441 F442 F443 F444 F445 F446 F447 F448 F449 F450 F451 F452 F453 F454 F455 F456 F457 F458 F459 F460 F461 F462 F463 F464 F466 F467 F468 F469 F471 F472 F473 F474 F475 F476 F477 F478 F480 F481 F482 F483 F485 F486 F487 F488 F489 F490 F491 F492 F493 F494 F495 F496 F497 F498 F499 F500 F501 F502 F503 F504 F505 F506 F507 F508 F510 F511 F512 F513 F515 F516 F517 F518 F519 F520 F521 F522 F524 F525 F526 F527 F529 F530 F531 F532 F534 F535 F536 F537 F539 F540 F541 F542 F544 F545 F546 F547 F549 F550 F552 F553 F574 F575 F669 F679 F680 F681 F686 F687 F688 F689 F700 F701 F702 F707 F709 F710 F711 F714 F715 F717 F718 F719 F720 F721 F722 F723 F724 F729 F730 F731 F734 F749 F750 F751 F752 F804
 copy-field: F270 F271 F279 F281 F282 F283 F284 F314 F357 F363 F655 F656 F657 F658 F659 F660 F661 F662 V17 V18
 not-copy-body: F272 F274 F333 F341 F342 F343 F344 F345 F347 F348 F355 F361 F362 F369 F370 F373 F374 F375 F383 F392 F393 F398 F403 F408 F413 F418 F420 F465 F470 F479 F484 F509 F514 F523 F528 F533 F538 F543 F548 F551 F554 F559 F560 F561 F562 F576 F663 F664 F665 F666 F667 F668 F708 F739 F746
 not-copy-sealed: F273 F288 F289 F293 F294 F297 F303 F306 F307 F308 F316 F324 F354
 not-copy-application: F280 F287 F291 F295 F302 F312 F313 F319
 statement-tables: Y1 Y2 Y3 Y4 Y5 Y6 Y7 Y8 Y9 Y10 Y11 Y12
+pa-canon: G54 G55 G56 G57 G58 G59 G60 G61 G62 G63 G64 V47 V48 V49 V50 V51 V52 V53 V54 V55 V56 V57 V58 V59
+class-orders: G65 G66 G67 G68
 type-only: F275 F276 F277 F356 V24 V25 V26 V27 V29 V30 V31 V32
-pa-bar: G1 G2 G3 G4 G5 G6 G7 G8 G9 G10 G11 G12 G13 G14 G15 G16 G17 G18 G19 G20 G21 G22 G23 G24 G25 G26 G27 G28 G29 G30 G31 G32 G33 G34 G35'
+pa-bar: G1 G2 G3 G4 G5 G6 G7 G8 G9 G10 G11 G12 G13 G14 G15 G16 G17 G18 G19 G20 G21 G22 G23 G24 G25 G26 G27 G28 G29 G30 G31 G32 G33 G34 G35 G36 G37 G38 G39 G40 G41 G42 G43 G44 G45 G46 G47 G48 G49 G50 G51 G52 G53'
 view_rows='U1 U2'
 
 declare -A path_of path_err
@@ -2617,7 +2701,7 @@ row F640 DeclAppImpl T.DeclAppImpl.su outcome-1 - -
 row F641 DeclAppImpl T.DeclAppImpl.s2 outcome-1 - -
 row F642 DeclAppImpl T.DeclAppImpl.s0 outcome-1 - -
 row F643 DeclAppImpl T.DeclAppImpl.su0 outcome-1 - -
-row F644 DeclAppPrefix T.DeclAppPrefix.sc outcome-1 T.DeclAppPrefix.C.y -
+row F644 DeclAppPrefix T.DeclAppPrefix.sc outcome-1 T.DeclAppPrefix.C.y,T.DeclAppPrefix.DA.Sub.InF.Z.y -
 row F645 DupLabel T.DupLabel.sb outcome-2 - unsafe-fixpoint:T.DupLabel.R1.A.N.loop,unsafe-fixpoint:T.DupLabel.R1.B.N.loop
 row F646 DupLabel T.DupLabel.sb2 outcome-2 - unsafe-fixpoint:T.DupLabel.R2.A.N.loop,unsafe-fixpoint:T.DupLabel.R2.B.N.loop
 row F647 DeclImplApp T.DeclImplApp.s2_closed outcome-1 - -
@@ -2728,12 +2812,21 @@ row F751 CopyLink T.CopyLink.kg copy T.CopyLink.R.KG.L.d,T.CopyLink.gax -
 row F752 CopyLink T.CopyLink.kw copy T.CopyLink.W.R3.KG.L.d,T.CopyLink.gax -
 row F753 DeclId T.DeclId.s outcome-1 T.DeclId.D.K.c,T.DeclId.yax -
 row F754 DeclId T.DeclId.sd outcome-1 T.DeclId.yax -
+row F755 A10 T.A10.Typed.s outcome-1 T.A10.Typed.D.Sub.c,T.A10.Typed.D2.K.c,T.A10.Typed.ax2 -
+row F756 A10 T.A10.Untyped.s outcome-1 T.A10.Untyped.D.Sub.c,T.A10.Untyped.ax2 -
 row F757 PRcBr T.PRcBr.s outcome-1 T.PRcBr.D.E.c,T.PRcBr.ax3 -
 row F758 PRcBr T.PRcBr.t outcome-1 T.PRcBr.ax3 -
+row F759 FlagChain T.FlagChain.s1 outcome-1 T.FlagChain.ax -
+row F760 FlagChain T.FlagChain.s2 outcome-1 T.FlagChain.ax -
+row F761 FlagChain T.FlagChain.s3 outcome-1 T.FlagChain.ax -
+row F762 FlagChain T.FlagChain.s4 outcome-1 T.FlagChain.ax -
 row F801 GapW T.GapW.RA.s outcome-1 T.GapW.RA.ax -
 row F802 GapW T.GapW.RA.s2 outcome-1 T.GapW.RA.ax -
 row F803 GapW T.GapW.RA.s0 outcome-2 T.GapW.RA.ax -
+row F804 GapW T.GapW.RC.f copy T.GapW.RC.Q.qc,T.GapW.RC.R.K.qc -
+row F805 GapW T.GapW.RF.s outcome-1 T.GapW.RF.D.M.K.c,T.GapW.RF.ax -
 row F806 GapW T.GapW.RF.s1 outcome-1 T.GapW.RF.D1.M.K.c,T.GapW.RF.ax -
+row F807 GapW T.GapW.RH.s outcome-1 T.GapW.RH.D.Sub.c,T.GapW.RH.D2.K.c,T.GapW.RH.ax -
 row F808 GapW T.GapW.RH.sa outcome-1 T.GapW.RH.D2.K.c,T.GapW.RH.Da.Sub.c,T.GapW.RH.ax -
 row F809 GapW T.GapW.RB.s outcome-1 T.GapW.RB.D.E.c -
 row F810 GapW T.GapW.RB0.s outcome-1 T.GapW.RB0.D.E.c -
@@ -2818,14 +2911,15 @@ row S59 Back s_flag stop - unsafe-fixpoint:T.Back.B.R.A.loop
 row S60 Back s_ax,s_y,s_flag stop T.Back.B.R.A.ax,T.Back.Placeholder.ax;T.Back.Placeholder.ax,T.Back.Y.ax;- -;-;unsafe-fixpoint:T.Back.B.R.A.loop
 row S61 Back s_flag,s_y,s_ax stop -;T.Back.Placeholder.ax,T.Back.Y.ax;T.Back.B.R.A.ax,T.Back.Placeholder.ax unsafe-fixpoint:T.Back.B.R.A.loop;-;-
 row S62 S62 T.SealStop.s62 stop T.SealStop.Na.Sub.c -
+row S63 Chain s,c no-refusal - -
 row Q1 Growth s_ax,s_ax stop T.Growth.B.A.ax;T.Growth.B.A.ax -;-
 row W2 W2 s_ax,s_x,s_z stop T.W2.B.A.ax;T.W2.X.ax;T.W2.Z.ax -;-;-
 row W2b W2 s_z,s_x,s_ax stop T.W2.Z.ax;T.W2.X.ax;T.W2.B.A.ax -;-;-
 row V3 S14 T.Forged.s stop T.Forged.R.q -
 row V7 C7 s,t stop T.C7.R.q;- -;-
 row V8 ChainStop s_ping,s_chain,s_honest stop T.ChainStop.Ping.p;T.ChainStop.W1.p,T.ChainStop.W2.p;- -;-;-
-row V19 MemoLeCycle read_at,read_ba memo-guards - -
-row V20 MemoSeen read_at,read_ba memo-guards - -
+row V19 MemoLeCycle read_at,read_ba memo-guards T.MemoLeCycle.ax;- -;-
+row V20 MemoSeen read_at,read_ba memo-guards -;T.MemoSeen.B.K.K.Y.c,T.MemoSeen.ax -;-
 row V21 MemoTaintLe read_at,read_ba memo-guards - -
 row V22 MemoTaintTi read_at,read_ba memo-guards - -
 row V23 NoneStack read_at,read_ba memo-guards -;- -;-
@@ -2842,6 +2936,10 @@ row V33 SealStopId s stop T.SealStopId.Na.Sub.c -
 row V34 SealStopId si stop T.SealStopId.Na.Sub2.Inner.c -
 row V35 SealStopId s2 stop T.SealStopId.Na.Sub.c,T.SealStopId.X.c -
 row V36 SealStopId si2 stop T.SealStopId.Na.Sub2.Inner.c,T.SealStopId.X.c -
+row V37 MemoCycT read_at,read_ba,read_d,read_e memo-guards - -
+row V38 MemoCycU read_at,read_ba,read_d,read_e memo-guards - -
+row V39 MemoCycT read_at,read_ba memo-guards - -
+row V40 MemoCycU read_at,read_ba memo-guards - -
 row V41 IdChain66 s outcome-1 T.IdChain66.Ou.Sub.oa -
 row V42 IdChain66 sz outcome-1 - -
 row V9 ColdGate M.x,wrapped outcome-1 -;- indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ColdGate.M.f;indices-not-mattering:Corelib.Init.Logic.eq,unsafe-fixpoint:T.ColdGate.M.f
@@ -2856,6 +2954,19 @@ row V43 CacheFlag h,g,k outcome-1 T.CacheFlag.P.D.K.c,T.CacheFlag.ax;T.CacheFlag
 row V44 DupImpl s outcome-1 T.DupImpl.ax1 -
 row V45 Lib - no-refusal - -
 row V46 SealCyc s outcome-1 T.SealCyc.O.Sub.c -
+row V47 G_cls_hb_so_in_str_d1m_xa T.G_cls_hb_so_in_str_d1m_xa.fl pa-canon - -
+row V48 G_cls_hb_so_in_str_d1m_xa T.G_cls_hb_so_in_str_d1m_xa.fi pa-canon - -
+row V49 G_cls_hb_so_ta_str_d2m_xa T.G_cls_hb_so_ta_str_d2m_xa.fl pa-canon - -
+row V50 G_cls_hb_so_ta_str_d2m_xa T.G_cls_hb_so_ta_str_d2m_xa.fi pa-canon - -
+row V51 G_cls_hb_sp_ua_appl_d2m_xa T.G_cls_hb_sp_ua_appl_d2m_xa.fl pa-canon - -
+row V52 G_cls_hb_sd_ua_decl_d0_xa T.G_cls_hb_sd_ua_decl_d0_xa.fl pa-canon - -
+row V53 G_cls_hb_sd_ua_decl_d0_xa T.G_cls_hb_sd_ua_decl_d0_xa.fi pa-canon - -
+row V54 G_cls_hb_sd_ia_appl_d0_xa T.G_cls_hb_sd_ia_appl_d0_xa.fl pa-canon - -
+row V55 G_cls_hb_sd_ia_appl_d0_xa T.G_cls_hb_sd_ia_appl_d0_xa.fi pa-canon - -
+row V56 G_cls_hb_sd_ga_appl_d0_xa T.G_cls_hb_sd_ga_appl_d0_xa.fl pa-canon - -
+row V57 G_cls_hb_sd_ga_appl_d0_xa T.G_cls_hb_sd_ga_appl_d0_xa.fi pa-canon - -
+row V58 G_cls_hb_sn_ia_seal_d2m_xa T.G_cls_hb_sn_ia_seal_d2m_xa.fl pa-canon - -
+row V59 G_cls_hb_sn_ia_seal_d2m_xa T.G_cls_hb_sn_ia_seal_d2m_xa.fi pa-canon - -
 row V60 RefText s outcome-1 T.RefText.B.K.K.D.E.c -
 row V17 CopyArity s,d copy-field T.CopyArity.W.R.helper,T.CopyArity.W.R.q;T.CopyArity.R2.helper,T.CopyArity.R2.q -;-
 row V18 CopyArityParam s,d copy-field - -
@@ -2903,6 +3014,24 @@ row G32 G_man_ft_appl_d1s T.G_man_ft_appl_d1s.f pa-bar - -
 row G33 G_man_it_appl_d1p_rn T.G_man_it_appl_d1p_rn.f pa-bar - -
 row G34 G_man_ft_appl_dn_rn T.G_man_ft_appl_dn_rn.f pa-bar - -
 row G35 G_man_mu_seal_d1p_rn T.G_man_mu_seal_d1p_rn.f pa-bar - -
+row G36 G_man_it_ra_man_d1m_ax T.G_man_it_ra_man_d1m_ax.f pa-bar T.G_man_it_ra_man_d1m_ax.R.Sub.N.c -
+row G37 G_man_it_ra_man_d1m_cl T.G_man_it_ra_man_d1m_cl.f pa-bar T.G_man_it_ra_man_d1m_cl.R.Sub.N.c -
+row G38 G_man_it_ra_man_d1m_op T.G_man_it_ra_man_d1m_op.f pa-bar T.G_man_it_ra_man_d1m_op.R.Sub.N.c -
+row G39 G_man_it_ra_man_d2m_ax T.G_man_it_ra_man_d2m_ax.f pa-bar T.G_man_it_ra_man_d2m_ax.R.Sub.N.M.c -
+row G40 G_man_it_ra_man_d2m_cl T.G_man_it_ra_man_d2m_cl.f pa-bar T.G_man_it_ra_man_d2m_cl.R.Sub.N.M.c -
+row G41 G_man_it_ra_man_d2m_op T.G_man_it_ra_man_d2m_op.f pa-bar T.G_man_it_ra_man_d2m_op.R.Sub.N.M.c -
+row G42 G_mx_it_d_ra_man_d1p_ax T.G_mx_it_d_ra_man_d1p_ax.f pa-bar T.G_mx_it_d_ra_man_d1p_ax.R.Sub.N.c -
+row G43 G_mx_it_d_rn_man_d1p_ax T.G_mx_it_d_rn_man_d1p_ax.f pa-bar T.G_mx_it_d_rn_man_d1p_ax.D.Sub.N.c -
+row G44 G_mx_it_d_ra_man_d1s_ax T.G_mx_it_d_ra_man_d1s_ax.f pa-bar T.G_mx_it_d_ra_man_d1s_ax.R.Sub.N.c -
+row G45 G_mx_it_d_ra_man_d1s_cl T.G_mx_it_d_ra_man_d1s_cl.f pa-bar T.G_mx_it_d_ra_man_d1s_cl.R.Sub.N.c -
+row G46 G_mx_it_r_ro_man_d1m_ax T.G_mx_it_r_ro_man_d1m_ax.f pa-bar T.G_mx_it_r_ro_man_d1m_ax.O.D.Sub.N.c -
+row G47 G_mx_it_r_ro_man_d1m_cl T.G_mx_it_r_ro_man_d1m_cl.f pa-bar T.G_mx_it_r_ro_man_d1m_cl.O.D.Sub.N.c -
+row G48 G_mx_it_r_ro_man_d2m_ax T.G_mx_it_r_ro_man_d2m_ax.f pa-bar T.G_mx_it_r_ro_man_d2m_ax.O.D.Sub.N.M.c -
+row G49 G_mx_it_r_ro_man_d2m_cl T.G_mx_it_r_ro_man_d2m_cl.f pa-bar T.G_mx_it_r_ro_man_d2m_cl.O.D.Sub.N.M.c -
+row G50 G_mx_it_r_rf_man_d1m_ax T.G_mx_it_r_rf_man_d1m_ax.f pa-bar T.G_mx_it_r_rf_man_d1m_ax.R.D.Sub.N.c -
+row G51 G_mx_it_r_rf_man_d1m_cl T.G_mx_it_r_rf_man_d1m_cl.f pa-bar T.G_mx_it_r_rf_man_d1m_cl.R.D.Sub.N.c -
+row G52 G_mx_it_r_rf_man_d2m_ax T.G_mx_it_r_rf_man_d2m_ax.f pa-bar T.G_mx_it_r_rf_man_d2m_ax.R.D.Sub.N.M.c -
+row G53 G_mx_it_r_rf_man_d2m_cl T.G_mx_it_r_rf_man_d2m_cl.f pa-bar T.G_mx_it_r_rf_man_d2m_cl.R.D.Sub.N.M.c -
 row Y1 Deep12 c,sq,sd,c statement-tables - -
 row Y2 Deep16 c,sq,sd,c statement-tables - -
 row Y3 Deep20 c,sq,sd,c statement-tables - -
@@ -3045,6 +3174,21 @@ row C96 functor-enclosing-guard bad-c96 compare-walk - -
 row C60 functor-stop-scope thm compare-stop - -
 row P59 functor-reentry bad-p59 compare-stop - -
 row P59b functor-reentry-top bad-p59b compare-stop - -
+row G54 G_cls_ty_ft_rp_decl_d3f_ap T.G_cls_ty_ft_rp_decl_d3f_ap.f pa-canon - -
+row G55 G_cls_ty_it_rl_declu_d3f_xa T.G_cls_ty_it_rl_declu_d3f_xa.fw pa-canon - -
+row G56 G_cls_ty_mu_rf_man_d1k_ax T.G_cls_ty_mu_rf_man_d1k_ax.fw pa-canon - -
+row G57 G_cls_ty_sb_rn_str_d3m_xa T.G_cls_ty_sb_rn_str_d3m_xa.f pa-canon - -
+row G58 G_cls_hb_sd_ta_man_d1f_ap T.G_cls_hb_sd_ta_man_d1f_ap.fi pa-canon - -
+row G59 G_cls_hb_sl_ia_decl_d0_ax T.G_cls_hb_sl_ia_decl_d0_ax.fw pa-canon - -
+row G60 G_cls_hb_sn_in_str_d3f_xa T.G_cls_hb_sn_in_str_d3f_xa.fw pa-canon - -
+row G61 G_cls_hb_so_in_str_d1m_xa T.G_cls_hb_so_in_str_d1m_xa.f pa-canon - -
+row G62 G_cls_hb_sp_ga_seal_d2f_cl T.G_cls_hb_sp_ga_seal_d2f_cl.fw pa-canon - -
+row G63 G_cls_hb_sp_ua_appl_d2m_xa T.G_cls_hb_sp_ua_appl_d2m_xa.fl pa-canon - -
+row G64 G_cls_hb_sr_in_str_d2m_ax T.G_cls_hb_sr_in_str_d2m_ax.fl pa-canon - -
+row G65 G_cyc_11 read_a,read_b,read_d,read_e,read_w,read_t class-orders - -
+row G66 G_cyc_12 read_a,read_b,read_d,read_e,read_w,read_t class-orders - -
+row G67 G_cyc_21 read_a,read_b,read_d,read_e,read_w,read_t class-orders - -
+row G68 G_cyc_22 read_a,read_b,read_d,read_e,read_w,read_t class-orders - -
 EOF
 )
 
@@ -3071,14 +3215,25 @@ F=misc/statement_report_functor
 # requires T.O3_0626147 and T.O3_0626247.
 flibs='Rep Ext Nest2 Sp2 Ind W Al Lib Use Shapes Eid Cap Deep Sib Hide HidInd DeclFun Below DeclApp DeclMod X1_0000061 X1_0000121 X2_0000241 X2_0008993 PArgs PLocal PSelf PWrap PBody PMani S2_0017667 S4_23277468 AlSrc ArgInd HidDecl EnclFix S4_17535850 S4_29218047 M3_0027682 PAlFun EnclIn DeclLev PIn PAlOut POpq PInd PSelfD PAlU PHid2 Once DeclLevApp PFull EnclIn3 PFr PEnv PDL2 PDLm PTie4 PTie5 Fal FalArg FalInd AppIn AlArg SealIn Opq AlApp IdIn NestApp SubK TopZ OwnInd AlIn SealSub SealAl O2_0007299 O3_0649795 AppSeal AppBody SealBody AppSealW AlBody IdBody AppSealR SealFixBody SealW AlW AlSub IndK O3_0397546 Q2_0001199 Q2_0001200 IdSeal ScopeTwo GOut ImplSeal SubChain HidApp S3_0017700 M3_0019833 M2_0003761 M2_0003793 ArgSeal ArgAl ArgDecl ArgHid ArgSub M2_0000258 S4_2465020 S4_15741362 S4_15691184 ChnII PArgFix PArgAx POutFix POutAx PInWFix PInWAx PReadFix PReadAx PChainFix PChainAx PDeepFix PDeepAx PDeclFix PDeclAx PDeclSubFix PDeclSubAx RdAx RdFix RdAsm RdDecl RdOAx RdOFix RdOAsm RdODecl Z2 Z6 Z8 Z9 Z10 A2 A4 A6 X16 X17 X18 X19 X20 X32 A4Q Z2Q Z8Q Copy STsub P1 CopyForm OwnSub OwnView OwnViewAx OwnBind OwnBindAx OwnNest OwnNestAx OwnDecl NoApp MkHid TwoDecl TwoBody Manifest NestedId SigAl O3_0626147 O3_0235075 O3_0626247 Mixed ColdGate IdAlias IdGate DeclSub ClassProbe D3_0013301 D3_0013302 D3_0012824 D3_0012984 D3_0013144 D3_0013304 D3_0013464 D0_0001443 D0_0001444 D0_0001445 D0_0001446 D0_0001447 D0_0001448 D1_0003843 D1_0003844 D1_0003845 D1_0003846 D1_0003847 D1_0003848 D2_0001501 IdFbody DeclAppPrefix D0_0001441 D1_0003841 D2_0001441 D3_0003857 D1_0002241 DeclAppImpl FieldIndex DupLabel DeclImplApp AltView'
 flibs="$flibs CopyType CopyParam AscFun AscText BelowCopy SealText CopyBelow"
-flibs="$flibs SealOut SealOutD SealOutF SealOutR CopyHid CopyHid0 DeclMan ManApp AxisMan CopyLink DeclId CacheFlag PRcBr"
+flibs="$flibs SealOut SealOutD SealOutF SealOutR CopyHid CopyHid0 DeclMan ManApp AxisMan CopyLink DeclId A10 CacheFlag PRcBr"
+flibs="$flibs FlagChain"
 flibs="$flibs G_d1a_ea G_d1b_op G_d1n_aa2 G_d2_oa G_d3_ps G_alias_nc G_body_ob G_declared_cp G_alias_op"
+flibs="$flibs G_cls_ty_ft_rp_decl_d3f_ap G_cls_ty_it_rl_declu_d3f_xa G_cls_ty_mu_rf_man_d1k_ax G_cls_ty_sb_rn_str_d3m_xa"
+flibs="$flibs G_cls_hb_sd_ta_man_d1f_ap G_cls_hb_sl_ia_decl_d0_ax G_cls_hb_sn_in_str_d3f_xa G_cls_hb_so_in_str_d1m_xa"
+flibs="$flibs G_cls_hb_sp_ga_seal_d2f_cl G_cls_hb_sp_ua_appl_d2m_xa G_cls_hb_sr_in_str_d2m_ax"
+flibs="$flibs G_cls_hb_so_ta_str_d2m_xa G_cls_hb_sd_ua_decl_d0_xa G_cls_hb_sd_ia_appl_d0_xa G_cls_hb_sd_ga_appl_d0_xa"
+flibs="$flibs G_cls_hb_sn_ia_seal_d2m_xa"
 flibs="$flibs G_man_ft_appl_d2f G_man_fu_appl_d1f G_man_mt_man_d1f G_man_at_str_d2m G_man_it_seal_d2f"
 flibs="$flibs G_man_au_str_d2m G_man_ft_seal_d1m G_man_fu_man_d1m G_man_it_appl_d0 G_man_it_appl_d2m_rn"
 flibs="$flibs G_man_it_man_d2f G_man_iu_man_d1f G_man_mt_appl_d1m_rn_rs G_man_mu_man_d1m_ctl G_man_it_man_d0_rn"
 flibs="$flibs G_man_fu_aappl_d2m G_man_it_iappl_d1m G_man_fu_appl_d1f_rf G_man_iu_str_d2f_ro G_man_at_str_d2f_ri"
 flibs="$flibs G_man_wm_man_d1p G_man_it_appl_d1a_rn G_man_ft_appl_d1s G_man_it_appl_d1p_rn G_man_ft_appl_dn_rn"
 flibs="$flibs G_man_mu_seal_d1p_rn GapW TextRoute"
+flibs="$flibs G_man_it_ra_man_d1m_ax G_man_it_ra_man_d1m_cl G_man_it_ra_man_d1m_op G_man_it_ra_man_d2m_ax"
+flibs="$flibs G_man_it_ra_man_d2m_cl G_man_it_ra_man_d2m_op G_mx_it_d_ra_man_d1p_ax G_mx_it_d_rn_man_d1p_ax"
+flibs="$flibs G_mx_it_d_ra_man_d1s_ax G_mx_it_d_ra_man_d1s_cl G_mx_it_r_ro_man_d1m_ax G_mx_it_r_ro_man_d1m_cl"
+flibs="$flibs G_mx_it_r_ro_man_d2m_ax G_mx_it_r_ro_man_d2m_cl G_mx_it_r_rf_man_d1m_ax G_mx_it_r_rf_man_d1m_cl"
+flibs="$flibs G_mx_it_r_rf_man_d2m_ax G_mx_it_r_rf_man_d2m_cl"
 
 # shellcheck source=misc/rocqchk_summary_common.bash
 . misc/rocqchk_summary_common.bash
@@ -3237,8 +3392,10 @@ declare -A pa_pin=([F37]='T.Al.CB.a|-' [F38]='T.Al.EB.a|-'
   [F746]='T.AxisMan.Ro.ax|-' [F747]='T.AxisMan.LI.ax,T.AxisMan.LI.ax2|-'
   [F748]='T.AxisMan.IdTwice.ax2|-'
   [F749]='T.CopyLink.qax|-' [F750]='T.CopyLink.qax|-' [F751]='T.CopyLink.gax|-'
-  [F752]='T.CopyLink.gax|-' [F753]='T.DeclId.yax|-' [F757]='T.PRcBr.ax3|-'
-  [F806]='T.GapW.RF.ax|-' [F808]='T.GapW.RH.ax|-' [F809]='-|-' [F810]='-|-'
+  [F752]='T.CopyLink.gax|-' [F753]='T.DeclId.yax|-'
+  [F755]='T.A10.Typed.ax2|-' [F756]='T.A10.Untyped.ax2|-' [F757]='T.PRcBr.ax3|-'
+  [F805]='T.GapW.RF.ax|-' [F806]='T.GapW.RF.ax|-' [F807]='T.GapW.RH.ax|-'
+  [F808]='T.GapW.RH.ax|-' [F809]='-|-' [F810]='-|-'
   [F811]='T.TextRoute.P2a.D.Sub.ax|-' [F813]='T.TextRoute.P2b.Na.Sub.oa|-'
   [F815]='T.TextRoute.P2c.Na.Sub.oa|-' [F817]='T.TextRoute.P2e.Na.Sub.oa|-'
   [F821]='T.TextRoute.P4.App.P.a|-'
@@ -3424,6 +3581,40 @@ declare -A app_pin=(
   [F732]='T.AxisMan.Iy.D.Sub: read in its type: the module T.AxisMan.Iy.D.Sub is an application that the type of a declared module writes, which reaches no functor body the walk reads'
   [F733]='T.AxisMan.Iyc.D.Sub: read in its type: the module T.AxisMan.Iyc.D.Sub is an application that the type of a declared module writes, which reaches no functor body the walk reads'
   [F734]='T.AxisMan.R3d.S: a copy: the functor T.AxisMan.R3d.D.K.G, below T.AxisMan.R3d.D.K, is read in the type of T.AxisMan.R3d.D, a declared module')
+
+# The r-same line a row also needs, with -d statement-report-walk: clear,
+# or set by the module the run's first base line names (rsame_why).
+declare -A rsame_pin=([F759]=set [F760]=set [F761]=set [F762]=clear)
+
+# rsame_lines <out> <statement>: what each r-same line of <statement> in the
+# -d run <out> says after "r-same <statement>: ", one per line.
+rsame_lines() {
+  awk -v p="${dbg_prefix}r-same $2: " 'index($0, p) == 1 { print substr($0, length(p) + 1) }' "$1"
+}
+
+# first_base <out>: the module that the first "base <module>: reads a
+# functor application" line of the -d run <out> names, or nothing.
+first_base() {
+  awk -v p="${dbg_prefix}base " 'index($0, p) == 1 && index($0, ": reads a functor application") {
+      s = substr($0, length(p) + 1); print substr(s, 1, index(s, ": ") - 1); exit }' "$1"
+}
+
+# rsame_why <out> <statement> <clear|set>: why the -d run <out> does not
+# print exactly one r-same line of <statement> that says clear, or, for set,
+# "set by" the module of the run's first base line; nothing where it does.
+rsame_why() {
+  local got n base
+  got=$(rsame_lines "$1" "$2")
+  n=$(printf '%s' "$got" | grep -c '')
+  if [ "$n" != 1 ]; then echo "$n r-same lines of $2, not one"
+  elif [ "$3" = clear ]; then [ "$got" = clear ] || echo "the r-same line of $2 says $got, not clear"
+  else
+    base=$(first_base "$1")
+    if [ -z "$base" ]; then echo "no base line names the module that sets the r-same flag of $2"
+    elif [ "$got" != "set by $base" ]; then echo "the r-same line of $2 says $got, not set by $base"
+    fi
+  fi
+}
 
 # A log, indented, so that none of its lines reads as one of this test's.
 show() { sed -n '1,60s/^/    | /p' "$1"; }
@@ -3962,10 +4153,16 @@ forged_lib IdCycle "$F/IdCycle.v" "$F/forge.ml" idcycle
 forged_lib CopyArity "$F/CopyArity.v" "$F/forge.ml" copyarity
 forged_lib CopyArityParam "$F/CopyArityParam.v" "$F/forge.ml" copyarity_param
 forged_lib MemoLeCycle "$F/MemoLeCycle.v" "$F/forge.ml" memo-le-cycle
+forged_lib G_cyc_11 "$F/G_cyc_11.v" "$F/forge.ml" memo-le-cycle
+forged_lib G_cyc_12 "$F/G_cyc_12.v" "$F/forge.ml" memo-le-cycle
+forged_lib G_cyc_21 "$F/G_cyc_21.v" "$F/forge.ml" memo-le-cycle
+forged_lib G_cyc_22 "$F/G_cyc_22.v" "$F/forge.ml" memo-le-cycle
 forged_lib MemoSeen "$F/MemoSeen.v" "$F/forge.ml" memo-seen
 forged_lib MemoTaintLe "$F/MemoTaintLe.v" "$F/forge.ml" memo-taint-le
 forged_lib MemoTaintTi "$F/MemoTaintTi.v" "$F/forge.ml" c7
 forged_lib NoneStack "$F/NoneStack.v" "$F/forge.ml" none-stack
+forged_lib MemoCycT "$F/MemoCycT.v" "$F/forge.ml" memo-le-cycle
+forged_lib MemoCycU "$F/MemoCycU.v" "$F/forge.ml" memo-le-cycle
 forged_lib IdChain66 "$F/IdChain66.v" "$F/forge.ml" - init
 forged_lib DupImpl "$F/DupImpl.v" "$F/forge.ml" dup-label init
 forged_lib SealCyc "$F/SealCyc.v" "$F/forge.ml" self-identity
@@ -4004,6 +4201,22 @@ for depth in 8 12 16 20 24; do
   deep_table_source "$depth" > "$w/Deep$depth.v"
   forged_lib "Deep$depth" "$w/Deep$depth.v" "$F/forge.ml" two ok
 done
+# The chain of row S63.
+chain_source() {
+  local i
+  echo 'Inductive unit : Set := tt.'
+  echo 'Module Type FT. Parameter p : unit. End FT.'
+  echo 'Module Type ST. Parameter q : unit. End ST.'
+  echo 'Module Z : FT. Definition p := tt. End Z.'
+  for ((i = 1; i <= $1; i++)); do
+    echo "Module X$i. Module FF (Y : FT) : ST. Definition q := tt. End FF. End X$i."
+  done
+  for ((i = 1; i <= $1; i++)); do echo "Module R$i := X$i.FF Z."; done
+  echo 'Definition s := R1.q.'
+  echo 'Definition c := tt.'
+}
+chain_source 10000 > "$w/Chain.v"
+forged_lib Chain "$w/Chain.v" "$F/forge.ml" chain ok
 forged_lib TableContext "$F/TableContext.v" "$F/forge.ml" decl6wk
 forged_lib TableDiagnostic "$F/TableDiagnostic.v" "$F/forge.ml" cacheseen_acyclic
 forged_lib TableReplay "$F/TableReplay.v" "$F/forge.ml" c7
@@ -4340,7 +4553,7 @@ report_row() {
   if [ -n "${walk_pin[$id]:-}" ]; then
     wpath=${walk_pin[$id]%% *}; wwant=${walk_pin[$id]#* }; dargs=(-d statement-report-walk)
   fi
-  [ -z "${app_pin[$id]:-}" ] || dargs=(-d statement-report-walk)
+  [ -z "${app_pin[$id]:-}${rsame_pin[$id]:-}" ] || dargs=(-d statement-report-walk)
   eax=$(norm "${t_ax[$id]}"); efl=$(norm "${t_fl[$id]}")
   case $spec in
     Use) libs='Lib Use'; rargs=(-Q "$lib" T T.Use) ;;
@@ -4402,6 +4615,11 @@ report_row() {
       grep -qxF -- "$app_prefix${app_pin[$id]}" "$out" \
         || r=${r:-"no application line reads: ${app_pin[$id]}"}
       wnote="$wnote; application line ${app_pin[$id]%%:*}"
+    fi
+    if [ -n "${rsame_pin[$id]:-}" ]; then
+      wgot=$(rsame_why "$out" "$stmt" "${rsame_pin[$id]}")
+      [ -z "$wgot" ] || r=${r:-$wgot}
+      wnote="$wnote; r-same $(rsame_lines "$out" "$stmt" | paste -sd ';' -); base $(first_base "$out")"
     fi
     if [ -z "$r" ] && [ -z "$pa_r" ]; then v=pass; else v=fail; fi
     echo "names $id -j$j: $v; exit $rc; report $got_ax | $got_fl$pa_note$cmp_note$wnote"
@@ -5885,13 +6103,17 @@ request_runs() {
 }
 
 # order_check <block> <name> <statement> <run>: order_rows' check of one
-# request (request_runs): the table's sets for the statement (check_stmt,
-# with order_rows' ax and fl), and the statement's lines, apart from the
-# request name, the same as in the first run that requested it (order_rows'
-# first and first_run).
+# request (request_runs): the statement's lines (stmt_line_check) and, where
+# order_rows' ax pins the statement, the table's sets for it (check_stmt,
+# with ax and fl); and the statement's lines, apart from the request name,
+# the same as in the first run that requested it (order_rows' first and
+# first_run).
 order_check() {
   local lines
-  check_stmt "$1" "$2" "$(norm "${ax[$3]}")" "$(norm "${fl[$3]}")"; r=${r:-$cs_why}
+  if [ -n "${ax[$3]+x}" ]; then check_stmt "$1" "$2" "$(norm "${ax[$3]}")" "$(norm "${fl[$3]}")"
+  else stmt_line_check "$1" "$2"
+  fi
+  r=${r:-$cs_why}
   lines=$(stmt_lines "$1" "$2" | awk '{ $2 = ""; print }')
   if [ -n "${first[$3]+x}" ]; then
     [ "$lines" = "${first[$3]}" ] || r=${r:-"$3 has other lines in $4 than in ${first_run[$3]}"}
@@ -5903,9 +6125,10 @@ order_check() {
 # order_rows <id> <modes> <order>=[<name>:]<statement>,... ... -- <rocqchk arguments>...:
 # request_runs on each order, with the check order_check. Each run exits 0
 # with the table's sets for each statement (t_stmt, t_ax and t_fl, in the
-# table's order). Each statement's lines, apart from its request name, must
-# be the same in every run, even in partial or repeated requests. Sets
-# order_why to every check that fails, or to nothing.
+# table's order), unless the table gives - and - to a row of several
+# statements, which pins no set. Each statement's lines, apart from its
+# request name, must be the same in every run, even in partial or repeated
+# requests. Sets order_why to every check that fails, or to nothing.
 order_rows() {
   local id=$1 modes=$2 spec k s
   local -a orders=() extra=() stmts eax efl
@@ -5918,7 +6141,9 @@ order_rows() {
   IFS=',' read -r -a stmts <<< "${t_stmt[$id]}"
   IFS=';' read -r -a eax <<< "${t_ax[$id]}"
   IFS=';' read -r -a efl <<< "${t_fl[$id]}"
-  for k in "${!stmts[@]}"; do ax[${stmts[$k]}]=${eax[$k]:-}; fl[${stmts[$k]}]=${efl[$k]:-}; done
+  if [ "${#stmts[@]}" = 1 ] || [ "${t_ax[$id]}|${t_fl[$id]}" != '-|-' ]; then
+    for k in "${!stmts[@]}"; do ax[${stmts[$k]}]=${eax[$k]:-}; fl[${stmts[$k]}]=${efl[$k]:-}; done
+  fi
   for spec in "${orders[@]}"; do
     request_runs "$id" "$modes" "$spec" order_check ${extra[@]+"${extra[@]}"}
   done
@@ -5970,35 +6195,52 @@ v8_row() {
   if [ -z "$walk_why" ]; then pass_row V8; else fail_row V8 "$walk_why"; fi
 }
 
-memo_check() {
-  local lines
-  stmt_line_check "$1" "$2"; r=${r:-$cs_why}
-  lines=$(stmt_lines "$1" "$2" | awk '{ $2 = ""; print }')
-  if [ -n "${first[$3]+x}" ]; then
-    [ "$lines" = "${first[$3]}" ] || r=${r:-"$3 has other lines in $4 than in ${first_run[$3]}"}
-  else
-    first[$3]=$lines; first_run[$3]=$4
-  fi
-}
-
+# memo_orders_row <id> [<order>=[<name>:]<statement>,...]...: order_rows in
+# both debug modes on the row's forged library (t_lib), each order given
+# (V19's orders where none is): each statement's lines the same in every run
+# as in the first that requested it, and the table's sets where it pins them.
 memo_orders_row() {
-  local id=$1 c=${t_lib[$1]} spec
-  local -A first=() first_run=()
+  local id=$1 c=${t_lib[$1]}
   local -a specs=(at=at:read_at ba=ba:read_ba
     ab=at:read_at,ba:read_ba rev=ba:read_ba,at:read_at
     aa=at:read_at,at2:read_at bb=ba:read_ba,ba2:read_ba
     aba=at:read_at,ba:read_ba,at2:read_at
     bab=ba:read_ba,at:read_at,ba2:read_ba)
+  shift
+  [ "$#" = 0 ] || specs=("$@")
   if [ -n "${cycle_why[$c]:-}" ]; then fail_row "$id" "${cycle_why[$c]}"; return; fi
-  order_why=
-  for spec in "${specs[@]}"; do
-    request_runs "$id" "d nod" "$spec" memo_check -Q "$w/$c" T -admit "T.$c"
-  done
+  order_rows "$id" "d nod" "${specs[@]}" -- -Q "$w/$c" T -admit "T.$c"
   if [ -z "$order_why" ]; then pass_row "$id"; else fail_row "$id" "$order_why"; fi
 }
 
+# record_check <id> <library> <statement> <run> [<record>]: the record of
+# <statement> that kp_run kept for the run tag <run> (kp_rec), printed on a
+# names line. Sets why, unless it is set, where the run has no single record
+# of it, where it differs from the statement's first record (first), or
+# where a <record> that is not empty is given and it differs from that.
+record_check() {
+  local line=${kp_rec[$3.$4]:-missing}
+  echo "names $1 compare ${4#"$3".}: $2.$3: ${line//$'\t'/ | }"
+  if [ "$line" = missing ]; then
+    why=${why:-"$4: no single comparison record for $3"}
+  elif [ -n "${first[$3]+x}" ]; then
+    [ "$line" = "${first[$3]}" ] || why=${why:-"$4: $3 has another record than its first run"}
+  else
+    first[$3]=$line
+  fi
+  [ -z "${5:-}" ] || [ "$line" = "$5" ] || why=${why:-"$4: $3: ${line//$'\t'/ | }, not ${5//$'\t'/ | }"}
+}
+
+# The record each statement of V21 and V22 keeps in every run of
+# memo_compare_row: the refusal of B.K.K, its only route there.
+declare -A memo_rec=(
+  [V21.read_at]=$'fail\tthe closure refused the module T.MemoTaintLe.B.K.K, whose prefix T.MemoTaintLe.B.K holds the same module\t-\t-'
+  [V21.read_ba]=$'fail\tthe closure refused the module T.MemoTaintLe.B.K.K, whose prefix T.MemoTaintLe.B.K holds the same module\t-\t-'
+  [V22.read_at]=$'fail\tthe closure refused the module T.MemoTaintTi.B.K.K, whose prefix T.MemoTaintTi.B.K holds the same module\t-\t-'
+  [V22.read_ba]=$'fail\tthe closure refused the module T.MemoTaintTi.B.K.K, whose prefix T.MemoTaintTi.B.K holds the same module\t-\t-')
+
 memo_compare_row() {
-  local id=$1 c=${t_lib[$1]} s tag line why= label
+  local id=$1 c=${t_lib[$1]} s tag run why= label
   local -a args=()
   local -A kp_rec=() first=()
   if [ -n "${cycle_why[$c]:-}" ]; then fail_row "$id" "${cycle_why[$c]}"; return; fi
@@ -6010,36 +6252,13 @@ memo_compare_row() {
     kp_run "$id" "$w/$c" "$c" "ab.$tag" "" "${args[@]}" -- read_at read_ba
     kp_run "$id" "$w/$c" "$c" "rev.$tag" "" "${args[@]}" -- read_ba read_at
     for s in read_at read_ba; do
-      local run
       for run in "${s#read_}.$tag" "ab.$tag" "rev.$tag"; do
-        line=${kp_rec[$s.$run]:-missing}
-        echo "names $id compare $run: $c.$s: ${line//$'\t'/ | }"
-        if [ "$line" = missing ]; then
-          why=${why:-"$run: no single comparison record for $s"}
-        elif [ -n "${first[$s]+x}" ]; then
-          [ "$line" = "${first[$s]}" ] || why=${why:-"$run: $s has another record than its first run"}
-        else
-          first[$s]=$line
-        fi
+        record_check "$id" "$c" "$s" "$run" "${memo_rec[$id.$s]:-}"
       done
     done
   done
   why=${kp_why:-$why}
   if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
-}
-
-# v23_row: T.NoneStack (NoneStack.v, forged by this test's forge.ml, shape
-# none-stack): read_at and read_ba alone, in both orders, each repeated,
-# and each between two of the other (order_rows), every request closed as
-# the table gives it.
-v23_row() {
-  local c=${t_lib[V23]}
-  if [ -n "${cycle_why[$c]:-}" ]; then fail_row V23 "${cycle_why[$c]}"; return; fi
-  order_rows V23 "d nod" at=at:read_at ba=ba:read_ba ab=at:read_at,ba:read_ba \
-    rev=ba:read_ba,at:read_at aa=at:read_at,at2:read_at bb=ba:read_ba,ba2:read_ba \
-    aba=at:read_at,ba:read_ba,at2:read_at bab=ba:read_ba,at:read_at,ba2:read_ba \
-    -- -Q "$w/$c" T -admit "T.$c"
-  if [ -z "$order_why" ]; then pass_row V23; else fail_row V23 "$order_why"; fi
 }
 
 # walk_all_answer <out> <path> <answer>: why the run <out> printed no walk
@@ -6491,7 +6710,7 @@ deep_order_row() {
 # read_at, each of the second on read_ba and all of them on both; where a
 # <record> that is not empty is given, it is every record.
 table_context_row() {
-  local id=$1 c=${t_lib[$1]} at_walk=$2 ba_walk=$3 pin=${4:-} reason_of=${5:-read_ba} s tag line why= v reason ax fl bv br ba av ar aa za want p label
+  local id=$1 c=${t_lib[$1]} at_walk=$2 ba_walk=$3 pin=${4:-} reason_of=${5:-read_ba} s tag why= v reason ax fl bv br ba av ar aa za want p label
   local -a args=()
   local -A kp_rec=() first=()
   if [ -n "${cycle_why[$c]:-}" ]; then fail_row "$id" "${cycle_why[$c]}"; return; fi
@@ -6504,15 +6723,7 @@ table_context_row() {
     for tag in j1 j2 d1 d2; do
       tag_args "$tag" || { fail_row "$id" "unknown run tag $tag"; return; }
       kp_run "$id" "$w/$c" "$c" "$s.$tag" "" "${args[@]}" -- "$s"
-      line=${kp_rec[$s.$s.$tag]:-missing}
-      echo "names $id compare $tag: $c.$s: ${line//$'\t'/ | }"
-      if [ "$line" = missing ]; then
-        why=${why:-"$s.$tag: no single comparison record"}
-      elif [ -n "${first[$s]+x}" ]; then
-        [ "$line" = "${first[$s]}" ] || why=${why:-"$s.$tag: another record than $s.j1"}
-      else first[$s]=$line
-      fi
-      [ -z "$pin" ] || [ "$line" = "$pin" ] || why=${why:-"$s.$tag: ${line//$'\t'/ | }, not ${pin//$'\t'/ | }"}
+      record_check "$id" "$c" "$s" "$s.$tag" "$pin"
       case $tag in
         d*)
           case $s in read_at) p=$at_walk ;; read_ba) p=$ba_walk ;; both) p="$at_walk $ba_walk" ;; esac
@@ -6537,6 +6748,22 @@ table_context_row() {
     why=${why:-"one of the three forms has no comparison record"}
   fi
   why=${kp_why:-$why}
+  if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
+}
+
+# table_order_row <id> <modules> <modules> <module>: row Y11, table_context_row,
+# and in each -d run of both the first walk line is <module>'s: both reads
+# read_at, the paired label visited first, before read_ba.
+table_order_row() {
+  local id=$1 c=${t_lib[$1]} tag got why
+  table_context_row "$id" "$2" "$3"
+  why=${res[$id]}
+  for tag in d1 d2; do
+    got=$(awk -v p="$walk_prefix" 'index($0, p) == 1 {
+        s = substr($0, length(p) + 1); print substr(s, 1, index(s, ": ") - 1); exit }' "$w/out/$id.both.$tag")
+    echo "names $id both.$tag: first walk ${got:-none}"
+    [ "$got" = "T.$c.$4" ] || why=${why:-"both.$tag: the first walk line is ${got:-none}'s, not T.$c.$4's"}
+  done
   if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
 }
 
@@ -6623,11 +6850,12 @@ forged_row() {
 }
 
 # bar_row <id>: a G row, a statement of a library of the generator's depth,
-# seal and manifest axes (G1 to G8 and G10 to G35 its seeded slices).
+# seal and manifest axes (G1 to G8 and G10 to G53 its seeded slices).
 # rocqchk -statement-report on the statement at -j 1, under timeout 60, must
 # exit 0 with one report block whose sets name every label Print Assumptions
 # names (pa_bar). Unlike an F row's, the report may name more, as on a copy
-# route it names the hidden reach.
+# route it names the hidden reach. A row whose table lists axioms (G36 to
+# G53) must also name each of them: the declared parameter rule 4 names.
 bar_row() {
   local id=$1 l=${t_lib[$1]} out=$w/out/$1 ax fl why=
   if [ -n "${broken[$l]:-}" ]; then fail_row "$id" "${broken[$l]}"; return; fi
@@ -6642,8 +6870,186 @@ bar_row() {
     fl=$(awk -v n="$id" '$1 == "flag" && $2 == n { print $3 ":" $4 }' "$out.block" | join_sorted)
     echo "names $id: report $ax | $fl; print-assumptions $pa_ax | $pa_fl"
     why=$(pa_bar "$id" "$ax" "$fl" "$pa_ax|$pa_fl" "the report")
+    if [ "${t_ax[$id]}" != - ]; then
+      for x in ${t_ax[$id]//,/ }; do
+        [[ ",$ax," == *",$x,"* ]] || why="${why:+$why; }the report does not name $x"
+      done
+    fi
   fi
   if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
+}
+
+# canon_session <id> <library> <statement> <name>...: one coqc session that requires the library, runs Locate Term
+# on each name and then Print Assumptions on the statement, each command after a marker (a Locate Term of a name
+# no library defines). Writes $w/canon/<id>.map, one "<name> <constant>" line for each name the session locates,
+# the constant being the path in "(syntactically equal to <path>)" where Locate prints one and else the name's own
+# path, and $w/canon/<id>.pa/<statement>, the session's Print Assumptions block as pa_parse writes it. Fails where
+# coqc fails.
+canon_session() {
+  local id=$1 l=$2 st=$3 n i=0 d=$w/canon
+  shift 3
+  mkdir -p "$d"
+  { echo "Require T.$l."; echo 'Set Printing Width 4000.'
+    for n in "$@"; do i=$((i + 1)); echo "Locate Term m_loc_$i."; echo "Locate Term $n."; done
+    echo 'Set Printing Fully Qualified.'; echo 'Locate Term m_pa.'; echo "Print Assumptions $st."; } > "$d/$id.v"
+  printf '%s\n' "$@" > "$d/$id.names"
+  $coqc -Q "$lib" T "$d/$id.v" > "$d/$id.out" 2>&1 || return 1
+  awk 'NR == FNR { nm[FNR] = $0; next }
+       /^No term of basename m_loc_/ { split($0, a, "m_loc_"); i = a[2] + 0; next }
+       /^No term of basename m_/ { i = 0; next }
+       i && /^(Constant|Inductive|Constructor) / {
+         c = $2
+         if (match($0, /\(syntactically equal to [^)]*\)/)) c = substr($0, RSTART + 24, RLENGTH - 25)
+         if (index($0, "(missing canonical") == 0) print nm[i], c
+         i = 0 }' "$d/$id.names" "$d/$id.out" > "$d/$id.map"
+  sed -n '/^No term of basename m_pa$/,$p' "$d/$id.out" | tail -n +2 > "$d/$id.paout"
+  printf 'Print Assumptions %s.\n' "${st##*.}" > "$d/$id.pav"
+  pa_parse "$d/$id.pav" "$d/$id.paout" "$d/$id.pa"
+}
+
+# canon_set <map> <names, comma-separated, or ->: the constants the map gives the names (a name it does not give
+# stands for itself), sorted and joined by commas, or - for none.
+canon_set() {
+  printf '%s\n' "${2//,/$'\n'}" | awk 'NR == FNR { c[$1] = $2; next } $0 != "" && $0 != "-" { print (($0 in c) ? c[$0] : $0) }' "$1" - |
+    join_sorted
+}
+
+# A row of the class test, G54 to G64 and V47 to V59: "<constants Print Assumptions gives>|<r-same flag>|
+# <parameters>|<pair>", the constants as coqc prints their names for the fixture, the parameters the spellings of
+# the one the report must name beside the reach (or -), and the statement requested before and after this one in
+# the order check (or -).
+declare -A canon_pin=(
+  [G54]='T.G_cls_ty_ft_rp_decl_d3f_ap.ax|set|T.G_cls_ty_ft_rp_decl_d3f_ap.S.M.c|fw'
+  [G55]='T.G_cls_ty_it_rl_declu_d3f_xa.W.S.M.c|set|T.G_cls_ty_it_rl_declu_d3f_xa.W.S.M.c|f'
+  [G56]='T.G_cls_ty_mu_rf_man_d1k_ax.ax|set|-|f'
+  [G57]='T.G_cls_ty_sb_rn_str_d3m_xa.D.Sub.N.M.L.c|clear|-|fw'
+  [G58]='T.G_cls_hb_sd_ta_man_d1f_ap.SI.c|set|-|f'
+  [G59]='T.G_cls_hb_sl_ia_decl_d0_ax.ax|set|T.G_cls_hb_sl_ia_decl_d0_ax.R.K.c|f'
+  [G60]='T.G_cls_hb_sn_in_str_d3f_xa.W.S.M.c|set|-|f'
+  [G61]='T.G_cls_hb_so_in_str_d1m_xa.R.K.N.c|set|T.G_cls_hb_so_in_str_d1m_xa.R.K.N.c|fw'
+  [G62]='-|set|T.G_cls_hb_sp_ga_seal_d2f_cl.W.S.c|f'
+  [G63]='T.G_cls_hb_sp_ua_appl_d2m_xa.C.N.M.c|set|-|f'
+  [G64]='T.G_cls_hb_sr_in_str_d2m_ax.ax|set|-|f'
+  [V47]='T.G_cls_hb_so_in_str_d1m_xa.C.N.c|set|T.G_cls_hb_so_in_str_d1m_xa.R.K.N.c|f'
+  [V48]='T.G_cls_hb_so_in_str_d1m_xa.C2.N.c|set|T.G_cls_hb_so_in_str_d1m_xa.R.K.N.c|f'
+  [V49]='T.G_cls_hb_so_ta_str_d2m_xa.C.N.M.c|set|T.G_cls_hb_so_ta_str_d2m_xa.R.K.N.M.c|f'
+  [V50]='T.G_cls_hb_so_ta_str_d2m_xa.C2.N.M.c|set|T.G_cls_hb_so_ta_str_d2m_xa.R.K.N.M.c|f'
+  [V51]='T.G_cls_hb_sp_ua_appl_d2m_xa.C.N.M.c|set|T.G_cls_hb_sp_ua_appl_d2m_xa.R.K.N.M.c|f'
+  [V52]='T.G_cls_hb_sd_ua_decl_d0_xa.C.c|set|T.G_cls_hb_sd_ua_decl_d0_xa.R.K.c|f'
+  [V53]='T.G_cls_hb_sd_ua_decl_d0_xa.C2.c|set|T.G_cls_hb_sd_ua_decl_d0_xa.R.K.c|f'
+  [V54]='T.G_cls_hb_sd_ia_appl_d0_xa.C.c|set|T.G_cls_hb_sd_ia_appl_d0_xa.R.K.c|f'
+  [V55]='T.G_cls_hb_sd_ia_appl_d0_xa.C2.c|set|T.G_cls_hb_sd_ia_appl_d0_xa.R.K.c|f'
+  [V56]='T.G_cls_hb_sd_ga_appl_d0_xa.C.c|set|T.G_cls_hb_sd_ga_appl_d0_xa.R.K.c|f'
+  [V57]='T.G_cls_hb_sd_ga_appl_d0_xa.C2.c|set|T.G_cls_hb_sd_ga_appl_d0_xa.R.K.c|f'
+  [V58]='T.G_cls_hb_sn_ia_seal_d2m_xa.C.N.M.c|set|T.G_cls_hb_sn_ia_seal_d2m_xa.Y.Sb.N.M.c|f'
+  [V59]='T.G_cls_hb_sn_ia_seal_d2m_xa.C2.N.M.c|set|T.G_cls_hb_sn_ia_seal_d2m_xa.Y.Sb.N.M.c|f'
+)
+
+# canon_row <id>: a row of the class test (G54 to G64, V47 to V59), a statement of a library of BET-1404's class space
+# (gen_copy.py CROSS_CLASS, slice_class.py), with canon_pin's answer. Names are compared as kernel constants, not as
+# printed paths, since Print Assumptions and the report each print a constant through any alias that reaches it:
+# the session of canon_session resolves each one. At -j 1, under timeout 60, the row passes where:
+#   - that session's Print Assumptions gives the statement the names of the fixture's own command, and their
+#     constants are the pinned ones;
+#   - rocqchk -statement-report exits 0 with one report block, and the report names each constant Print
+#     Assumptions names (it may name more);
+#   - with -d statement-report-walk, the report names the same, and its r-same line says the pinned flag;
+#   - where the pin gives parameters, the report names the constant of one of them;
+#   - where the pin gives a pair, the statement's lines are the same requested before and after the pair.
+# A failing row gives every check it fails, so that a check that fails alongside another still shows.
+canon_row() {
+  local id=$1 l=${t_lib[$1]} st=${t_stmt[$1]} out=$w/out/$1 why= pin flag params pair map got ax line
+  local -a names=()
+  IFS='|' read -r pin flag params pair <<< "${canon_pin[$1]:-}"
+  if [ -z "$flag" ]; then fail_row "$id" "canon_pin gives the row no answer"; return; fi
+  if [ -n "${broken[$l]:-}" ]; then fail_row "$id" "${broken[$l]}"; return; fi
+  pa_lookup "$st"
+  if [ -n "$pa_why" ]; then fail_row "$id" "$pa_why"; return; fi
+  printf '%s %s -\n' "$id" "$st" > "$w/req/$id"
+  chk "$out" 60 -j 1 -statement-report "$w/req/$id" -Q "$lib" T -norec "T.$l"
+  if [ "$rc" != 0 ]; then fail_row "$id" "rocqchk exited with $rc"; show "$out"; return; fi
+  if ! block_of "$out"; then fail_row "$id" "$blk_why"; show "$out"; return; fi
+  ax=$(awk -v n="$id" '$1 == "axiom" && $2 == n { print $3 }' "$out.block" | join_sorted)
+  for got in ${pin//,/ } ${pa_ax//,/ } ${ax//,/ } ${params//,/ }; do [ "$got" = - ] || names+=("$got"); done
+  if ! canon_session "$id" "$l" "$st" ${names[@]+"${names[@]}"}; then
+    fail_row "$id" "coqc refused the Locate session of $st"; show "$w/canon/$id.out"; return
+  fi
+  map=$w/canon/$id.map
+  got=$(sed -n 's/^axiom //p' "$w/canon/$id.pa/${st##*.}" 2> /dev/null | join_sorted)
+  echo "names $id: report $(canon_set "$map" "$ax"); print-assumptions $(canon_set "$map" "$pa_ax"); pinned $(canon_set "$map" "$pin")"
+  [ "$got" = "$pa_ax" ] || why="the Locate session's Print Assumptions names $got, the fixture's $pa_ax"
+  [ "$pa_fl" = - ] || why="${why:+$why; }Print Assumptions names the flags $pa_fl"
+  [ "$(canon_set "$map" "$pa_ax")" = "$(canon_set "$map" "$pin")" ] ||
+    why="${why:+$why; }Print Assumptions names the constants $(canon_set "$map" "$pa_ax"), the pin $(canon_set "$map" "$pin")"
+  got=$(LC_ALL=C comm -23 <(canon_set "$map" "$pa_ax" | tr , '\n') <(canon_set "$map" "$ax" | tr , '\n') | grep -vx -- - | paste -sd, -)
+  [ -z "$got" ] || why="${why:+$why; }Print Assumptions names the constants $got, which the report does not"
+  if [ "$params" != - ] && [ -z "$(LC_ALL=C comm -12 <(canon_set "$map" "$params" | tr , '\n') <(canon_set "$map" "$ax" | tr , '\n'))" ]; then
+    why="${why:+$why; }the report does not name the parameter $params beside the reach"
+  fi
+  chk "$out.d" 60 -j 1 -d statement-report-walk -statement-report "$w/req/$id" -Q "$lib" T -norec "T.$l"
+  if [ "$rc" != 0 ] || ! block_of "$out.d"; then why="${why:+$why; }with -d statement-report-walk: exit $rc ${blk_why:-}"
+  else
+    [ "$(stmt_lines "$out.d.block" "$id")" = "$(stmt_lines "$out.block" "$id")" ] ||
+      why="${why:+$why; }with -d statement-report-walk the report gives other lines"
+    line=$(grep -m 1 -E 'r-same [^ ]+: (clear|set by )' "$out.d")
+    case $line in
+      *": clear") got=clear ;;
+      *": set by "*) got=set ;;
+      *) got= ;;
+    esac
+    echo "names $id: r-same ${line:-none}"
+    if [ -z "$got" ]; then why="${why:+$why; }the -d run prints no r-same line"
+    elif [ "$got" != "$flag" ]; then why="${why:+$why; }the r-same line says $got, the pin $flag"
+    fi
+  fi
+  if [ "$pair" != - ]; then
+    printf '%s %s -\nO T.%s.%s -\n' "$id" "$st" "$l" "$pair" > "$w/req/$id.ab"
+    printf 'O T.%s.%s -\n%s %s -\n' "$l" "$pair" "$id" "$st" > "$w/req/$id.ba"
+    for got in ab ba; do
+      chk "$out.$got" 60 -j 1 -statement-report "$w/req/$id.$got" -Q "$lib" T -norec "T.$l"
+      if [ "$rc" != 0 ] || ! block_of "$out.$got"; then why="${why:+$why; }$got: exit $rc ${blk_why:-}"
+      elif [ "$(stmt_lines "$out.$got.block" "$id")" != "$(stmt_lines "$out.block" "$id")" ]; then
+        why="${why:+$why; }$st has other lines requested with $pair ($got) than alone"
+      fi
+    done
+  fi
+  if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
+}
+
+# The r-same flag of each statement of the cycle rows' libraries.
+declare -A cyc_flag=([read_a]=set [read_b]=set [read_d]=clear [read_e]=clear [read_w]=set [read_t]=set)
+
+# cyc_row <id>: a G row of the class test's cycle, a library forged by this test's forge.ml with memo-le-cycle (a
+# cycle of typed manifests), its statements (the table's, comma-separated) each alone and after each other one,
+# at -j 1 and -j 2, with -d statement-report-walk and without (order_rows, the table pinning no set). Each
+# statement's lines are the same in every run, and every r-same line that names a statement says its cyc_flag;
+# each run that requests a statement alone with -d prints one for it.
+cyc_row() {
+  local id=$1 c=${t_lib[$1]} x y spec j f s v
+  local -a st specs=()
+  if [ -n "${cycle_why[$c]:-}" ]; then fail_row "$id" "${cycle_why[$c]}"; return; fi
+  IFS=',' read -r -a st <<< "${t_stmt[$1]}"
+  for x in "${st[@]}"; do
+    specs+=("$x=$x:$x")
+    for y in "${st[@]}"; do [ "$x" = "$y" ] || specs+=("$y-$x=$y:$y,$x:$x"); done
+  done
+  order_rows "$id" "d nod" "${specs[@]}" -- -Q "$w/$c" T -admit "T.$c"
+  for spec in "${specs[@]}"; do
+    for j in 1 2; do
+      f=$w/out/$id.${spec%%=*}.d.j$j
+      while read -r s v; do
+        s=${s##*.}
+        [ "$v" = "${cyc_flag[$s]:-?}" ] ||
+          order_why="${order_why:+$order_why; }${spec%%=*}.d -j $j: the r-same line of $s says $v, not ${cyc_flag[$s]:-?}"
+      done < <(sed -n -e 's/.*r-same \([^ ]*\): clear$/\1 clear/p' -e 's/.*r-same \([^ ]*\): set by .*/\1 set/p' "$f")
+      case $spec in
+        *-*) ;;
+        *) grep -qE "r-same ([^ ]*\.)?${spec%%=*}: " "$f" ||
+             order_why="${order_why:+$order_why; }${spec%%=*}.d -j $j: no r-same line for ${spec%%=*}" ;;
+      esac
+    done
+  done
+  if [ -z "$order_why" ]; then pass_row "$id"; else fail_row "$id" "$order_why"; fi
 }
 
 # selfcheck_row <id>: row V45 (the header says what it asserts). A library
@@ -6694,12 +7100,37 @@ selfcheck_row() {
   if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
 }
 
+# chain_row <id>: row S63 (the header says what it asserts). The stack
+# limit is printed, not set: the row is about the limit the test inherits.
+chain_row() {
+  local id=$1 out=$w/out/$1 why= s
+  if [ -n "${cycle_why[Chain]:-}" ]; then fail_row "$id" "${cycle_why[Chain]}"; return; fi
+  printf 's T.Chain.s -\nc T.Chain.c -\n' > "$w/req/$id"
+  rc=0
+  # shellcheck disable=SC2086
+  env $chk_env timeout --foreground 600 "${BIN}rocqchk" -silent -j 1 -statement-report "$w/req/$id" \
+    -Q "$w/Chain" T -admit T.Chain -norec T.Ok > "$out" 2>&1 || rc=$?
+  echo "names $id: stack limit $(ulimit -s) KiB; exit $rc"
+  if [ "$rc" != 0 ]; then why="rocqchk exited with $rc"
+  elif ! block_of "$out"; then why=$blk_why
+  else
+    for s in s c; do
+      grep -qx "statement $s T.Chain.$s - not-requested 0 0" "$out.block" \
+        || why="${why:+$why; }$s names something: $(grep "^statement $s " "$out.block")"
+    done
+  fi
+  [ -z "$why" ] || show "$out"
+  if [ -z "$why" ]; then pass_row "$id"; else fail_row "$id" "$why"; fi
+}
+
 for id in "${order[@]}"; do
   case $id in
     F*|U[3-9]|E1) report_row "$id" ;;
+    G5[4-9]|G[6-9][0-9]) if [ "${t_path[$id]}" = class-orders ]; then cyc_row "$id"; else canon_row "$id"; fi ;;
     G*) bar_row "$id" ;;
     S1[5-9]|S2[0-9]|S3[0-9]|S4[0-2]) t_row "$id" ;;
     S4[4-9]|S5[0-9]|S6[01]|Q1|W2|W2b) g_row "$id" ;;
+    S63) chain_row "$id" ;;
     S*) s_row "$id" ;;
     B*) b_row "$id" ;;
     E2) e2_row ;;
@@ -6732,10 +7163,18 @@ for id in "${order[@]}"; do
     V43) library_orders_row V43 h=h:h g=g:g k=k:k hg=h:h,g:g gh=g:g,h:h kg=k:k,g:g gk=g:g,k:k ;;
     V17) v17_row ;;
     V18) v18_row s=T.CopyArityParam.W.R.q,T.CopyArityParam.X.p d=T.CopyArityParam.R2.q,T.CopyArityParam.X.p ;;
-    V19|V20) memo_orders_row "$id" ;;
-    V21|V22) memo_compare_row "$id" ;;
-    V23) v23_row ;;
+    V19|V20|V23) memo_orders_row "$id" ;;
+    V37|V38) memo_orders_row "$id" at=at:read_at ba=ba:read_ba d=d:read_d e=e:read_e \
+               ab=at:read_at,ba:read_ba rev=ba:read_ba,at:read_at ad=at:read_at,d:read_d \
+               da=d:read_d,at:read_at ae=at:read_at,e:read_e ea=e:read_e,at:read_at \
+               bd=ba:read_ba,d:read_d db=d:read_d,ba:read_ba be=ba:read_ba,e:read_e \
+               eb=e:read_e,ba:read_ba de=d:read_d,e:read_e ed=e:read_e,d:read_d \
+               aa=at:read_at,at2:read_at bb=ba:read_ba,ba2:read_ba dd=d:read_d,d2:read_d \
+               ee=e:read_e,e2:read_e aba=at:read_at,ba:read_ba,at2:read_at \
+               bab=ba:read_ba,at:read_at,ba2:read_ba ;;
+    V21|V22|V39|V40) memo_compare_row "$id" ;;
     V2[4-9]|V3[0-6]|V4[1246]|V60) forged_row "$id" ;;
+    V4[7-9]|V5[0-9]) canon_row "$id" ;;
     V45) selfcheck_row "$id" ;;
     K1|K2) kp_row "$id" ;;
     K3) kc_row K3 "" \
@@ -6754,7 +7193,7 @@ for id in "${order[@]}"; do
     Y7) table_context_row "$id" W D.X ;;
     Y8|Y9) table_replay_row "$id" ;;
     Y10) table_context_row "$id" C P $'pass\t-\t-\t-' ;;
-    Y11) table_context_row "$id" Q O ;;
+    Y11) table_order_row "$id" Q O Q ;;
     Y12) table_context_row "$id" "C Zz" Q.R "" read_at ;;
     D1) d1_row ;;
     C31|C32|C35|C37|C38|C39|C97) cb_row "$id" ;;

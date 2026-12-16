@@ -1,0 +1,33 @@
+(* Rows V49 (fl), V50 (fi) of misc/statement_report_functor.sh, a case of BET-1404's class space
+   (gen_copy.py CROSS_CLASS=hb, case hb-so-ta-str-d2m.xa): O : U sealed, link K : MT := T, target str, depth d2m, variant xa.
+   Each statement names, as kernel constants, what Print Assumptions names: f reads below at top level,
+   fw in a functor body applied elsewhere, fl through a typed alias and fi through a sealed
+   identity application of R.K at top level. C and C2 are sealed owners, so fl and fi name C's and
+   C2's own N.M.c, as Print Assumptions does, and beside it R.K.N.M.c, what R.K reaches. *)
+Set Printing Fully Qualified.
+Module Type ELT. End ELT.
+Module B. End B.
+Module Type CT. Parameter c : nat. End CT.
+Module Type NT. Declare Module M : CT. End NT.
+Module Type MT. Declare Module N : NT. End MT.
+Module Y. Module N. Module M. Axiom c : nat. End M. End N. End Y.
+Module Type ST. Declare Module K : MT. End ST.
+Module Type SUB. Declare Module FF (X : ELT) : ST. End SUB.
+Module Type U. Declare Module Sub : SUB. End U.
+Module O : U. Module Sub. Module FF (X : ELT) : ST. Module K : MT := Y. End FF. End Sub. End O.
+Module R := O.Sub.FF B.
+Module Wr (X : ELT).
+Definition k := R.K.N.M.c.
+End Wr.
+Module W := Wr B.
+Module C : MT := R.K.
+Module IdK (X : MT) : MT := X.
+Module C2 := IdK R.K.
+Definition f : nat := R.K.N.M.c.
+Definition fw : nat := W.k.
+Definition fl : nat := C.N.M.c.
+Definition fi : nat := C2.N.M.c.
+Print Assumptions f.
+Print Assumptions fw.
+Print Assumptions fl.
+Print Assumptions fi.

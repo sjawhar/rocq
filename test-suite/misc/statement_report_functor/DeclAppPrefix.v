@@ -16,14 +16,14 @@
    its identity application Id P.Sub0 too, which the base reads through
    (architect, 3d50d31a). So the held chains of XS and XBS pass through
    neither, and F635 and F636 name XS.Z.y and XBS.Z.y, their own
-   parameters (F635 named DA.Sub.InF.Z.y at 3e9c209a, whose walk of DA.Sub
-   took no step). F644 reads y through the sealed C : IZ := B.Z, with
+   parameters. F644 reads y through the sealed C : IZ := B.Z, with
    B := IdT DA.Sub.InF: the walk of C takes 12 steps, its declared lookup of
    DA.Sub.InF reading no identity application that DA's type writes (an
-   unchecked one decides no module below it). The base's reading of C
-   applies IdT, so C.y, whose reading passes DA's unchecked manifests, is
-   the parameter they declare, one declaration with DA.Sub.InF.Z.y, and the
-   report names it C.y, the first of its canonical names. *)
+   unchecked one decides no module below it). C's expression reads B.Z
+   below the application B, whose entry confirms no module, so the report
+   names C's own parameter C.y beside DA.Sub.InF.Z.y, the parameter DA's
+   unchecked manifests declare; Print Assumptions, which follows the
+   manifests to P0.Sub0, is closed, so both fail closed. *)
 Set Printing Fully Qualified.
 Module Type IZ. Parameter y : nat. End IZ.
 Module Type IT. Parameter y : nat. Declare Module Z : IZ. End IT.

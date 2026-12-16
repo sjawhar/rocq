@@ -1,6 +1,5 @@
-(* Rows F801 to F803, F806 and F808 to F810 of
-   misc/statement_report_functor.sh: one module for each shape whose
-   statement reaches through a functor application an
+(* Rows F801 to F810 of misc/statement_report_functor.sh: one module for
+   each shape whose statement reaches through a functor application an
    object that Print Assumptions names, or (RB, RB0) a field whose body the
    kernel does not check, and that a closure reading the environment, not
    the implementation, can miss. The flag of each
@@ -12,18 +11,19 @@
    application IdIn R.Sub.In. The report names ax, as Print Assumptions
    does. F803 (RA): s0 reads R.Sub.In.c directly, and names ax.
 
-   RC: R := O.Sub.G N is a copy of O's type, whose hidden implementation
-   writes K := Q; W := H N reaches Q.qc. Print Assumptions names both
-   R.K.qc and Q.qc.
+   F804 (RC): R := O.Sub.G N is a copy of O's type, whose hidden
+   implementation writes K := Q; W := H N reaches Q.qc. The report names
+   both R.K.qc and Q.qc, as Print Assumptions does.
 
-   RF: D.M's type MT writes K : KT := Z, a manifest in the unchecked
-   manifest's own type, while M := Y reaches G B0's ax. F806 (RF): s1
-   reads the same with MT1 declaring K with no manifest, and the report
-   names D1.M.K.c beside ax.
+   F805 (RF): D.M's type MT writes K : KT := Z, a manifest in the
+   unchecked manifest's own type, while M := Y reaches G B0's ax. The
+   report names D.M.K.c beside ax. F806 (RF): the same with MT1 declaring
+   K with no manifest: D1.M.K.c beside ax.
 
-   RH: Sub : KT := Id D2.K in the type of D, whose argument K : KT := Y
-   lives only in D2's declared type, Y := G B0 reaching ax. F808 (RH): the
-   typed alias Sub : KT := D2.K: Da.Sub.c and D2.K.c beside ax.
+   F807 (RH): Sub : KT := Id D2.K in the type of D, whose argument K :
+   KT := Y lives only in D2's declared type, Y := G B0 reaching ax. The
+   report names D.Sub.c and D2.K.c beside ax. F808 (RH): the typed alias
+   Sub : KT := D2.K: Da.Sub.c and D2.K.c beside ax.
 
    F809 (RB): DT gives E a sealed structure defining c as 0, whose body
    the kernel does not check against an implementation (coqc accepts M,
