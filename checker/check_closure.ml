@@ -185,6 +185,69 @@ let copied st view kn =
   | Some _, (Implementation | Scope _) -> Module_reading.copied_field st kn
   | None, _ | Some _, Public -> None
 
+(* Whether the constant is a sealed owner's parameter that Print Assumptions
+   names: its public declaration has no body, the implementation reading
+   gives it only the same field of the module the owner's expression
+   reaches ([cb]'s body, the strengthening of [Module C : MT := R.K]), and
+   that expression reads its module from a path strictly below a functor
+   application ([R.K] with [R := F B], or [Module C2 := IdK R.K]) whose
+   entry there confirms no module: a link the kernel does not make, one
+   found below a copy, or one whose reading passes a manifest that a
+   declared module's own type writes and the kernel does not check ([B.Z]
+   with [B := IdT DA.Sub.InF] and [InF : IT := P.Sub0.InF] in [DA]'s type),
+   an application the application's body writes ([K := Id Y.Sb]), a
+   declaration whose implementation the walk does not read ([Declare
+   Module K : MT] in a declared functor's type), or a structure read from a
+   type's text or below a copy. Print Assumptions
+   names [C.N.c] where the walk reaches [R.K.N.c], and the report names
+   both. An owner whose source lies strictly below no
+   application ([P := Id2 Tm], [C : CT := E] with [E := Id Y]), a source
+   that is a structure the application's body holds ([R.Sub.In] with [F]'s
+   body defining [In]), or a field the implementation defines otherwise
+   ([p := hax]) is read through. *)
+let hidden_parameter st kn cb =
+  let below_application = function
+    | MPfile _ | MPbound _ -> false
+    | MPdot (enclosing, l) ->
+      Option.has_some (Earlier.reads_application st Implementation
+                         (GlobRef.ConstRef (Constant.make1 (KerName.make enclosing l))))
+  in
+  let unconfirmed q = match Module_reading.lookup_module_in_impl st q with
+    | exception Not_found -> true
+    | mb, origin ->
+      match Mod_impl.read_entry mb with
+      | Mod_impl.Expr _ ->
+        not (Mod_impl.kernel_alias q mb) || Mod_impl.stands_alone origin
+        || Module_reading.passes_manifest st q
+      | Mod_impl.Declared_module ->
+        let impl = Module_reading.implementation st q in
+        Option.is_empty impl.Mod_impl.struc || not (Mod_impl.trusted impl.Mod_impl.origin)
+      | Mod_impl.Ascribed _ | Mod_impl.Plain _ -> not (Mod_impl.trusted origin)
+  in
+  let rec owner_source = function
+    | MPfile _ | MPbound _ -> false
+    | MPdot (enclosing, _) as p ->
+      match Module_reading.lookup_module_in_impl st p with
+      | exception Not_found -> owner_source enclosing
+      | mb, _ ->
+        match Mod_impl.expression_source p mb with
+        | Some q -> below_application q && unconfirmed q
+        | None -> owner_source enclosing
+  in
+  Option.has_some st.earlier
+  && (match Environ.lookup_constant_opt kn st.env with
+      | Some ecb -> not (Declareops.constant_has_body ecb)
+      | None -> false)
+  && (match cb.const_body with
+      | Def c ->
+        (match Constr.kind c with
+         | Constr.Const (k, _) ->
+           Id.equal (Constant.label k) (Constant.label kn)
+           && not (ModPath.equal (Constant.modpath k) (Constant.modpath kn))
+         | _ -> false)
+      | Undef _ | OpaqueDef _ | Primitive _ | Symbol _ -> false)
+  && owner_source (Constant.modpath kn)
+
 let constant_node st view kn =
   match View_rule.lookup_constant st view kn with
   | None -> unresolved
@@ -197,19 +260,18 @@ let constant_node st view kn =
         let refs = View_rule.reference_views st Public (Constant.modpath kn) refs in
         { n with axiom = true; refs = List.rev_append refs n.refs }
     in
-    (* An unchecked manifest of a declared module's own type that the
-       reading passes, or that stands on [kn]'s path, binds no
-       implementation: the constant is the parameter its type declares, named
-       beside what the manifest reaches ([Module_reading.passes_manifest],
-       [Module_reading.manifest_field]), where the base's closure of the
-       statement reads a functor application; the earlier state's flag is
-       false, so its nodes are the base's. *)
-    let n =
-      if n.axiom || not (Module_reading.passes_manifest st kn) then n else { n with axiom = true } in
+    let n = if n.axiom || not (hidden_parameter st kn cb) then n else { n with axiom = true } in
+    (* The walk reads an unchecked manifest of a declared module's own type
+       in its type, where the base's closure of the statement reads a
+       functor application (the earlier state's flag is false, so its nodes
+       are the base's): a constant that type leaves without a body is the
+       parameter it declares, named beside what the manifest reaches
+       ([Module_reading.manifest_fields]); what the body of a sealed one
+       reaches, the base's reading reaches, and the union keeps it. *)
     if not n.axiom then n
-    else match Module_reading.manifest_field st kn with
-      | Some c -> { n with refs = (Implementation, GlobRef.ConstRef c) :: n.refs }
-      | None -> n
+    else
+      List.fold_left (fun n c -> { n with refs = (Implementation, GlobRef.ConstRef c) :: n.refs })
+        n (Module_reading.manifest_fields st kn)
 
 let mind_node st view mind =
   match View_rule.lookup_mind st view mind with
@@ -321,28 +383,42 @@ let closure ?stop ?(reached = fun _ _ -> ()) st root =
    application: whether the lookup of an object that closure reaches goes
    through one ([Earlier.reads_application]). With
    [-d statement-report-walk], the first such object's module is printed
-   with the reason. r-same keeps the base's names where it goes through
+   with the reason, and then one line for the statement, "r-same
+   <statement>: clear" or "r-same <statement>: set by <module>", that
+   module. r-same keeps the base's names where it goes through
    none (check_closure.mli); elsewhere every gate of the head's reading
    takes that one answer for the statement, as its state's
    [reads_application] ([for_statement]). *)
 let base_closure e root =
-  let reads = ref false in
+  let first = ref None in
   let reached view obj =
-    if not !reads then
+    if Option.is_empty !first then
       let why = Earlier.reads_application e view obj in
       Option.iter (fun why ->
-          reads := true;
           let mp = match obj with
             | GlobRef.ConstRef c -> KerName.modpath (Constant.user c)
             | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) ->
               KerName.modpath (MutInd.user mind)
             | GlobRef.VarRef _ -> ModPath.dummy
           in
+          first := Some mp;
           Mod_impl.debug_line "base" mp (fun () -> "reads a functor application: " ^ why))
         why
   in
   let base = closure ~reached e root in
-  base, !reads
+  if CDebug.get_flag Mod_impl.walk_debug_flag then begin
+    let statement = match root with
+      | GlobRef.ConstRef c -> Constant.to_string c
+      | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) -> MutInd.to_string mind
+      | GlobRef.VarRef id -> Id.to_string id
+    in
+    let flag = match !first with
+      | None -> "clear"
+      | Some mp -> "set by " ^ ModPath.to_string mp
+    in
+    Feedback.msg_debug (Pp.str ("[statement-report-walk] r-same " ^ statement ^ ": " ^ flag))
+  end;
+  base, Option.has_some !first
 
 (* The union guard: the axioms and flags of [closure] together with every
    axiom, assumption and flag that the reading that does not enter functor
@@ -412,13 +488,21 @@ let named_once st ~base:(base_axioms, base_flags) (axioms, flags) =
     | GlobRef.VarRef _ -> true
   in
   (* the declaration [obj] stands for, a [GlobRef] built from the resolved
-     path, so that [GlobRef.Map] (its canonical name) keys by it *)
+     path, so that [GlobRef.Map] (its canonical name) keys by it; a sealed
+     owner's parameter whose implementation confirms nothing
+     ([hidden_parameter]) is its own declaration, named beside the one its
+     owner's implementation reaches *)
   let declaration obj =
     let name ~block kn =
       let mp, lab = KerName.repr kn in
       KerName.make (Field_owner.resolve_path st ~block mp lab) lab
     in
+    let own_parameter c = match View_rule.lookup_constant st Implementation c with
+      | Some (_, cb) -> hidden_parameter st c cb
+      | None -> false
+    in
     match obj with
+    | GlobRef.ConstRef c when own_parameter c -> GlobRef.ConstRef (Constant.make1 (Constant.user c))
     | GlobRef.ConstRef c ->
       GlobRef.ConstRef (Constant.make1 (name ~block:false (Constant.user c)))
     | GlobRef.IndRef (mind, i) ->
@@ -560,7 +644,8 @@ let closure_state env access =
   in
   let empty earlier reads_application = {
     env; access; fields = ModPath.Map.empty; earlier_fields = ModPath.Map.empty;
-    earlier_attempts = ModPath.Map.empty; held_applications = ModPath.Map.empty;
+    earlier_attempts = ModPath.Map.empty; earlier_unreadable = ModPath.Set.empty;
+    held_applications = ModPath.Map.empty;
     admissions = ModPath.Map.empty; computing = ModPath.Set.empty;
     resolutions = ModPath.Map.empty;
     statement_resolutions = ModPath.Map.empty; statement_fields = ModPath.Map.empty;

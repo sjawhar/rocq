@@ -32,7 +32,8 @@ open Mod_declarations
    - [Follow (q, target)]: the reading goes on at the path [target], [q]
      being the module whose link it follows. A submodule [q] of the type, on
      the way down [tail], that is the kernel's alias of a module [u] other
-     than [t]'s module there, and whose own type declares the field, gives
+     than [t]'s module there, where the link test lets the reading follow
+     it ([leads]), and whose own type declares the field, gives
      the field's path below [u], whether [p] links to a module or not: with
      [B : T with Module N := Y], [B.N.loop] is [Y.loop], not [A.N.loop],
      whether [B] is [A] so ascribed, a structure or an application whose
@@ -69,8 +70,13 @@ type owner = Own | Follow of ModPath.t * ModPath.t | Descend
    step only an object field (rows F645 and F646 of
    misc/statement_report_functor.sh). Without the index, a signature with
    n fields cost n at each step of [resolve_path], so a statement report
-   read a library that exports n fields in time quadratic in n. *)
+   read a library that exports n fields in time quadratic in n. A path
+   keeps at most [kept_bodies] bodies, the latest first: a reading whose
+   answers are not kept (a tainted one) can build a new body at one path
+   each time it asks, and the table would otherwise grow with each. *)
 module Paths = Hashtbl.Make (ModPath)
+
+let kept_bodies = 8
 
 let labels_memo :
   (Environ.env * (structure_body * Field_index.field_index) list Paths.t) option ref = ref None
@@ -88,10 +94,11 @@ let labels env path struc =
   | Some index -> index
   | None ->
     let index = Field_index.index_fields struc in
-    Paths.replace table path ((struc, index) :: kept);
+    Paths.replace table path
+      ((struc, index) :: List.filteri (fun i _ -> i < kept_bodies - 1) kept);
     index
 
-let owner env mb p t tail lab ~block =
+let owner env mb p t tail lab ~block ~leads =
   let open_step = match t with
     | Some t -> Follow (p, Module_reading.extend_path t tail)
     | None -> Descend
@@ -148,7 +155,8 @@ let owner env mb p t tail lab ~block =
          | MoreFunctor _ -> open_step
          | NoFunctor _ as sign ->
            let delta = mod_delta sub in
-           if not (Mod_subst.mp_is_alias delta cur) then down cur tcur delta sign rest
+           if not (Mod_subst.mp_is_alias delta cur && leads cur sub) then
+             down cur tcur delta sign rest
            else
              let u = Mod_subst.mp_of_delta delta cur in
              if Option.cata (ModPath.equal u) false tcur || not (declares cur sign rest) then
@@ -182,7 +190,8 @@ let resolve_path st ~block mp lab =
             | Module_reading.Source t -> Some t
             | Module_reading.Application | Module_reading.No_link -> None
           in
-          match owner st.Closure_types.env mb p t tail lab ~block with
+          let leads q sub = Mod_impl.leads ~route origin q sub in
+          match owner st.Closure_types.env mb p t tail lab ~block ~leads with
           | Own -> path
           | Descend -> walk p tail
           | Follow (q, target) ->

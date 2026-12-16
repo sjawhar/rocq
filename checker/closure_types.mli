@@ -112,7 +112,7 @@ type state = {
      functor, an identity functor included, itself or in a computation
      nested in it ([Earlier.reading_fields]), with the first functor it
      applied: a function of the environment and the path, since a
-     computation that gives up is never kept and runs again in full *)
+     computation that gives up again computes the same answer *)
   mutable held_applications : string option ModPath.Map.t;
   (* for the state [Earlier] reads with, each module path that
      [Earlier.reads_application] asked about, with the first module on it,
@@ -124,6 +124,10 @@ type state = {
   (* for the state [Earlier] reads with, the indexed fields of each module
      it read and what it keeps beside them ([Earlier.fields_of_mp]), each
      kept only where no taint counted while they were computed *)
+  mutable earlier_unreadable : ModPath.Set.t;
+  (* for the state [Earlier] reads with, each module path whose fields it
+     could not read ([Not_found] from [Earlier.fields_of_mp]), kept only
+     where no taint counted while they were computed *)
   mutable admissions : admission ModPath.Map.t;
   (* whether each module path asked so far is read ([Module_gate.refused]),
      a function of the environment and the path, which only the state that
@@ -175,13 +179,12 @@ type state = {
      modules whose links were followed from there, kept only where no taint
      counted while it was computed and its links met no module twice, which
      only the state that has an [earlier] state fills, as [resolutions] *)
-  mutable manifest_reached : (ModPath.t * field_index option list) ModPath.Map.t;
+  mutable manifest_reached : (ModPath.t * bool) ModPath.Map.t;
   (* [Module_reading.manifest_reached]'s reading of each module path asked
-     about so far: the path its links lead to and the declared types of the
-     unchecked manifests of declared modules' own types it passed on the
-     way, each read down to the path and indexed ([None] where it declares
-     no such module or is a functor's), kept only where no taint counted
-     while it was computed *)
+     about so far: the path its links and the unchecked manifests of
+     declared modules' own types it passes lead to, and whether it passed
+     such a manifest, kept only where no taint counted while it was
+     computed *)
   mutable manifest_targets : ModPath.t option ModPath.Map.t;
   (* [Module_reading.manifest_target]'s answer for each module path asked
      about so far, kept only where no taint counted while it was computed *)

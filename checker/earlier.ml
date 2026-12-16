@@ -231,7 +231,10 @@ let rec lookup_module_in_impl st mp =
 
 (* The fields of the implementation of the module at [mp], with their
    [provenance], kept in [st.earlier_fields] where no taint counted while
-   they were computed ([Module_gate.keep_unless_tainted]). Where the
+   they were computed ([Module_gate.keep_unless_tainted]); where they cannot
+   be read ([Not_found]) and no taint counted, [mp] is kept in
+   [st.earlier_unreadable], so that each path below an application this
+   reading does not enter reads that application once. Where the
    stored module that the reading of [mp] reaches, at the end of its aliases
    and identity applications ([fields_of_mb]), is the one that the reading
    of a prefix of [mp] in its run reached, [mp] is refused
@@ -256,17 +259,20 @@ let rec lookup_module_in_impl st mp =
    own origin; else they are the structure read, and their origins its
    stored modules. *)
 and fields_of_mp st mp =
+  (* handed on only to a computation around this read: outside every one
+     ([fields_computed] empty) nothing would give the reading back *)
+  let hand_on () =
+    match ModPath.Map.find_opt mp st.earlier_attempts, st.reading.applied with
+    | Some f, None when not (ModPath.Set.is_empty st.reading.fields_computed) ->
+      st.reading.applied <- Some f
+    | (Some _ | None), _ -> ()
+  in
   match ModPath.Map.find_opt mp st.earlier_fields with
-  | Some found ->
-    (* handed on only to a computation around this read: outside every one
-       ([fields_computed] empty) nothing would give the reading back *)
-    (match ModPath.Map.find_opt mp st.earlier_attempts, st.reading.applied with
-     | Some f, None when not (ModPath.Set.is_empty st.reading.fields_computed) ->
-       st.reading.applied <- Some f
-     | (Some _ | None), _ -> ());
-    found
+  | Some found -> hand_on (); found
+  | None when ModPath.Set.mem mp st.earlier_unreadable -> hand_on (); raise Not_found
   | None ->
-    Module_gate.keep_unless_tainted st (fun () ->
+    let taints = st.shared.taints in
+    try Module_gate.keep_unless_tainted st (fun () ->
         reading_fields st mp @@ fun () ->
         let mb, origin, run = lookup_module_in_impl st mp in
         let raw_fields, inner_mp, subs, reached =
@@ -300,6 +306,9 @@ and fields_of_mp st mp =
         index_fields fields,
         { reached = (mp, reached) :: run; origins })
       (fun found -> st.earlier_fields <- ModPath.Map.add mp found st.earlier_fields)
+    with Not_found when Int.equal taints st.shared.taints ->
+      st.earlier_unreadable <- ModPath.Set.add mp st.earlier_unreadable;
+      raise Not_found
 
 (* The fields that the module [mb] at [mp], read from the stored module
    [origin], gives with the arguments [args], with the stored module whose
@@ -424,23 +433,26 @@ let lookup_mind st view mind =
    [Sub : MT := Q], where it then names [Sub]'s parameter. Whatever the
    lookup reads, it goes through one where it reads an object of a module
    that the environment holds as implemented by one, the object's module
-   or one enclosing it ([st.held_applications]): [R := F A] for [R.k], or,
-   in a declared module's type, [Sub : MT := Id Y], and [Sub := Id Y],
-   linked by the kernel or not. [None] where it goes through none. *)
+   or one enclosing it ([st.held_applications]), at the path that names the
+   object or at the one of its kernel name, whatever chain of aliases
+   leads there: [R := F A] for [R.k], [Q0 := Hq B] for [O.D.Sub.c] whose
+   kernel name is [Q0.c], [Sub := Q], [Q := Q0] in a declared module's
+   type, or [Sub : MT := Id Y], and [Sub := Id Y], linked by the kernel or
+   not. [None] where it goes through none. *)
 let reads_application st view obj =
-  let reads_fields, mp = match obj with
+  let reads_fields, names = match obj with
     | GlobRef.ConstRef c ->
       (match view with
        | Public ->
          not (Environ.mem_constant c st.env
               && Declareops.constant_has_body (Environ.lookup_constant c st.env))
        | Implementation | Scope _ -> true),
-      Some (KerName.modpath (Constant.user c))
+      Some (KerName.modpath (Constant.user c), KerName.modpath (Constant.canonical c))
     | GlobRef.IndRef (mind, _) | GlobRef.ConstructRef ((mind, _), _) ->
       (match view with
        | Public -> not (Environ.mem_mind mind st.env)
        | Implementation | Scope _ -> true),
-      Some (KerName.modpath (MutInd.user mind))
+      Some (KerName.modpath (MutInd.user mind), KerName.modpath (MutInd.canonical mind))
     | GlobRef.VarRef _ -> false, None
   in
   let rec on_path p = match p with
@@ -464,9 +476,12 @@ let reads_application st view obj =
         st.held_applications <- ModPath.Map.add p held st.held_applications;
         held
   in
-  match mp with
+  match names with
   | None -> None
-  | Some mp when reads_fields && ModPath.Map.mem mp st.earlier_attempts ->
+  | Some (mp, _) when reads_fields && ModPath.Map.mem mp st.earlier_attempts ->
     Some ("its reading of the fields of " ^ ModPath.to_string mp ^ " applied the functor "
           ^ ModPath.to_string (ModPath.Map.find mp st.earlier_attempts))
-  | Some mp -> on_path mp
+  | Some (mp, canonical) ->
+    match on_path mp with
+    | Some _ as held -> held
+    | None -> if ModPath.equal mp canonical then None else on_path canonical

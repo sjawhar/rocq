@@ -79,14 +79,20 @@ let labels_below m p =
    follow-ups restore the refusal record they found. Entries made inside
    them retain their own refusals for later ordinary readers. *)
 
-(* What one outermost resolution keeps: [held], its tainted answers, and
-   [follow], the modules the flag resolves once it returns. *)
+(* What one outermost resolution keeps: [held], its tainted answers,
+   [follow], the modules the flag resolves once it returns, and [depth],
+   how many of its resolutions are under way inside one another. *)
 type pass = {
   mutable held : walked ModPath.Map.t;
   mutable follow : ModPath.t list;
+  mutable depth : int;
 }
 
-let fresh_pass () = { held = ModPath.Map.empty; follow = [] }
+let fresh_pass () = { held = ModPath.Map.empty; follow = []; depth = 0 }
+
+(* A resolution that [resolve_in] would start inside [Mod_impl.max_depth]
+   others, with the modules whose resolutions are under way. *)
+exception Deeper of ModPath.t * ModPath.Set.t
 
 (* Isolate the computation's first refusal without losing an earlier one,
    including when the computation raises. A diagnostic caller can later
@@ -215,7 +221,31 @@ and resolve_outermost st followed mp =
         (List.rev pass.follow));
   w
 
+(* [mp] resolved in [pass]. A walk asks the resolution of the modules on
+   the path of each functor it applies ([Mod_impl.copy_verdict]), and a
+   chain of applications whose functors lie in one another's results asks
+   them inside one another, as deep as the chain is long, which a library
+   can make longer than the stack holds (row S63). So a resolution that
+   would start inside [Mod_impl.max_depth] others is not started there:
+   the outermost one gives up, resolves that module first, with the same
+   resolutions under way, so that it gets the answer it would have got
+   there, and starts again, finding it kept. *)
 and resolve_in st pass mp =
+  if pass.depth > 0 then resolve_nested st pass mp
+  else
+    let rec settle () =
+      match resolve_nested st pass mp with
+      | w -> w
+      | exception Deeper (q, under_way) ->
+        let outer = st.resolving in
+        st.resolving <- under_way;
+        Fun.protect ~finally:(fun () -> st.resolving <- outer)
+          (fun () -> ignore (resolve_in st pass q : walked));
+        settle ()
+    in
+    settle ()
+
+and resolve_nested st pass mp =
   let walk_line mp answer steps =
     Mod_impl.debug_line "walk" mp (fun () -> Printf.sprintf "%s, %d steps" (answer ()) steps)
   in
@@ -233,6 +263,9 @@ and resolve_in st pass mp =
     halt
   | None when Module_gate.refused st mp -> halt
   | None ->
+    if pass.depth >= Mod_impl.max_depth then raise (Deeper (mp, st.resolving));
+    pass.depth <- pass.depth + 1;
+    Fun.protect ~finally:(fun () -> pass.depth <- pass.depth - 1) @@ fun () ->
     Module_gate.keep_unless_tainted
       ~tainted:(fun w -> pass.held <- ModPath.Map.add mp w pass.held)
       st (fun () ->
@@ -240,7 +273,8 @@ and resolve_in st pass mp =
           let r, steps, stopped, answer =
             Fun.protect ~finally:(fun () -> st.resolving <- ModPath.Set.remove mp st.resolving)
               (fun () ->
-                 match Mod_impl.resolve (fun p -> (resolve_in st pass p).answer) st.env mp with
+                 match Mod_impl.resolve ~route:st.reads_application
+                         (fun p -> (resolve_in st pass p).answer) st.env mp with
                  | r, steps ->
                    r, steps, false, (fun () -> match r with
                        | Mod_impl.Module { path; _ } -> "module " ^ ModPath.to_string path
@@ -284,7 +318,7 @@ and implementation st mp =
     let pass = fresh_pass () in
     let resolved p = (resolve_in st pass p).answer in
     Module_gate.keep_unless_tainted st (fun () ->
-        match Mod_impl.implementation resolved st.env mp with
+        match Mod_impl.implementation ~route:st.reads_application resolved st.env mp with
         | { Mod_impl.struc; _ } as found ->
           { found with Mod_impl.struc =
                          Option.map (fun (structure, subst) ->
@@ -317,7 +351,7 @@ and body_fields st mp = (implementation st mp).Mod_impl.struc
    a parent implemented by an expression, [Mod_impl.entry_origin] for
    another), the origin of the implementation [body_fields] reads, or
    that of the environment's entry ([Mod_impl.environment_entry]). It
-   decides whether an alias leads ([Mod_impl.alias_leads]) and whether an
+   decides whether an alias leads ([Mod_impl.leads]) and whether an
    entry is a manifest that the kernel does not check.
    Where the environment holds an entry at [mp] and it is the kernel's own
    text of a seal, the module that a declared module's own type gives
@@ -395,6 +429,9 @@ and lookup_module_in_impl st mp = match mp with
    being computed. It taints the reader and replays its first refusal. *)
 and fields_of_mp st mp = (fields_at st mp).index
 
+(* The origin of the entries of [fields_of_mp]'s fields. *)
+and fields_origin st mp = (fields_at st mp).below
+
 (* [fields_of_mp]'s fields, with the origin of each module they declare,
    kept together in both tables. *)
 and fields_at st mp =
@@ -434,8 +471,10 @@ and fields_at st mp =
 (* The fields of [mp] that [fields_at] computes where neither of its
    tables answers, read as the comment of [fields_of_mp] says, and the
    origin of a module they declare: the walk's answer's
-   ([Mod_impl.answer_origin]) for a module implemented by an expression,
-   else the one [Mod_impl.entry_origin] gives below [mp]'s own entry. A
+   ([Mod_impl.answer_origin]) beneath [mp]'s own origin
+   ([Mod_impl.beneath]), so that an untrusted origin is never cleared, for
+   a module implemented by an expression, else the one
+   [Mod_impl.entry_origin] gives below [mp]'s own entry. A
    structure ascribed a type is read in its body where [Mod_impl] gives
    that body for [mp]'s origin ([Mod_impl.sealed_body]), else in its
    type. *)
@@ -460,9 +499,9 @@ and read_fields st mp =
           Mod_declarations.subst_structure Mod_declarations.subst_dom_codom subst mp structure
         | Mod_impl.No_body -> held_chain st mp w entry
       in
-      fields, Mod_impl.answer_origin w.answer
+      fields, Mod_impl.beneath origin (Mod_impl.answer_origin w.answer)
     | Mod_impl.Ascribed sealed ->
-      let fields = match Mod_impl.sealed_body origin sealed with
+      let fields = match Mod_impl.read_sealed ~route:st.reads_application origin mp mb sealed with
         | Some body -> fields_of_signature (Modops.annotate_struct_body body (mod_type mb))
         | None -> fields_of_signature (mod_type mb)
       in
@@ -549,17 +588,6 @@ and held_chain st mp w entry =
     fields_of_signature (mod_type alias)
   | None -> raise Not_found
 
-(* Whether the alias that the entry [mb] of the module at [p], of origin
-   [origin], writes leads to its target ([Mod_impl.alias_leads]), and also
-   where it is an unchecked manifest of a declared module's own type
-   ([Mod_impl.manifest_target]) and [route] is false: the base's closure of
-   the statement the reading serves reads no functor application
-   ([state.reads_application]), so r-same keeps the base's report, and the
-   base follows the alias. *)
-and leads ~route origin p mb =
-  Mod_impl.alias_leads origin p mb
-  || (not route && Option.has_some (Mod_impl.manifest_target origin p mb))
-
 (* The end of the chain of aliases that implements the module at [p], whose
    entry and origin [lookup_module_in_impl] gives, with its module, as
    [lookup_module_in_impl] gives each module of the chain, and as [Earlier]
@@ -567,7 +595,7 @@ and leads ~route origin p mb =
    leads to a path met nowhere before on the chain ([seen]), whose prefixes
    read no application ([plain_prefixes]) and where a module that is not a
    functor is found. A link of a type's text is followed only where the
-   alias leads ([leads]). A link to a path that is, or lies below, a module
+   alias leads ([Mod_impl.leads]). A link to a path that is, or lies below, a module
    whose fields are being computed ([being_computed]) is not followed: it
    leads back into a module being read, which only a crafted library
    holds, and its lookup would refuse that module. Leaving that link
@@ -583,7 +611,7 @@ and alias_end st seen p (mb, origin) =
   match Mod_impl.read_entry mb with
   | Mod_impl.Expr (MENoFunctor (MEident target))
     when not (ModPath.Set.mem target seen)
-         && leads ~route:st.reads_application origin p mb ->
+         && Mod_impl.leads ~route:st.reads_application origin p mb ->
     probe st target;
     if being_computed st target then begin
       Module_gate.stack_dependent st; None
@@ -657,13 +685,14 @@ and declared_under_application st source =
   let rec below mp (mb, origin) = function
     | [] -> Some mb
     | lab :: labs ->
-      let mp = MPdot (mp, lab) in
       let structure = match mod_type mb, Mod_impl.read_entry mb with
         | NoFunctor struc, Mod_impl.Ascribed sealed ->
-          Some (Option.default struc (Mod_impl.sealed_body origin sealed))
+          Some (Option.default struc
+                  (Mod_impl.read_sealed ~route:st.reads_application origin mp mb sealed))
         | NoFunctor struc, (Mod_impl.Plain _ | Mod_impl.Declared_module) -> Some struc
         | NoFunctor _, Mod_impl.Expr _ | MoreFunctor _, _ -> None
       in
+      let mp = MPdot (mp, lab) in
       let declared = Option.bind structure (List.find_map (fun (l, field) -> match field with
           | SFBmodule mb when Id.equal l lab -> Some (mb, Mod_impl.entry_origin origin mb)
           | SFBmodule _ | SFBconst _ | SFBmind _ | SFBrules _ | SFBmodtype _ -> None))
@@ -697,19 +726,31 @@ and declared_under_application st source =
    alias leads to the path it names, which the walk can follow further to a
    module outside every application, as [Sub := A] in a functor's body
    leads [C := R.Sub] to the argument of [R], where the alias leads
-   ([leads]); an application,
+   ([Mod_impl.leads]); an application,
    and an alias of a type's text that the kernel does not link, which says
    nothing of the implementation there, to the module [Mod_impl.resolve]
    says it reaches ([Source]), or is one where [Mod_impl.resolve] answers
    it with a functor body, no body or a stop ([Application]); a module that
-   no expression implements, or that is not found, leads nowhere. *)
+   no expression implements, that is not found, whose entry decides its
+   module where it stands ([Mod_impl.stands_alone]: an alias or identity
+   application of a copy's hidden body, whose resolver is the copied
+   functor's), or whose link reaches a module below a copy, which confirms
+   nothing ([Module C : MT := R.K] with [R] a copy is decided at [C], and
+   [R.K]'s reach is read beside it), leads nowhere. *)
 type link = Source of ModPath.t | Application | No_link
 
 let link_of st ~route p ~origin mb =
+  let below_copy t = match lookup_module_in_impl st t with
+    | _, o -> Mod_impl.stands_alone o
+    | exception Not_found -> false
+  in
   match Mod_impl.read_entry mb with
-  | Mod_impl.Expr (MENoFunctor (MEident target)) when leads ~route origin p mb -> Source target
+  | Mod_impl.Expr (MENoFunctor (MEident target)) when Mod_impl.leads ~route origin p mb ->
+    if below_copy target then No_link else Source target
+  | Mod_impl.Expr _ when Mod_impl.stands_alone origin -> No_link
   | Mod_impl.Expr _ ->
     (match resolution st p with
+     | Mod_impl.Module { origin = o; _ } when Mod_impl.stands_alone o -> No_link
      | Mod_impl.Module { path = s; _ } -> Source s
      | Mod_impl.Functor_body _ | Mod_impl.No_body -> Application)
   | Mod_impl.Ascribed _ | Mod_impl.Plain _ | Mod_impl.Declared_module -> No_link
@@ -812,28 +853,29 @@ let copied_field st kn =
   in
   up [] mp
 
-(* The module that the manifest at [p] reaches, where the entry of [p], as
-   [lookup_module_in_impl] gives it, is an unchecked manifest of a declared
-   module's own type ([Mod_impl.manifest_module]), kept for each module
+(* The module whose reach a constant read below [p] adds beside itself,
+   where the entry of [p], as [lookup_module_in_impl] gives it, is an
+   unchecked manifest of a declared module's own type that decides no
+   module but names one ([Mod_impl.manifest_module]); kept for each module
    path ([st.manifest_targets]) unless a taint counted, so that the
-   constants of a module read it once. *)
+   constants of a module read it once. Below a copy the walk itself reads
+   the hidden body for what it reaches. *)
 let manifest_target st p =
   match ModPath.Map.find_opt p st.manifest_targets with
   | Some target -> target
   | None ->
     Module_gate.keep_unless_tainted st (fun () ->
         match let mb, origin = lookup_module_in_impl st p in
-          Mod_impl.manifest_module st.env origin p mb with
+          Mod_impl.manifest_module ~route:st.reads_application (resolution st) st.env
+            origin p mb with
         | found -> Option.bind found fst
         | exception Not_found -> None)
       (fun target -> st.manifest_targets <- ModPath.Map.add p target st.manifest_targets)
 
 (* The constant [kn] read at what the nearest manifest on its module's path
    reaches ([manifest_target]): [Y.K.c] for [P.M.K.c] where [P.M] is the
-   manifest [M : MT := Y] or [M : MT := Id Y]; none where the base's closure
-   of the statement reads no functor application ([reads_application] of
-   the state), where r-same keeps the base's report. *)
-let manifest_field st kn =
+   manifest [M : MT := Y] or [M : MT := Id Y]. *)
+let nearest_field st kn =
   let mp, lab = KerName.repr (Constant.user kn) in
   let rec up rest = function
     | MPfile _ | MPbound _ -> None
@@ -842,91 +884,98 @@ let manifest_field st kn =
       | Some target -> Some (Constant.make1 (KerName.make (extend_path target rest) lab))
       | None -> up (l :: rest) enclosing
   in
-  if st.reads_application then up [] mp else None
+  up [] mp
 
-(* The index of the signature [sign], [None] for a functor's. *)
-let signature_index = function
-  | NoFunctor struc -> Some (index_fields struc)
-  | MoreFunctor _ -> None
-
-(* The index of the type that the indexed signature [sign] declares its
-   submodule [l] with. *)
-let submodule_index sign l =
-  Option.bind (find_module sign l) (fun mb -> signature_index (mod_type mb))
-
-(* Whether the indexed signature [sign] leaves its constant [lab] without a
-   body, or does not declare it. *)
-let leaves_bodiless sign lab = match find_constant sign lab with
-  | Some cb -> not (Declareops.constant_has_body cb)
-  | None -> true
-
-(* The reading of the module path [mp] as [passes_manifest] follows it: the
-   path its links lead to, the kernel's included, and, for each unchecked
-   manifest of a declared module's own type that it passes on the way
-   ([Mod_impl.manifest_module]), the type that manifest declares, read down
-   to [mp] and indexed ([submodule_index]; [None] where that type declares
-   no such submodule or is a functor's). The reading follows each such
-   manifest to what it reaches,
-   as [R.Sub.N] with [Sub := D2.K] or [Sub := Id D2.K] reaches [D2.K] where
-   [D2]'s type writes [K : MT := Y], and goes on in [Y] with [MT]'s [N]. It
-   is kept for each module path ([st.manifest_reached]) unless a taint
-   counted, so that the constants of a module, and the modules along one
-   chain of aliases, are read once. *)
+(* The path the reading of the module path [mp] reaches through every link
+   it follows, the kernel's included, and through every unchecked manifest
+   of a declared module's own type that it passes on the way
+   ([Mod_impl.manifest_module]), to what that manifest reaches: [R.Sub.N]
+   with [Sub := D2.K] or [Sub := Id D2.K] reaches [D2.K] where [D2]'s type
+   writes [K : MT := Y], and goes on to [Y.N]. It reads where a manifest's
+   reach lies, so that the closure adds that reach beside the parameter
+   ([manifest_fields]); it decides no module. A link to a path of [seen],
+   which only a crafted library holds, is not followed, and the answer,
+   with every answer resting on it, then depends on [seen], so it is kept
+   for no path; any other answer is kept for each module path
+   ([st.manifest_reached]) unless a taint counted, so that the constants of
+   a module, and the modules along one chain of aliases, are read once.
+   With the path it gives whether the reading passed such a manifest: a
+   path reached through links alone names the same declaration, which
+   [manifest_fields] does not add. The second value says whether [seen]
+   cut the answer. *)
 let rec manifest_reached st seen mp =
   match ModPath.Map.find_opt mp st.manifest_reached with
-  | Some reached -> reached
+  | Some reached -> reached, false
   | None ->
     match mp with
-    | MPfile _ | MPbound _ -> mp, []
+    | MPfile _ | MPbound _ -> (mp, false), false
     | MPdot (parent, l) ->
-      Module_gate.keep_unless_tainted st (fun () ->
-          let p, types = manifest_reached st seen parent in
+      let cut = ref false in
+      let reached = Module_gate.keep_unless_tainted st (fun () ->
+          let (p, passed), parent_cut = manifest_reached st seen parent in
+          cut := parent_cut;
           let q = MPdot (p, l) in
-          let types = List.map (fun t -> Option.bind t (fun sign -> submodule_index sign l)) types in
           match lookup_module_in_impl st q with
-          | exception Not_found -> q, types
+          | exception Not_found -> q, passed
           | mb, origin ->
-            let manifest = Mod_impl.manifest_module st.env origin q mb in
-            let types = match manifest with
-              | Some (_, sign) -> signature_index sign :: types
-              | None -> types
-            in
-            let target = match manifest with
-              | Some (t, _) -> t
+            let target, manifest =
+              match Mod_impl.manifest_module ~route:st.reads_application (resolution st) st.env
+                      origin q mb with
+              | Some (t, _) -> t, true
               | None ->
                 match link_of st ~route:false q ~origin mb with
-                | Source t -> Some t
+                | Source t -> Some t, false
                 | Application | No_link ->
                   if Mod_subst.mp_is_alias (mod_delta mb) q
-                  then Some (Mod_subst.mp_of_delta (mod_delta mb) q) else None
+                  then Some (Mod_subst.mp_of_delta (mod_delta mb) q), false else None, false
             in
+            let passed = passed || manifest in
             match target with
             | Some t when not (ModPath.Set.mem t seen) ->
-              let t, reached = manifest_reached st (ModPath.Set.add t seen) t in
-              t, List.rev_append reached types
-            | Some _ | None -> q, types)
-        (fun reached -> st.manifest_reached <- ModPath.Map.add mp reached st.manifest_reached)
+              let (t, target_passed), target_cut = manifest_reached st (ModPath.Set.add t seen) t in
+              if target_cut then cut := true;
+              t, passed || target_passed
+            | Some _ -> cut := true; q, passed
+            | None -> q, passed)
+          (fun reached ->
+             if not !cut then st.manifest_reached <- ModPath.Map.add mp reached st.manifest_reached)
+      in
+      reached, !cut
 
-(* Whether the reading of the constant [kn] passes an unchecked manifest of
-   a declared module's own type whose declared type leaves [kn]'s field
-   without a body ([manifest_reached]), where the base's closure of the
-   statement reads a functor application: the kernel's term rests on that
-   type's parameter, which [Check_closure] names beside what the reading
-   reaches. A field that the type defines is no parameter: the kernel
-   checks that body against every implementation. *)
-let passes_manifest st kn =
-  let mp, lab = KerName.repr (Constant.user kn) in
-  st.reads_application
-  && List.exists (function None -> true | Some sign -> leaves_bodiless sign lab)
-    (snd (manifest_reached st ModPath.Set.empty mp))
+let passes_manifest st mp = snd (fst (manifest_reached st ModPath.Set.empty mp))
 
-(* [Mod_impl.declared] at [q], cached for the state; [Absent], kept for no
-   state, where [q] is refused ([Module_gate.refused]). *)
+(* The constants whose reach the parameter [kn] adds beside itself: the
+   one at what the nearest manifest on its module's path reaches
+   ([nearest_field]), whose own parameter a further manifest names in
+   turn, and the one at the path the reading of [kn]'s module reaches
+   through every manifest and link it passes ([manifest_reached]), as
+   Print Assumptions reads it: [Y.K.c] for [D.M.K.c] where [D.M] is
+   [M : MT := Y] and [MT] writes [K : KT := Z], and [Y.N.c] for
+   [R.D.Sub.N.c] where [Sub := D2.K] and [D2]'s type writes [K : MT := Y].
+   None where the base's closure of the statement reads no functor
+   application ([reads_application] of the state), where r-same keeps the
+   base's report. *)
+let manifest_fields st kn =
+  if not st.reads_application then []
+  else
+    let mp, lab = KerName.repr (Constant.user kn) in
+    let (reached, passed), _ = manifest_reached st ModPath.Set.empty mp in
+    let through =
+      if not passed || ModPath.equal reached mp then None
+      else Some (Constant.make1 (KerName.make reached lab))
+    in
+    match nearest_field st kn, through with
+    | Some a, Some b when Constant.UserOrd.equal a b -> [a]
+    | a, b -> Option.List.cons a (Option.List.cons b [])
+
+(* [Mod_impl.declared] at [q] for the state's r-same flag, cached for the
+   state; [Absent], kept for no state, where [q] is refused
+   ([Module_gate.refused]). *)
 let declared st q =
   match ModPath.Map.find_opt q st.declared with
   | Some d -> d
   | None when Module_gate.refused st q -> Mod_impl.Absent
   | None ->
-    let d = Mod_impl.declared st.env q in
+    let d = Mod_impl.declared ~route:st.reads_application st.env q in
     st.declared <- ModPath.Map.add q d st.declared;
     d

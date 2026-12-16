@@ -491,7 +491,7 @@ END STATEMENT REPORT
     (row F747). Where the flag is clear, every gate of the head's reading
     that takes the flag reads as the base does: an unchecked manifest of a
     declared module's own type leads to its target
-    ([Module_reading.leads]) and adds no parameter, so the report is the
+    ([Mod_impl.leads]) and adds no parameter, so the report is the
     base's (row F699), and a walk that stops still names the sealed
     parameter at the stop (rows S1 to S4), which the earlier reading's
     guard does not name.

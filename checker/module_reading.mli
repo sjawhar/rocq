@@ -58,6 +58,11 @@ val fields_of_mp : Closure_types.state -> Names.ModPath.t -> Field_index.field_i
     implementation is refused, or fields asked for again while they are
     computed. *)
 
+val fields_origin : Closure_types.state -> Names.ModPath.t -> Mod_impl.origin
+(** The origin of the entries of [fields_of_mp]'s fields at the path: the
+    origin of what the reading read there. Raises [Not_found] as
+    [fields_of_mp] does. *)
+
 val algebraic : Closure_types.state -> Names.ModPath.t -> bool
 (** Whether the module at the path, as [lookup_module_in_impl] gives it, is
     implemented by an expression. *)
@@ -88,9 +93,9 @@ val lookup_module_in_impl :
 
 (** One link of the reading of a module, as its expression names it: an
     alias leads to the path it names, where its entry is the module's own
-    or the kernel links it ([Mod_impl.alias_leads]), and, for a reading
-    whose [route] is false, where it is an unchecked manifest of a declared
-    module's own type ([link_of]); an application, and an alias of a type's
+    or the kernel links it, and, for a reading whose [route] is false,
+    where it is an unchecked manifest of a declared module's own type
+    ([Mod_impl.leads], the link test); an application, and an alias of a type's
     text that the kernel does not link, to the module [Mod_impl.resolve]
     says it reaches ([Source]), or is one where [Mod_impl.resolve] answers
     it with a functor body, no body or a stop ([Application]); a module
@@ -127,23 +132,25 @@ val copied_field : Closure_types.state -> Names.Constant.t -> Constr.types optio
     reads the type's dependencies in the copy's public view, beside what the
     hidden implementation reaches, and its union guard keeps the field. *)
 
-val manifest_field : Closure_types.state -> Names.Constant.t -> Names.Constant.t option
-(** The constant read at what the nearest manifest on the path of the
-    constant's module reaches, where it is one that a declared module's own
-    type writes and the kernel does not check ([Mod_impl.manifest_module]):
-    [Y.K.c] for [P.M.K.c] where [P.M] is [Module M : MT := Y], [Y.c] for
-    [P.K.c] where [P.K] is [Module K : KT := Y] or [K : KT := Id Y]; none
-    where the base's closure of the statement reads no functor application,
-    since there r-same keeps the base's report. [Check_closure]'s node of a
-    constant that it names as an axiom, one with no body or a copy's field,
-    adds it beside the constant, so the report names the parameter the
-    type declares and what [Y] reaches. *)
+val manifest_fields : Closure_types.state -> Names.Constant.t -> Names.Constant.t list
+(** The constants whose reach the parameter adds beside itself: the one
+    read at what the nearest manifest on the path of the constant's module
+    reaches, where it is one that a declared module's own type writes and
+    the kernel does not check ([Mod_impl.manifest_module]): [Y.K.c] for
+    [P.M.K.c] where [P.M] is [Module M : MT := Y], [Y.c] for [P.K.c] where
+    [P.K] is [Module K : KT := Y] or [K : KT := Id Y]; and the one at the
+    path the reading reaches through every manifest and link it passes,
+    where it passed such a manifest, as Print Assumptions reads nested
+    manifests and a manifest behind an alias.
+    None where the base's closure of the statement reads no functor
+    application, since there r-same keeps the base's report.
+    [Check_closure]'s node of a constant that it names as an axiom, one with
+    no body or a copy's field, adds each beside the constant, so the report
+    names the parameter the type declares and what the target reaches. *)
 
-val passes_manifest : Closure_types.state -> Names.Constant.t -> bool
-(** Whether the reading of the constant passes an unchecked manifest of a
-    declared module's own type, on its path or through the links it follows
-    ([Sub := D2.K] with [D2]'s type writing [K : MT := Y]), whose declared
-    type leaves the constant's field without a body, where the base's
-    closure of the statement reads a functor application: [Check_closure]
-    then names the constant as the parameter that type declares, beside
-    what the reading reaches. *)
+val passes_manifest : Closure_types.state -> Names.ModPath.t -> bool
+(** Whether the reading of the module at the path, through every manifest
+    and link it passes, passes a manifest that a declared module's own type
+    writes and the kernel does not check ([Mod_impl.manifest_module]): true
+    for [B.Z] where [B := IdT DA.Sub.InF] and [DA]'s type writes [InF : IT
+    := P.Sub0.InF]. *)
