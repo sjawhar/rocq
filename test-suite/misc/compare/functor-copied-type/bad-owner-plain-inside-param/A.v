@@ -1,0 +1,36 @@
+(* thma through Npx.c, where the sealed Npx : UTC writes Sub as a structure,
+   whose FF declares q with no definition, and defines c := R.q with
+   R := Sub.FF Z inside its implementation. The walk reads Sub in Npx's type,
+   also for an application written inside its implementation, a limit that
+   fails closed, though the kernel typed it against the implementation's Sub,
+   so R applies a copy of USUB's FF; the field q that FF declares with no
+   definition is named too. The report names Npx.R.q, which the config does
+   not permit. *)
+
+Module Type FT. Parameter p : nat. End FT.
+Module Type ST. Parameter q : nat. End ST.
+Module Z : FT. Definition p := 0. End Z.
+Module Type USUB. Declare Module FF (X : FT) : ST. End USUB.
+Module Type UT. Declare Module Sub : USUB. End UT.
+Module Oi : UT.
+  Module Sub. Module FF (X : FT) : ST. Definition q := 0. End FF. End Sub.
+End Oi.
+Module Ni := Oi.Sub.
+Module Ai := Ni.FF Z.
+Module Oii : UT.
+  Module Sub. Module FF (X : FT) : ST. Axiom a : nat. Definition q := a. End FF. End Sub.
+End Oii.
+Module Nii := Oii.Sub.
+Module Aii := Nii.FF Z.
+Module Type UTC. Declare Module Sub : USUB. Parameter c : nat. End UTC.
+Module Npx : UTC.
+  Module Sub. Module FF (X : FT) : ST. Parameter q : nat. End FF. End Sub.
+  Module R := Sub.FF Z.
+  Definition c := R.q.
+End Npx.
+
+Theorem thmc : exists n : nat, n = n.
+Proof. exists 0. reflexivity. Qed.
+
+Theorem thma : exists n : nat, n = n.
+Proof. exists Npx.c. reflexivity. Qed.

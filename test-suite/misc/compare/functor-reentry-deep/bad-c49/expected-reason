@@ -1,0 +1,3 @@
+"name":"Top\.A\.thm61","verdict":"fail","reason":"([^"\\]|\\.)*","axioms":\["Top\.A\.P61\.Sub\.ax"\]
+"name":"Top\.A\.thm60","verdict":"fail","reason":"([^"\\]|\\.)*","axioms":\["Top\.A\.P60\.Sub\.ax"\]
+"name":"Top\.A\.thm59","verdict":"fail","reason":"([^"\\]|\\.)*","axioms":\["Top\.A\.P59\.Sub\.ax"\]

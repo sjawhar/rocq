@@ -1,0 +1,2 @@
+the axiom Top\.A\.MU\.Inner\.a is not permitted
+"name":"Top\.A\.thm1","verdict":"fail","reason":"([^"\\]|\\.)*","axioms":\["Top\.A\.MU\.Inner\.a"\]

@@ -1,0 +1,3 @@
+the axiom Top\.A\.P\.Sub\.ax is not permitted
+"name":"Top\.A\.thm59","verdict":"fail","reason":"([^"\\]|\\.)*","axioms":\["Top\.A\.P\.Sub\.ax"\]
+"name":"Top\.A\.thm59c","verdict":"fail","reason":"([^"\\]|\\.)*","axioms":\["Top\.A\.P\.Sub\.ax"\]

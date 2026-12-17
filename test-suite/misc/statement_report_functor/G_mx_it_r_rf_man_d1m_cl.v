@@ -1,0 +1,24 @@
+(* Row G51 of misc/statement_report_functor.sh, a case of BET-1404's
+   manifest axis (form mx-it-r, case rf-man-d1m.cl): D's own type writes the
+   typed identity application Sub : MT := Id D2.K, and D2's type the typed
+   manifest K : MT := Y, neither checked by the kernel; target man, depth
+   d1m, read through D declared in the type FT of R := F A, variant c := 0.
+   The report names the declared parameter R.D.Sub.N.c beside the reach
+   (rule 4) and every name Print Assumptions gives. *)
+Set Printing Fully Qualified.
+Module Type ELT. End ELT.
+Module B. End B.
+Module A. End A.
+Module Type CT. Parameter c : nat. End CT.
+Module Type MT. Declare Module N : CT. End MT.
+Module Id (X : MT) := X.
+Module Y. Module N. Definition c := 0. End N. End Y.
+Module Type UD2. Module K : MT := Y. End UD2.
+Declare Module D2 : UD2.
+Module Type UD. Module Sub : MT := Id D2.K. End UD.
+Module Type FT. Declare Module D : UD. End FT.
+Module F (X : ELT) : FT. Declare Module D : UD. End F.
+Module R := F A.
+Definition f : nat := R.D.Sub.N.c.
+Theorem thm : exists n : nat, n = n. Proof. exists f. reflexivity. Qed.
+Print Assumptions f.

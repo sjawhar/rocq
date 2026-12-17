@@ -1,0 +1,2 @@
+the relaxed typing flag unsafe-fixpoint on Pre\.Shared\.Rf\.A\.f is not tolerated
+"name":"Top\.A\.thm44","verdict":"fail","reason":"([^"\\]|\\.)*","axioms":\["Pre\.Shared\.Rf\.A\.f"\]

@@ -3,10 +3,12 @@
    misc/rocqchk_inline_hint.sh, misc/rocqchk_primitive_type.sh,
    misc/rocqchk_alias_rewrite_rule.sh, misc/rocqchk_register_type.sh,
    misc/rocqchk_functor_loop_summary.sh,
-   misc/rocqchk_walk_stop_summary.sh and
-   misc/rocqchk_repeated_label.sh share: reading and writing the
-   segments of a .vo file, copy-on-write edits of its values, the delta
-   resolver's maps, and the command client. Each of them starts with
+   misc/rocqchk_walk_stop_summary.sh,
+   misc/rocqchk_repeated_label.sh and
+   misc/statement_report_functor.sh share: reading and writing the
+   segments of a .vo file, copy-on-write edits of its values, module
+   expressions, the delta resolver's maps, and the command client. Each of
+   them starts with
 
      #use "./misc/rocqchk_forge_lib.ml";;
 
@@ -37,7 +39,8 @@
    - delta resolver: [root; module map; kernel-name map], the last an Int.Map
      from a name's stored hash to a KerName.Map of delta hints, Equiv being
      tag 1 [kn]; maps are the standard library's AVL nodes [l; key; data; r;
-     height]. *)
+     height];
+   - module expressions: the section of that name below. *)
 
 let fail fmt = Printf.ksprintf failwith fmt
 let say fmt = Printf.ksprintf (fun s -> print_string s; print_newline ()) fmt
@@ -233,6 +236,39 @@ let rec mp_to_string mp =
   | 2 -> mp_to_string (field mp 0) ^ "." ^ to_str (field mp 1)
   | t -> fail "module path with tag %d" t
 
+(* DirPath.compare: List.compare Id.compare, on the stored (reversed) list. *)
+let dp_compare a b =
+  List.compare String.compare (List.map to_str (list_of a)) (List.map to_str (list_of b))
+
+(* MBId.compare: the int, then the identifier, then the dirpath. *)
+let mbid_compare a b =
+  if a == b then 0
+  else
+    let c = compare (to_int (field a 0)) (to_int (field b 0)) in
+    if c <> 0 then c
+    else
+      let c = String.compare (to_str (field a 1)) (to_str (field b 1)) in
+      if c <> 0 then c else dp_compare (field a 2) (field b 2)
+
+(* ModPath.compare of kernel/names.ml: labels first when both are MPdot. *)
+let rec mp_compare a b =
+  if a == b then 0
+  else
+    match tag a, tag b with
+    | 0, 0 -> dp_compare (field a 0) (field b 0)
+    | 1, 1 -> mbid_compare (field a 0) (field b 0)
+    | 2, 2 ->
+      let c = String.compare (to_str (field a 1)) (to_str (field b 1)) in
+      if c <> 0 then c else mp_compare (field a 0) (field b 0)
+    | 0, _ -> -1
+    | 1, 0 -> 1
+    | 1, _ -> -1
+    | _, _ -> 1
+
+(* Whether [p] is [q] or a prefix of it (ModPath.subpath p q). *)
+let rec mp_subpath p q =
+  mp_compare p q = 0 || (tag q = 2 && mp_subpath p (field q 0))
+
 let kn_mp kn = field kn 0
 let kn_label kn = to_str (field kn 1)
 let kn_hash kn = to_int (field kn 2)
@@ -356,6 +392,10 @@ let module_of struc name =
    a functor. *)
 let sig_struc struc name = nofunctor ("module " ^ name) (field (module_of struc name) 1)
 
+(* [struc] with [s] as the structure of the type of its module [name]: the
+   fields 0 of SFBmodule, 1 of module_body (its type) and 0 of NoFunctor. *)
+let set_sig_struc struc name s = struc_update struc name (upd 0 (upd 1 (set 0 s)))
+
 let constant_of struc name =
   let sfb = struc_find struc name in
   expect ~size:1 ("field " ^ name ^ " (a constant)") 0 sfb;
@@ -402,6 +442,51 @@ let set_root_struc disk struc =
   let compiled = field disk 0 in
   Obj.set_field compiled 1 (upd 1 (set 0 struc) (field compiled 1))
 
+(* {1 Module expressions}
+
+   What an Algebraic implementation (tag 0) holds, [expression]; an
+   expression MENoFunctor (tag 0) [algebraic expression] | MEMoreFunctor
+   (tag 1) [expression]; an algebraic expression MEident (tag 0) [module
+   path] | MEapply (tag 1) [algebraic expression; module path] | MEwith
+   (tag 2) [algebraic expression; with_declaration]; and a module path
+   MPfile (tag 0) [dirpath] | MPbound (tag 1) [bound name] | MPdot (tag 2)
+   [module path; label]. *)
+
+let dot mp label = block 2 [| mp; Obj.repr label |]
+
+(* The expression of the module_body [mb]: field 0 is the implementation
+   wrapper (tag 0) [implementation], here Algebraic [expression]. *)
+let expression what mb =
+  let wrapper = field mb 0 in
+  expect ~size:1 (what ^ "'s implementation wrapper") 0 wrapper;
+  let impl = field wrapper 0 in
+  expect ~size:1 (what ^ "'s implementation (Algebraic)") 0 impl;
+  field impl 0
+
+(* The algebraic expression under MENoFunctor. *)
+let no_functor what e =
+  expect ~size:1 (what ^ " (MENoFunctor)") 0 e;
+  field e 0
+
+(* The path of an MEident. *)
+let ident what a =
+  expect ~size:1 (what ^ " (MEident)") 0 a;
+  field a 0
+
+(* The head and the argument of an MEapply. *)
+let apply what a =
+  expect ~size:2 (what ^ " (MEapply)") 1 a;
+  field a 0, field a 1
+
+let me_no_functor a = block 0 [| a |]
+let me_ident mp = block 0 [| mp |]
+let me_apply head mp = block 1 [| head; mp |]
+
+(* [struc] with the module [name]'s expression replaced by [e]: the fields 0
+   of SFBmodule, of module_body and of the wrapper. Only the blocks above
+   the new expression are copied. *)
+let set_expression struc name e = struc_update struc name (upd 0 (upd 0 (set 0 (block 0 [| e |]))))
+
 (* {1 Delta resolvers} *)
 
 let height m = if Obj.is_int m then 0 else to_int (field m 4)
@@ -446,15 +531,12 @@ let rec map_find cmp k m =
 
 let int_compare a b = compare (to_int a) (to_int b)
 
-(* KerName.compare: the label, then the module path. Only the label part is
-   needed for the names the forgers add. *)
+(* KerName.compare: the label, then the module path ([mp_compare]). *)
 let kn_compare a b =
   if a == b then 0
   else
     let c = String.compare (kn_label a) (kn_label b) in
-    if c <> 0 then c
-    else if compare (kn_mp a) (kn_mp b) = 0 then 0
-    else fail "two names labelled %s share a hash bucket; ModPath.compare is not reimplemented here" (kn_label a)
+    if c <> 0 then c else mp_compare (kn_mp a) (kn_mp b)
 
 (* HMap.add: bucket by the name's stored hash, then a KerName.Map. *)
 let hmap_add kn hint hmap =
