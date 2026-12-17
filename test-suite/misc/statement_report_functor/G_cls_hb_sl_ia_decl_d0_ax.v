@@ -1,5 +1,8 @@
-(* Rows G59 (fw) of misc/statement_report_functor.sh, a case of BET-1404's class space
-   (gen_copy.py CROSS_CLASS=hb, case hb-sl-ia-decl-d0.ax; slice_class.py --seed 1404): O : U := Ou, an ascribed alias, link K := Id T, target decl, depth d0, variant ax.
+(* Row G59 (fw) of misc/statement_report_functor.sh: O : U := Ou, a sealed
+   alias of the structure Ou, whose Sub.FF : ST has the body K := Id D2.K,
+   an identity application of the manifest K : MT := Y that the declared
+   D2's type writes and the kernel does not check; Y := Hq B with c := ax,
+   and R := O.Sub.FF B.
    Each statement names, as kernel constants, what Print Assumptions names: f reads below at top level,
    fw in a functor body applied elsewhere, fl through a typed alias and fi through a sealed
    identity application of R.K at top level. *)

@@ -1,5 +1,6 @@
-(* Rows G57 (f) of misc/statement_report_functor.sh, a case of BET-1404's class space
-   (gen_copy.py CROSS_CLASS=ty, case ty-sb-rn-str-d3m.xa; slice_class.py --seed 1404): a sealed structure Sub : MT with a body in UD, target str, depth d3m, route rn, variant xa.
+(* Row G57 (f) of misc/statement_report_functor.sh: the type UD gives the
+   sealed Sub : MT a body whose N.M.L declares the axiom c, and the
+   declared D : UD is read with no application on the path.
    Each statement names, as kernel constants, what Print Assumptions names: f reads below at top level,
    fw in a functor body applied elsewhere. *)
 Set Printing Fully Qualified.

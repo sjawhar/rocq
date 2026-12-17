@@ -1,5 +1,8 @@
-(* Rows G56 (fw) of misc/statement_report_functor.sh, a case of BET-1404's class space
-   (gen_copy.py CROSS_CLASS=ty, case ty-mu-rf-man-d1k.ax; slice_class.py --seed 1404): untyped module alias Sub := T, target man, depth d1k, route rf, variant ax.
+(* Row G56 (fw) of misc/statement_report_functor.sh: the type UD writes the
+   untyped alias Sub := D2.K, and the declared D2's type writes the typed
+   manifest K : MT := Y, which the kernel does not check. MT writes the
+   manifest N : CT := Z0, with c := 0, while Y.N := Gn B has c := ax.
+   R := F A, where the body of the functor F, sealed by FT, declares D : UD.
    Each statement names, as kernel constants, what Print Assumptions names: f reads below at top level,
    fw in a functor body applied elsewhere. *)
 Set Printing Fully Qualified.

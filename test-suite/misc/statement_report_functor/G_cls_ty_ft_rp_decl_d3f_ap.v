@@ -1,5 +1,8 @@
-(* Rows G54 (f) of misc/statement_report_functor.sh, a case of BET-1404's class space
-   (gen_copy.py CROSS_CLASS=ty, case ty-ft-rp-decl-d3f.ap; slice_class.py --seed 1404): typed functor alias Gf : FUN := T, target decl, depth d3f, route rp, variant ap.
+(* Row G54 (f) of misc/statement_report_functor.sh: the type UD writes the
+   typed functor alias Gf : FUN := D2.Gk, and the declared D2's type writes
+   Gk : FUN := Y.Gq; the kernel checks neither. O : OT := Fu A, where Fu's
+   body declares D : UD; S0 := O.D.Gf B and S := S0.N.G B. S.M.c is Za.p,
+   where Za := Ga B is a sealed application whose p := ax.
    Each statement names, as kernel constants, what Print Assumptions names: f reads below at top level,
    fw in a functor body applied elsewhere. *)
 Set Printing Fully Qualified.

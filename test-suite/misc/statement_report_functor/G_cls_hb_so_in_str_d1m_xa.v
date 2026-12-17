@@ -1,5 +1,6 @@
-(* Rows G61 (f), V47 (fl), V48 (fi) of misc/statement_report_functor.sh, a case of BET-1404's class space
-   (gen_copy.py CROSS_CLASS=hb, case hb-so-in-str-d1m.xa; slice_class.py --seed 1404): O : U sealed, link the structure K, target str, depth d1m, variant xa.
+(* Rows G61 (f), V47 (fl) and V48 (fi) of misc/statement_report_functor.sh:
+   the sealed O : U gives O.Sub.FF : ST the structure K as its body, where
+   K.N declares the axiom c; R := O.Sub.FF B.
    Each statement names, as kernel constants, what Print Assumptions names: f reads below at top level,
    fw in a functor body applied elsewhere, fl through a typed alias and fi through a sealed
    identity application of R.K at top level. C and C2 are sealed owners, so fl and fi name C's and

@@ -1,5 +1,8 @@
-(* Rows V52 (fl), V53 (fi) of misc/statement_report_functor.sh, a case of BET-1404's class space
-   (gen_copy.py CROSS_CLASS=hb, case hb-sd-ua-decl-d0.xa): O : UT := DF B, DF declared, UT's text giving FF its body, link K := T, target decl, depth d0, variant xa.
+(* Rows V52 (fl) and V53 (fi) of misc/statement_report_functor.sh:
+   O : UT := DF B, where DF is a functor declared with no body, and UT's
+   text gives O.Sub.FF the body K := D2.K, an untyped alias of the manifest
+   K : MT := Y that the declared D2's type writes and the kernel does not
+   check; Y := Hq B declares the axiom c, and R := O.Sub.FF B.
    Each statement names, as kernel constants, what Print Assumptions names: f reads below at top level,
    fw in a functor body applied elsewhere, fl through a typed alias and fi through a sealed
    identity application of R.K at top level. C and C2 are sealed owners, so fl and fi name C's and

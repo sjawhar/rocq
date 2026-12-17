@@ -1,5 +1,9 @@
-(* Rows G58 (fi) of misc/statement_report_functor.sh, a case of BET-1404's class space
-   (gen_copy.py CROSS_CLASS=hb, case hb-sd-ta-man-d1f.ap; slice_class.py --seed 1404): O : UT := DF B, DF declared, UT's text giving FF its body, link K : MT := T, target man, depth d1f, variant ap.
+(* Row G58 (fi) of misc/statement_report_functor.sh: O : UT := DF B,
+   where DF is a functor declared with no body, and UT's text gives
+   O.Sub.FF the body K : MT := D2.K, a typed alias of the manifest
+   K : MT := Y that the declared D2's type writes and the kernel does not
+   check; R := O.Sub.FF B. Y.G's c is Za.p, where Za := Ga B is a sealed
+   application whose p := ax.
    Each statement names, as kernel constants, what Print Assumptions names: f reads below at top level,
    fw in a functor body applied elsewhere, fl through a typed alias and fi through a sealed
    identity application of R.K at top level. *)

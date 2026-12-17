@@ -1,5 +1,8 @@
-(* Rows G55 (fw) of misc/statement_report_functor.sh, a case of BET-1404's class space
-   (gen_copy.py CROSS_CLASS=ty, case ty-it-rl-declu-d3f.xa; slice_class.py --seed 1404): typed identity application Sub : MT := Id T, target declu, depth d3f, route rl, variant xa.
+(* Row G55 (fw) of misc/statement_report_functor.sh: the type UD writes the
+   typed identity application Sub : MT := Id D2.K, and the declared D2's
+   type writes the untyped alias K := Y. O : OT := Ou, a sealed alias of a
+   structure that declares D : UD; S := O.D.Sub.N.G B, where Y.N.G is a
+   functor whose M declares the axiom c.
    Each statement names, as kernel constants, what Print Assumptions names: f reads below at top level,
    fw in a functor body applied elsewhere. *)
 Set Printing Fully Qualified.

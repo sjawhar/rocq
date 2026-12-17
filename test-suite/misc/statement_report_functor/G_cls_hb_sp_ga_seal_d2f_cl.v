@@ -1,5 +1,7 @@
-(* Rows G62 (fw) of misc/statement_report_functor.sh, a case of BET-1404's class space
-   (gen_copy.py CROSS_CLASS=hb, case hb-sp-ga-seal-d2f.cl; slice_class.py --seed 1404): O : U := Ou B, an ascribed application, link K := T B, T an unsealed functor, target seal, depth d2f, variant cl.
+(* Row G62 (fw) of misc/statement_report_functor.sh: O : U := Ou B, a
+   sealed application, whose Sub.FF : ST has the body K := Y.Sb.Gs B, the
+   application of the functor Gs of the sealed Y.Sb : SBT, whose N.G
+   defines c := 0; R := O.Sub.FF B, S := R.K.N.G B.
    Each statement names, as kernel constants, what Print Assumptions names: f reads below at top level,
    fw in a functor body applied elsewhere, fl through a typed alias and fi through a sealed
    identity application of R.K at top level. *)

@@ -1,5 +1,6 @@
-(* Rows G64 (fl) of misc/statement_report_functor.sh, a case of BET-1404's class space
-   (gen_copy.py CROSS_CLASS=hb, case hb-sr-in-str-d2m.ax; slice_class.py --seed 1404): FF : STB, STB's text giving K a closed body, link the structure K, target str, depth d2m, variant ax.
+(* Row G64 (fl) of misc/statement_report_functor.sh: the structure O gives
+   O.Sub.FF : STB the structure K as its body, whose N.M.c := ax, while
+   STB's text gives K a body whose N.M.c := 0; R := O.Sub.FF B.
    Each statement names, as kernel constants, what Print Assumptions names: f reads below at top level,
    fw in a functor body applied elsewhere, fl through a typed alias and fi through a sealed
    identity application of R.K at top level. *)

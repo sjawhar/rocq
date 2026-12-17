@@ -1,6 +1,9 @@
-(* Row G68 of misc/statement_report_functor.sh, a case of BET-1404's class space (gen_copy.py
-   CROSS_CLASS=cy, case cy-22): forge.ml's memo-le-cycle makes D1.P := D2.Q and D2.Q := D1.P, typed
-   KT2 and KT2; each statement's lines must not depend on the other statements requested. *)
+(* Row G68 of misc/statement_report_functor.sh, forged with memo-le-cycle:
+   D1.P := D2.Q and D2.Q := D1.P, both of the declared type KT2, which
+   defines c. The statements read the cycle through R1 := Id D1.P and
+   R2 := Id D2.Q, directly, in a functor body applied elsewhere, and
+   through S3 : KT1 := Id D1.P in a declared module's type; each
+   statement's lines must not depend on the other statements requested. *)
 Inductive unit : Set := tt.
 Module Type ELT. End ELT.
 Module B. End B.

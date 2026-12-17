@@ -1,10 +1,11 @@
-(* Row G43 of misc/statement_report_functor.sh, a case of BET-1404's
-   manifest axis (form mx-it-d, case rn-man-d1p.ax): D's own type writes the
-   typed identity application Sub : MT := Id D2.K, and D2's type the typed
-   manifest K : MT := Y, neither checked by the kernel; target man, depth
-   d1p, read through the declared D itself, variant c := ax. The report
-   names the declared parameter D.Sub.N.c beside the reach (rule 4) and
-   every name Print Assumptions gives. *)
+(* Row G43 of misc/statement_report_functor.sh: the type UD of the
+   declared D writes the typed identity application Sub : MT := Id D2.K,
+   and the declared D2's type writes the typed manifest K : MT := Y, whose
+   N := Gn B is an application with c := ax; the kernel checks neither
+   manifest. f reads D.Sub.N.c, with no application on the path. Print
+   Assumptions names ax. Neither manifest binds an implementation, so the
+   report names D.Sub.N.c, the parameter MT declares (rule 4), beside ax,
+   what Gn's body reaches. *)
 Set Printing Fully Qualified.
 Module Type ELT. End ELT.
 Module B. End B.

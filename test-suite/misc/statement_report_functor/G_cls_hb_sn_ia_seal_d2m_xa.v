@@ -1,5 +1,7 @@
-(* Rows V58 (fl), V59 (fi) of misc/statement_report_functor.sh, a case of BET-1404's class space
-   (gen_copy.py CROSS_CLASS=hb, case hb-sn-ia-seal-d2m.xa): no seal, link K := Id T, target seal, depth d2m, variant xa.
+(* Rows V58 (fl) and V59 (fi) of misc/statement_report_functor.sh: the
+   structure O, with no seal, gives O.Sub.FF the body K := Id Y.Sb, an
+   identity application of the sealed Y.Sb : MT, whose N.M declares the
+   axiom c; R := O.Sub.FF B.
    Each statement names, as kernel constants, what Print Assumptions names: f reads below at top level,
    fw in a functor body applied elsewhere, fl through a typed alias and fi through a sealed
    identity application of R.K at top level. C and C2 are sealed owners, so fl and fi name C's and
