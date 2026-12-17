@@ -175,7 +175,7 @@ let owner env mb p t tail lab ~block ~leads =
    each module. [seen] holds the modules whose links the reading
    followed. Each link is read with the statement's flag, whether its base
    closure reads a functor application ([reads_application] of the state),
-   as every gate of r-same reads it. *)
+   as the other gates that depend on the flag read it. *)
 let resolve_path st ~block mp lab =
   let route = st.Closure_types.reads_application in
   let rec resolve seen path =

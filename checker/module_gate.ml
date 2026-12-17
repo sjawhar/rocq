@@ -52,6 +52,28 @@ let refuse st r =
     Mod_impl.debug_line "same module" path (fun () -> ModPath.to_string prefix)
   | Fields_again p -> Mod_impl.debug_line "fields again" p (fun () -> "they are being computed")
 
+let clear_refusal st = st.shared.refused <- None
+
+let replay_refusal st refusal =
+  if Option.is_empty st.shared.refused then st.shared.refused <- refusal
+
+(* The earlier record is kept when [compute] raises too, so that a
+   diagnostic caller can later restore its own record without changing the
+   refusal stored in an entry. *)
+let capture_refusal st compute =
+  let shared = st.shared in
+  let previous = shared.refused in
+  shared.refused <- None;
+  Fun.protect
+    ~finally:(fun () ->
+        match previous with Some _ -> shared.refused <- previous | None -> ())
+    (fun () -> let value = compute () in value, shared.refused)
+
+let restoring_refusal st compute =
+  let shared = st.shared in
+  let first = shared.refused in
+  Fun.protect ~finally:(fun () -> shared.refused <- first) compute
+
 (* Whether the reading reads the module path [p], kept for the state:
    [Refused] where [p] or a prefix of it has the walk node
    ([Mod_impl.node]) of an earlier prefix, two nodes being the same where

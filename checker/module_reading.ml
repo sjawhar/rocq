@@ -94,18 +94,6 @@ let fresh_pass () = { held = ModPath.Map.empty; follow = []; depth = 0 }
    others, with the modules whose resolutions are under way. *)
 exception Deeper of ModPath.t * ModPath.Set.t
 
-(* Isolate the computation's first refusal without losing an earlier one,
-   including when the computation raises. A diagnostic caller can later
-   restore its own record without changing the refusal stored in an entry. *)
-let capture_refusal st compute =
-  let shared = st.shared in
-  let previous = shared.refused in
-  shared.refused <- None;
-  Fun.protect
-    ~finally:(fun () ->
-        match previous with Some _ -> shared.refused <- previous | None -> ())
-    (fun () -> let value = compute () in value, shared.refused)
-
 (* An answer taken again that rests on a taint, from [held] or from a
    statement table: its one line under the flag, "held <mp>: <why>", a
    prefix no other line of the flag starts with; a taint, so that no
@@ -114,7 +102,11 @@ let capture_refusal st compute =
 let reuse_statement st mp refusal =
   Mod_impl.debug_line "held" mp (fun () -> "an answer that rests on a stop");
   Module_gate.taint st;
-  if Option.is_empty st.shared.refused then st.shared.refused <- refusal
+  Module_gate.replay_refusal st refusal
+
+let clear_statement_tables st =
+  st.statement_resolutions <- ModPath.Map.empty;
+  st.statement_fields <- ModPath.Map.empty
 
 let probe st p =
   match st.field_probes with
@@ -125,17 +117,6 @@ let inherit_probes st probes =
   match st.field_probes with
   | Some outer -> outer := ModPath.Set.union probes !outer
   | None -> ()
-
-(* [compute probes] with a probe collector of its own, [probes], which
-   starts with [mp]. On every exit, an exception included, the collector
-   around it is restored and given these probes. *)
-let with_probes st mp compute =
-  let outer = st.field_probes in
-  let probes = ref (ModPath.Set.singleton mp) in
-  st.field_probes <- Some probes;
-  Fun.protect
-    ~finally:(fun () -> st.field_probes <- outer; inherit_probes st !probes)
-    (fun () -> compute probes)
 
 (* Whether the fields of [p], or of a prefix of it, are being computed
    ([st.computing]). *)
@@ -190,7 +171,7 @@ and walk_of st mp =
       reuse_statement st mp walk_refusal;
       walk
     | None ->
-      let w, walk_refusal = capture_refusal st (fun () ->
+      let w, walk_refusal = Module_gate.capture_refusal st (fun () ->
           if CDebug.get_flag Mod_impl.walk_debug_flag then
             resolve_outermost st (ref (ModPath.Set.singleton mp)) mp
           else resolve_in st (fresh_pass ()) mp)
@@ -210,9 +191,7 @@ and walk_of st mp =
 and resolve_outermost st followed mp =
   let pass = fresh_pass () in
   let w = resolve_in st pass mp in
-  let shared = st.shared in
-  let first = shared.refused in
-  Fun.protect ~finally:(fun () -> shared.refused <- first) (fun () ->
+  Module_gate.restoring_refusal st (fun () ->
       List.iter (fun s ->
           if not (ModPath.Set.mem s !followed) then begin
             followed := ModPath.Set.add s !followed;
@@ -372,10 +351,13 @@ and lookup_module_in_impl st mp = match mp with
         Option.bind impl.Mod_impl.struc (fun fields ->
             Option.map (fun mb -> mb, impl.Mod_impl.origin) (find_module fields lab))
     in
-    match found with
-    | Some found -> found
-    | None ->
-      Mod_impl.environment_entry st.env mp ~admitted:(fun () -> not (Module_gate.refused st mp))
+    let (_, origin) as found = match found with
+      | Some found -> found
+      | None ->
+        Mod_impl.environment_entry st.env mp ~admitted:(fun () -> not (Module_gate.refused st mp))
+    in
+    Mod_impl.check_origin ~route:(Some st.reads_application) mp Mod_impl.Lookup_reading origin;
+    found
 
 (* The fields of the implementation of the module at [mp]. A module
    implemented by an expression is read by [Mod_impl.resolve], whose walk
@@ -446,15 +428,33 @@ and fields_at st mp =
       inherit_probes st probes;
       reuse_statement st mp fields_refusal;
       answer read
-    | Some _ | None ->
+    | found ->
+      (* With the flag, a kept entry not taken prints "table <mp>: the kept
+         fields rest on <probe>, at or below a module whose fields are being
+         computed", for the least such probe, which the guard above found. *)
+      Option.iter (fun { probes; _ } ->
+          Mod_impl.debug_line "table" mp (fun () ->
+              "the kept fields rest on "
+              ^ ModPath.to_string (ModPath.Set.min_elt (ModPath.Set.filter (being_computed st) probes))
+              ^ ", at or below a module whose fields are being computed"))
+        found;
       if ModPath.Set.mem mp st.computing then begin
         Module_gate.refuse st (Fields_again mp);
         raise Not_found
       end;
       let events = st.shared.stack_events in
-      with_probes st mp @@ fun probes ->
+      (* The computation has a probe collector of its own, which starts with
+         [mp], and marks [mp] as being computed; on every exit, an exception
+         included, the mark is removed and the collector around it is
+         restored and given these probes. *)
+      let outer = st.field_probes in
+      let probes = ref (ModPath.Set.singleton mp) in
+      st.field_probes <- Some probes;
       st.computing <- ModPath.Set.add mp st.computing;
-      Fun.protect ~finally:(fun () -> st.computing <- ModPath.Set.remove mp st.computing)
+      Fun.protect ~finally:(fun () ->
+          st.computing <- ModPath.Set.remove mp st.computing;
+          st.field_probes <- outer;
+          inherit_probes st !probes)
       @@ fun () ->
       let admit (read, fields_refusal) =
         if Int.equal events st.shared.stack_events then
@@ -462,7 +462,7 @@ and fields_at st mp =
             ModPath.Map.add mp { read; fields_refusal; probes = !probes } st.statement_fields
       in
       answer (fst (Module_gate.keep_unless_tainted ~tainted:admit st
-                     (fun () -> capture_refusal st (fun () ->
+                     (fun () -> Module_gate.capture_refusal st (fun () ->
                           match read_fields st mp with
                           | read -> Some read
                           | exception Not_found -> None))
@@ -470,11 +470,13 @@ and fields_at st mp =
 
 (* The fields of [mp] that [fields_at] computes where neither of its
    tables answers, read as the comment of [fields_of_mp] says, and the
-   origin of a module they declare: the walk's answer's
-   ([Mod_impl.answer_origin]) beneath [mp]'s own origin
-   ([Mod_impl.beneath]), so that an untrusted origin is never cleared, for
-   a module implemented by an expression, else the one
-   [Mod_impl.entry_origin] gives below [mp]'s own entry. A
+   origin of a module they declare, beneath [mp]'s own origin
+   ([Mod_impl.beneath]), so that an untrusted origin is never cleared: for
+   a module implemented by an expression, the walk's answer's
+   ([Mod_impl.answer_origin]), and where the answer is a module whose
+   signature is strengthened into [mp], the origin that module's own entry
+   gives its fields, as the walk reads them at the end of the chain;
+   else the one [Mod_impl.entry_origin] gives below [mp]'s own entry. A
    structure ascribed a type is read in its body where [Mod_impl] gives
    that body for [mp]'s origin ([Mod_impl.sealed_body]), else in its
    type. *)
@@ -484,22 +486,31 @@ and read_fields st mp =
     match Mod_impl.read_entry mb with
     | Mod_impl.Expr _ ->
       let w = walk_of st mp in
-      let fields = match w.answer with
-        | Mod_impl.Module { path = source; _ } ->
-          let declared =
-            if under_application st mp then None else declared_under_application st source
-          in
-          let source, source_mb = match declared with
-            | Some declared -> declared
-            | None -> chain_source st mp w source
-          in
-          let alias = Modops.strengthen_and_subst_module_body source source_mb mp false in
-          fields_of_signature (mod_type alias)
-        | Mod_impl.Functor_body { structure; subst; _ } ->
-          Mod_declarations.subst_structure Mod_declarations.subst_dom_codom subst mp structure
-        | Mod_impl.No_body -> held_chain st mp w entry
-      in
-      fields, Mod_impl.beneath origin (Mod_impl.answer_origin w.answer)
+      let answer = Mod_impl.answer_origin w.answer in
+      (match w.answer with
+       | Mod_impl.Module { path = source; _ } ->
+         let declared =
+           if under_application st mp then None else declared_under_application st source
+         in
+         let source, source_mb = match declared with
+           | Some declared -> declared
+           | None -> chain_source st mp w source
+         in
+         let alias = Modops.strengthen_and_subst_module_body source source_mb mp false in
+         (* The entries strengthened into [mp] are [source]'s, read where the
+            walk reads them, at the end of the chain: their origin is the one
+            [source]'s own entry gives its fields, under the answer's where
+            that is untrusted, and under [mp]'s own. *)
+         let source_origin = match lookup_module_in_impl st source with
+           | _, source_origin -> Mod_impl.entry_origin source_origin source_mb
+           | exception Not_found -> answer
+         in
+         fields_of_signature (mod_type alias),
+         Mod_impl.beneath origin (Mod_impl.beneath answer source_origin)
+       | Mod_impl.Functor_body { structure; subst; _ } ->
+         Mod_declarations.subst_structure Mod_declarations.subst_dom_codom subst mp structure,
+         Mod_impl.beneath origin answer
+       | Mod_impl.No_body -> held_chain st mp w entry, Mod_impl.beneath origin answer)
     | Mod_impl.Ascribed sealed ->
       let fields = match Mod_impl.read_sealed ~route:st.reads_application origin mp mb sealed with
         | Some body -> fields_of_signature (Modops.annotate_struct_body body (mod_type mb))
@@ -827,12 +838,11 @@ let through_application st p =
            List.iter (fun (q, found) -> st.applications <- ModPath.Map.add q found st.applications)
              !passed)
 
-(* The declared type, under its copy's substitution, of a field that a
-   copy's text leaves without a body, read in an application of that copy
-   or below one. The index holds the type itself, so there is no second
-   lookup; only this field's type is substituted, with the copy text's own
-   parameter identities, which can differ from the hidden implementation's. *)
-let copied_field st kn =
+(* The declared type of a field that a copy's text leaves without a body,
+   read in an application of that copy or below one, with the copy's
+   substitution, which only [copied_field] applies. The index holds the
+   type itself, so there is no second lookup. *)
+let copy_leaves st kn =
   let mp, lab = KerName.repr (Constant.user kn) in
   let rec leaves labs text = match labs with
     | [] -> Id.Map.find_opt lab text.Mod_impl.bodiless
@@ -844,14 +854,21 @@ let copied_field st kn =
       let found =
         if not (algebraic st p) then None
         else match resolution st p with
-          | Mod_impl.Functor_body { copy = Some { Mod_impl.text; subst }; _ } ->
-            Option.map (Mod_subst.subst_mps subst) (leaves labs text)
+          | Mod_impl.Functor_body { copy = Some { Mod_impl.text; text_subst }; _ } ->
+            Option.map (fun typ -> text_subst, typ) (leaves labs text)
           | Mod_impl.Functor_body { copy = None; _ } | Mod_impl.Module _ | Mod_impl.No_body ->
             None
       in
       match found with Some _ -> found | None -> up (l :: labs) enclosing
   in
   up [] mp
+
+(* Only this field's type is substituted, with the copy text's own
+   parameter identities, which can differ from the hidden implementation's. *)
+let copied_field st kn =
+  Option.map (fun (subst, typ) -> Mod_subst.subst_mps subst typ) (copy_leaves st kn)
+
+let leaves_copied st kn = Option.has_some (copy_leaves st kn)
 
 (* The module whose reach a constant read below [p] adds beside itself,
    where the entry of [p], as [lookup_module_in_impl] gives it, is an
@@ -943,6 +960,42 @@ let rec manifest_reached st seen mp =
       reached, !cut
 
 let passes_manifest st mp = snd (fst (manifest_reached st ModPath.Set.empty mp))
+
+(* The constant [kn] as the body of a structure ascribed a type with a body
+   of its own defines it, where that structure, at [kn]'s module or above
+   it, is one that a declared module's own type writes and the kernel does
+   not check ([Mod_impl.manifest_sealed_body]) and the base's closure of the
+   statement reads a functor application: the walk reads the structure in
+   its type, whose parameter the closure names, and the body is what it
+   reaches. Below it, a structure ascribed a type is read in its body too,
+   as part of that body. *)
+let sealed_reach st kn =
+  let mp, lab = KerName.repr (Constant.user kn) in
+  let rec down origin struc = function
+    | [] -> find_constant (index_fields struc) lab
+    | l :: labs ->
+      match find_module (index_fields struc) l with
+      | None -> None
+      | Some mb ->
+        match Mod_impl.read_entry mb, mod_type mb with
+        | Mod_impl.Ascribed sealed, _ ->
+          Option.bind (Mod_impl.sealed_body origin sealed) (fun struc -> down origin struc labs)
+        | (Mod_impl.Plain _ | Mod_impl.Expr _ | Mod_impl.Declared_module), NoFunctor struc ->
+          down origin struc labs
+        | (Mod_impl.Plain _ | Mod_impl.Expr _ | Mod_impl.Declared_module), MoreFunctor _ -> None
+  in
+  let rec up labs = function
+    | MPfile _ | MPbound _ -> None
+    | MPdot (enclosing, l) as p ->
+      let body = match lookup_module_in_impl st p with
+        | mb, origin -> Option.map (fun body -> origin, body) (Mod_impl.manifest_sealed_body origin p mb)
+        | exception Not_found -> None
+      in
+      match body with
+      | Some (origin, body) -> down origin body labs
+      | None -> up (l :: labs) enclosing
+  in
+  if st.reads_application then up [] mp else None
 
 (* The constants whose reach the parameter [kn] adds beside itself: the
    one at what the nearest manifest on its module's path reaches

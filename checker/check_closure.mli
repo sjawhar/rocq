@@ -478,8 +478,8 @@ END STATEMENT REPORT
     ends, an identity application included, and one the reading gives up
     on, taking the module from the environment, included. It is decided
     once for each statement ([Earlier.reads_application] of each object
-    that closure reaches), and every gate of the head's reading uses that
-    one flag: in [Module F (X : ELT). Definition k := D.Sub.c. End F.]
+    that closure reaches), and the head's reading uses that one flag in
+    each gate that depends on it: in [Module F (X : ELT). Definition k := D.Sub.c. End F.]
     with [R := F A], the base's closure of [R.k] reads an object of [R],
     which the environment holds as the application [F A], so r-same does
     not bind there, and the report names [D.Sub.c] beside what the

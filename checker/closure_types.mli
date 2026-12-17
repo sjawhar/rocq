@@ -229,8 +229,8 @@ type state = {
   (* whether the reading that does not enter functor applications reads a
      functor application, an identity application included, in the closure
      of the statements this state serves ([Earlier.reads_application]), the
-     one flag every gate of r-same takes; [false] in the earlier state, whose
-     nodes are that reading's own *)
+     one flag the gates that depend on it take; [false] in the earlier
+     state, whose nodes are that reading's own *)
   reading : reading;
   (* what [Earlier] is reading, for its guards: [Earlier] changes its
      fields in place, only in the earlier state, the one it reads with *)

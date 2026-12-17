@@ -34,6 +34,11 @@
     module's internal [resolve_in], never through these functions. A call
     that reaches a resolution while a mark is active is an anomaly. *)
 
+val clear_statement_tables : Closure_types.state -> unit
+(** Empty the two statement-local tables, before each statement of the
+    report and each theorem of [-compare]; the run-wide caches last the
+    whole run. *)
+
 val implementation :
   Closure_types.state -> Names.ModPath.t -> Field_index.field_index option Mod_impl.implementation
 (** [Mod_impl.implementation] at the path, its structure indexed and
@@ -132,6 +137,10 @@ val copied_field : Closure_types.state -> Names.Constant.t -> Constr.types optio
     reads the type's dependencies in the copy's public view, beside what the
     hidden implementation reaches, and its union guard keeps the field. *)
 
+val leaves_copied : Closure_types.state -> Names.Constant.t -> bool
+(** Whether [copied_field] gives the constant a type, found without
+    substituting it. *)
+
 val manifest_fields : Closure_types.state -> Names.Constant.t -> Names.Constant.t list
 (** The constants whose reach the parameter adds beside itself: the one
     read at what the nearest manifest on the path of the constant's module
@@ -147,6 +156,16 @@ val manifest_fields : Closure_types.state -> Names.Constant.t -> Names.Constant.
     [Check_closure]'s node of a constant that it names as an axiom, one with
     no body or a copy's field, adds each beside the constant, so the report
     names the parameter the type declares and what the target reaches. *)
+
+val sealed_reach : Closure_types.state -> Names.Constant.t -> Declarations.constant_body option
+(** The constant as the body of a structure ascribed a type with a body of
+    its own defines it, where that structure, at the constant's module or
+    above it, is one that a declared module's own type writes and the kernel
+    does not check ([Mod_impl.manifest_sealed_body]) and the base's closure
+    of the statement reads a functor application. The walk reads such a
+    structure in its type, so the report names the parameter its type
+    declares; [Check_closure]'s node of that parameter reads what this body
+    reaches beside it. *)
 
 val passes_manifest : Closure_types.state -> Names.ModPath.t -> bool
 (** Whether the reading of the module at the path, through every manifest

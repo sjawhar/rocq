@@ -688,6 +688,16 @@ let fatal_exn e =
   if CDebug.(get_flag misc) then Printexc.print_backtrace stderr;
   fatal_error (explain_exn e) (exit_code e)
 
+(* A disagreement of the test-only self-check ([Mod_impl.Self_check]) ends
+   the run at once with exit 1: the report is left without its end marker
+   and [-compare] writes no verdict file, as for any other exception there,
+   but the status is not left at 0 as an incomplete report's is, so that
+   the test sees it. *)
+let self_check_failed msg =
+  flush_all ();
+  Printf.eprintf "rocqchk: statement-report self-check: %s\n%!" msg;
+  exit 1
+
 (* Prints a worker's error as [fatal_exn] does but does not exit; the
    worker's handler returns the exit code. *)
 let () = CheckWorkers.set_error_printer (fun e ->
@@ -709,7 +719,9 @@ let run senv =
    [CantApplyBadType] type error itself, but nothing in the report raises one. *)
 let print_statement_report env requests =
   try Check_closure.print env CheckLibrary.indirect_accessor requests
-  with e when (match e with Sys.Break | Out_of_memory -> false | _ -> true) ->
+  with
+  | Mod_impl.Self_check msg -> self_check_failed msg
+  | e when (match e with Sys.Break | Out_of_memory -> false | _ -> true) ->
     Feedback.msg_warning
       (str "Statement report stopped: " ++
        str (String.escaped (Pp.string_of_ppcmds (explain_exn e))))
@@ -814,7 +826,9 @@ let run_compare env =
                 !user_includes)
       in
       Check_compare.run t env CheckLibrary.indirect_accessor (make_senv ()) ~answer_deps
-    with e -> fatal_exn e
+    with
+    | Mod_impl.Self_check msg -> self_check_failed msg
+    | e -> fatal_exn e
 
 
 let main () =
@@ -824,6 +838,13 @@ let main () =
   let env = Safe_typing.env_of_safe_env senv in
   Option.iter (print_statement_report env) !statement_report;
   run_compare env;
+  (* Once per run, the self-check's count goes to stderr, after the report
+     and before the summary, whose walk it does not count. *)
+  if Option.has_some !statement_report || Option.has_some !compare_config then
+    Option.iter (fun n ->
+        flush_all ();
+        Printf.eprintf "rocqchk: statement-report self-check: %d modules compared\n%!" n)
+      (Mod_impl.self_check_count ());
   (* A summary the walk of mod_impl.ml could not complete is refused with a
      user error, reported as a check's error is. *)
   (try Check_stat.stats env opac with e -> fatal_exn e);

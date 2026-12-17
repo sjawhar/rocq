@@ -266,10 +266,18 @@ let constant_node st view kn =
        functor application (the earlier state's flag is false, so its nodes
        are the base's): a constant that type leaves without a body is the
        parameter it declares, named beside what the manifest reaches
-       ([Module_reading.manifest_fields]); what the body of a sealed one
-       reaches, the base's reading reaches, and the union keeps it. *)
+       ([Module_reading.manifest_fields]) and what the body of a sealed one
+       defines it as ([Module_reading.sealed_reach]): the base's reading
+       does not reach that body where the structure lies below an
+       application, such as one of a functor declared with no body. *)
     if not n.axiom then n
     else
+      let n = match Module_reading.sealed_reach st kn with
+        | None -> n
+        | Some cb ->
+          let body = declaration_node st view kn Implementation cb in
+          { n with refs = List.rev_append body.refs n.refs }
+      in
       List.fold_left (fun n c -> { n with refs = (Implementation, GlobRef.ConstRef c) :: n.refs })
         n (Module_reading.manifest_fields st kn)
 
@@ -386,9 +394,10 @@ let closure ?stop ?(reached = fun _ _ -> ()) st root =
    with the reason, and then one line for the statement, "r-same
    <statement>: clear" or "r-same <statement>: set by <module>", that
    module. r-same keeps the base's names where it goes through
-   none (check_closure.mli); elsewhere every gate of the head's reading
-   takes that one answer for the statement, as its state's
-   [reads_application] ([for_statement]). *)
+   none (check_closure.mli); elsewhere the head's reading takes that one
+   answer for the statement, as its state's [reads_application]
+   ([for_statement]), which each of its gates that depends on the flag
+   reads. *)
 let base_closure e root =
   let first = ref None in
   let reached view obj =
@@ -432,9 +441,10 @@ let base_closure e root =
    the head names what the implementation reaches in its place. One field is
    kept though its implementation reading gives it a body: a field that a
    copy of a sealed module's type leaves without a body, read in an
-   application of the copy or a module below it ([Module_reading.copied_field],
-   which [constant_node] asks of the fields this closure reaches itself, by
-   the rule mod_impl.mli states). The kernel's term can rest on the type's
+   application of the copy or a module below it ([Module_reading.leaves_copied],
+   the test of [copied_field], which [constant_node] asks of the fields this
+   closure reaches itself, by the rule mod_impl.mli states). The kernel's
+   term can rest on the type's
    bodiless field, so the node reads its declared type in the copy's public
    view and the union keeps it as an assumption beside what the hidden
    implementation reaches, failing closed whichever reading the term
@@ -451,21 +461,20 @@ let base_closure e root =
    counts the node as none, so it names nothing there and the union keeps
    nothing from it. The cost is at most that reading's plus the head's, and,
    for each field of an application that the earlier reading names and the
-   union would drop, [copied_field]'s: a walk ([Mod_impl.resolve]) for each
+   union would drop, [leaves_copied]'s: a walk ([Mod_impl.resolve]) for each
    module expression on the field's path that the state has not resolved
    yet, with any nested resolutions of applications that hold a functor
    such a walk reaches (off the field's path; a chain [S_k := S_(k-1).G Z]
-   of length n costs O(n^2) steps across its cached walks), one map lookup
-   per label on the field's path below the application in the copied
-   type's text, which the walk indexes once for each copy, and, on each
-   call, one substitution of the declared type it finds. *)
+   of length n costs O(n^2) steps across its cached walks), and one map
+   lookup per label on the field's path below the application in the copied
+   type's text, which the walk indexes once for each copy. *)
 let union_closure ?stop st ~base:(base_axioms, base_flags) root =
   let head_axioms, head_flags = closure ?stop st root in
   let kept = function
     | GlobRef.ConstRef c ->
       (match View_rule.lookup_constant st Implementation c with
        | Some (Implementation, cb) ->
-         not (Declareops.constant_has_body cb) || Option.has_some (Module_reading.copied_field st c)
+         not (Declareops.constant_has_body cb) || Module_reading.leaves_copied st c
        | Some ((Public | Scope _), _) | None -> true)
     | GlobRef.IndRef _ | GlobRef.ConstructRef _ | GlobRef.VarRef _ -> true
   in
@@ -671,12 +680,6 @@ let closure_state env access =
    application where [reads] holds ([base_closure]). *)
 let for_statement sts reads = if reads then sts.with_application else sts.without_application
 
-(* The run-wide caches last the whole run; tainted answers are reused only
-   within one request or comparison theorem. *)
-let clear_statement_tables st =
-  st.statement_resolutions <- ModPath.Map.empty;
-  st.statement_fields <- ModPath.Map.empty
-
 (* A release lane reads this definition's verdicts: see [type_verdict]. *)
 let print env access requests =
   let index =
@@ -695,12 +698,13 @@ let print env access requests =
         let root = GlobRef.ConstRef model in
         let base, reads = base_closure sts.earlier_state root in
         let st = for_statement sts reads in
-        clear_statement_tables st;
-        (* Every statement reports the union of the head's closure and the
-           base's. Where the flag is clear, the gates of [st]'s reading that
-           take the flag read as the base does, so the report is the base's
-           but where a walk stops: there the head names the sealed parameter
-           at the stop (rows S1 to S4), which the base's guard does not. *)
+        Module_reading.clear_statement_tables st;
+        (* Every statement reports the head's closure with the base's names
+           that the union guard keeps ([union_closure]). Where the flag is
+           clear, the gates of [st]'s reading that take the flag read as the
+           base does, so the report is the base's but where a walk stops:
+           there the head names the sealed parameter at the stop (rows S1 to
+           S4), which the base's guard does not. *)
         let axioms, flags = named_once st ~base (union_closure st ~base root) in
         let axioms = Printed_names.axiom_names axioms and flags = Printed_names.flag_names flags in
         let verdict = match req_trusted with
@@ -727,8 +731,9 @@ let print env access requests =
    states (check_closure.mli). The first refusal the theorem's closures
    meet, in either reading or in the stop's earlier nodes, is the one
    [st.shared.refused] holds once they are computed: it is cleared here
-   first; every gate records its refusal where it picks its fallback
-   ([Module_gate.refuse]), before the reading's [Not_found] or
+   first ([Module_gate.clear_refusal]); every gate records its refusal where
+   it picks its fallback ([Module_gate.refuse]), before the reading's
+   [Not_found] or
    [Earlier.Guarded] exit and before the union guard filters anything; no
    run-wide answer cache keeps a refused path. Statement-local tables retain
    their computation's own first refusal and replay it on a hit, so a
@@ -739,10 +744,10 @@ let print env access requests =
 let axioms_and_flags sts ?permitted kn =
   let root = GlobRef.ConstRef kn in
   let e = sts.earlier_state in
-  e.shared.refused <- None;
+  Module_gate.clear_refusal e;
   let base, reads = base_closure e root in
   let st = for_statement sts reads in
-  clear_statement_tables st;
+  Module_reading.clear_statement_tables st;
   let stop = Option.map (fun permitted ->
       let earlier_axioms, _ = base in
       (* The earlier state's node for [c] in [view], each of its

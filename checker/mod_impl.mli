@@ -164,6 +164,18 @@ val manifest_target :
     [Y]'s field reaches, as Print Assumptions reads it
     ([Module_reading.manifest_fields]). *)
 
+val manifest_sealed_body :
+  origin -> Names.ModPath.t -> Mod_declarations.module_body ->
+  Mod_declarations.structure_body option
+(** [manifest_sealed_body origin p mb]: the body of the structure where the
+    entry [mb] of the module at [p] is one ascribed a type with a body of its
+    own, [Module E : ET. ... End E.], that a declared module's own type
+    writes and the kernel does not compare with an implementation's. Where
+    the base's closure of the statement reads a functor application, the
+    walk reads it in its type, whose fields without a body are the
+    parameters the closure names, and the body is what they reach
+    ([Module_reading.sealed_reach]). *)
+
 val read_sealed :
   route:bool -> origin -> Names.ModPath.t -> Mod_declarations.module_body -> sealed ->
   Mod_declarations.structure_body option
@@ -221,8 +233,8 @@ type copied = {
 }
 
 (** A copied type's text ([text]) and the substitution under which the
-    application reads it ([subst]); [Functor_body]'s [copy] says which. *)
-type copy = { text : copied; subst : Mod_subst.substitution }
+    application reads it ([text_subst]); [Functor_body]'s [copy] says which. *)
+type copy = { text : copied; text_subst : Mod_subst.substitution }
 
 (** What the expression that implements a module reaches ([resolve]). Each
     answer carries the origin of what the walk reached ([answer_origin]),
@@ -376,8 +388,13 @@ type resolution =
       functor applied below any of them, at any depth, through sealed
       structures, aliases and applications of the target, is a copy of its
       declaration in the type, whose text links confirm nothing there. Each
-      is named beside what the manifest's expression reaches
-      ([manifest_module]). The base is the reading that does not enter
+      parameter is named beside what the manifest's target reaches where
+      the reading passes an unchecked manifest
+      ([Module_reading.manifest_fields], [manifest_module]), beside what a
+      sealed structure's body reaches ([Module_reading.sealed_reach]), and,
+      for a copy's field, beside what the copy's hidden body reaches
+      ([Module_reading.copied_field]). The base is the reading
+      that does not enter
       functor applications ([Earlier]'s); r-same (check_closure.mli) keeps
       the base's report where the statement's closure, as the base reads
       it, goes through no functor application: the base tries none, and
@@ -748,6 +765,28 @@ val debug_line : string -> Names.ModPath.t -> (unit -> string) -> unit
 (** [debug_line kind mp why]: with [-d statement-report-walk], the line
     [[statement-report-walk] <kind> <mp>: <why ()>], printed whole; [why]
     is called only with the flag. *)
+
+(** The readers that give a module's origin: of its body, the resolution
+    reading ([resolve]'s [Functor_body]) and the fields reading (the fields
+    a walk reads for an application); of its entry, the statement report's
+    lookup ([Module_reading.lookup_module_in_impl]) and the walk's own. *)
+type reader = Resolution_reading | Fields_reading | Lookup_reading | Walk_reading
+
+exception Self_check of string
+(** A module whose origin two readers give differently, with the text
+    [<module path> is <origin> to <reader> and <origin> to <reader>]. *)
+
+val check_origin : route:bool option -> Names.ModPath.t -> reader -> origin -> unit
+(** [check_origin ~route mp reader origin]: where the test sets
+    [COQ_TEST_SUITE_STATEMENT_REPORT_SELFCHECK=1], the origin [reader] gives
+    the module at [mp], read for the r-same flag [route], is compared with
+    the other reader's of the same part of that module for the same flag,
+    and raises [Self_check] where they differ; nothing else. Nothing is
+    compared with [-d statement-report-walk]. *)
+
+val self_check_count : unit -> int option
+(** How many modules two readers gave an origin to, where the test sets the
+    switch; [None] where it does not. *)
 
 val debug_counts : Environ.env -> unit
 (** With [-d checker-summary], print how many steps the walk took for this
